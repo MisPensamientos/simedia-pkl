@@ -1,0 +1,462 @@
+import { useEffect, useRef, useState } from 'react'
+import type { CSSProperties } from 'react'
+
+import { ArrowRightIcon, UserPlusIcon } from '@phosphor-icons/react'
+
+import { normalizeFraming } from '@/lib/wizard'
+import { normalizeTextStyle, textStyleCqw, textStyleScale } from '@/lib/text-style'
+import { cn } from '@/lib/utils'
+import type { MediaFraming, TextStyle, WizardAspect } from '@/types/wizard'
+
+const SIDE_INSET = '7%'
+const FOOTER_HEIGHT = '12%'
+const COPY_MAX_RATIO = 0.68
+const FONT_FAMILY = 'var(--font-template), ui-sans-serif, system-ui, sans-serif'
+const DEFAULT_CONTENT_BODY = 'A short explanation that makes this point easy to follow.'
+
+export type TemplateRole = 'cover' | 'content' | 'cta' | 'single'
+
+export type TemplateSlideProps = {
+  aspect: WizardAspect
+  accent: string
+  imageUrl: string | null
+  framing: MediaFraming
+  category?: string
+  headline: string
+  opening?: string
+  handle?: string
+  footerLabel?: string
+  textStyle: TextStyle
+  role?: TemplateRole
+  isSlide?: boolean
+  fill?: boolean
+  className?: string
+}
+
+const scaleFor = (aspect: WizardAspect) => (aspect === '1/1' ? 0.85 : 1)
+
+const tokens = (aspect: WizardAspect, style: TextStyle) => {
+  const scale = scaleFor(aspect)
+  const c = (value: number) => `${Number((value * scale).toFixed(3))}cqw`
+  const styled = (key: keyof TextStyle) => `${Number(textStyleCqw(key, style, aspect).toFixed(3))}cqw`
+
+  return {
+    tagFont: c(2.1),
+    tagPadY: c(1.3),
+    tagPadX: c(2.8),
+    titleFont: styled('cover_title'),
+    contentTitleFont: styled('slide_title'),
+    coverGap: c(3.6),
+    summaryGap: c(1.8),
+    bodyFont: styled('cover_opening'),
+    contentBodyFont: styled('slide_body'),
+    contentGap: c(2.4),
+    footerFont: c(1.95),
+    footerArrow: c(3.3),
+    footerGap: c(1.6),
+    footerPadLeft: c(2.3),
+    footerPadRight: c(2.9),
+    copyBottomGap: c(1.2),
+    ctaHandle: c(3.6),
+    ctaBody: styled('cta_text'),
+    ctaRuleGap: c(6),
+    ctaRule: c(0.37),
+    ctaIconGap: c(3.2),
+    ctaIcon: c(12.22),
+    ctaPad: c(11.4),
+    ctaPadTop: c(4),
+    ctaPadBottom: c(3.2)
+  }
+}
+
+type Tokens = ReturnType<typeof tokens>
+
+/** A deterministic first estimate; DOM measurement is the final source once fonts have loaded. */
+const estimateCopyScale = ({
+  title,
+  body,
+  isContent,
+  aspect,
+  style
+}: {
+  title: string
+  body?: string
+  isContent: boolean
+  aspect: WizardAspect
+  style: TextStyle
+}): number => {
+  const scale = aspect === '1/1' ? 0.85 : 1
+  const titleScale = isContent ? textStyleScale(style, 'slide_title') : textStyleScale(style, 'cover_title')
+  const bodyScale = isContent ? textStyleScale(style, 'slide_body') : textStyleScale(style, 'cover_opening')
+  const titleFont = isContent ? textStyleCqw('slide_title', style, aspect) : textStyleCqw('cover_title', style, aspect)
+  const bodyFont = isContent ? textStyleCqw('slide_body', style, aspect) : textStyleCqw('cover_opening', style, aspect)
+  const copyWidth = 86
+  const titleCharsPerLine = Math.max(8, Math.floor(copyWidth / (titleFont * 0.68)))
+  const bodyCharsPerLine = Math.max(12, Math.floor(copyWidth / (bodyFont * 0.52)))
+  const titleLines = Math.max(1, Math.ceil(title.length / titleCharsPerLine))
+  const bodyLines = body ? Math.max(1, Math.ceil(body.length / bodyCharsPerLine)) : 0
+  const tagHeight = 4.7 * scale
+  const gaps = (isContent ? 2.4 : 3.6 + 1.8) * scale + 1.2 * scale
+  const estimatedHeight = titleLines * titleFont * 1.09 + bodyLines * bodyFont * 1.42 + gaps + (isContent ? 0 : tagHeight)
+  const maxHeight = (aspect === '1/1' ? 100 : 125) * COPY_MAX_RATIO
+  const fitFloor = Math.max(0.78, 0.78 / titleScale, body ? 0.78 / bodyScale : 0)
+
+  return Math.max(fitFloor, Math.min(1, maxHeight / Math.max(estimatedHeight * 1.06, 1)))
+}
+
+const Photo = ({ url, framing }: { url: string | null; framing: MediaFraming }) => {
+  const normalized = normalizeFraming(framing)
+
+  if (!url) {
+    return <div aria-hidden='true' className='absolute inset-0' style={{ backgroundColor: 'var(--template-canvas)' }} />
+  }
+
+  return (
+    <>
+      <img src={url} alt='' aria-hidden='true' className='absolute inset-0 size-full scale-110 object-cover opacity-35 blur-2xl' />
+      <img
+        src={url}
+        alt=''
+        className='absolute inset-0 size-full object-cover'
+        style={{
+          objectPosition: `${normalized.x}% ${normalized.y}%`,
+          transform: `scale(${normalized.zoom})`,
+          transformOrigin: 'center'
+        }}
+      />
+      <div
+        aria-hidden='true'
+        className='absolute inset-0'
+        style={{
+          background:
+            'linear-gradient(to top, rgba(0,0,0,0.96) 0%, rgba(0,0,0,0.85) 28%, rgba(0,0,0,0.55) 48%, rgba(0,0,0,0.18) 68%, rgba(0,0,0,0) 82%)'
+        }}
+      />
+    </>
+  )
+}
+
+const Tag = ({ children, t }: { children: string; t: Tokens }) => (
+  <span
+    className='inline-flex w-fit items-center uppercase'
+    style={{
+      backgroundColor: 'var(--template-tag-bg)',
+      color: 'var(--template-ink)',
+      fontSize: t.tagFont,
+      fontWeight: 700,
+      letterSpacing: '0.08em',
+      lineHeight: 1,
+      padding: `${t.tagPadY} ${t.tagPadX}`,
+      whiteSpace: 'nowrap'
+    }}
+  >
+    {children}
+  </span>
+)
+
+const Footer = ({ label, handle, t }: { label: string; handle: string; t: Tokens }) => (
+  <div className='relative z-10 grid' style={{ gridTemplateRows: '24% 44% 32%' }}>
+    <div />
+    <div
+      className='flex items-center justify-between border border-(--template-accent)'
+      style={{
+        marginLeft: SIDE_INSET,
+        marginRight: SIDE_INSET,
+        paddingLeft: t.footerPadLeft,
+        paddingRight: t.footerPadRight,
+        gap: t.footerGap,
+        boxSizing: 'border-box',
+        fontSize: t.footerFont,
+        backgroundColor: 'var(--template-footer-bg)'
+      }}
+    >
+      <span className='flex min-w-0 items-center font-medium whitespace-nowrap' style={{ gap: t.footerGap, lineHeight: 1 }}>
+        {label}
+        <span
+          aria-hidden='true'
+          className='flex shrink-0 items-center justify-center rounded-full bg-white text-black'
+          style={{ width: t.footerArrow, height: t.footerArrow }}
+        >
+          <ArrowRightIcon className='size-[55%]' />
+        </span>
+      </span>
+      <span className='shrink-0 font-medium text-white' style={{ lineHeight: 1 }}>
+        {handle}
+      </span>
+    </div>
+    <div />
+  </div>
+)
+
+const CtaPanel = ({
+  values,
+  handle,
+  t,
+  square
+}: {
+  values: { text: string; keyword?: string }
+  handle: string
+  t: Tokens
+  square: boolean
+}) => {
+  const boxRef = useRef<HTMLDivElement>(null)
+  const copyRef = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    const box = boxRef.current
+    const copy = copyRef.current
+
+    if (!box || !copy) {
+      return
+    }
+
+    let cancelled = false
+
+    const measure = () => {
+      if (cancelled) {
+        return
+      }
+
+      box.style.setProperty('--cta-fit', '1')
+
+      const naturalHeight = copy.scrollHeight
+      const availableHeight = copy.clientHeight
+
+      if (naturalHeight > availableHeight + 1) {
+        box.style.setProperty('--cta-fit', String(Math.max(0.78, availableHeight / Math.max(naturalHeight, 1))))
+        box.dataset.ctaFit = 'adjusted'
+      } else {
+        box.style.removeProperty('--cta-fit')
+        delete box.dataset.ctaFit
+      }
+    }
+
+    const frame = requestAnimationFrame(measure)
+
+    document.fonts?.ready.then(measure).catch(() => undefined)
+
+    return () => {
+      cancelled = true
+      cancelAnimationFrame(frame)
+    }
+  }, [t.ctaBody, values.text, handle])
+
+  return (
+    <div className='relative z-10 grid h-full place-items-center'>
+      <div
+        ref={boxRef}
+        className='bg-black text-white'
+        style={{
+          width: '77.3%',
+          height: square ? '66%' : '68%',
+          display: 'flex',
+          flexDirection: 'column',
+          minWidth: 0,
+          minHeight: 0,
+          margin: 'auto',
+          paddingLeft: t.ctaPad,
+          paddingRight: t.ctaPad,
+          paddingTop: t.ctaPadTop,
+          paddingBottom: t.ctaPadBottom,
+          boxSizing: 'border-box'
+        }}
+      >
+        <div ref={copyRef} className='flex min-h-0 min-w-0 flex-1 flex-col justify-center'>
+          <p
+            className='w-full max-w-full font-medium break-words'
+            style={{ fontSize: `calc(${t.ctaBody} * var(--cta-fit, 1))`, lineHeight: 1.1, minWidth: 0 }}
+          >
+            {values.text || 'Follow for more stories like this.'}
+          </p>
+        </div>
+        <div style={{ marginTop: 'auto' }}>
+          <p
+            className='w-full max-w-full font-extrabold'
+            style={{
+              fontSize: t.ctaHandle,
+              lineHeight: 1,
+              minWidth: 0,
+              flexShrink: 0,
+              overflow: 'hidden',
+              textOverflow: 'ellipsis',
+              whiteSpace: 'nowrap'
+            }}
+          >
+            {values.keyword || handle}
+          </p>
+          <div style={{ backgroundColor: 'var(--template-accent)', height: t.ctaRule, marginTop: t.ctaRuleGap }} />
+          <div style={{ marginTop: t.ctaIconGap }}>
+            <span
+              aria-hidden='true'
+              className='flex items-center justify-center rounded-full text-black'
+              style={{ backgroundColor: 'var(--template-accent)', width: t.ctaIcon, height: t.ctaIcon }}
+            >
+              <UserPlusIcon className='size-[55%]' weight='bold' />
+            </span>
+          </div>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+/** One canvas, rendered from data. Geometry follows the 1080px design canvas via `cqw`. */
+export const TemplateSlide = ({
+  aspect,
+  accent,
+  imageUrl,
+  framing,
+  category = 'NEWS',
+  headline,
+  opening,
+  handle = '@account',
+  footerLabel = 'Read more',
+  textStyle,
+  role,
+  isSlide = false,
+  fill = false,
+  className
+}: TemplateSlideProps) => {
+  const resolvedRole: TemplateRole = role ?? (isSlide ? 'content' : 'single')
+  const isContent = resolvedRole === 'content'
+  const isCta = resolvedRole === 'cta'
+  const style = normalizeTextStyle(textStyle)
+  const t = tokens(aspect, style)
+  const title = isCta ? (headline ?? '') : headline || (isContent ? 'POINT TITLE' : 'MAIN CONTENT TITLE')
+  const body = isContent ? (opening?.trim() ? opening : DEFAULT_CONTENT_BODY) : opening
+  const titleScale = isContent ? textStyleScale(style, 'slide_title') : textStyleScale(style, 'cover_title')
+  const bodyScale = isContent ? textStyleScale(style, 'slide_body') : textStyleScale(style, 'cover_opening')
+  const fitFloor = Math.max(0.78, 0.78 / titleScale, body ? 0.78 / bodyScale : 0)
+  const estimatedScale = estimateCopyScale({ title, body, isContent, aspect, style })
+  const [measuredScale, setMeasuredScale] = useState<number | null>(null)
+  const copyRef = useRef<HTMLDivElement>(null)
+  const shellRef = useRef<HTMLDivElement>(null)
+  const fitScale = measuredScale ?? estimatedScale
+  const copyFitKey = `${aspect}|${title}|${body ?? ''}|${titleScale}|${bodyScale}`
+
+  useEffect(() => {
+    const element = copyRef.current
+    const shell = shellRef.current
+
+    if (!element || !shell || isCta) {
+      return
+    }
+
+    let cancelled = false
+
+    const measure = () => {
+      if (cancelled) {
+        return
+      }
+
+      element.style.setProperty('--copy-fit', '1')
+
+      const naturalHeight = element.scrollHeight
+      const maxHeight = shell.clientHeight * COPY_MAX_RATIO
+
+      if (naturalHeight <= maxHeight) {
+        setMeasuredScale(1)
+
+        return
+      }
+
+      const nextScale = Math.max(fitFloor, Math.min(1, maxHeight / Math.max(naturalHeight, 1)))
+
+      element.style.setProperty('--copy-fit', String(nextScale))
+      setMeasuredScale((previous) => (previous !== null && Math.abs(previous - nextScale) < 0.005 ? previous : nextScale))
+    }
+
+    const frame = requestAnimationFrame(measure)
+
+    document.fonts?.ready.then(measure).catch(() => undefined)
+
+    return () => {
+      cancelled = true
+      cancelAnimationFrame(frame)
+    }
+  }, [copyFitKey, fitFloor, isCta])
+
+  const shellStyle: CSSProperties = {
+    aspectRatio: aspect,
+    containerType: 'inline-size',
+    fontFamily: FONT_FAMILY,
+    height: fill ? '100%' : undefined
+  }
+
+  return (
+    <div
+      ref={shellRef}
+      data-template-slide
+      data-slide-role={resolvedRole}
+      className={cn('relative isolate w-full overflow-hidden bg-neutral-950 text-white', className)}
+      style={shellStyle}
+      role='img'
+      aria-label={`Canvas ${aspect}. ${isCta ? 'CTA' : isContent ? 'Slide' : 'Cover'}: ${title || 'no title yet'}`}
+    >
+      <Photo url={imageUrl} framing={framing} />
+
+      {isCta ? (
+        <CtaPanel values={{ text: body ?? '', keyword: title || undefined }} handle={handle} t={t} square={aspect === '1/1'} />
+      ) : (
+        <div className='relative z-10 grid h-full' style={{ gridTemplateRows: `minmax(0, 1fr) auto ${FOOTER_HEIGHT}` }}>
+          <div />
+          <div
+            ref={copyRef}
+            style={
+              {
+                padding: `0 ${SIDE_INSET} ${t.copyBottomGap}`,
+                minWidth: 0,
+                '--copy-fit': fitScale
+              } as CSSProperties & { '--copy-fit': number }
+            }
+          >
+            {!isContent && <Tag t={t}>{category}</Tag>}
+            <p
+              className='w-full max-w-full font-extrabold break-words'
+              style={{
+                color: isContent ? 'var(--template-ink)' : 'var(--template-ink-muted)',
+                fontSize: `calc(${isContent ? t.contentTitleFont : t.titleFont} * var(--copy-fit, 1))`,
+                letterSpacing: isContent ? '-0.04em' : '-0.02em',
+                lineHeight: 1.09,
+                marginTop: isContent ? 0 : t.coverGap,
+                marginBottom: 0,
+                marginLeft: 0,
+                marginRight: 0,
+                textWrap: 'balance'
+              }}
+            >
+              {title}
+            </p>
+            {body && (
+              <p
+                className='w-full max-w-full break-words text-white'
+                style={{
+                  fontSize: `calc(${isContent ? t.contentBodyFont : t.bodyFont} * var(--copy-fit, 1))`,
+                  fontWeight: 400,
+                  lineHeight: 1.42,
+                  marginTop: isContent ? t.contentGap : t.summaryGap,
+                  marginBottom: 0,
+                  marginLeft: 0,
+                  marginRight: 0,
+                  textAlign: 'justify',
+                  textJustify: 'inter-word',
+                  textWrap: 'pretty'
+                }}
+              >
+                {body}
+              </p>
+            )}
+            {accent && <span aria-hidden='true' className='sr-only' style={{ color: accent }} />}
+          </div>
+          <Footer
+            label={resolvedRole === 'single' ? footerLabel : 'Swipe'}
+            handle={handle}
+            t={t}
+          />
+        </div>
+      )}
+    </div>
+  )
+}
+
+export default TemplateSlide
