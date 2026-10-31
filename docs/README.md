@@ -1,0 +1,79 @@
+# Dokumentasi simedia
+
+Dokumen ini adalah pintu masuk semua dokumentasi simedia. Repo ini adalah tempat backend dan frontend bergabung menjadi satu aplikasi.
+
+Status dokumen: dokumen awal. Seluruh status pekerjaan di `todo.md` dimulai dari nol; tidak ada status dari sistem sebelumnya yang dibawa.
+
+## Urutan baca
+
+| Urutan | Dokumen | Dibaca untuk |
+| --- | --- | --- |
+| 1 | PRD.md | Memahami produk, pengguna, cakupan, dan aturan bisnis |
+| 2 | architecture.md | Memahami struktur repo, stack, data, API, dan frontend |
+| 3 | design.md | Memahami tampilan, token, komponen, ikon, dan pola halaman |
+| 4 | workflow.md | Memahami peran, tahap kerja, audit, dan aturan commit |
+| 5 | skill.md | Memahami batas kerja agen dan standar kode |
+| 6 | todo.md | Melihat status pekerjaan |
+
+## Daftar dokumen
+
+| Dokumen | Isi | Kapan diperbarui |
+| --- | --- | --- |
+| PRD.md | Produk, pengguna, alur, cakupan, aturan bisnis | Hanya dengan persetujuan Product Owner |
+| architecture.md | Struktur repo, stack, runtime, modul backend, model data, API, frontend | Setelah modul disetujui |
+| design.md | Token warna, tipografi, komponen, ikon, pola halaman, aksesibilitas | Setelah modul antarmuka disetujui |
+| workflow.md | Peran, tahap kerja, audit, dokumentasi, commit, lingkungan | Saat proses berubah |
+| skill.md | Peran agen, alat, standar frontend dan backend, larangan | Hanya dengan persetujuan Product Owner |
+| todo.md | Status pekerjaan per modul dan per tahap | Setelah modul selesai dan setelah audit |
+| AGENTS.md | Pintu masuk agen di root repo | Hanya dengan persetujuan Product Owner |
+
+## Struktur repo
+
+```text
+simedia/
+  app/                  kode backend Laravel
+  bootstrap/
+  config/
+  database/
+  routes/
+  tests/
+  frontend/             kode frontend Next.js
+    src/app/
+    src/components/
+    src/configs/
+    src/lib/
+    src/server/
+    src/types/
+    src/views/
+  docs/                 dokumen ini
+  compose.yaml          layanan pengembangan PostgreSQL dan Redis
+  AGENTS.md
+  CLAUDE.md
+```
+
+## Aturan dokumen
+
+| Aturan | Penerapan |
+| --- | --- |
+| Bahasa | Indonesia sederhana, kalimat pendek, tanpa singkatan yang tidak dijelaskan |
+| Bentuk | Tabel untuk daftar, checklist untuk status, paragraf pendek untuk penjelasan |
+| Rujukan | Tanpa nomor bagian, tanpa kode keputusan, tanpa nama berkas sistem lama |
+| Satu istilah | Satu istilah dipakai dengan satu arti di semua dokumen |
+| Nama modul | Nama modul dan label antarmuka ditulis dalam bahasa Inggris |
+| Fitur rencana | Hanya boleh muncul di tabel rencana pada PRD dan tidak boleh dibaca sebagai fitur tersedia |
+| Dokumen baru | Jangan membuat dokumentasi baru; perbarui dokumen yang ada. Pengecualian hanya dengan perintah Product Owner |
+| Bukti | Fitur backend yang ditandai selesai harus punya bukti test; fitur frontend memakai bukti audit |
+| Selisih | Bila dokumen berbeda dari kode, kode dan test menjadi bukti; selisih dicatat lalu diperbaiki |
+
+## Sumber kebenaran
+
+| Hal | Sumber |
+| --- | --- |
+| Perilaku produk dan cakupan | PRD.md |
+| Struktur teknis dan kontrak API | architecture.md |
+| Aturan tampilan | design.md |
+| Proses kerja dan audit | workflow.md |
+| Batas kerja agen | skill.md |
+| Status pekerjaan | todo.md |
+
+Dokumen tidak boleh mengklaim fitur yang belum ada. Fitur yang belum diputuskan tidak ditulis, kecuali masuk tabel rencana di PRD.

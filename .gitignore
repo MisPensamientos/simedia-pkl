@@ -28,3 +28,6 @@ _ide_helper.php
 Homestead.json
 Homestead.yaml
 Thumbs.db
+
+# Catatan kerja agen, bukan dokumentasi produk
+/docs/superpowers/

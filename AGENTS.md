@@ -1,3 +1,97 @@
+# Pintu masuk agen simedia
+
+Repo ini adalah simedia, hasil penggabungan backend Laravel dan frontend Next.js menjadi satu aplikasi. Backend berada di root repo, frontend di `frontend/`, dokumen di `docs/`.
+
+## Wajib dibaca berurutan
+
+1. `docs/README.md`
+2. `docs/PRD.md`
+3. `docs/architecture.md`
+4. `docs/design.md`
+5. `docs/workflow.md`
+6. `docs/skill.md`
+7. `docs/todo.md`
+
+## Tahap sekarang
+
+| Tahap | Keadaan |
+| --- | --- |
+| Dokumentasi awal | Ditulis, menunggu audit Product Owner |
+| Fondasi frontend | Belum mulai |
+| Modul frontend | Belum mulai |
+| Fondasi backend | Rencana tersedia, belum dijalankan |
+| Modul backend | Belum mulai |
+| Integrasi | Belum mulai |
+
+Status rinci ada di `docs/todo.md`. Dokumen itu adalah sumber kebenaran status.
+
+## Peran
+
+| Peran | Tugas |
+| --- | --- |
+| Product Owner | Menentukan, mengaudit, menyetujui, menetapkan aturan commit |
+| Claude | Menulis kode frontend dan backend, memperbarui dokumen setelah audit, commit setelah persetujuan |
+| Hermes | Menulis dokumen awal, tidak menulis kode |
+
+## Struktur repo
+
+| Folder | Isi |
+| --- | --- |
+| `app/`, `routes/`, `database/`, `tests/` | Laravel |
+| `frontend/` | Next.js |
+| `docs/` | Dokumentasi |
+| `compose.yaml` | PostgreSQL dan Redis untuk pengembangan |
+
+## Aturan wajib
+
+- Dokumen dulu; kode setelah modul direncanakan.
+- Satu modul per putaran.
+- Prototipe memakai data contoh lewat repository; tidak memanggil backend.
+- Hanya primitif shadcn di `src/components/ui`.
+- Hanya ikon Phosphor lewat `@phosphor-icons/react/ssr`.
+- Tidak ada warna, radius, atau jarak acak; pakai token.
+- Seluruh teks antarmuka berbahasa Inggris.
+- Empat keadaan data wajib: kosong, memuat, galat, terisi.
+- Audit sampai putusan sesuai.
+- Perbarui architecture, design, dan todo setelah putusan sesuai.
+- Tidak membuat dokumen baru tanpa perintah Product Owner.
+- Commit per fitur dengan test backend lulus, audit frontend sesuai, dan dokumen diperbarui.
+- Jangan pernah membaca, menyalin, atau meng-commit `.env`, `.env.local`, atau sesi API.
+- Publikasi nyata hanya dengan persetujuan Product Owner.
+- Jangan menghapus test backend dan jangan mengklaim hasil tanpa menjalankan perintahnya.
+
+Semua larangan hanya dapat dikecualikan dengan perintah tegas Product Owner, dan pengecualian dicatat di laporan.
+
+## Alat
+
+Hanya tiga plugin yang dipakai: superpowers untuk perencanaan dan TDD, impeccable untuk arah dan poles tampilan, ponytail untuk gaya kode dan tinjauan diff. Selain itu hanya Laravel Boost untuk alat backend. Alat lain tidak dipakai dan tidak boleh dicantumkan sebagai bukti. Rincian ada di `docs/skill.md`.
+
+## Perintah
+
+| Keperluan | Perintah |
+| --- | --- |
+| Test backend | `php artisan test --compact` |
+| Format backend | `vendor/bin/pint --dirty --format agent` |
+| Tipe frontend | `node node_modules/typescript/bin/tsc --noEmit` |
+| Lint frontend | `node node_modules/eslint/bin/eslint.js src` |
+| Build frontend | `node node_modules/next/dist/bin/next build` |
+| Frontend dev | `node node_modules/next/dist/bin/next dev -p 3111` |
+
+PHP yang dipakai adalah PHP 8.4 dari Herd. PHP 8.6 tidak punya ekstensi redis.
+
+## Batas tahap ini
+
+- Tanpa peran admin dan alur peninjauan.
+- Tanpa panel Template dan CRUD template.
+- Tanpa Reels dan Story.
+- Tanpa koneksi platform selain Instagram; platform lain hanya label read only.
+- Tanpa metrik selain Instagram.
+- Sembilan rute frontend seperti tercatat di `docs/architecture.md`.
+
+## Laporan
+
+Laporan memuat status, perubahan, bukti perintah, alamat audit, dokumen yang diperbarui, hambatan, dan satu langkah berikutnya.
+
 <laravel-boost-guidelines>
 === foundation rules ===
 
@@ -102,7 +196,7 @@ This project has domain-specific skills available in `**/skills/**`. You MUST ac
 
 # Do Things the Laravel Way
 
-- Use `php artisan make:` commands to create new files (i.e. migrations, controllers, models, etc.). You can list available Artisan commands using `php artisan list` and check their parameters with `php artisan [command] --help`.
+- Use `php artisan make:` commands to create new files (i.e., migrations, controllers, models, etc.). You can list available Artisan commands using `php artisan list` and check their parameters with `php artisan [command] --help`.
 - If you're creating a generic PHP class, use `php artisan make:class`.
 - Pass `--no-interaction` to all Artisan commands to ensure they work without user input. You should also pass the correct `--options` to ensure correct behavior.
 
