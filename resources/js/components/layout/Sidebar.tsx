@@ -20,16 +20,43 @@ import { cn } from '@/lib/utils'
 /**
  * Row styling layered over the stock `SidebarMenuButton`.
  *
- * - Icon state: a 44px target inside the 4.5rem rail, centered, fill icon only.
+ * - Icon state: 56px = 8px pad + 40px icon column + 8px pad, so the glyph's centre is exactly the
+ *   rail's centre (36px). It is also the 44px-minimum touch target.
  * - Active row: no row background, per design.md §6; only the icon weight changes.
- * - Hover-widened: the row becomes full width again so the label has room, without moving content
- *   (the rail is `fixed` and the reserved gap keeps its icon width).
+ * - Hover-widened: the row starts on the same left edge (no `mx-auto`) and grows to full width, so
+ *   the icon column's 8px offset never changes. The rail narrows by animating its own width, and
+ *   because the row is left-anchored at a constant 8px, the glyph stays at 36px in both directions.
  */
 const menuButtonClass = cn(
-  'group-data-[collapsible=icon]:mx-auto! group-data-[collapsible=icon]:size-11!',
+  'group-data-[collapsible=icon]:size-14!',
   'group-data-[collapsible=icon]:group-hover/sidenav:w-full!',
+  // The row's width follows the rail. The explicit transition only exists so the row and the label
+  // start and finish on the same 200ms curve; the rail itself drives the layout.
+  'group-data-[collapsible=icon]:transition-[width]! group-data-[collapsible=icon]:duration-200! group-data-[collapsible=icon]:ease-linear!',
+  'gap-2!',
+  'group-data-[collapsible=icon]:group-hover/sidenav:p-2!',
   'data-active:bg-transparent! data-active:text-sidebar-foreground!',
   '[&_svg]:size-5!'
+)
+
+/** Fixed icon column: 40px in both states, measured from the same 8px pad. */
+const iconColumnClass = cn(
+  'flex size-9 shrink-0 items-center justify-center',
+  'group-data-[collapsible=icon]:size-10!'
+)
+
+/**
+ * Label: anchored 8px after the icon column at a fixed left edge, revealed by animating
+ * `max-width` so the clip edge travels with the rail instead of the text vanishing ahead of it.
+ * The max-width is wide enough for the longest destination ("Publication") so the clip, not the
+ * text, is what animates.
+ */
+const labelClass = cn(
+  'min-w-0 truncate',
+  'group-data-[collapsible=icon]:max-w-0!',
+  'group-data-[collapsible=icon]:overflow-hidden!',
+  'group-data-[collapsible=icon]:group-hover/sidenav:max-w-48!',
+  'transition-[max-width] duration-200 ease-linear'
 )
 
 /**
@@ -56,10 +83,12 @@ const SidebarNav = ({ pathname }: { pathname: string }) => (
           {/* `w-full!` is scoped to the collapsed state because the primitive pins that state to
               `size-8!`, which would otherwise keep the brand label at zero width on hover. */}
           <SidebarMenuButton
-            className='h-10! group-data-[collapsible=icon]:w-full! gap-2! overflow-visible! bg-transparent! p-1.5!'
+            className='h-11! group-data-[collapsible=icon]:w-full! group-data-[collapsible=icon]:gap-0! gap-2! overflow-visible! bg-transparent! p-2!'
             render={<Link href={themeConfig.homePageUrl} aria-label={`${themeConfig.appName} home`} />}
           >
-            <SparkleIcon weight='fill' className='text-brand size-7! shrink-0' />
+            <span className={iconColumnClass} aria-hidden='true'>
+              <SparkleIcon weight='fill' className='text-brand size-7! shrink-0' />
+            </span>
             <span
               className={cn(
                 'overflow-hidden text-sm leading-5 font-medium text-nowrap transition-[max-width] duration-200 ease-linear',
@@ -88,8 +117,10 @@ const SidebarNav = ({ pathname }: { pathname: string }) => (
                     render={<Link href={item.href} aria-current={active ? 'page' : undefined} />}
                     isActive={active}
                   >
-                    <item.icon size={20} weight={active ? 'fill' : 'regular'} />
-                    <span className='min-w-0 flex-1 truncate'>{item.label}</span>
+                    <span className={iconColumnClass} aria-hidden='true'>
+                      <item.icon size={20} weight={active ? 'fill' : 'regular'} />
+                    </span>
+                    <span className={labelClass}>{item.label}</span>
                   </SidebarMenuButton>
                 </SidebarMenuItem>
               )
