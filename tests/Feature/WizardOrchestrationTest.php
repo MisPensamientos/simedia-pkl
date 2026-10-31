@@ -1,0 +1,50 @@
+<?php
+
+test('create wizard changes width per step', function () {
+    $file = file_get_contents(resource_path('js/components/simedia/wizard/CreateWizard.tsx'));
+
+    expect($file)->toContain("0: 'w-[396px]'")
+        ->and($file)->toContain("1: 'w-[736px]'")
+        ->and($file)->toContain("2: 'w-[736px]'")
+        ->and($file)->toContain('h-[439px]');
+});
+
+test('create wizard spells prev and next rather than using arrow labels', function () {
+    $topBar = file_get_contents(resource_path('js/components/simedia/wizard/WizardTopBar.tsx'));
+    $wizard = file_get_contents(resource_path('js/components/simedia/wizard/CreateWizard.tsx'));
+
+    expect($topBar)->toContain("nextLabel = 'Next'")
+        ->and($topBar)->toContain('Prev')
+        ->and($wizard)->toContain("step === 2 ? 'Save draft' : 'Next'")
+        ->and($wizard)->not->toContain('Continue');
+});
+
+test('platform flyout opens on click and marks five platforms read only', function () {
+    $file = file_get_contents(resource_path('js/components/simedia/PlatformFlyout.tsx'));
+    $platforms = file_get_contents(resource_path('js/configs/platforms.ts'));
+
+    expect($file)->toContain('Popover')
+        ->and($file)->toContain("router.visit('/simedia/content/create')")
+        ->and($file)->toContain('Read only')
+        ->and($file)->toContain("side = 'right'")
+        ->and(substr_count($platforms, 'readOnly: true'))->toBe(5);
+});
+
+test('sidebar and bottom nav open the flyout instead of linking to create', function () {
+    $sidebar = file_get_contents(resource_path('js/components/layout/Sidebar.tsx'));
+    $bottomNav = file_get_contents(resource_path('js/components/layout/BottomNav.tsx'));
+
+    expect($sidebar)->toContain('PlatformFlyout')
+        ->and($sidebar)->toContain("item.href === '/simedia/content/create'")
+        ->and($bottomNav)->toContain('PlatformFlyout')
+        ->and($bottomNav)->toContain("side='top'");
+});
+
+test('create page exists and uses sample data', function () {
+    $file = file_get_contents(resource_path('js/pages/create.tsx'));
+
+    expect($file)->toContain('CreateWizard')
+        ->and($file)->toContain('MOCK_ACCOUNTS')
+        ->and($file)->toContain('buildSavePayload')
+        ->and($file)->not->toContain('/api/v1');
+});

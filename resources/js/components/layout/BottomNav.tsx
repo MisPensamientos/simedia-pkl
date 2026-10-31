@@ -9,6 +9,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger
 } from '@/components/ui/dropdown-menu'
+import PlatformFlyout from '@/components/simedia/PlatformFlyout'
 import { isItemActive, navItems } from '@/configs/navConfig'
 import { cn } from '@/lib/utils'
 
@@ -38,6 +39,23 @@ const BottomNav = () => {
       <ul className='flex items-stretch'>
         {primaryItems.map((item) => {
           const active = isItemActive(item, pathname)
+
+          // On a phone the fly-out flips above the button, so it never runs off the bottom edge
+          // behind the safe area.
+          if (item.href === '/simedia/content/create') {
+            return (
+              <li key={item.href} className='flex-1'>
+                <PlatformFlyout
+                  side='top'
+                  align='center'
+                  trigger={<button type='button' aria-label='Create content' className={itemClass(active)} />}
+                >
+                  <item.icon size={20} weight={active ? 'fill' : 'regular'} className='shrink-0' />
+                  <span className='text-[0.625rem] leading-none'>{item.label}</span>
+                </PlatformFlyout>
+              </li>
+            )
+          }
 
           return (
             <li key={item.href} className='flex-1'>

@@ -12,6 +12,7 @@ import {
   SidebarMenuItem
 } from '@/components/ui/sidebar'
 import themeConfig from '@/configs/themeConfig'
+import PlatformFlyout from '@/components/simedia/PlatformFlyout'
 import { isItemActive, navItems } from '@/configs/navConfig'
 import { cn } from '@/lib/utils'
 
@@ -114,6 +115,25 @@ const SidebarNav = ({ pathname }: { pathname: string }) => (
           <SidebarMenu>
             {navItems.map((item) => {
               const active = isItemActive(item, pathname)
+
+              // Create opens the platform fly-out rather than navigating; the page exists for
+              // direct links and back navigation, not as the click target.
+              if (item.href === '/simedia/content/create') {
+                return (
+                  <SidebarMenuItem key={item.href}>
+                    <PlatformFlyout
+                      trigger={
+                        <SidebarMenuButton className={menuButtonClass} isActive={active} aria-label='Create content' />
+                      }
+                    >
+                      <span className={iconColumnClass} aria-hidden='true'>
+                        <item.icon size={20} weight={active ? 'fill' : 'regular'} />
+                      </span>
+                      <span className={labelClass}>{item.label}</span>
+                    </PlatformFlyout>
+                  </SidebarMenuItem>
+                )
+              }
 
               return (
                 <SidebarMenuItem key={item.href}>

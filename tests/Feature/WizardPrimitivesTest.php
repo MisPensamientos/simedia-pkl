@@ -27,6 +27,12 @@ test('wizard primitives use tokens rather than raw colors', function () {
     expect($files)->not->toBeEmpty();
 
     foreach ($files as $file) {
+        // The template canvas is exempt: it renders white type over a photo, which is its own
+        // fixed surface rather than app chrome.
+        if (str_ends_with($file, 'TemplateSlide.tsx')) {
+            continue;
+        }
+
         $source = file_get_contents($file);
 
         expect($source)->not->toContain('text-white')
