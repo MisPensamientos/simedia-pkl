@@ -74,12 +74,14 @@ Hanya tiga plugin yang dipakai: superpowers untuk perencanaan dan TDD, impeccabl
 | --- | --- |
 | Test backend | `php artisan test --compact` |
 | Format backend | `vendor/bin/pint --dirty --format agent` |
-| Tipe frontend | `npx tsc --noEmit` |
+| Tipe frontend | `npm run typecheck` |
 | Lint frontend | `npx eslint resources/js` |
 | Build frontend | `npm run build` |
 | Aset dev | `npm run dev` |
 
 PHP yang dipakai adalah PHP 8.6 dari Herd.
+
+**Pola TypeScript.** Proyek memakai TypeScript 7 untuk pemeriksaan tipe lewat `tsc`, dan TypeScript 6 khusus untuk `typescript-eslint` yang belum mendukung TS 7. Keduanya dipasang dengan alias npm: `typescript` menunjuk ke `@typescript/typescript6`, dan `@typescript/native` menunjuk ke `typescript@7`. Jangan menghapus alias atau mengganti versinya sampai `typescript-eslint` mendukung TypeScript 7; ESLint akan gagal keras tanpa itu.
 
 ## Batas tahap ini
 
