@@ -35,16 +35,19 @@ simedia/
   bootstrap/
   config/
   database/
-  routes/
+  routes/               rute API dan rute halaman
   tests/
-  frontend/             kode frontend Next.js
-    src/app/
-    src/components/
-    src/configs/
-    src/lib/
-    src/server/
-    src/types/
-    src/views/
+  resources/
+    js/                 React lewat Inertia
+      pages/            komponen halaman per rute
+      layouts/          shell, sidebar, header, navigasi bawah
+      components/       komposisi simedia dan primitif shadcn
+      configs/          navigasi, tema, daftar platform
+      lib/              logika murni
+      types/            tipe data
+      actions/          pemanggil API untuk mutasi
+    css/                token Tailwind dan tema
+    views/              berkas Blade akar Inertia
   docs/                 dokumen ini
   compose.yaml          layanan pengembangan PostgreSQL dan Redis
   AGENTS.md

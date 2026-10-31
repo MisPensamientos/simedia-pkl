@@ -79,7 +79,7 @@ Aturan integrasi:
 
 ## 6. Audit
 
-Alamat audit memakai port 3111.
+Alamat audit memakai satu aplikasi di port 8000.
 
 | Modul | Alamat |
 | --- | --- |
@@ -183,21 +183,21 @@ Setiap laporan modul memuat:
 
 | Hal | Nilai |
 | --- | --- |
-| PHP | 8.4 dari Herd, karena PHP 8.6 tidak punya ekstensi redis |
+| PHP | 8.6 dari Herd |
 | Node | 26 |
 | PostgreSQL | 18 lewat docker compose |
-| Redis | 8 lewat docker compose |
-| Backend | 127.0.0.1:8000 |
-| Frontend | localhost:3111 |
+| Cache | 8 lewat docker compose |
+| Aplikasi | 127.0.0.1:8000 |
+| Aset | Vite dev server, dimuat lewat aplikasi |
 | Media publik | Terowongan bernama, HTTPS |
 
 | Proses | Perintah |
 | --- | --- |
 | Layanan | `docker compose --env-file compose.env up -d` |
-| Backend | `php artisan serve --host=127.0.0.1 --port=8000` |
+| Aplikasi | `php artisan serve --host=127.0.0.1 --port=8000` |
+| Aset | `npm run dev` |
 | Pekerja antrean | `php artisan queue:work --tries=1 --sleep=2` |
 | Penjadwal | `php artisan schedule:work` |
-| Frontend | `node node_modules/next/dist/bin/next dev -p 3111` |
 
 Hanya satu pekerja antrean yang boleh berjalan, agar tidak ada terbit ganda.
 
@@ -207,8 +207,8 @@ Hanya satu pekerja antrean yang boleh berjalan, agar tidak ada terbit ganda.
 | --- | --- | --- |
 | Test backend | `php artisan test --compact` | Seluruh test lulus |
 | Format backend | `vendor/bin/pint --format agent` | Tidak ada pelanggaran |
-| Tipe frontend | `node node_modules/typescript/bin/tsc --noEmit` | Tidak ada galat |
-| Lint frontend | `node node_modules/eslint/bin/eslint.js src` | Tidak ada galat |
-| Build frontend | `node node_modules/next/dist/bin/next build` | Berhasil |
+| Tipe frontend | `npx tsc --noEmit` | Tidak ada galat |
+| Lint frontend | `npx eslint resources/js` | Tidak ada galat |
+| Build frontend | `npm run build` | Berhasil |
 
 Jangan pernah mengklaim hasil tanpa keluaran perintah. Catat kegagalan apa adanya.

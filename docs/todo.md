@@ -37,7 +37,7 @@ Keterangan status: `[x]` selesai dengan bukti, `[ ]` belum, `[ ] terhambat` menu
 
 | Butir | Status |
 | --- | --- |
-| Salin kerangka `frontend/` dari sumber | [ ] |
+| Salin kerangka Inertia dan Vite | [ ] |
 | Salin token warna, tipografi, dan radius | [ ] |
 | Salin komponen shadcn dan komposisi dasar | [ ] |
 | Ganti merek pada metadata, tema, dan shell | [ ] |
@@ -94,13 +94,13 @@ Setiap modul dinilai selesai hanya setelah: prototipe jadi, empat keadaan tampil
 
 | Butir | Status |
 | --- | --- |
-| PHP 8.4 terpasang dengan ekstensi redis | [x] |
+| PHP 8.6 terpasang | [x] |
 | Node 26 terpasang | [x] |
-| PostgreSQL dan Redis berjalan | [ ] |
+| PostgreSQL dan cache berjalan | [ ] |
 | Backend berjalan di 8000 | [ ] |
 | Pekerja antrean berjalan | [ ] |
 | Penjadwal berjalan | [ ] |
-| Frontend berjalan di 3111 | [ ] |
+| Aplikasi dan aset berjalan di 8000 | [ ] |
 | Terowongan media publik | [ ] |
 | Pemeriksaan berkas rahasia sebelum commit | [ ] |
 

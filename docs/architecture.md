@@ -4,35 +4,36 @@ Dokumen ini menjelaskan struktur repo, stack, modul, data, API, dan frontend sim
 
 ## 1. Gambaran
 
-simedia adalah satu aplikasi dengan dua bagian di satu repo:
+simedia adalah satu aplikasi Laravel dengan antarmuka React lewat Inertia.js. Tidak ada server kedua.
 
 | Bagian | Letak | Peran |
 | --- | --- | --- |
-| Backend | root repo | Laravel: API, model, layanan, pekerjaan latar, test |
-| Frontend | `frontend/` | Next.js: seluruh antarmuka pengguna |
+| Backend | root repo | Laravel: API, rute halaman, model, layanan, pekerjaan latar, test |
+| Frontend | `resources/js/` | React lewat Inertia: seluruh antarmuka pengguna |
+| Templat | `resources/views/` | Satu berkas Blade akar yang memuat Inertia |
 
-Frontend berbicara dengan backend hanya lewat API `/api/v1`. Pada tahap prototipe, frontend memakai data contoh lewat lapisan repository. Pada tahap integrasi, implementasi repository diganti dengan pemanggil API tanpa mengubah layar.
+Halaman menerima data lewat props dari pengendali Laravel. Pada tahap prototipe, pengendali mengembalikan data contoh. Pada tahap integrasi, isi pengendali diganti dengan query dan layanan nyata tanpa mengubah komponen tampilan.
+
+API `/api/v1` tetap ada untuk pemanggilan dari JavaScript dan pengujian kontrak, tetapi halaman Inertia tidak bergantung padanya.
 
 ## 2. Stack
 
 | Area | Nilai |
 | --- | --- |
-| Bahasa backend | PHP 8.4 |
+| Bahasa backend | PHP 8.6 |
 | Kerangka backend | Laravel 13 |
-| Autentikasi | Laravel Sanctum 4, sesi cookie pihak pertama |
-| Test backend | Pest 5, SQLite di memori, cache array |
-| Format kode | Laravel Pint |
-| Basis data | PostgreSQL 18 |
-| Cache | Redis |
-| Antrean | Driver database |
-| Sesi | Driver database |
-| Kerangka frontend | Next.js 16, App Router, React 19 |
+| Autentikasi | Sesi Laravel, satu asal, tanpa CORS lintas asal |
+| Jembatan frontend | Inertia.js versi Laravel dan React |
+| Kerangka frontend | React 19 |
 | Bahasa frontend | TypeScript 5.9 |
+| Build | Vite 8 dengan plugin Laravel dan Tailwind |
 | Gaya | Tailwind 4, mode CSS-first |
 | Komponen | shadcn 4 gaya base-vega, warna dasar neutral |
 | Primitif aksesibel | Base UI |
-| Ikon | Phosphor, lewat `@phosphor-icons/react/ssr` |
+| Ikon | Phosphor, lewat `@phosphor-icons/react` |
 | Grafik | recharts lewat pembungkus shadcn |
+| Test backend | Pest 5, SQLite di memori, cache array |
+| Format kode | Laravel Pint |
 
 ## 3. Struktur backend
 
@@ -43,8 +44,9 @@ app/
   Enums/                  kosakata status dan format
   Exceptions/             renderer galat API
   Http/
-    Controllers/Api/V1/   pengendali endpoint
-    Middleware/           CORS
+    Controllers/Api/V1/   pengendali endpoint API
+    Controllers/          pengendali halaman Inertia
+    Middleware/           penanganan permintaan
     Requests/Api/V1/      validasi permintaan
     Resources/Api/V1/     bentuk balasan
   Jobs/                   pekerjaan latar
@@ -162,17 +164,22 @@ Tool insight Instagram untuk Analytics belum dipakai kode mana pun. Ketersediaan
 ## 9. Frontend
 
 ```text
-frontend/src/
-  app/          rute dan aksi server
-  components/
-    layout/     header, sidebar, navigasi bawah, menu platform
-    narvia/     komposisi antarmuka simedia
-    ui/         primitif shadcn
-  configs/      navigasi, tema, daftar platform
-  lib/          logika murni
-  server/       repository dan klien API
-  types/        tipe data mengikuti kontrak API
-  views/        tampilan per modul
+resources/
+  js/
+    app.tsx       titik masuk Inertia dan React
+    pages/        komponen halaman per rute
+    layouts/      shell, sidebar, header, navigasi bawah
+    components/
+      narvia/     komposisi antarmuka simedia
+      ui/         primitif shadcn
+    configs/      navigasi, tema, daftar platform
+    lib/          logika murni
+    types/        tipe data mengikuti props halaman
+    actions/      fungsi pemanggil API untuk mutasi
+  css/
+    app.css       token Tailwind dan tema
+  views/
+    app.blade.php berkas Blade akar yang memuat Inertia
 ```
 
 | Rute | Modul |
@@ -194,32 +201,36 @@ Awalan rute tetap `/narvia` karena keputusan tahap ini hanya mengganti merek. Bi
 
 | Tahap | Alur |
 | --- | --- |
-| Prototipe | Tampilan, aksi server, repository, data contoh |
-| Integrasi | Tampilan, aksi server, repository, API |
+| Prototipe | Pengendali Laravel mengirim data contoh sebagai props, halaman merender |
+| Integrasi | Pengendali Laravel mengirim data nyata sebagai props, halaman tidak berubah |
+| Mutasi | Halaman memanggil aksi Inertia atau `fetch` ke `/api/v1`, lalu Inertia memuat ulang props |
 
-Tampilan tidak pernah tahu dari mana data berasal. Penggantian implementasi repository tidak boleh mengubah layar, komponen, atau tipe.
+Halaman tidak pernah mengambil data sendiri saat dirender. Data datang dari pengendali supaya satu sumber kebenaran tetap di backend.
 
-### Klien API
+### Konsekuensi dari Next.js
 
-| Hal | Ketentuan |
-| --- | --- |
-| Sesi | Ambil cookie CSRF, masuk, lalu teruskan cookie sesi |
-| Nama cookie sesi | Mengikuti nama aplikasi, yaitu `simedia-session`; dibaca dari konfigurasi |
-| Coba ulang | Sekali setelah 401 atau 419 |
-| Waktu tunggu | 15 detik untuk baca, 60 detik untuk unggah |
-| Lokasi | Hanya di server; tidak pernah dikirim ke peramban |
+| Hal | Next.js | Inertia |
+| --- | --- | --- |
+| Jumlah server | Dua | Satu |
+| CORS dan CSRF lintas asal | Wajib | Tidak ada |
+| Aksi server | `'use server'` | Pengendali Laravel dan aksi Inertia |
+| Navigasi | `next/link` | `Link` Inertia |
+| Status URL | `nuqs` atau `useSearchParams` | Props dikirim pengendali, atau `useQuery` pengganti kecil |
+| Font | `next/font` | Font dibundel Vite |
+| Lapisan perantara | 1.400 baris klien API dan aksi server di v1-fe | Dihapus; halaman menerima props |
+| Nama cookie sesi | Dikonfigurasi di dua sisi | Satu sisi, mengikuti nama aplikasi |
 
 ## 10. Runtime pengembangan
 
 | Layanan | Alamat |
 | --- | --- |
 | PostgreSQL | 127.0.0.1:5432 lewat compose |
-| Redis | 127.0.0.1:6379 lewat compose |
-| Backend | 127.0.0.1:8000 |
-| Frontend | localhost:3111 |
+| Cache | 127.0.0.1:6379 lewat compose |
+| Aplikasi | 127.0.0.1:8000 |
+| Aset | Vite dev server, dimuat lewat aplikasi |
 | Media publik | Terowongan bernama, HTTPS |
 
-Sesi, CORS, dan domain stateful terikat pada port 3111. Satu pekerja antrean saja yang boleh berjalan untuk publikasi, agar tidak ada terbit ganda.
+Satu pekerja antrean saja yang boleh berjalan untuk publikasi, agar tidak ada terbit ganda.
 
 ## 11. Konfigurasi
 
@@ -228,15 +239,13 @@ Sesi, CORS, dan domain stateful terikat pada port 3111. Satu pekerja antrean saj
 | Aplikasi | APP_NAME, APP_URL, APP_LOCALE |
 | Basis data | DB_CONNECTION, DB_HOST, DB_PORT, DB_DATABASE, DB_USERNAME, DB_PASSWORD |
 | Sesi | SESSION_DRIVER, SESSION_LIFETIME, SESSION_SECURE_COOKIE |
-| CORS | CORS_ALLOWED_ORIGINS |
-| Sanctum | SANCTUM_STATEFUL_DOMAINS |
 | Cache | CACHE_STORE, READ_CACHE_ENABLED, READ_CACHE_TTL |
 | Media | MEDIA_DISK, MEDIA_PUBLIC_URL, NEWS_IMAGE_HOSTS |
 | Composio | COMPOSIO_API_KEY, COMPOSIO_BASE_URL, COMPOSIO_AUTH_CONFIG_ID |
 | Teks AI | RIVER_API_KEY, RIVER_MODEL |
 | Gambar | IMAGE_PROVIDER, IMAGE_FALLBACK_PROVIDER, JEROUTER_API_KEY, CLOUDFLARE_ACCOUNT_ID |
 
-Rahasia hanya boleh berada di `.env` backend dan `.env.local` frontend. Rahasia tidak boleh masuk dokumen, log, atau commit.
+Rahasia hanya boleh berada di `.env`. Rahasia tidak boleh masuk dokumen, log, atau commit.
 
 ## 12. Batas
 

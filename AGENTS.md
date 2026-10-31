@@ -1,6 +1,6 @@
 # Pintu masuk agen simedia
 
-Repo ini adalah simedia, hasil penggabungan backend Laravel dan frontend Next.js menjadi satu aplikasi. Backend berada di root repo, frontend di `frontend/`, dokumen di `docs/`.
+Repo ini adalah simedia, hasil penggabungan backend Laravel dan antarmuka React lewat Inertia menjadi satu aplikasi. Backend dan aplikasi berada di root repo, kode React di `resources/js/`, dokumen di `docs/`.
 
 ## Wajib dibaca berurutan
 
@@ -38,7 +38,9 @@ Status rinci ada di `docs/todo.md`. Dokumen itu adalah sumber kebenaran status.
 | Folder | Isi |
 | --- | --- |
 | `app/`, `routes/`, `database/`, `tests/` | Laravel |
-| `frontend/` | Next.js |
+| `resources/js/` | React lewat Inertia |
+| `resources/css/` | Token Tailwind dan tema |
+| `resources/views/` | Blade akar Inertia |
 | `docs/` | Dokumentasi |
 | `compose.yaml` | PostgreSQL dan Redis untuk pengembangan |
 
@@ -47,8 +49,8 @@ Status rinci ada di `docs/todo.md`. Dokumen itu adalah sumber kebenaran status.
 - Dokumen dulu; kode setelah modul direncanakan.
 - Satu modul per putaran.
 - Prototipe memakai data contoh lewat repository; tidak memanggil backend.
-- Hanya primitif shadcn di `src/components/ui`.
-- Hanya ikon Phosphor lewat `@phosphor-icons/react/ssr`.
+- Hanya primitif shadcn di `resources/js/components/ui`.
+- Hanya ikon Phosphor lewat `@phosphor-icons/react`.
 - Tidak ada warna, radius, atau jarak acak; pakai token.
 - Seluruh teks antarmuka berbahasa Inggris.
 - Empat keadaan data wajib: kosong, memuat, galat, terisi.
@@ -72,12 +74,12 @@ Hanya tiga plugin yang dipakai: superpowers untuk perencanaan dan TDD, impeccabl
 | --- | --- |
 | Test backend | `php artisan test --compact` |
 | Format backend | `vendor/bin/pint --dirty --format agent` |
-| Tipe frontend | `node node_modules/typescript/bin/tsc --noEmit` |
-| Lint frontend | `node node_modules/eslint/bin/eslint.js src` |
-| Build frontend | `node node_modules/next/dist/bin/next build` |
-| Frontend dev | `node node_modules/next/dist/bin/next dev -p 3111` |
+| Tipe frontend | `npx tsc --noEmit` |
+| Lint frontend | `npx eslint resources/js` |
+| Build frontend | `npm run build` |
+| Aset dev | `npm run dev` |
 
-PHP yang dipakai adalah PHP 8.4 dari Herd. PHP 8.6 tidak punya ekstensi redis.
+PHP yang dipakai adalah PHP 8.6 dari Herd.
 
 ## Batas tahap ini
 
@@ -99,7 +101,7 @@ Laporan memuat status, perubahan, bukti perintah, alamat audit, dokumen yang dip
 
 ## Foundational Context
 
-This application is a Laravel application running on PHP 8.4. Always use the APIs that match the installed major version of each package — do not assume a version.
+This application is a Laravel application running on PHP 8.6. Always use the APIs that match the installed major version of each package — do not assume a version.
 
 Before relying on a package's API, confirm its installed version:
 - PHP packages: run `composer show --direct` to list direct dependencies with versions, or `composer show <vendor/package>` for a single package.

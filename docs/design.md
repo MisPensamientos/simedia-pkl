@@ -29,7 +29,7 @@ Tidak ada teks Indonesia di antarmuka. Istilah domain mengikuti nama kode yang s
 
 ## 3. Token warna
 
-Nilai diambil dari `frontend/src/app/globals.css` dan dinyatakan dalam format oklch.
+Nilai diambil dari `resources/css/app.css` dan dinyatakan dalam format oklch.
 
 | Token | Terang | Gelap |
 | --- | --- | --- |
@@ -92,7 +92,7 @@ Aturan:
 - Tidak ada huruf kapital semua kecuali label kecil yang memang dirancang.
 - Tidak ada huruf di luar empat huruf di atas.
 - Angka penting memakai `tabular-nums`.
-- Keempat huruf dimuat lewat `next/font` sebagai font variabel dengan fallback metrik yang setara.
+- Keempat huruf dimuat lewat Vite sebagai font variabel dengan fallback metrik yang setara. Berkas huruf disimpan di repo, bukan diambil dari layanan luar saat halaman dibuka.
 - Perubahan huruf kanvas template mengubah gambar keluaran Instagram, sehingga setiap template harus diperiksa ulang di lebar 1080 piksel.
 
 ## 5. Radius dan jarak
@@ -167,18 +167,18 @@ Satu daftar konfigurasi menjadi sumber label, ikon, dan status untuk Accounts, P
 
 Aturan komponen:
 
-- Semua primitif berasal dari `src/components/ui`.
+- Semua primitif berasal dari `resources/js/components/ui`.
 - Tidak ada logika domain di primitif.
 - Varian lewat `cva`, bukan kelas kondisional berserak.
 - Setiap komponen data punya keadaan kosong, memuat, galat, dan terisi.
-- Komposisi khusus simedia berada di `src/components/narvia`, bukan di `ui`.
+- Komposisi khusus simedia berada di `resources/js/components/narvia`, bukan di `ui`.
 - Primitif baru di luar shadcn memerlukan persetujuan Product Owner.
 
 ## 9. Ikon
 
 | Aturan | Ketentuan |
 | --- | --- |
-| Sumber | Hanya Phosphor lewat `@phosphor-icons/react/ssr` |
+| Sumber | Hanya Phosphor lewat `@phosphor-icons/react` |
 | Ukuran | size-4 untuk umum, size-5 untuk navigasi |
 | Berat | regular saat diam, fill saat aktif |
 | Tombol ikon | Wajib punya `aria-label` atau tooltip |
@@ -271,7 +271,7 @@ Aturan grafik: warna hanya dari token chart, bidang datar tanpa bayangan, kisi t
 - Memakai ikon selain Phosphor.
 - Memakai warna langsung di komponen.
 - Memakai radius acak di luar skala.
-- Menaruh primitif di luar `src/components/ui`.
+- Menaruh primitif di luar `resources/js/components/ui`.
 - Menampilkan data contoh sebagai data nyata.
 - Menyembunyikan keadaan kosong atau galat.
 - Menulis teks antarmuka dalam bahasa Indonesia.
@@ -280,9 +280,9 @@ Aturan grafik: warna hanya dari token chart, bidang datar tanpa bayangan, kisi t
 
 | Langkah | Perintah |
 | --- | --- |
-| Tipe | `node node_modules/typescript/bin/tsc --noEmit` |
-| Lint | `node node_modules/eslint/bin/eslint.js src` |
-| Build | `node node_modules/next/dist/bin/next build` |
+| Tipe | `npx tsc --noEmit` |
+| Lint | `npx eslint resources/js` |
+| Build | `npm run build` |
 | Ukuran | 375, 768, 1280, dan 1440 piksel |
 | Keadaan | Kosong, memuat, galat, dan terisi |
 | Papan ketik | Telusuri seluruh halaman dengan Tab |

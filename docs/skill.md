@@ -88,9 +88,9 @@ Aturan alat:
 
 | Hal | Ketentuan |
 | --- | --- |
-| Kerangka | Next.js App Router |
+| Kerangka | React 19 lewat Inertia.js, dibangun Vite |
 | Bahasa | TypeScript ketat; tidak ada `any` |
-| Komponen server | Tipis; tampilan interaktif sebagai komponen klien |
+| Komponen halaman | Menerima data lewat props dari pengendali Laravel |
 | Gaya | Tailwind dan token; tanpa CSS terpisah tanpa alasan |
 | Label | Terlihat; pesan galat dekat input |
 | Dialog | Fokus terkunci dan bisa ditutup dengan Escape |
@@ -98,38 +98,39 @@ Aturan alat:
 | Waktu | Tampil WITA, simpan UTC |
 | Teks contoh | Tidak ada lorem ipsum pada hasil akhir |
 | Ikon | Phosphor ukuran 16 atau 20 |
-| Gambar | `next/image` bila memungkinkan |
+| Gambar | Komponen gambar React dengan atribut lebar dan tinggi yang jelas |
 | Bahasa antarmuka | Seluruhnya bahasa Inggris |
-| Larangan | Tidak memanggil port 8000 pada tahap prototipe |
+| Larangan | Halaman tidak mengambil data sendiri saat dirender; data datang dari props |
 
 Struktur target:
 
 | Folder | Isi |
 | --- | --- |
-| `src/app` | Rute dan aksi server |
-| `src/views/narvia` | Tampilan klien per modul |
-| `src/components/narvia` | Komposisi simedia |
-| `src/components/ui` | Primitif shadcn |
-| `src/configs` | Navigasi, tema, daftar platform |
-| `src/lib` | Logika murni |
-| `src/types` | Tipe data |
-| `src/server/repository` | Antarmuka dan implementasi data |
+| `resources/js/pages` | Komponen halaman per rute |
+| `resources/js/layouts` | Shell, sidebar, header, navigasi bawah |
+| `resources/js/components/narvia` | Komposisi simedia |
+| `resources/js/components/ui` | Primitif shadcn |
+| `resources/js/configs` | Navigasi, tema, daftar platform |
+| `resources/js/lib` | Logika murni |
+| `resources/js/types` | Tipe data |
+| `resources/js/actions` | Pemanggil API untuk mutasi |
+| `resources/css` | Token Tailwind dan tema |
+| `resources/views` | Berkas Blade akar Inertia |
 
-Aturan repository:
+Aturan data halaman:
 
-- Satu antarmuka untuk semua modul.
-- Implementasi data contoh saat prototipe.
-- Tampilan tidak tahu sumber data.
-- Tipe mengikuti kontrak API.
-- Integrasi hanya mengganti implementasi.
+- Data baca dikirim pengendali Laravel sebagai props halaman.
+- Data contoh pada tahap prototipe berasal dari pengendali yang sama, bukan dari berkas terpisah di sisi klien.
+- Mutasi memakai aksi Inertia atau `fetch` ke `/api/v1`, lalu Inertia memuat ulang props.
+- Halaman tidak menyimpan salinan status yang sudah dimiliki backend.
 
-Alur data sekarang: tampilan, aksi server, repository, data contoh. Setelah integrasi: tampilan, aksi server, repository, API.
+Alur data sekarang: pengendali mengirim data contoh, halaman merender. Setelah integrasi: pengendali mengirim data nyata, halaman tidak berubah.
 
 ## 8. Standar backend
 
 | Hal | Ketentuan |
 | --- | --- |
-| Kerangka | Laravel 13, PHP 8.4 |
+| Kerangka | Laravel 13, PHP 8.6 |
 | Format | Laravel Pint |
 | Test | Pest dengan feature test untuk alur utama |
 | Validasi | Di FormRequest, bukan di pengendali |
