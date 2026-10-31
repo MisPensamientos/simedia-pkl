@@ -10,6 +10,8 @@
 /.claude
 /.agents
 /.kombai
+/.superpowers
+/.shell-shots
 /.idea
 /.nova
 /.phpunit.cache
@@ -34,3 +36,9 @@ Thumbs.db
 
 # Cache alat tipe TypeScript
 *.tsbuildinfo
+
+/.impeccable
+# Artefak audit visual dan critique
+/.impeccable/
+/.taste-skill/
+

@@ -1,8 +1,22 @@
+import { FilePlusIcon } from '@phosphor-icons/react'
+
+import { SimediaEmptyState, SimediaPageHeader } from '@/components/simedia/SimediaUi'
+import AppLayout from '@/layouts/AppLayout'
+
 const Create = () => (
-  <main className='mx-auto flex min-h-svh w-full max-w-3xl flex-col justify-center gap-2 px-6'>
-    <h1 className='font-heading text-3xl font-medium'>Create</h1>
-    <p className='text-muted-foreground'>The content wizard will walk you through a new post here.</p>
-  </main>
+  <AppLayout>
+    <div className='flex flex-col gap-6'>
+      <SimediaPageHeader title='Create' description='Turn an idea or a news item into a new post.' />
+
+      <div className='border-border rounded-lg border border-dashed'>
+        <SimediaEmptyState
+          icon={<FilePlusIcon className='size-5' />}
+          title='The wizard is not available yet'
+          description='The content wizard will open here once it is built. Until then, this page stays empty rather than showing a form that cannot save.'
+        />
+      </div>
+    </div>
+  </AppLayout>
 )
 
 export default Create
