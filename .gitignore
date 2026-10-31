@@ -31,3 +31,6 @@ Thumbs.db
 
 # Catatan kerja agen, bukan dokumentasi produk
 /docs/superpowers/
+
+# Cache alat tipe TypeScript
+*.tsbuildinfo
