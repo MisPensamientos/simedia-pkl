@@ -6,14 +6,14 @@ Dokumen ini mencatat status pekerjaan. Seluruh status dibangun dari nol; tidak a
 
 | Hal | Keadaan |
 | --- | --- |
-| Dokumentasi awal | Ditulis, menunggu audit Product Owner |
-| Fondasi frontend | Belum mulai |
+| Dokumentasi awal | Ditulis dan di-commit |
+| Fondasi frontend | Berjalan: empat tugas selesai dan di-commit |
 | Modul frontend | Belum mulai |
-| Fondasi backend | Rencana tersedia, belum dijalankan |
+| Fondasi backend | Sebagian: autentikasi sesi selesai |
 | Modul backend | Belum mulai |
 | Integrasi ujung ke ujung | Belum mulai |
 | Backend berjalan | Belum |
-| Frontend berjalan | Belum |
+| Frontend berjalan | Ya, di 127.0.0.1:8010 |
 
 Keterangan status: `[x]` selesai dengan bukti, `[ ]` belum, `[ ] terhambat` menunggu keputusan atau sumber daya, `[ ] tidak termasuk` di luar cakupan tahap ini.
 
@@ -31,24 +31,26 @@ Keterangan status: `[x]` selesai dengan bukti, `[ ]` belum, `[ ] terhambat` menu
 | AGENTS.md dan CLAUDE.md | [x] | Menunjuk ke docs/README.md |
 | Audit dokumen oleh Product Owner | [ ] | Belum |
 | Perbaikan hasil audit dokumen | [ ] | Menunggu audit |
-| Commit dokumen | [ ] | Menunggu persetujuan |
+| Commit dokumen | [x] | Commit `e560530`, `22904ab`, `beafa04` |
 
 ## 3. Fondasi frontend
 
-| Butir | Status |
-| --- | --- |
-| Salin kerangka Inertia dan Vite | [ ] |
-| Salin token warna, tipografi, dan radius | [ ] |
-| Salin komponen shadcn dan komposisi dasar | [ ] |
-| Ganti merek pada metadata, tema, dan shell | [ ] |
-| Terjemahkan teks shell ke bahasa Inggris | [ ] |
-| Sidebar enam tujuan | [ ] |
-| Navigasi bawah lima slot dan menu More | [ ] |
-| Palet perintah dengan enam tujuan | [ ] |
-| Tema terang dan gelap dengan penerapan sebelum tampilan pertama | [ ] |
-| Kepala halaman dan keadaan kosong dasar | [ ] |
-| Type check, lint, dan build lulus | [ ] |
-| Audit fondasi | [ ] |
+| Butir | Status | Bukti |
+| --- | --- | --- |
+| Kerangka Inertia dan Vite | [x] | Commit `b3bb1fd` |
+| Token warna, tipografi, dan radius | [x] | Commit `7e697fc` |
+| Empat huruf variabel dari Fontsource | [x] | Commit `7e697fc` |
+| Komponen shadcn dan komposisi simedia | [x] | Commit `4b95f50`, 19 primitif dan 5 komposisi |
+| ESLint dan skrip typecheck | [x] | Commit `4b95f50` |
+| Ganti nama menjadi simedia pada kode | [x] | Rute `/simedia`, kelas `Simedia*`, folder `components/simedia` |
+| Terjemahkan teks shell ke bahasa Inggris | [ ] | |
+| Sidebar enam tujuan | [ ] | |
+| Navigasi bawah lima slot dan menu More | [ ] | |
+| Palet perintah dengan enam tujuan | [ ] | |
+| Tema terang dan gelap dengan penerapan sebelum tampilan pertama | [ ] | |
+| Kepala halaman dan keadaan kosong dasar | [ ] | |
+| Type check, lint, dan build lulus | [x] | 16 test, tsc, eslint, build |
+| Audit fondasi | [ ] | Menunggu Product Owner |
 
 ## 4. Modul frontend
 
@@ -67,7 +69,7 @@ Setiap modul dinilai selesai hanya setelah: prototipe jadi, empat keadaan tampil
 
 | Modul | Status | Catatan |
 | --- | --- | --- |
-| Fondasi API | [ ] | Rencana tersedia |
+| Fondasi API | [x] | Autentikasi sesi, limiter, rute terlindungi; commit `5ef5bd3` |
 | Content | [ ] | |
 | Create | [ ] | |
 | Accounts | [ ] | |
@@ -97,12 +99,11 @@ Setiap modul dinilai selesai hanya setelah: prototipe jadi, empat keadaan tampil
 | PHP 8.6 terpasang | [x] |
 | Node 26 terpasang | [x] |
 | PostgreSQL dan cache berjalan | [ ] |
-| Backend berjalan di 8000 | [ ] |
+| Aplikasi dan aset berjalan di 8010 | [x] |
 | Pekerja antrean berjalan | [ ] |
 | Penjadwal berjalan | [ ] |
-| Aplikasi dan aset berjalan di 8000 | [ ] |
 | Terowongan media publik | [ ] |
-| Pemeriksaan berkas rahasia sebelum commit | [ ] |
+| Pemeriksaan berkas rahasia sebelum commit | [x] |
 
 ## 8. Tidak termasuk tahap ini
 

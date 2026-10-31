@@ -84,12 +84,12 @@ Alamat audit memakai satu aplikasi di port 8000.
 | Modul | Alamat |
 | --- | --- |
 | Fondasi | Semua rute |
-| Content | /narvia/content |
-| Create | /narvia/content/create |
-| Accounts | /narvia/accounts dan alur onboarding |
-| Publication | /narvia/publication |
-| Analytics | /narvia/analytics |
-| Dashboard | /narvia/home |
+| Content | /simedia/content |
+| Create | /simedia/content/create |
+| Accounts | /simedia/accounts dan alur onboarding |
+| Publication | /simedia/publication |
+| Analytics | /simedia/analytics |
+| Dashboard | /simedia/home |
 
 | Kriteria audit | Ketentuan |
 | --- | --- |

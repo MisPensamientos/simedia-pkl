@@ -170,7 +170,7 @@ resources/
     pages/        komponen halaman per rute
     layouts/      shell, sidebar, header, navigasi bawah
     components/
-      narvia/     komposisi antarmuka simedia
+      simedia/    komposisi antarmuka simedia
       ui/         primitif shadcn
     configs/      navigasi, tema, daftar platform
     lib/          logika murni
@@ -184,18 +184,18 @@ resources/
 
 | Rute | Modul |
 | --- | --- |
-| /narvia/home | Dashboard |
-| /narvia/content | Content |
-| /narvia/content/create | Create |
-| /narvia/accounts | Accounts |
-| /narvia/accounts/{id} | Detail akun |
-| /narvia/accounts/{id}/setup/location | Onboarding lokasi |
-| /narvia/accounts/{id}/setup/template | Onboarding template |
-| /narvia/accounts/callback | Penyelesaian penghubungan akun |
-| /narvia/publication | Publication |
-| /narvia/analytics | Analytics |
+| /simedia/home | Dashboard |
+| /simedia/content | Content |
+| /simedia/content/create | Create |
+| /simedia/accounts | Accounts |
+| /simedia/accounts/{id} | Detail akun |
+| /simedia/accounts/{id}/setup/location | Onboarding lokasi |
+| /simedia/accounts/{id}/setup/template | Onboarding template |
+| /simedia/accounts/callback | Penyelesaian penghubungan akun |
+| /simedia/publication | Publication |
+| /simedia/analytics | Analytics |
 
-Awalan rute tetap `/narvia` karena keputusan tahap ini hanya mengganti merek. Bila awalan ingin diganti menjadi `/simedia`, pekerjaan itu dicatat terpisah.
+Awalan rute memakai `/simedia`, sama dengan nama sistem, sehingga kode dan alamat tidak memakai nama lama.
 
 ### Pola data frontend
 

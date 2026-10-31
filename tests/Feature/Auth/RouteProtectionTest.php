@@ -7,13 +7,13 @@ uses(RefreshDatabase::class);
 
 test('authenticated user reaches the dashboard page', function () {
     $this->actingAs(User::factory()->create())
-        ->get('/narvia/home')
+        ->get('/simedia/home')
         ->assertOk()
         ->assertSee('data-page', false);
 });
 
 test('protected routes keep the intended destination', function () {
-    $this->get('/narvia/content')->assertRedirect('/login');
+    $this->get('/simedia/content')->assertRedirect('/login');
 
-    expect(session('url.intended'))->toContain('/narvia/content');
+    expect(session('url.intended'))->toContain('/simedia/content');
 });

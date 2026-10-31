@@ -7,15 +7,15 @@ test('ui primitives are present', function () {
 });
 
 test('simedia compositions export the five components', function () {
-    $file = file_get_contents(resource_path('js/components/narvia/NarviaUi.tsx'));
+    $file = file_get_contents(resource_path('js/components/simedia/SimediaUi.tsx'));
 
-    foreach (['NarviaPageHeader', 'NarviaSection', 'NarviaErrorBanner', 'NarviaEmptyState', 'NarviaBadgeRow'] as $name) {
+    foreach (['SimediaPageHeader', 'SimediaSection', 'SimediaErrorBanner', 'SimediaEmptyState', 'SimediaBadgeRow'] as $name) {
         expect($file)->toContain("export const {$name}");
     }
 });
 
 test('compositions carry no indonesian copy', function () {
-    $file = file_get_contents(resource_path('js/components/narvia/NarviaUi.tsx'));
+    $file = file_get_contents(resource_path('js/components/simedia/SimediaUi.tsx'));
 
     expect($file)->not->toContain('Terjadi kesalahan')
         ->and($file)->not->toContain('Modul belum tersedia');

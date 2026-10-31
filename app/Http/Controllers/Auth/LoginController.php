@@ -31,7 +31,7 @@ class LoginController extends Controller
 
         $request->session()->regenerate();
 
-        return redirect()->intended('/narvia/home');
+        return redirect()->intended('/simedia/home');
     }
 
     /**

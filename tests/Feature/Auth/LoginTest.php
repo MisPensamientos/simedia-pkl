@@ -7,7 +7,7 @@ use Illuminate\Support\Facades\Hash;
 uses(RefreshDatabase::class);
 
 test('guest is redirected to login from a protected route', function () {
-    $this->get('/narvia/home')->assertRedirect('/login');
+    $this->get('/simedia/home')->assertRedirect('/login');
 });
 
 test('login succeeds with valid credentials', function () {
@@ -17,7 +17,7 @@ test('login succeeds with valid credentials', function () {
     ]);
 
     $this->post('/login', ['email' => 'demo@simedia.test', 'password' => 'password'])
-        ->assertRedirect('/narvia/home');
+        ->assertRedirect('/simedia/home');
 
     $this->assertAuthenticatedAs($user);
 });

@@ -8,7 +8,7 @@ simedia membantu satu operator mengubah berita menjadi konten Instagram. Operato
 
 Produk ini bukan situs berita publik. Semua layar berada di balik proses masuk.
 
-simedia adalah NARVIA dengan nama baru, penataan modul baru, satu modul metrik tambahan, dan antarmuka berbahasa Inggris.
+simedia adalah sistem operasi konten Instagram untuk satu operator: memilih berita, menyusun teks dengan bantuan AI, menyiapkan media dan template, menyimpan draf, lalu menjadwalkan atau menerbitkan ke akun Instagram yang terhubung. Antarmuka berbahasa Inggris.
 
 ## 2. Masalah yang diselesaikan
 

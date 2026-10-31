@@ -85,7 +85,7 @@ Aturan:
 - Sokoguru hierarki adalah ukuran, berat, dan jarak. Huruf serif bukan satu-satunya penanda judul.
 - Serif tidak dipakai untuk tombol, label formulir, tabel, lencana, angka, atau teks isi.
 - Judul kartu memakai Inter karena kartu berada di dalam daftar yang dipindai cepat.
-- Satu `h1` per halaman lewat `NarviaPageHeader`.
+- Satu `h1` per halaman lewat `SimediaPageHeader`.
 - Judul modal memakai satu perlakuan tetap di `DialogTitle`; jangan menimpanya per dialog.
 - Judul layar wizard memakai Inter `text-base leading-5 font-semibold`, bukan serif.
 - Deskripsi maksimal dua baris.
@@ -133,7 +133,7 @@ Jarak antar bagian harus lebih besar daripada jarak di dalam bagian. Skala Tailw
 | Rute aktif | Rute persis menang atas awalan; wizard tetap menandai Content |
 | Remah roti | Tidak dipakai |
 | Tombol tema | Di header; pilihan diingat dan diterapkan sebelum tampilan pertama |
-| Judul halaman | Lewat `NarviaPageHeader` berisi judul, deskripsi, dan aksi |
+| Judul halaman | Lewat `SimediaPageHeader` berisi judul, deskripsi, dan aksi |
 
 Urutan tujuan: Dashboard, Content, Create, Accounts, Publication, Analytics. Create tetap menjadi tujuan di sidebar dan membuka menu platform.
 
@@ -161,7 +161,7 @@ Satu daftar konfigurasi menjadi sumber label, ikon, dan status untuk Accounts, P
 | Navigasi | sidebar, tabs, command |
 | Tampilan | card, badge, separator, skeleton |
 | Data | chart dengan recharts |
-| Komposisi simedia | NarviaPageHeader, NarviaSection, NarviaEmptyState, NarviaErrorBanner, NarviaBadgeRow |
+| Komposisi simedia | SimediaPageHeader, SimediaSection, SimediaEmptyState, SimediaErrorBanner, SimediaBadgeRow |
 | Wizard | ContentWizard, WizardStepNav, ContentSummary, MediaPicker, MediaCarousel, ImageFramingPicker, VersionSelector, TextSizeStepper |
 | Publikasi | PublicationStatusBadge, wizard publikasi, dialog detail |
 
@@ -171,7 +171,7 @@ Aturan komponen:
 - Tidak ada logika domain di primitif.
 - Varian lewat `cva`, bukan kelas kondisional berserak.
 - Setiap komponen data punya keadaan kosong, memuat, galat, dan terisi.
-- Komposisi khusus simedia berada di `resources/js/components/narvia`, bukan di `ui`.
+- Komposisi khusus simedia berada di `resources/js/components/simedia`, bukan di `ui`.
 - Primitif baru di luar shadcn memerlukan persetujuan Product Owner.
 
 ## 9. Ikon

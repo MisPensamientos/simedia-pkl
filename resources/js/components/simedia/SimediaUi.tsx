@@ -5,7 +5,7 @@ import { CircleDashedIcon, WarningIcon } from '@phosphor-icons/react'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { cn } from '@/lib/utils'
 
-export const NarviaPageHeader = ({
+export const SimediaPageHeader = ({
   title,
   description,
   actions
@@ -23,7 +23,7 @@ export const NarviaPageHeader = ({
   </div>
 )
 
-export const NarviaSection = ({
+export const SimediaSection = ({
   title,
   children,
   className,
@@ -45,7 +45,7 @@ export const NarviaSection = ({
   </section>
 )
 
-export const NarviaErrorBanner = ({
+export const SimediaErrorBanner = ({
   children,
   title = 'Something went wrong'
 }: {
@@ -65,7 +65,7 @@ export const NarviaErrorBanner = ({
  * The badge never shrinks, so a long title cannot squash it; `min-w-0` on the content side lets the
  * content wrap instead of pushing the badge off the row.
  */
-export const NarviaBadgeRow = ({
+export const SimediaBadgeRow = ({
   children,
   badge,
   align = 'start',
@@ -84,7 +84,7 @@ export const NarviaBadgeRow = ({
   </div>
 )
 
-export const NarviaEmptyState = ({
+export const SimediaEmptyState = ({
   icon,
   title,
   description,

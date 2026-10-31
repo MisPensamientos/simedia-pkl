@@ -108,7 +108,7 @@ Struktur target:
 | --- | --- |
 | `resources/js/pages` | Komponen halaman per rute |
 | `resources/js/layouts` | Shell, sidebar, header, navigasi bawah |
-| `resources/js/components/narvia` | Komposisi simedia |
+| `resources/js/components/simedia` | Komposisi simedia |
 | `resources/js/components/ui` | Primitif shadcn |
 | `resources/js/configs` | Navigasi, tema, daftar platform |
 | `resources/js/lib` | Logika murni |
