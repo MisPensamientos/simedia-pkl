@@ -65,28 +65,35 @@ Aturan pemakaian:
 
 ## 4. Tipografi
 
+Arah tipografi: Editorial Newsroom. Serif hanya untuk judul halaman dan judul bagian; isi, label, kontrol, dan tabel tetap sans supaya cepat dipindai. Kanvas template memakai Archivo.
+
 | Peran | Huruf | Kelas | Gaya |
 | --- | --- | --- | --- |
-| Judul halaman | Manrope | font-heading | 2xl sampai 1.75rem, medium |
-| Judul bagian | Manrope | font-heading | lg, medium |
-| Judul kartu | Manrope | font-heading | base, medium |
-| Judul modal | Manrope | font-heading | xl, medium, leading-7 |
+| Judul halaman | Newsreader | font-heading | 2xl sampai 1.75rem, serif, berat 500 |
+| Judul bagian | Newsreader | font-heading | lg, serif, berat 500 |
+| Judul kartu | Inter | font-sans | base, medium |
+| Judul modal | Newsreader | font-heading | xl, serif, berat 500, leading-7 |
 | Isi | Inter | font-sans | sm, leading-6 |
 | Label | Inter | font-sans | sm, medium |
 | Teks bantu | Inter | font-sans | sm, muted-foreground |
 | Metadata | Inter | font-sans | xs, muted-foreground |
 | Angka dan statistik | JetBrains Mono | font-mono | tabular-nums |
-| Kanvas template | Montserrat | font-template | hanya di kanvas 1080 piksel |
+| Kanvas template | Archivo | font-template | hanya di kanvas 1080 piksel |
 
 Aturan:
 
+- Sokoguru hierarki adalah ukuran, berat, dan jarak. Huruf serif bukan satu-satunya penanda judul.
+- Serif tidak dipakai untuk tombol, label formulir, tabel, lencana, angka, atau teks isi.
+- Judul kartu memakai Inter karena kartu berada di dalam daftar yang dipindai cepat.
 - Satu `h1` per halaman lewat `NarviaPageHeader`.
 - Judul modal memakai satu perlakuan tetap di `DialogTitle`; jangan menimpanya per dialog.
-- Judul layar wizard memakai `text-base leading-5 font-semibold`.
+- Judul layar wizard memakai Inter `text-base leading-5 font-semibold`, bukan serif.
 - Deskripsi maksimal dua baris.
 - Tidak ada huruf kapital semua kecuali label kecil yang memang dirancang.
 - Tidak ada huruf di luar empat huruf di atas.
 - Angka penting memakai `tabular-nums`.
+- Keempat huruf dimuat lewat `next/font` sebagai font variabel dengan fallback metrik yang setara.
+- Perubahan huruf kanvas template mengubah gambar keluaran Instagram, sehingga setiap template harus diperiksa ulang di lebar 1080 piksel.
 
 ## 5. Radius dan jarak
 
@@ -234,7 +241,7 @@ Aturan grafik: warna hanya dari token chart, bidang datar tanpa bayangan, kisi t
 | --- | --- |
 | Lebar | 1080 piksel tetap |
 | Rasio | 4:5 dan 1:1; rasio 1:1 memakai faktor 0.85 |
-| Huruf | Montserrat |
+| Huruf | Archivo |
 | Skala teks | 85 sampai 120 persen per kolom |
 | Kolom | Judul cover, teks pembuka, judul poin, penjelasan, CTA |
 | Perataan | Isi rata kanan kiri; judul, tag, CTA, dan handle rata kiri |
