@@ -7,13 +7,14 @@ Dokumen ini mencatat status pekerjaan. Seluruh status dibangun dari nol; tidak a
 | Hal | Keadaan |
 | --- | --- |
 | Dokumentasi awal | Ditulis dan di-commit |
-| Fondasi frontend | Berjalan: empat tugas selesai dan di-commit |
-| Modul frontend | Belum mulai |
-| Fondasi backend | Sebagian: autentikasi sesi selesai |
+| Fondasi frontend | Selesai: shell, tema, dan halaman login |
+| Modul frontend | Belum mulai; enam halaman masih penampung |
+| Fondasi backend | Selesai: autentikasi sesi, limiter, rute terlindungi |
 | Modul backend | Belum mulai |
 | Integrasi ujung ke ujung | Belum mulai |
-| Backend berjalan | Belum |
-| Frontend berjalan | Ya, di 127.0.0.1:8010 |
+| Backend berjalan | Ya, di 127.0.0.1:8010 |
+| Frontend berjalan | Ya, satu aplikasi dengan backend |
+| Tag rilis | `v0.1.0` pada commit `c63a5b8` |
 
 Keterangan status: `[x]` selesai dengan bukti, `[ ]` belum, `[ ] terhambat` menunggu keputusan atau sumber daya, `[ ] tidak termasuk` di luar cakupan tahap ini.
 
@@ -43,13 +44,16 @@ Keterangan status: `[x]` selesai dengan bukti, `[ ]` belum, `[ ] terhambat` menu
 | Komponen shadcn dan komposisi simedia | [x] | Commit `4b95f50`, 19 primitif dan 5 komposisi |
 | ESLint dan skrip typecheck | [x] | Commit `4b95f50` |
 | Ganti nama menjadi simedia pada kode | [x] | Rute `/simedia`, kelas `Simedia*`, folder `components/simedia` |
-| Terjemahkan teks shell ke bahasa Inggris | [ ] | |
-| Sidebar enam tujuan | [ ] | |
-| Navigasi bawah lima slot dan menu More | [ ] | |
-| Palet perintah dengan enam tujuan | [ ] | |
-| Tema terang dan gelap dengan penerapan sebelum tampilan pertama | [ ] | |
-| Kepala halaman dan keadaan kosong dasar | [ ] | |
-| Type check, lint, dan build lulus | [x] | 16 test, tsc, eslint, build |
+| Terjemahkan teks shell ke bahasa Inggris | [x] | Commit `1e1e3d1` |
+| Sidebar enam tujuan | [x] | Commit `1e1e3d1`, rel melebar saat hover |
+| Navigasi bawah lima slot dan menu More | [x] | Commit `1e1e3d1` |
+| Palet perintah dengan enam tujuan | [x] | Commit `1e1e3d1` |
+| Ikon dan label tetap saat rel membuka | [x] | Commit `047945c`, nol pergeseran terukur |
+| Tema terang dan gelap | [x] | `ThemeProvider` di `AppLayout`; pilihan pengguna disimpan |
+| Skrip tema sebelum tampilan pertama | [ ] | Ditunda ke Task 5b |
+| Kepala halaman dan keadaan kosong dasar | [x] | `SimediaPageHeader`, `SimediaEmptyState` |
+| Halaman login | [x] | Commit `c63a5b8`; `h1`, fokus, pengumuman galat |
+| Type check, lint, dan build lulus | [x] | 20 test, tsc, eslint, build |
 | Audit fondasi | [ ] | Menunggu Product Owner |
 
 ## 4. Modul frontend
@@ -76,6 +80,18 @@ Setiap modul dinilai selesai hanya setelah: prototipe jadi, empat keadaan tampil
 | Publication | [ ] | |
 | Analytics | [ ] | Tool metrik belum terbukti tersedia |
 | Dashboard | [ ] | |
+
+## 5a. Pekerjaan tertunda
+
+| Butir | Alasan |
+| --- | --- |
+| Skrip tema sebelum tampilan pertama | Ditunda agar halaman login tidak berubah saat audit berjalan |
+| Pengguna yang sudah masuk membuka `/login` | Masih memantul lewat `/` alih-alih langsung ke `/simedia/home` |
+| `CommandDialog` di `ui/command.tsx` | Primitif tidak merender akar `Command`; palet memakai pembungkus sebagai jalan pintas |
+| Footer shell | Dipakai tanpa atribusi lisensi sumber; perlu keputusan Product Owner |
+| Pilihan tema `system` | Hanya terang dan gelap yang bisa dipilih; belum ada pemilih `system` |
+| Catatan kaki login 4,46:1 | Di bawah ambang 4,5:1 pada tema terang |
+| Pesan terkunci tanpa sisa detik | "Wait a moment" menyembunyikan angka yang diketahui server |
 
 ## 6. Integrasi
 
@@ -104,6 +120,7 @@ Setiap modul dinilai selesai hanya setelah: prototipe jadi, empat keadaan tampil
 | Penjadwal berjalan | [ ] |
 | Terowongan media publik | [ ] |
 | Pemeriksaan berkas rahasia sebelum commit | [x] |
+| Tag rilis beranotasi | [x] | `v0.1.0` di origin |
 
 ## 8. Tidak termasuk tahap ini
 
@@ -125,8 +142,8 @@ Rencana kerja adalah catatan agen yang tidak masuk repo. Dokumen ini hanya menca
 | Rencana | Status |
 | --- | --- |
 | Rancangan sistem | Ada di mesin kerja |
-| Rencana fondasi backend | Ada di mesin kerja |
-| Rencana fondasi frontend | Belum dibuat |
+| Rencana fondasi aplikasi | Selesai dijalankan; Task 5b tertunda |
+| Rencana fondasi backend | Tidak dipakai; digabung ke fondasi aplikasi |
 | Rencana modul Content | Belum dibuat |
 | Rencana modul Create | Belum dibuat |
 | Rencana modul Accounts | Belum dibuat |
@@ -144,4 +161,6 @@ Rencana kerja adalah catatan agen yang tidak masuk repo. Dokumen ini hanya menca
 | Sumber dokumentasi | `D:\Projects\narvia-v2\docs`, ditulis ulang |
 | Perubahan belum di-commit pada repo sumber | Tidak dibawa sebagai status |
 | Tool metrik Analytics | Ketersediaan belum dibuktikan |
+| Alat audit visual | Playwright sebagai devDependency; artefak `.impeccable` dan `.taste-skill` diabaikan git |
+| Middleware `auth` | Terpasang; sempat dilepas sementara untuk review UI lalu dikembalikan |
 | `.env` dan `.env.local` | Tidak boleh dibaca untuk dokumen, disalin, atau di-commit |

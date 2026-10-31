@@ -79,7 +79,7 @@ Aturan integrasi:
 
 ## 6. Audit
 
-Alamat audit memakai satu aplikasi di port 8000.
+Alamat audit memakai satu aplikasi di port 8010. Port 8000 dipakai proyek lain di mesin pengembangan.
 
 | Modul | Alamat |
 | --- | --- |
@@ -187,14 +187,14 @@ Setiap laporan modul memuat:
 | Node | 26 |
 | PostgreSQL | 18 lewat docker compose |
 | Cache | 8 lewat docker compose |
-| Aplikasi | 127.0.0.1:8000 |
+| Aplikasi | 127.0.0.1:8010 |
 | Aset | Vite dev server, dimuat lewat aplikasi |
 | Media publik | Terowongan bernama, HTTPS |
 
 | Proses | Perintah |
 | --- | --- |
 | Layanan | `docker compose --env-file compose.env up -d` |
-| Aplikasi | `php artisan serve --host=127.0.0.1 --port=8000` |
+| Aplikasi | `php artisan serve --host=127.0.0.1 --port=8010` |
 | Aset | `npm run dev` |
 | Pekerja antrean | `php artisan queue:work --tries=1 --sleep=2` |
 | Penjadwal | `php artisan schedule:work` |

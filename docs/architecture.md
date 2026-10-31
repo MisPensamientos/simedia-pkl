@@ -226,7 +226,7 @@ Halaman tidak pernah mengambil data sendiri saat dirender. Data datang dari peng
 | --- | --- |
 | PostgreSQL | 127.0.0.1:5432 lewat compose |
 | Cache | 127.0.0.1:6379 lewat compose |
-| Aplikasi | 127.0.0.1:8000 |
+| Aplikasi | 127.0.0.1:8010 |
 | Aset | Vite dev server, dimuat lewat aplikasi |
 | Media publik | Terowongan bernama, HTTPS |
 

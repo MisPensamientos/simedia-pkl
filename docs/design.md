@@ -39,7 +39,9 @@ Nilai diambil dari `resources/css/app.css` dan dinyatakan dalam format oklch.
 | popover | 1 0 0 | 0.205 0 0 |
 | primary | 0.205 0 0 | 0.922 0 0 |
 | primary-foreground | 0.985 0 0 | 0.205 0 0 |
-| brand | 0.58 0.16 48 | 0.75 0.14 55 |
+| brand | 0.61 0.134 161 | 0.75 0.15 161 |
+| brand-foreground | 0.205 0 0 | 0.175 0.03 161 |
+| brand-soft | 0.96 0.03 161 | 0.27 0.04 161 |
 | secondary | 0.97 0 0 | 0.269 0 0 |
 | muted | 0.97 0 0 | 0.269 0 0 |
 | muted-foreground | 0.556 0 0 | 0.708 0 0 |
