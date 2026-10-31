@@ -1,0 +1,106 @@
+/**
+ * Wizard state types for the Create flow.
+ *
+ * Kept separate from the API contract types because these shapes exist only while the operator is
+ * composing a draft. The save payload at the bottom mirrors `StoreContentRequest` field names, so the
+ * mapping to a real endpoint stays a single function.
+ */
+
+export type WizardSourceMode = 'news' | 'manual'
+
+export type WizardStep = 0 | 1 | 2
+
+export type MediaFit = 'contain' | 'cover'
+
+export type MediaFraming = {
+  fit: MediaFit
+  x: number
+  y: number
+  zoom: number
+}
+
+export type WizardMedia = {
+  id: string
+  name: string
+  size: number
+  mime: string
+
+  /** Local object URL for an upload, or a mock asset URL for news and AI images. */
+  url: string
+  source: 'upload' | 'news' | 'ai'
+  framing: MediaFraming
+}
+
+export type WizardSlide = {
+  id: string
+  mediaId: string | null
+  headline: string
+  body: string
+  framing: MediaFraming
+}
+
+export type WizardVersion = {
+  id: string
+  label: string
+  source: 'User' | 'AI'
+  headline: string
+  opening: string
+  caption: string
+  hashtags: string[]
+  slideHeadlines: string[]
+  slideBodies: string[]
+  userEdited: boolean
+  createdAt: string
+}
+
+export type WizardFormat = 'Single Image' | 'Carousel'
+
+export type WizardAspect = '4/5' | '1/1'
+
+export type TextStyleKey = 'cover_title' | 'cover_opening' | 'slide_title' | 'slide_body' | 'cta_text'
+
+export type TextStyle = Record<TextStyleKey, number>
+
+export type WizardDraft = {
+  sourceMode: WizardSourceMode
+  newsId: string | null
+  accountName: string
+  title: string
+  category: string
+  format: WizardFormat
+  aspect: WizardAspect
+  slideCount: number
+  media: WizardMedia[]
+  slides: WizardSlide[]
+  templateId: string | null
+  textStyle: TextStyle
+  versions: WizardVersion[]
+  selectedVersionId: string | null
+  headline: string
+  opening: string
+  caption: string
+  hashtags: string
+  imageStyle: string | null
+}
+
+export type WizardSavePayload = {
+  title: string
+  content_type: WizardFormat
+  aspect: WizardAspect
+  headline: string
+  caption: string
+  hashtags: string[]
+  media_url: string | null
+  news_source: string | null
+  news_url: string | null
+  text_style: TextStyle
+  image_style: string | null
+  supporting_text: string | null
+  cover_category: string | null
+  cover_handle: string | null
+  slide_headlines: string[]
+  slide_bodies: string[]
+  slide_media_urls: string[]
+  slide_framings: MediaFraming[]
+  draft_ready: true
+}

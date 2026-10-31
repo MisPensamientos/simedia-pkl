@@ -1,0 +1,200 @@
+/**
+ * Pure rules for the Create wizard: per-step gating, slide assembly, and the save payload.
+ *
+ * Nothing here touches React, so every rule can be read and tested on its own.
+ */
+
+import type {
+  MediaFraming,
+  TextStyle,
+  WizardAspect,
+  WizardDraft,
+  WizardFormat,
+  WizardSavePayload,
+  WizardSlide,
+  WizardStep
+} from '@/types/wizard'
+import { normalizeTextStyle } from '@/lib/text-style'
+
+export const WIZARD_STEPS = ['Media', 'Detail', 'Publication'] as const
+
+export const DEFAULT_FRAMING: MediaFraming = { fit: 'cover', x: 50, y: 50, zoom: 1 }
+
+const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value))
+
+/** Normalises framing from state or from an older media row. */
+export const normalizeFraming = (value?: Partial<MediaFraming> | null): MediaFraming => ({
+  fit: value?.fit === 'cover' ? 'cover' : value?.fit === 'contain' ? 'contain' : DEFAULT_FRAMING.fit,
+  x: clamp(typeof value?.x === 'number' && Number.isFinite(value.x) ? value.x : DEFAULT_FRAMING.x, 0, 100),
+  y: clamp(typeof value?.y === 'number' && Number.isFinite(value.y) ? value.y : DEFAULT_FRAMING.y, 0, 100),
+  zoom: clamp(
+    typeof value?.zoom === 'number' && Number.isFinite(value.zoom) ? value.zoom : DEFAULT_FRAMING.zoom,
+    1,
+    3
+  )
+})
+
+export const SUPPORTED_FORMATS: WizardFormat[] = ['Single Image', 'Carousel']
+
+/** Handle ready for display; exactly one leading @. */
+export const displayAccountHandle = (value: string): string => {
+  const normalized = value.trim().replace(/^@+/, '')
+
+  return normalized ? `@${normalized}` : '@account'
+}
+
+/** Raw handle for the backend payload (no @). */
+export const accountHandleForPayload = (value: string): string | null => {
+  const normalized = value.trim().replace(/^@+/, '')
+
+  return normalized || null
+}
+
+export const UNSUPPORTED_REASONS: Record<string, string> = {
+  Reels: 'Reels are not supported: video publication is unverified.',
+  Story: 'Story is postponed and no Story template exists.'
+}
+
+export const mediaRange = (format: WizardFormat): { min: number; max: number } =>
+  format === 'Single Image' ? { min: 1, max: 1 } : { min: 3, max: 5 }
+
+/** Format follows the media count; there is no separate format picker. */
+export const formatForMediaCount = (count: number): WizardFormat => (count <= 1 ? 'Single Image' : 'Carousel')
+
+/** Media counts that may continue: one for a single image, three to five for a carousel. */
+export const isValidMediaCount = (count: number): boolean => count === 1 || (count >= 3 && count <= 5)
+
+/** Slides the wizard renders; two media is an incomplete carousel, so it still reserves three. */
+export const carouselSlideCount = (draft: Pick<WizardDraft, 'format' | 'slideCount' | 'media'>): number =>
+  draft.format === 'Carousel' ? Math.max(3, draft.media.length) : 1
+
+/** One slide per media slot; empty slots are kept so they can be filled later. */
+export const slidesFor = (
+  mediaCount: number,
+  current: WizardSlide[],
+  totalCount = mediaCount
+): WizardSlide[] =>
+  Array.from({ length: Math.max(mediaCount, totalCount) }, (_, index) => {
+    const existing = current[index]
+
+    return (
+      existing ?? {
+        id: `slide-${index + 1}`,
+        mediaId: null,
+        headline: '',
+        body: '',
+        framing: DEFAULT_FRAMING
+      }
+    )
+  })
+
+export const stepComplete = (step: WizardStep, draft: WizardDraft): boolean => {
+  switch (step) {
+    case 0: {
+      const count = draft.media.length
+
+      if (!isValidMediaCount(count)) {
+        return false
+      }
+
+      if (count === 1) {
+        return draft.format === 'Single Image'
+      }
+
+      return draft.format === 'Carousel'
+    }
+
+    case 1: {
+      if (!stepComplete(0, draft)) {
+        return false
+      }
+
+      if (!draft.title.trim() || !draft.category.trim() || !draft.caption.trim()) {
+        return false
+      }
+
+      if (draft.format === 'Single Image') {
+        return Boolean(draft.opening.trim())
+      }
+
+      if (draft.slides.length < 3) {
+        return false
+      }
+
+      const contentSlides = draft.slides.slice(1, -1)
+      const ctaSlide = draft.slides[draft.slides.length - 1]
+
+      // The cover continues its main headline, and the closing slide only needs its call to action.
+      return (
+        contentSlides.every((slide) => slide.headline.trim() && slide.body.trim()) &&
+        Boolean(ctaSlide?.body.trim())
+      )
+    }
+
+    case 2:
+      return stepComplete(0, draft) && stepComplete(1, draft)
+
+    default:
+      return false
+  }
+}
+
+/** Steps that may be opened: all completed ones, never skipping an incomplete one. */
+export const highestReachableStep = (draft: WizardDraft): WizardStep => {
+  if (!stepComplete(0, draft)) {
+    return 0
+  }
+
+  if (!stepComplete(1, draft)) {
+    return 1
+  }
+
+  return 2
+}
+
+export const parseHashtags = (raw: string): string[] =>
+  raw
+    .split(/[,\s]+/)
+    .map((tag) => tag.trim())
+    .filter(Boolean)
+    .map((tag) => (tag.startsWith('#') ? tag : `#${tag}`))
+
+export const textStyleForPayload = (style: TextStyle): TextStyle => normalizeTextStyle(style)
+
+/**
+ * Save payload mirroring `StoreContentRequest`.
+ *
+ * Media uses mock asset URLs; a local upload preview is never sent as `media_url` because the file
+ * is not uploaded in this stage.
+ */
+export const buildSavePayload = (
+  draft: WizardDraft,
+  newsSource: { source: string; url: string } | null
+): WizardSavePayload => {
+  const isCarousel = draft.format === 'Carousel'
+  const coverUrl = draft.media[0]?.url ?? null
+
+  return {
+    title: draft.title.trim(),
+    content_type: draft.format,
+    aspect: draft.aspect,
+    headline: draft.headline.trim(),
+    caption: draft.caption.trim(),
+    hashtags: parseHashtags(draft.hashtags),
+    media_url: coverUrl,
+    news_source: draft.sourceMode === 'news' ? (newsSource?.source ?? null) : null,
+    news_url: draft.sourceMode === 'news' ? (newsSource?.url ?? null) : null,
+    text_style: textStyleForPayload(draft.textStyle),
+    image_style: draft.imageStyle,
+    supporting_text: draft.opening.trim() || null,
+    cover_category: draft.category.trim() || null,
+    cover_handle: accountHandleForPayload(draft.accountName),
+    slide_headlines: isCarousel ? draft.slides.map((slide) => slide.headline.trim()) : [],
+    slide_bodies: isCarousel ? draft.slides.map((slide) => slide.body.trim()) : [],
+    slide_media_urls: draft.media.map((media) => media.url),
+    slide_framings: draft.media.map((media) => media.framing),
+    draft_ready: true
+  }
+}
+
+export const aspectScaleFor = (aspect: WizardAspect): number => (aspect === '1/1' ? 0.85 : 1)

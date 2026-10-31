@@ -1,0 +1,185 @@
+/**
+ * Data shapes that follow the API contract in `docs/architecture.md` and the backend resource
+ * shapes. Field names stay as the API spells them so integration only swaps the data source.
+ *
+ * Wizard-only state lives in `types/wizard.ts`; the template layout key keeps its historical
+ * `narvia-default` value because it is a contract value, not a brand name.
+ */
+
+export type ContentStatus = 'Draft' | 'Published'
+
+export type ContentType = 'Reels' | 'Single Image' | 'Carousel' | 'Story'
+
+export type ContentAspect = '4/5' | '1/1'
+
+export type VersionSource = 'User' | 'AI'
+
+export type PublicationState = 'PENDING' | 'SUBMITTING' | 'PUBLISHED' | 'FAILED' | 'UNKNOWN' | 'CANCELLED'
+
+export type AccountStatus = 'connected' | 'disconnected' | 'error'
+
+export type ContentVersion = {
+  id: number
+  label: string
+  source: VersionSource
+  headline: string
+  caption: string
+  hashtags: string[]
+  user_edited: boolean
+  created_at: string | null
+}
+
+export type ContentTarget = {
+  account_id: string
+  template_id: string | null
+  media_urls: string[]
+  preview_url: string | null
+}
+
+export type Content = {
+  id: number
+  owner_id: string
+  title: string
+  content_type: ContentType
+  aspect: ContentAspect
+  status: ContentStatus
+  media_url: string | null
+  news_source: string | null
+  news_url: string | null
+  text_style: string | null
+  image_style: string | null
+  draft_ready: boolean
+  selected_version_id: number | null
+  versions?: ContentVersion[]
+  targets?: ContentTarget[]
+  created_at: string | null
+  updated_at: string | null
+}
+
+export type InstagramAccount = {
+  id: string
+  owner_id: string
+  handle: string
+  username: string | null
+
+  /** Account location, shown as a small label in the account picker. */
+  location?: string | null
+  profile_picture_url: string | null
+  ig_user_id: string | null
+  connected: boolean
+  status: AccountStatus
+  external_status: string | null
+  connected_at: string | null
+  last_verified_at: string | null
+  last_error: string | null
+  capabilities: {
+    authorization: boolean
+    publication: boolean
+    reconciliation: boolean
+    analytics: boolean
+  }
+}
+
+export type PublicationAttempt = {
+  id: number
+  state: PublicationState
+  at: string | null
+  detail: string
+  external_container_id: string | null
+  external_post_id: string | null
+  publication_url: string | null
+}
+
+export type Publication = {
+  id: number
+  content_id: number
+  account_id: string
+  state: PublicationState
+  scheduled_at_utc: string | null
+  mode: string
+  attempts_count: number
+  latest_attempt: PublicationAttempt | null
+  publication_url: string | null
+  external_post_id: string | null
+  created_at: string | null
+  updated_at: string | null
+}
+
+export type DashboardSummary = {
+  counts: {
+    connected_accounts: number
+    total_accounts: number
+    published_publications: number
+    in_process_contents: number
+    needs_attention_publications: number
+    content_breakdown: {
+      published: number
+      failed: number
+      draft: number
+    }
+  }
+  publication_activity: { date: string; published: number; failed: number }[]
+  accounts: InstagramAccount[]
+  recent_publications: {
+    publication: Publication
+    content: Content
+    account: InstagramAccount | null
+  }[]
+}
+
+export type PageMeta = {
+  current_page: number
+  last_page: number
+  per_page: number
+  total: number
+  from: number | null
+  to: number | null
+}
+
+export type NewsItem = {
+  id: string
+  title: string
+  source: string
+  sourceUrl: string
+  publishedAt: string
+  excerpt: string
+  imageUrls: string[]
+}
+
+export type TemplateLayout = 'narvia-default'
+
+export type NarviaTemplate = {
+  id: string
+  name: string
+  description: string
+  contentType: 'Single Image' | 'Carousel'
+  aspect: '4/5' | '1/1'
+  layout: TemplateLayout
+  accent: string
+}
+
+export type ContentGeneration = {
+  id: string
+  status: 'pending' | 'processing' | 'completed' | 'failed'
+  version?: {
+    headline: string
+    opening: string
+    caption: string
+    hashtags: string[]
+    slideHeadlines: string[]
+    slideBodies: string[]
+  }
+  error?: string
+}
+
+export type ImageGenerationImage = {
+  id: string
+  url: string
+}
+
+export type ImageGenerationBatch = {
+  id: string
+  status: 'pending' | 'processing' | 'completed' | 'failed'
+  images: ImageGenerationImage[]
+  error?: string
+}

@@ -1,0 +1,199 @@
+/**
+ * Sample data for the Create wizard: news, templates, AI versions, and AI images.
+ *
+ * Every value is fictional and neutral. Images point at local SVGs under `public/mock/`; nothing is
+ * hotlinked from a publisher.
+ */
+
+import type { InstagramAccount, NarviaTemplate, NewsItem } from '@/types/narvia-types'
+import type { WizardVersion } from '@/types/wizard'
+
+export const MOCK_NEWS: NewsItem[] = [
+  {
+    id: 'news-1',
+    title: 'City bus service extends to five more districts',
+    source: 'Sample Newsroom',
+    sourceUrl: 'https://example.invalid/news/bus-service',
+    publishedAt: '2026-10-28T02:15:00Z',
+    excerpt:
+      'The expanded routes add five districts and target full operation by the start of next quarter.',
+    imageUrls: ['/mock/news-1-a.svg', '/mock/news-1-b.svg']
+  },
+  {
+    id: 'news-2',
+    title: 'Local fishers co-op starts digital catch records',
+    source: 'Sample Newsroom',
+    sourceUrl: 'https://example.invalid/news/fishers-coop',
+    publishedAt: '2026-10-27T07:40:00Z',
+    excerpt: 'Digital records make catch tracing and member payouts easier to follow.',
+    imageUrls: ['/mock/news-2-a.svg']
+  },
+  {
+    id: 'news-3',
+    title: 'High school runs a literacy week with a mobile library',
+    source: 'Sample Newsroom',
+    sourceUrl: 'https://example.invalid/news/literacy-week',
+    publishedAt: '2026-10-27T01:05:00Z',
+    excerpt: 'The week brings a mobile library and writing workshops to students.',
+    imageUrls: ['/mock/news-3-a.svg', '/mock/news-3-b.svg', '/mock/news-3-c.svg']
+  },
+  {
+    id: 'news-4',
+    title: 'Neighbourhood waste bank reports more households this term',
+    source: 'Sample Newsroom',
+    sourceUrl: 'https://example.invalid/news/waste-bank',
+    publishedAt: '2026-10-26T09:30:00Z',
+    excerpt: 'Household sorting programmes at the neighbourhood level brought in new members.',
+    imageUrls: ['/mock/news-4-a.svg']
+  },
+  {
+    id: 'news-5',
+    title: 'Farmers group tests drip irrigation on dry land',
+    source: 'Sample Newsroom',
+    sourceUrl: 'https://example.invalid/news/drip-irrigation',
+    publishedAt: '2026-10-25T03:20:00Z',
+    excerpt: 'Drip irrigation saves water and raises yields on land that used to depend on rain.',
+    imageUrls: ['/mock/news-5-a.svg', '/mock/news-5-b.svg']
+  },
+  {
+    id: 'news-6',
+    title: 'Regional hospital adds mental health consultations',
+    source: 'Sample Newsroom',
+    sourceUrl: 'https://example.invalid/news/mental-health',
+    publishedAt: '2026-10-24T06:10:00Z',
+    excerpt: 'The new service offers scheduled consultations and referrals from nearby clinics.',
+    imageUrls: ['/mock/news-6-a.svg']
+  }
+]
+
+export const MOCK_TEMPLATES: NarviaTemplate[] = [
+  {
+    id: 'simedia-single-45',
+    name: 'Portrait',
+    description: 'Full-bleed photo with a news label, a large headline, and an action footer.',
+    contentType: 'Single Image',
+    aspect: '4/5',
+    layout: 'narvia-default',
+    accent: 'oklch(0.61 0.134 161)'
+  },
+  {
+    id: 'simedia-single-11',
+    name: 'Square',
+    description: 'The same arrangement with a shorter photo area.',
+    contentType: 'Single Image',
+    aspect: '1/1',
+    layout: 'narvia-default',
+    accent: 'oklch(0.6 0.118 184.704)'
+  },
+  {
+    id: 'simedia-single-mono',
+    name: 'Portrait neutral',
+    description: 'A neutral accent for stories that need a quieter tone.',
+    contentType: 'Single Image',
+    aspect: '4/5',
+    layout: 'narvia-default',
+    accent: 'oklch(0.398 0.07 227.392)'
+  },
+  {
+    id: 'simedia-carousel-45',
+    name: 'Carousel',
+    description: 'Cover, three to five content slides, and a consistent closing slide.',
+    contentType: 'Carousel',
+    aspect: '4/5',
+    layout: 'narvia-default',
+    accent: 'oklch(0.61 0.134 161)'
+  },
+  {
+    id: 'simedia-carousel-11',
+    name: 'Square carousel',
+    description: 'The square variant for a 1/1 feed.',
+    contentType: 'Carousel',
+    aspect: '1/1',
+    layout: 'narvia-default',
+    accent: 'oklch(0.828 0.189 84.429)'
+  },
+  {
+    id: 'simedia-carousel-mono',
+    name: 'Carousel neutral',
+    description: 'Neutral accent with emphasis on the copy.',
+    contentType: 'Carousel',
+    aspect: '4/5',
+    layout: 'narvia-default',
+    accent: 'oklch(0.627 0.265 303.9)'
+  }
+]
+
+/** The opening user version created when the wizard loads. */
+export const seedUserVersion = (headline: string, opening: string): WizardVersion => ({
+  id: 'version-user-1',
+  label: 'Starting version',
+  source: 'User',
+  headline,
+  opening,
+  caption: '',
+  hashtags: [],
+  slideHeadlines: [],
+  slideBodies: [],
+  userEdited: false,
+  createdAt: new Date().toISOString()
+})
+
+/** A sample AI version; each generation adds a new one and never overwrites an older version. */
+export const mockAiVersion = (index: number, headline: string): WizardVersion => ({
+  id: `version-ai-${index}`,
+  label: `AI version ${index}`,
+  source: 'AI',
+  headline: headline || 'AI version headline',
+  opening: 'AI-written opening text, included as prototype sample content.',
+  caption: 'AI version caption. The image source is credited here.',
+  hashtags: ['#sample', '#prototype'],
+  slideHeadlines: ['First AI point', 'Second AI point', 'Third AI point'],
+  slideBodies: [
+    'A short explanation for the first point.',
+    'A short explanation for the second point.',
+    'A short explanation for the third point.'
+  ],
+  userEdited: false,
+  createdAt: new Date().toISOString()
+})
+
+const account = (id: string, handle: string, username: string, location: string, avatar: string): InstagramAccount => ({
+  id,
+  owner_id: 'owner-mock',
+  handle,
+  username,
+  location,
+  profile_picture_url: avatar,
+  ig_user_id: `mock-${id}`,
+  connected: true,
+  status: 'connected',
+  external_status: 'connected',
+  connected_at: '2026-10-01T00:00:00Z',
+  last_verified_at: '2026-10-29T00:00:00Z',
+  last_error: null,
+  capabilities: { authorization: true, publication: true, reconciliation: true, analytics: true }
+})
+
+export const MOCK_ACCOUNTS: InstagramAccount[] = [
+  account('account-sample-1', 'sample.newsroom', 'Sample Newsroom', 'Jakarta', '/mock/avatar-generic.svg'),
+  account('account-sample-2', 'sample.magazine', 'Sample Magazine', 'Bandung', '/mock/avatar-generic.svg'),
+  account('account-sample-3', 'sample.coastal', 'Sample Coastal', 'Belitung', '/mock/avatar-generic.svg'),
+  account('account-sample-4', 'sample.kitchen', 'Sample Kitchen', 'Semarang', '/mock/avatar-generic.svg')
+]
+
+export const MOCK_AI_IMAGES = [
+  { id: 'ai-image-1', url: '/mock/ai-1.svg' },
+  { id: 'ai-image-2', url: '/mock/ai-2.svg' },
+  { id: 'ai-image-3', url: '/mock/ai-3.svg' }
+]
+
+export const IMAGE_STYLES = [
+  { value: 'photo', label: 'Photo' },
+  { value: 'realistic', label: 'Realistic' },
+  { value: 'anime', label: 'Anime' },
+  { value: 'cinematic', label: 'Cinematic' },
+  { value: 'digital', label: 'Digital' },
+  { value: '3d', label: '3D' },
+  { value: 'cyberpunk', label: 'Cyberpunk' },
+  { value: 'fantasy', label: 'Fantasy' }
+] as const
