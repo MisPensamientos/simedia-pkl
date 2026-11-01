@@ -64,6 +64,9 @@ export type CreateWizardProps = {
 
   /** Values a chosen reference seeds the draft with; the wizard's screens are unchanged. */
   initialDraft?: Partial<WizardDraft>
+
+  /** Forces the opening step; a generated draft starts on Media so its pictures are seen first. */
+  startAt?: WizardStep
   templates: NarviaTemplate[]
   news: { id: string; title: string; source: string; imageUrls: string[] }[]
   onClose: () => void
@@ -81,9 +84,9 @@ export type CreateWizardProps = {
  * Publication are wider because the canvas, the copy column, and each field's slider sit side by side.
  * `Prev` and `Next` are spelled out in the top bar.
  */
-export const CreateWizard = ({ accounts, account, initialDraft, templates, news, onClose, onBack, onSave }: CreateWizardProps) => {
-  // A seeded draft already has its first step done, so it opens on Detail.
-  const [step, setStep] = useState<WizardStep>(initialDraft?.media?.length ? 1 : 0)
+export const CreateWizard = ({ accounts, account, initialDraft, startAt, templates, news, onClose, onBack, onSave }: CreateWizardProps) => {
+  // A seeded draft already has its first step done, so it opens on Detail unless told otherwise.
+  const [step, setStep] = useState<WizardStep>(startAt ?? (initialDraft?.media?.length ? 1 : 0))
   const [draft, setDraft] = useState<WizardDraft>(() => ({
     ...emptyDraft(account?.handle ?? accounts[0]?.handle ?? ''),
     ...initialDraft

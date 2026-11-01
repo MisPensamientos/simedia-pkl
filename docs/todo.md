@@ -84,13 +84,16 @@ Setiap modul dinilai selesai hanya setelah: prototipe jadi, empat keadaan tampil
 | Tahap pilih artikel atau post dengan kotak gulir horizontal | [x] | Commit `f3afac9`; `CreatePickDialog`, 770px |
 | Penyambungan referensi ke draf | [x] | Commit `f3afac9`; `draftSeedForReference`, `initialDraft` |
 | Mode `Generate with AI` aktif | [x] | Commit `f3afac9`; memakai wizard dengan draf terisi |
+| Jumlah slide 1–5 di tahap pemilihan sumber | [x] | Belum di-commit; `clampSlideCount`, `MAX_SLIDES` |
+| Tahap proses generate lima langkah | [x] | Belum di-commit; `CreateAiProcessDialog` 770px |
+| Hasil generate mengisi media dan teks draf | [x] | Belum di-commit; `aiSeedForReference`, mendarat di Media |
 | Kembali dari tahap Media ke tahap pembuka | [x] | Commit `5049643`; prop `onBack` di `CreateWizard` |
 | Gerbang Media tanpa gambar | [x] | Commit `5049643`; `stepComplete` berlaku di ketiga tahap |
 | Cover title dan Hashtags wajib di kedua format | [x] | Commit `5049643`; notice menyebut kolom sebelum cabang format |
 | Latar kolom isian Detail satu warna | [x] | Commit `d35c582`; `bg-muted` pada tiga input dan `TextField` |
 | Empat keadaan data pada alur Create | [ ] | Keadaan kosong ada pada pilih artikel dan daftar akun; keadaan memuat dan galat belum |
 | Audit ukuran 375, 768, 1280, dan 1440 | [ ] | Diperiksa 390 dan 1440; 768 dan 1280 belum |
-| Type check, lint, dan build | [x] | 48 test, 262 assertion, tsc, eslint, build lulus |
+| Type check, lint, dan build | [x] | 50 test, 274 assertion, tsc, eslint, build lulus |
 | Audit modul Create | [ ] | Menunggu Product Owner |
 
 ## 5. Modul backend
@@ -116,9 +119,11 @@ Setiap modul dinilai selesai hanya setelah: prototipe jadi, empat keadaan tampil
 | Pilihan tema `system` | Hanya terang dan gelap yang bisa dipilih; belum ada pemilih `system` |
 | Catatan kaki login 4,46:1 | Di bawah ambang 4,5:1 pada tema terang |
 | Pesan terkunci tanpa sisa detik | "Wait a moment" menyembunyikan angka yang diketahui server |
-| Teks AI pada Create | Jalur `Generate with AI` belum menghasilkan teks; ia memakai wizard dengan draf terisi dari referensi |
+| Teks AI pada Create | Tahap proses hanya memajukan lima tahap dengan timer; teks dan gambar berasal dari data contoh |
 | Provenance Instagram pada payload | `buildSavePayload` belum punya kolom sumber Instagram; atribusi baru dikirim untuk berita |
 | Post Instagram pada pilih referensi | Masih contoh statis `MOCK_INSTAGRAM_POSTS`; belum membaca akun nyata |
+| Keadaan gagal pada proses generate | Belum ada; tanpa backend tidak ada yang bisa memicunya |
+| Gambar AI pada draf hasil generate | Berasal dari `MOCK_AI_IMAGES`, belum dari antrean batch gambar |
 
 ## 6. Integrasi
 

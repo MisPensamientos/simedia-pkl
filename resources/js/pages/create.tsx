@@ -4,33 +4,41 @@ import { Link } from '@inertiajs/react'
 import { ArrowLeftIcon } from '@phosphor-icons/react'
 
 import CreateAccountDialog from '@/components/simedia/create/CreateAccountDialog'
+import CreateAiProcessDialog from '@/components/simedia/create/CreateAiProcessDialog'
 import CreateModeDialog, { type CreateMode } from '@/components/simedia/create/CreateModeDialog'
 import CreatePickDialog from '@/components/simedia/create/CreatePickDialog'
 import CreateSourceDialog, { type ReferenceKind } from '@/components/simedia/create/CreateSourceDialog'
 import CreateWizard from '@/components/simedia/wizard/CreateWizard'
 import { buildSavePayload, draftSeedForReference } from '@/lib/wizard'
-import { MOCK_ACCOUNTS, MOCK_INSTAGRAM_POSTS, MOCK_NEWS, MOCK_TEMPLATES } from '@/mock/wizard'
+import { MOCK_ACCOUNTS, MOCK_INSTAGRAM_POSTS, MOCK_NEWS, MOCK_TEMPLATES, aiSeedForReference } from '@/mock/wizard'
 import type { InstagramAccount } from '@/types/narvia-types'
-import type { WizardReference } from '@/types/wizard'
+import type { WizardDraft, WizardReference } from '@/types/wizard'
 
-type Stage = 'account' | 'mode' | 'source' | 'pick' | 'wizard'
+type Stage = 'account' | 'mode' | 'source' | 'pick' | 'ai-process' | 'wizard'
 
 /**
  * Create page.
  *
  * The account comes first, then the mode: the operator names where the post goes before deciding
- * how it is made. A generated draft asks for a reference — a source, then the item itself — before
- * the wizard opens; a manual draft goes straight there.
+ * how it is made. A generated draft asks for a source and a slide count, runs the generation, then
+ * opens the wizard on Media. A manual draft goes straight to the wizard.
  */
 const CreatePage = () => {
   const [stage, setStage] = useState<Stage>('account')
   const [account, setAccount] = useState<InstagramAccount | null>(null)
   const [kind, setKind] = useState<ReferenceKind>('news')
   const [reference, setReference] = useState<WizardReference>(null)
+  const [slideCount, setSlideCount] = useState(1)
+  const [generated, setGenerated] = useState<Partial<WizardDraft> | null>(null)
 
   const leave = () => {
     window.history.back()
   }
+
+  const sourceTitle =
+    (reference?.kind === 'news'
+      ? MOCK_NEWS.find((item) => item.id === reference.id)?.title
+      : MOCK_INSTAGRAM_POSTS.find((post) => post.id === reference?.id)?.headline) ?? ''
 
   return (
     <main className='bg-muted/40 flex min-h-svh flex-col px-4 py-6'>
@@ -58,6 +66,7 @@ const CreatePage = () => {
           <CreateModeDialog
             onSelect={(mode: CreateMode) => {
               setReference(null)
+              setGenerated(null)
               setStage(mode === 'ai' ? 'source' : 'wizard')
             }}
             onClose={leave}
@@ -66,8 +75,9 @@ const CreatePage = () => {
 
         {stage === 'source' && (
           <CreateSourceDialog
-            onSelect={(selected) => {
+            onSelect={(selected, count) => {
               setKind(selected)
+              setSlideCount(count)
               setStage('pick')
             }}
             onBack={() => setStage('mode')}
@@ -82,10 +92,29 @@ const CreatePage = () => {
             posts={MOCK_INSTAGRAM_POSTS}
             onConfirm={(selected) => {
               setReference(selected)
-              setStage('wizard')
+
+              if (!selected) {
+                setGenerated(null)
+                setStage('wizard')
+
+                return
+              }
+
+              setStage('ai-process')
             }}
             onBack={() => setStage('source')}
             onClose={leave}
+          />
+        )}
+
+        {stage === 'ai-process' && (
+          <CreateAiProcessDialog
+            sourceTitle={sourceTitle}
+            onDone={() => {
+              setGenerated(aiSeedForReference(reference, MOCK_NEWS, MOCK_INSTAGRAM_POSTS, slideCount))
+              setStage('wizard')
+            }}
+            onCancel={() => setStage('pick')}
           />
         )}
 
@@ -93,7 +122,8 @@ const CreatePage = () => {
           <CreateWizard
             accounts={MOCK_ACCOUNTS}
             account={account}
-            initialDraft={draftSeedForReference(reference, MOCK_NEWS, MOCK_INSTAGRAM_POSTS)}
+            initialDraft={generated ?? draftSeedForReference(reference, MOCK_NEWS, MOCK_INSTAGRAM_POSTS)}
+            startAt={generated ? 0 : undefined}
             templates={MOCK_TEMPLATES}
             news={MOCK_NEWS}
             onClose={leave}

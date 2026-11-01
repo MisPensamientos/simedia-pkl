@@ -205,21 +205,26 @@ Rute `/simedia/content/create` merangkai lima tahap di `pages/create.tsx`. Tahap
 | --- | --- | --- | --- |
 | `account` | `create/CreateAccountDialog` | 420px | Selalu, pertama |
 | `mode` | `create/CreateModeDialog` | 420px | Setelah akun dipilih |
-| `source` | `create/CreateSourceDialog` | 510px | Hanya bila mode `ai` |
+| `source` | `create/CreateSourceDialog` | 510px | Hanya bila mode `ai`; sekaligus mengisi jumlah slide |
 | `pick` | `create/CreatePickDialog` | 770px | Setelah sumber dipilih |
+| `ai-process` | `create/CreateAiProcessDialog` | 770px | Bila referensi dipilih, bukan Start from scratch |
 | `wizard` | `wizard/CreateWizard` | 510px dan 770px | Terakhir |
 
 | Aturan | Ketentuan |
 | --- | --- |
 | Data contoh | `MOCK_ACCOUNTS`, `MOCK_NEWS`, `MOCK_INSTAGRAM_POSTS`, `MOCK_TEMPLATES` dari `mock/wizard.ts` |
 | Penyambungan referensi | `draftSeedForReference` di `lib/wizard.ts` mengubah pilihan menjadi `Partial<WizardDraft>` |
-| Masuk ke wizard | `CreateWizard` menerima `initialDraft`; draf berisi langsung membuka tahap Detail |
+| Masuk ke wizard | `CreateWizard` menerima `initialDraft`; tanpa `startAt` draf berisi membuka tahap Detail |
+| Tahap awal wizard | `startAt` memaksa tahap pembuka; hasil generate memakai `startAt={0}` agar mendarat di Media |
+| Tahapan generate | `AI_PROCESS_STAGES` dan `aiProcessProgress` di `lib/ai-process.ts`; dialog memajukan tahap sendiri |
+| Draf hasil generate | `aiSeedForReference` di `mock/wizard.ts` mengisi media `MOCK_AI_IMAGES` sesuai jumlah slide dan teks dari `mockAiVersion` |
+| Batas slide | `MAX_SLIDES = 5` dan `clampSlideCount` di `lib/ai-process.ts`; nilai dikoreksi saat diketik |
 | Kembali dari Media | `CreateWizard` menerima `onBack`; panah kiri di tahap Media kembali ke `pick` bila ada referensi, selain itu ke `mode` |
 | Gerbang tiap tahap | `stepComplete` di `lib/wizard.ts` menggerbangi ketiga tahap, termasuk Media yang mensyaratkan 1 gambar atau 3–5 untuk carousel |
 | Notice validasi | `missingForStep` di `WizardValidationNotice.tsx` harus mencerminkan `stepComplete`; kolom yang wajib di kedua format disebut sebelum cabang format |
 | Prototipe | Tidak ada panggilan backend; payload hanya dicetak ke konsol |
 
-Teks AI belum dijalankan. Jalur `Generate with AI` memakai wizard yang sama dengan draf terisi dari referensi; ini dicatat sebagai jalan pintas di `lib/wizard.ts`.
+Teks AI dan gambar AI belum dijalankan. Tahap `ai-process` hanya memajukan lima tahapnya dengan timer, lalu mengisi draf dari data contoh; ini dicatat sebagai jalan pintas di `lib/ai-process.ts` dan `mock/wizard.ts`. Endpoint yang akan menggantikannya: `POST /contents/{id}/generations` dan `POST /contents/{id}/image-generations/batches`.
 
 ### Pola data frontend
 

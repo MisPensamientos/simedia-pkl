@@ -90,3 +90,29 @@ test('cover title is required in both formats and named when missing', function 
         ->and($rules)->toContain('!draft.headline.trim()')
         ->and(substr_count($notice, "label: 'Hashtags'"))->toBe(1);
 });
+
+test('generated draft runs a process dialog and lands on media', function () {
+    $page = file_get_contents(resource_path('js/pages/create.tsx'));
+    $process = file_get_contents(resource_path('js/components/simedia/create/CreateAiProcessDialog.tsx'));
+    $rules = file_get_contents(resource_path('js/lib/ai-process.ts'));
+    $wizard = file_get_contents(resource_path('js/components/simedia/wizard/CreateWizard.tsx'));
+
+    expect($page)->toContain('ai-process')
+        ->and($page)->toContain('aiSeedForReference')
+        ->and($page)->toContain('startAt={generated ? 0 : undefined}')
+        ->and($process)->toContain('w-[770px]!')
+        ->and($process)->toContain('motion-reduce:animate-none')
+        ->and($process)->not->toContain('bg-gradient')
+        ->and($rules)->toContain("'Drawing the slide images'")
+        ->and($wizard)->toContain('startAt');
+});
+
+test('source step caps the slide count at five', function () {
+    $source = file_get_contents(resource_path('js/components/simedia/create/CreateSourceDialog.tsx'));
+    $rules = file_get_contents(resource_path('js/lib/ai-process.ts'));
+
+    expect($source)->toContain('source-slide-count')
+        ->and($source)->toContain('clampSlideCount')
+        ->and($source)->toContain('onSelect(source.value, slideCount)')
+        ->and($rules)->toContain('export const MAX_SLIDES = 5');
+});

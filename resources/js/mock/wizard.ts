@@ -6,7 +6,13 @@
  */
 
 import type { InstagramAccount, InstagramPost, NarviaTemplate, NewsItem } from '@/types/narvia-types'
-import type { WizardVersion } from '@/types/wizard'
+import type { WizardDraft, WizardReference, WizardVersion } from '@/types/wizard'
+import {
+  DEFAULT_FRAMING,
+  carouselSlideCount,
+  formatForMediaCount,
+  slidesFor
+} from '@/lib/wizard'
 
 export const MOCK_NEWS: NewsItem[] = [
   {
@@ -224,6 +230,69 @@ export const mockAiVersion = (index: number, headline: string): WizardVersion =>
   userEdited: false,
   createdAt: new Date().toISOString()
 })
+
+/**
+ * The draft a finished AI run lands on.
+ *
+ * The images are sample assets from `/public/mock`, one per requested slide, and the copy is the
+ * sample version from `mock/wizard.ts`. Media is filled, so the wizard opens on Media with the
+ * generated pictures already in place.
+ *
+ * shortcut: the copy and images are sample data; swap the source for the generation endpoints when
+ * the create endpoint exists.
+ */
+export const aiSeedForReference = (
+  reference: WizardReference,
+  news: NewsItem[],
+  posts: InstagramPost[],
+  slideCount: number
+): Partial<WizardDraft> => {
+  const count = Math.min(Math.max(slideCount, 1), 5)
+  const item = reference?.kind === 'news' ? news.find((entry) => entry.id === reference.id) : null
+  const post = reference?.kind === 'instagram' ? posts.find((entry) => entry.id === reference.id) : null
+
+  if (!item && !post) {
+    return {}
+  }
+
+  const title = item?.title ?? post?.headline ?? ''
+  const version = mockAiVersion(1, title)
+  const media: WizardDraft['media'] = Array.from({ length: count }, (_, index) => ({
+    id: `ai-${index}-${Date.now()}`,
+    name: `ai-${index + 1}`,
+    size: 0,
+    mime: 'image/svg+xml',
+    url: MOCK_AI_IMAGES[index % MOCK_AI_IMAGES.length].url,
+    source: 'ai',
+    framing: DEFAULT_FRAMING
+  }))
+  const format = formatForMediaCount(media.length)
+
+  return {
+    sourceMode: item ? 'news' : 'instagram',
+    newsId: item?.id ?? null,
+    // An Instagram draft credits the post's own account; a news draft keeps the publish account.
+    ...(post ? { accountName: post.handle.replace(/^@/, '') } : {}),
+    title,
+    headline: version.headline,
+    opening: version.opening,
+    caption: version.caption,
+    hashtags: version.hashtags.join(' '),
+    media,
+    format,
+    slideCount: media.length,
+    slides: slidesFor(media.length, [], carouselSlideCount({ format, slideCount: media.length, media })).map(
+      (slide, index) => ({
+        ...slide,
+        headline: version.slideHeadlines[index] ?? slide.headline,
+        body: version.slideBodies[index] ?? slide.body
+      })
+    ),
+    versions: [version],
+    selectedVersionId: version.id,
+    imageStyle: 'photo'
+  }
+}
 
 const account = (id: string, handle: string, username: string, location: string, avatar: string): InstagramAccount => ({
   id,
