@@ -18,8 +18,9 @@ const STATE_LABEL: Record<PublicationState, string> = {
 }
 
 /**
- * Geometry: a 2×2 tile is square because two cells plus the gap is the same in both directions
- * (2×279 + 12 = 570 at `max-w-6xl`). Five rows fill two full rows of four cell units, so no dense flow.
+ * Geometry: every tile is `aspect-square`, so a single cell is 279×279 at `max-w-6xl` and the 2×2
+ * tile is 570×570 — the square forces the 279px row tracks the plan assumed. Five rows fill two full
+ * rows of four cell units, so no dense flow is needed.
  *
  * shortcut: loading and error states are unreachable without the API, add them with the fetch.
  */
@@ -48,12 +49,16 @@ export const PublicationBento = ({ rows }: { rows: PublishedRow[] }) => (
           const publishedAt = row.publication.updated_at ?? row.content.updated_at
 
           return (
-            <li key={row.content.id} className={cn('min-w-0', large && 'col-span-2 md:col-span-2 md:row-span-2')}>
+            <li
+              key={row.content.id}
+              className={cn('aspect-square min-w-0', large && 'col-span-2 md:col-span-2 md:row-span-2')}
+            >
               <Link
                 href={`/simedia/content/${row.content.id}`}
+                aria-label={row.content.title}
                 className='relative flex h-full min-h-0 flex-col overflow-hidden rounded-xl bg-card ring-1 ring-foreground/10 transition-[box-shadow] hover:ring-ring/60 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none'
               >
-                <span className={cn('bg-muted relative min-h-0 flex-1', !large && 'min-h-[120px]')}>
+                <span className='bg-muted relative min-h-[120px] flex-1'>
                   {imageUrl ? (
                     <img src={imageUrl} alt='' className='absolute inset-0 h-full w-full object-cover' />
                   ) : (

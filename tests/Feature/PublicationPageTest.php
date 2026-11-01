@@ -33,5 +33,9 @@ test('publication bento spans only the newest tile and needs no dense flow', fun
         ->and($file)->toContain('index === 0')
         ->and($file)->not->toContain('grid-flow-row-dense')
         ->and($file)->toContain('SimediaEmptyState')
-        ->and($file)->toContain('relativeTime');
+        ->and($file)->toContain('relativeTime')
+        ->and($file)->toContain('Nothing published yet')
+        ->and($file)->toContain('Unassigned')
+        ->and($file)->toContain('aspect-square')
+        ->and($file)->toContain('aria-label');
 });
