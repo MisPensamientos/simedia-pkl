@@ -32,6 +32,16 @@ const SUMMARY_CLASS =
 
 const DETAILS_CLASS = 'border-border group border-t pt-3'
 
+/**
+ * Media width that keeps the picture inside one screen.
+ *
+ * The aspect ratio decides the height from the width, so the width is what needs the ceiling: a
+ * 4:5 slide is 1.25× its width, a 1:1 slide the same as it. Without this the media column fills the
+ * page and the panel scrolls off.
+ */
+const mediaWidthCap = (aspect: Content['aspect']): string =>
+  aspect === '1/1' ? 'min(calc(100dvh - 12rem), 40rem)' : 'calc(min(calc(100dvh - 12rem), 40rem) * 0.8)'
+
 /** Arrow keys belong to the widget only when the user is not typing and no modifier is held. */
 const shouldIgnoreKey = (event: { key: string; metaKey: boolean; ctrlKey: boolean; altKey: boolean; target: EventTarget | null }): boolean =>
   event.metaKey ||
@@ -140,110 +150,116 @@ export const ContentDetail = ({
   return (
     <div className='border-border grid gap-6 lg:grid-cols-[minmax(0,1fr)_24rem] lg:gap-0'>
       <div className='flex min-w-0 flex-col gap-3'>
-        {many && (
-          <div
-            role='tablist'
-            aria-label='Slides'
-            className='no-scrollbar flex gap-2 overflow-x-auto lg:flex-col'
-            onKeyDown={(event) => {
-              if (shouldIgnoreKey(event)) {
-                return
-              }
+        {/* The rail, the media and the counter share one capped column, so the thumbs stay flush
+            with the picture's left edge however wide the page gets. */}
+        <div className='mx-auto flex w-full flex-col gap-3' style={{ maxWidth: mediaWidthCap(content.aspect) }}>
+          {many && (
+            <div
+              role='tablist'
+              aria-label='Slides'
+              className='no-scrollbar flex gap-2 overflow-x-auto lg:flex-col'
+              onKeyDown={(event) => {
+                if (shouldIgnoreKey(event)) {
+                  return
+                }
 
-              const delta =
-                event.key === 'ArrowLeft' || event.key === 'ArrowUp'
-                  ? -1
-                  : event.key === 'ArrowRight' || event.key === 'ArrowDown'
-                    ? 1
-                    : 0
+                const delta =
+                  event.key === 'ArrowLeft' || event.key === 'ArrowUp'
+                    ? -1
+                    : event.key === 'ArrowRight' || event.key === 'ArrowDown'
+                      ? 1
+                      : 0
 
-              if (delta !== 0) {
-                event.preventDefault()
-                selectTab(activeIndex + delta)
-              }
-            }}
-          >
-            {slides.map((url, index) => (
-              <button
-                key={`${url}-${index}`}
-                ref={(node) => {
-                  tabRefs.current[index] = node
-                }}
-                type='button'
-                role='tab'
-                aria-label={`Slide ${index + 1}`}
-                aria-selected={index === activeIndex}
-                aria-controls='content-slide'
-                id={`slide-tab-${index}`}
-                tabIndex={index === activeIndex ? 0 : -1}
-                onClick={() => setActive(index)}
-                className={cn(
-                  'size-14 shrink-0 overflow-hidden rounded-md ring-offset-background focus-visible:ring-2 focus-visible:ring-ring',
-                  index === activeIndex ? 'ring-2 ring-ring ring-offset-2' : 'opacity-70 hover:opacity-100'
-                )}
-              >
-                <img src={url} alt='' className='h-full w-full object-cover' />
-              </button>
-            ))}
-          </div>
-        )}
-
-        <div
-          ref={mediaRef}
-          id='content-slide'
-          role={many ? 'tabpanel' : undefined}
-          aria-labelledby={many ? `slide-tab-${activeIndex}` : undefined}
-          tabIndex={many ? 0 : undefined}
-          className='bg-muted relative overflow-hidden rounded-xl focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none'
-          style={{ aspectRatio: content.aspect.replace('/', ' / ') }}
-        >
-          {current ? (
-            <img src={current} alt={content.title} className='h-full w-full object-contain' />
-          ) : (
-            <div className='absolute inset-0 flex flex-col items-center justify-center gap-2'>
-              <ImageSquareIcon aria-hidden='true' className='text-muted-foreground size-6' />
-              <span className='text-muted-foreground text-sm'>No media</span>
+                if (delta !== 0) {
+                  event.preventDefault()
+                  selectTab(activeIndex + delta)
+                }
+              }}
+            >
+              {slides.map((url, index) => (
+                <button
+                  key={`${url}-${index}`}
+                  ref={(node) => {
+                    tabRefs.current[index] = node
+                  }}
+                  type='button'
+                  role='tab'
+                  aria-label={`Slide ${index + 1}`}
+                  aria-selected={index === activeIndex}
+                  aria-controls='content-slide'
+                  id={`slide-tab-${index}`}
+                  tabIndex={index === activeIndex ? 0 : -1}
+                  onClick={() => setActive(index)}
+                  className={cn(
+                    'size-14 shrink-0 overflow-hidden rounded-md ring-offset-background focus-visible:ring-2 focus-visible:ring-ring',
+                    index === activeIndex ? 'ring-2 ring-ring ring-offset-2' : 'opacity-70 hover:opacity-100'
+                  )}
+                >
+                  <img src={url} alt='' className='h-full w-full object-cover' />
+                </button>
+              ))}
             </div>
           )}
 
-          {many && (
-            <>
-              <button
-                type='button'
-                aria-label='Previous slide'
-                disabled={activeIndex === 0}
-                onClick={() => setActive((value) => Math.max(0, value - 1))}
-                className='group absolute inset-y-0 left-0 z-10 flex w-12 items-center justify-center disabled:opacity-30 focus-visible:outline-none'
-              >
-                <span className='bg-background/90 flex size-11 items-center justify-center rounded-full shadow-sm group-focus-visible:ring-2 group-focus-visible:ring-ring'>
-                  <ArrowLeftIcon aria-hidden='true' className='size-4' />
-                </span>
-              </button>
+          <div
+            ref={mediaRef}
+            id='content-slide'
+            role={many ? 'tabpanel' : undefined}
+            aria-labelledby={many ? `slide-tab-${activeIndex}` : undefined}
+            tabIndex={many ? 0 : undefined}
+            className='bg-muted relative w-full overflow-hidden rounded-xl focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none'
+            style={{ aspectRatio: content.aspect.replace('/', ' / ') }}
+          >
+            {current ? (
+              <img src={current} alt={content.title} className='h-full w-full object-contain' />
+            ) : (
+              <div className='absolute inset-0 flex flex-col items-center justify-center gap-2'>
+                <ImageSquareIcon aria-hidden='true' className='text-muted-foreground size-6' />
+                <span className='text-muted-foreground text-sm'>No media</span>
+              </div>
+            )}
 
-              <button
-                type='button'
-                aria-label='Next slide'
-                disabled={activeIndex === slides.length - 1}
-                onClick={() => setActive((value) => Math.max(0, Math.min(slides.length - 1, value + 1)))}
-                className='group absolute inset-y-0 right-0 z-10 flex w-12 items-center justify-center disabled:opacity-30 focus-visible:outline-none'
-              >
-                <span className='bg-background/90 flex size-11 items-center justify-center rounded-full shadow-sm group-focus-visible:ring-2 group-focus-visible:ring-ring'>
-                  <ArrowRightIcon aria-hidden='true' className='size-4' />
-                </span>
-              </button>
-            </>
+            {many && (
+              <>
+                <button
+                  type='button'
+                  aria-label='Previous slide'
+                  disabled={activeIndex === 0}
+                  onClick={() => setActive((value) => Math.max(0, value - 1))}
+                  className='group absolute inset-y-0 left-0 z-10 flex w-12 items-center justify-center disabled:opacity-30 focus-visible:outline-none'
+                >
+                  <span className='bg-background/90 flex size-11 items-center justify-center rounded-full shadow-sm group-focus-visible:ring-2 group-focus-visible:ring-ring'>
+                    <ArrowLeftIcon aria-hidden='true' className='size-4' />
+                  </span>
+                </button>
+
+                <button
+                  type='button'
+                  aria-label='Next slide'
+                  disabled={activeIndex === slides.length - 1}
+                  onClick={() =>
+                    setActive((value) => Math.max(0, Math.min(slides.length - 1, value + 1)))
+                  }
+                  className='group absolute inset-y-0 right-0 z-10 flex w-12 items-center justify-center disabled:opacity-30 focus-visible:outline-none'
+                >
+                  <span className='bg-background/90 flex size-11 items-center justify-center rounded-full shadow-sm group-focus-visible:ring-2 group-focus-visible:ring-ring'>
+                    <ArrowRightIcon aria-hidden='true' className='size-4' />
+                  </span>
+                </button>
+              </>
+            )}
+          </div>
+
+          {many && (
+            <p
+              aria-live='polite'
+              aria-atomic='true'
+              className='text-muted-foreground text-center text-xs tabular-nums'
+            >
+              {activeIndex + 1} / {slides.length}
+            </p>
           )}
         </div>
-
-        {many && (
-          <p
-            aria-live='polite'
-            aria-atomic='true'
-            className='text-muted-foreground text-center text-xs tabular-nums'
-          >
-            {activeIndex + 1} / {slides.length}
-          </p>
-        )}
       </div>
 
       <div className='bg-card border-border flex min-w-0 flex-col gap-4 lg:border-l lg:p-5'>

@@ -49,6 +49,14 @@ test('content detail hides carousel controls for a single image', function () {
         ->and($file)->toContain('aria-live');
 });
 
+test('content detail caps the media width so the panel stays in view', function () {
+    $file = file_get_contents(resource_path('js/components/simedia/publication/ContentDetail.tsx'));
+
+    expect($file)->toContain('mediaWidthCap')
+        ->and($file)->toContain('100dvh - 12rem')
+        ->and($file)->toContain("aspect === '1/1'");
+});
+
 test('content detail names each slide tab and keeps one of them in the tab order', function () {
     $file = file_get_contents(resource_path('js/components/simedia/publication/ContentDetail.tsx'));
 
