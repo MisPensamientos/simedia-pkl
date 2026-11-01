@@ -116,3 +116,13 @@ test('source step caps the slide count at five', function () {
         ->and($source)->toContain('onSelect(source.value, slideCount)')
         ->and($rules)->toContain('export const MAX_SLIDES = 5');
 });
+
+test('generated draft fills a field on every slide, including the closing one', function () {
+    $mock = file_get_contents(resource_path('js/mock/wizard.ts'));
+
+    // One sample point per possible slide, so a five-slide draft never falls back to empty copy.
+    expect(substr_count($mock, 'AI point'))->toBe(5)
+        ->and($mock)->toContain("category: item ? 'NEWS' : 'INSTAGRAM'")
+        ->and($mock)->toContain('AI_CLOSING_CALL')
+        ->and($mock)->toContain('mockAiVersion(1, title, count)');
+});

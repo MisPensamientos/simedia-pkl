@@ -212,8 +212,20 @@ export const seedUserVersion = (headline: string, opening: string): WizardVersio
   createdAt: new Date().toISOString()
 })
 
+/** One sample point per slide the generated draft can hold, so no slide opens empty. */
+const AI_SLIDE_POINTS = [
+  'First AI point',
+  'Second AI point',
+  'Third AI point',
+  'Fourth AI point',
+  'Fifth AI point'
+]
+
+/** The closing slide carries a call to action, never a point. */
+const AI_CLOSING_CALL = 'Follow for more stories like this.'
+
 /** A sample AI version; each generation adds a new one and never overwrites an older version. */
-export const mockAiVersion = (index: number, headline: string): WizardVersion => ({
+export const mockAiVersion = (index: number, headline: string, slideCount = 3): WizardVersion => ({
   id: `version-ai-${index}`,
   label: `AI version ${index}`,
   source: 'AI',
@@ -221,12 +233,12 @@ export const mockAiVersion = (index: number, headline: string): WizardVersion =>
   opening: 'AI-written opening text, included as prototype sample content.',
   caption: 'AI version caption. The image source is credited here.',
   hashtags: ['#sample', '#prototype'],
-  slideHeadlines: ['First AI point', 'Second AI point', 'Third AI point'],
-  slideBodies: [
-    'A short explanation for the first point.',
-    'A short explanation for the second point.',
-    'A short explanation for the third point.'
-  ],
+  slideHeadlines: AI_SLIDE_POINTS.slice(0, slideCount),
+  slideBodies: AI_SLIDE_POINTS.slice(0, slideCount).map((_, point) =>
+    point === slideCount - 1 && slideCount > 1
+      ? AI_CLOSING_CALL
+      : `A short explanation for point ${point + 1}.`
+  ),
   userEdited: false,
   createdAt: new Date().toISOString()
 })
@@ -256,7 +268,7 @@ export const aiSeedForReference = (
   }
 
   const title = item?.title ?? post?.headline ?? ''
-  const version = mockAiVersion(1, title)
+  const version = mockAiVersion(1, title, count)
   const media: WizardDraft['media'] = Array.from({ length: count }, (_, index) => ({
     id: `ai-${index}-${Date.now()}`,
     name: `ai-${index + 1}`,
@@ -267,6 +279,7 @@ export const aiSeedForReference = (
     framing: DEFAULT_FRAMING
   }))
   const format = formatForMediaCount(media.length)
+  const slides = slidesFor(media.length, [], carouselSlideCount({ format, slideCount: media.length, media }))
 
   return {
     sourceMode: item ? 'news' : 'instagram',
@@ -274,6 +287,9 @@ export const aiSeedForReference = (
     // An Instagram draft credits the post's own account; a news draft keeps the publish account.
     ...(post ? { accountName: post.handle.replace(/^@/, '') } : {}),
     title,
+    // Category is a required field on Detail and is drawn on the cover, so the generated draft
+    // fills it rather than leaving the operator to fix a blocked step.
+    category: item ? 'NEWS' : 'INSTAGRAM',
     headline: version.headline,
     opening: version.opening,
     caption: version.caption,
@@ -281,13 +297,13 @@ export const aiSeedForReference = (
     media,
     format,
     slideCount: media.length,
-    slides: slidesFor(media.length, [], carouselSlideCount({ format, slideCount: media.length, media })).map(
-      (slide, index) => ({
-        ...slide,
-        headline: version.slideHeadlines[index] ?? slide.headline,
-        body: version.slideBodies[index] ?? slide.body
-      })
-    ),
+    // Every slide gets copy, including the closing one: a carousel with an empty final slide would
+    // block Detail the moment the operator arrives.
+    slides: slides.map((slide, index) => ({
+      ...slide,
+      headline: version.slideHeadlines[index] ?? slide.headline,
+      body: version.slideBodies[index] ?? slide.body
+    })),
     versions: [version],
     selectedVersionId: version.id,
     imageStyle: 'photo'

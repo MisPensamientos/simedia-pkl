@@ -86,14 +86,15 @@ Setiap modul dinilai selesai hanya setelah: prototipe jadi, empat keadaan tampil
 | Mode `Generate with AI` aktif | [x] | Commit `f3afac9`; memakai wizard dengan draf terisi |
 | Jumlah slide 1–5 di tahap pemilihan sumber | [x] | Belum di-commit; `clampSlideCount`, `MAX_SLIDES` |
 | Tahap proses generate lima langkah | [x] | Belum di-commit; `CreateAiProcessDialog` 770px |
-| Hasil generate mengisi media dan teks draf | [x] | Belum di-commit; `aiSeedForReference`, mendarat di Media |
+| Hasil generate mengisi media dan teks draf | [x] | Commit `e840c2d`; mendarat di Media |
+| Setiap slide pada draf hasil generate terisi | [x] | Belum di-commit; lima poin contoh, kategori, dan CTA slide penutup |
 | Kembali dari tahap Media ke tahap pembuka | [x] | Commit `5049643`; prop `onBack` di `CreateWizard` |
 | Gerbang Media tanpa gambar | [x] | Commit `5049643`; `stepComplete` berlaku di ketiga tahap |
 | Cover title dan Hashtags wajib di kedua format | [x] | Commit `5049643`; notice menyebut kolom sebelum cabang format |
 | Latar kolom isian Detail satu warna | [x] | Commit `d35c582`; `bg-muted` pada tiga input dan `TextField` |
 | Empat keadaan data pada alur Create | [ ] | Keadaan kosong ada pada pilih artikel dan daftar akun; keadaan memuat dan galat belum |
 | Audit ukuran 375, 768, 1280, dan 1440 | [ ] | Diperiksa 390 dan 1440; 768 dan 1280 belum |
-| Type check, lint, dan build | [x] | 50 test, 274 assertion, tsc, eslint, build lulus |
+| Type check, lint, dan build | [x] | 51 test, 278 assertion, tsc, eslint, build lulus |
 | Audit modul Create | [ ] | Menunggu Product Owner |
 
 ## 5. Modul backend
