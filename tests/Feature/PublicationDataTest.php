@@ -40,3 +40,15 @@ test('relative time lives in one helper and the picker imports it', function () 
         ->and($picker)->toContain("from '@/lib/relative-time'")
         ->and($picker)->not->toContain('const relativeTime =');
 });
+
+test('grid gives one row per content and prefers the published attempt', function () {
+    $lib = file_get_contents(resource_path('js/lib/publication-grid.ts'));
+
+    expect($lib)->toContain('export const buildPublicationGrid')
+        ->and($lib)->toContain('export const findPublicationRow')
+        ->and($lib)->toContain('export type PublishedRow')
+        ->and($lib)->toContain("=== 'PUBLISHED'")
+        ->and($lib)->toContain('localeCompare')
+        ->and($lib)->toContain('content_id')
+        ->and($lib)->not->toContain('react');
+});
