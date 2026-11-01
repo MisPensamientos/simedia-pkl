@@ -20,3 +20,18 @@ test('draft strip scrolls horizontally and has its own empty state', function ()
         ->and($file)->toContain("aria-labelledby='drafts-heading'")
         ->and($file)->toContain('line-clamp-2');
 });
+
+test('publication bento spans only the newest tile and needs no dense flow', function () {
+    $file = file_get_contents(resource_path('js/components/simedia/publication/PublicationBento.tsx'));
+
+    expect($file)->toContain('md:grid-cols-4')
+        ->and($file)->toContain('grid-cols-2')
+        ->and($file)->toContain('gap-3')
+        ->and($file)->toContain('md:col-span-2')
+        ->and($file)->toContain('md:row-span-2')
+        ->and(substr_count($file, 'row-span-2'))->toBe(1)
+        ->and($file)->toContain('index === 0')
+        ->and($file)->not->toContain('grid-flow-row-dense')
+        ->and($file)->toContain('SimediaEmptyState')
+        ->and($file)->toContain('relativeTime');
+});
