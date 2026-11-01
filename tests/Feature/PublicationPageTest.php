@@ -15,5 +15,8 @@ test('draft strip scrolls horizontally and has its own empty state', function ()
         ->and($file)->toContain('aspect-[4/5]')
         ->and($file)->toContain("from '@inertiajs/react'")
         ->and($file)->toContain('/simedia/content/')
-        ->and($file)->toContain('ImageSquareIcon');
+        ->and($file)->toContain('ImageSquareIcon')
+        ->and($file)->toContain('No drafts yet')
+        ->and($file)->toContain("aria-labelledby='drafts-heading'")
+        ->and($file)->toContain('line-clamp-2');
 });

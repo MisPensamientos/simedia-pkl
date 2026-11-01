@@ -23,26 +23,26 @@ export const DraftStrip = ({ contents }: { contents: Content[] }) => (
 
     {contents.length === 0 ? (
       <SimediaEmptyState
-        icon={<PaperPlaneTiltIcon className='size-5' />}
+        icon={<PaperPlaneTiltIcon aria-hidden='true' className='size-5' />}
         title='No drafts yet'
         description='Create content and it waits here until you publish it.'
       />
     ) : (
-      <ul className='no-scrollbar -mx-1 flex scroll-pl-1 snap-x snap-mandatory gap-3 overflow-x-auto px-1 pb-1'>
+      <ul className='no-scrollbar -mx-1 flex scroll-pl-1 snap-x snap-mandatory gap-3 overflow-x-auto px-1 py-1'>
         {contents.map((content) => {
-          const imageUrl = content.media_url ?? content.targets?.[0]?.preview_url ?? null
+          const imageUrl = content.media_url ?? content.targets?.[0]?.preview_url
 
           return (
             <li key={content.id} className='w-[212px] shrink-0 snap-start'>
               <Link
                 href={`/simedia/content/${content.id}`}
-                className='group flex h-full flex-col overflow-hidden rounded-xl bg-card ring-1 ring-foreground/10 transition-[box-shadow] hover:ring-ring/60 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none'
+                className='flex h-full flex-col overflow-hidden rounded-xl bg-card ring-1 ring-foreground/10 transition-[box-shadow] hover:ring-ring/60 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none'
               >
                 {imageUrl ? (
                   <img src={imageUrl} alt='' className='aspect-[4/5] w-full object-cover' />
                 ) : (
                   <span className='bg-muted text-muted-foreground flex aspect-[4/5] items-center justify-center'>
-                    <ImageSquareIcon className='size-6' />
+                    <ImageSquareIcon aria-hidden='true' className='size-6' />
                   </span>
                 )}
 
