@@ -193,9 +193,18 @@ resources/
 | /simedia/accounts/{id}/setup/template | Onboarding template |
 | /simedia/accounts/callback | Penyelesaian penghubungan akun |
 | /simedia/publication | Publication |
+| /simedia/content/{id} | Detail konten |
 | /simedia/analytics | Analytics |
 
 Awalan rute memakai `/simedia`, sama dengan nama sistem, sehingga kode dan alamat tidak memakai nama lama.
+
+Tabel di atas memuat seluruh rute frontend yang direncanakan. Yang sudah terpasang di `routes/web.php`: home, content, content/create, content/{id}, accounts, publication, dan analytics. Tiga rute onboarding akun masih rencana.
+
+### Alur Publication di frontend
+
+Rute `/simedia/publication` menyusun `pages/publication.tsx` dari `mock/publication.ts`: `buildPublicationGrid` di `lib/publication-grid.ts` memisahkan draf dari publikasi, lalu `DraftStrip` dan `PublicationBento` merendernya. Tidak ada rute API.
+
+Rute `/simedia/content/{id}` memakai `whereNumber('id')`, sehingga path literal seperti `/simedia/content/create` tidak pernah tertangkap rute ini walau urutannya berubah. Halaman `pages/content-detail.tsx` mengambil `id` dari props Inertia, mencari barisnya di sisi klien dengan `findPublicationRow`, dan menampilkan keadaan `Content not found` untuk id yang tidak ada. Detail belum punya endpoint backend.
 
 ### Alur Create di frontend
 

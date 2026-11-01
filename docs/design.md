@@ -167,7 +167,7 @@ Satu daftar konfigurasi menjadi sumber label, ikon, dan status untuk Accounts, P
 | Komposisi simedia | SimediaPageHeader, SimediaSection, SimediaEmptyState, SimediaErrorBanner, SimediaBadgeRow |
 | Wizard | ContentWizard, WizardStepNav, ContentSummary, MediaPicker, MediaCarousel, ImageFramingPicker, VersionSelector, TextSizeStepper |
 | Create | CreateModeDialog, CreateAccountDialog, CreateSourceDialog, CreatePickDialog, CreateAiProcessDialog |
-| Publikasi | PublicationStatusBadge, wizard publikasi, dialog detail |
+| Publikasi | DraftStrip, PublicationBento, ContentDetail |
 
 Aturan komponen:
 
@@ -197,7 +197,7 @@ Aturan komponen:
 | Content | Kepala halaman, filter status dan pencarian, daftar kartu, paginasi | Membuat konten atau membuka detail |
 | Create | Kepala halaman, langkah wizard, panel isi, ringkasan | Menyimpan draft |
 | Accounts | Kepala halaman, daftar platform dan akun, status, alur menghubungkan | Menghubungkan akun |
-| Publication | Kepala halaman, filter, segmen Antrean dan Riwayat, detail | Menjadwalkan atau menerbitkan |
+| Publication | Kepala halaman, strip draf bergulir horizontal, bento publikasi | Membuka detail |
 | Analytics | Kepala halaman, ringkasan akun dan periode, daftar pos, detail pos | Memilih periode |
 
 Aturan pola:
@@ -242,6 +242,29 @@ Aturan alur Create:
 - Tahap Generate with AI memakai bar progres datar tanpa gradien; tahap yang berjalan ditandai lingkaran berputar dan kata `In progress`, yang selesai ditandai cek dan `Done`.
 - Hasil generate mendarat di tahap Media supaya gambar yang dihasilkan terlihat pertama, baru Detail dengan teks yang sudah terisi.
 - Semua dialog Create memasang `disablePointerDismissal`: klik di luar dialog tidak menutupnya. Hanya tombol tutup, `Prev`, atau Escape yang menutup, supaya klik nyasar tidak membuang draf yang sudah diisi.
+
+### Alur Publication
+
+Publication menampilkan pekerjaan yang masih di tangan lebih dulu, lalu yang sudah terbit. Detail konten berada di halaman sendiri, bukan dialog.
+
+| Bagian | Ketentuan |
+| --- | --- |
+| Strip draf | Satu baris bergulir horizontal; kartu potret 212px, gambar 4:5, `snap-x snap-mandatory`, scrollbar tersembunyi |
+| Bento publikasi | Kisi 4 kolom `gap-3`, sel 279px; hanya kartu terbaru yang besar, `2×2` (570px) |
+| Halaman detail | `/simedia/content/{id}`, dua kolom `minmax(0,1fr)` dan `24rem`, dipisah mulai `lg` |
+
+Aturan alur Publication:
+
+- Label, status, dan waktu draf ditulis di badan kartu, bukan di atas gambar. Scrim di atas gambar membutuhkan warna gelap tetap, dan aturan token melarang warna mentah.
+- Setiap kartu dan baris status selalu berupa titik plus kata, bukan warna saja.
+- Lima kartu publikasi mengisi dua baris penuh sehingga setiap baris menutup ke tepi kontainer; kisi tidak memakai `grid-flow-dense`.
+- Satu konten hanya muncul satu kali. Bila satu konten punya beberapa percobaan publikasi, yang ditampilkan adalah percobaan `PUBLISHED`, bukan percobaan gagal yang lebih lama.
+- Rel gambar mini, panah, dan penghitung slide hanya muncul bila slide lebih dari satu. Rel berperan sebagai `tablist` dengan satu tab yang masuk urutan Tab.
+- Panel detail memakai `<details>` dengan tiga bagian: Caption, References, dan Details; hanya Caption yang terbuka awal. Tidak ada primitif baru.
+- Tidak ada kolom prompt di panel detail. Teks ditulis di wizard Create.
+- Lebar kolom media dibatasi agar gambar muat dalam satu layar; rasio aspek yang menentukan tingginya, jadi batasnya dipasang pada lebar, bukan tinggi.
+- Aksi di kaki panel mengikuti keadaan sebenarnya: `Edit draft` untuk draf, `Open in Instagram` untuk pos terbit yang punya tautan, dan teks redup `Link not available yet` selain itu. Draf baru tidak dibuka untuk pos yang sudah terbit.
+- Kedua bagian punya keadaan kosong sendiri; keadaan memuat dan galat belum bisa muncul tanpa backend.
 
 ## 11. Status dan lencana
 

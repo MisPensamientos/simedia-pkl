@@ -8,7 +8,7 @@ Dokumen ini mencatat status pekerjaan. Seluruh status dibangun dari nol; tidak a
 | --- | --- |
 | Dokumentasi awal | Ditulis dan di-commit |
 | Fondasi frontend | Selesai: shell, tema, dan halaman login |
-| Modul frontend | Berjalan; Create sudah punya alur mode, sumber, dan wizard |
+| Modul frontend | Berjalan; Create sudah punya alur mode, sumber, dan wizard, Publication sudah punya prototipe |
 | Fondasi backend | Selesai: autentikasi sesi, limiter, rute terlindungi |
 | Modul backend | Belum mulai |
 | Integrasi ujung ke ujung | Belum mulai |
@@ -101,6 +101,28 @@ Setiap modul dinilai selesai hanya setelah: prototipe jadi, empat keadaan tampil
 | Type check, lint, dan build | [x] | 54 test, 294 assertion, tsc, eslint, build lulus |
 | Audit modul Create | [ ] | Menunggu Product Owner |
 
+### 4b. Progres Publication
+
+| Butir | Status | Bukti |
+| --- | --- | --- |
+| Data contoh konten dan publikasi | [x] | Commit `c134471`; `mock/publication.ts`, 5 draf dan 6 baris publikasi |
+| Helper waktu relatif dipakai bersama | [x] | Commit `c134471`; `lib/relative-time.ts`, dipakai `CreatePickDialog` |
+| Model kisi tanpa duplikat per konten | [x] | Commit `cea54dc`; `buildPublicationGrid`, `findPublicationRow` |
+| Strip draf bergulir horizontal | [x] | Commit `e304f44`; kartu 212px, `snap-x`, `scroll-pl-1` |
+| Bento publikasi dengan kartu terbaru besar | [x] | Commit `1415015`; empat kolom, sel 279px, kartu `2×2` 570px |
+| Halaman Publication menyusun dua bagian | [x] | Commit `6f15910`; `pages/publication.tsx` |
+| Halaman detail konten dan rutenya | [x] | Commit `eed31cf`; `/simedia/content/{id}`, `whereNumber('id')` |
+| Rel gambar mini dan papan ketik pada detail | [x] | Commit `eed31cf`; `tablist` dengan satu tab di urutan Tab |
+| Gambar detail muat dalam satu layar | [x] | Commit `8b330c0`; batas lebar kolom media |
+| Type check, lint, dan build | [x] | 68 test, 398 assertion, tsc, eslint, build lulus |
+| Filter dan paginasi publikasi | [ ] | Tertunda |
+| Aksi publish, schedule, cancel, dan reconcile | [ ] | Tertunda; belum ada backend |
+| Keadaan memuat dan galat Publication | [ ] | Tanpa backend tidak ada yang bisa memicunya |
+| Kisi kartu pada halaman `content.tsx` | [ ] | Tertunda |
+| Rute `content/{id}` pada `AGENTS.md` | [ ] | `AGENTS.md` menyebut sembilan rute frontend; rute ini yang kesepuluh, hanya Product Owner yang boleh mengubah berkas itu |
+| Audit ukuran 375, 768, 1280, dan 1440 | [ ] | Diperiksa 390, 768, 1024, dan 1440; 375 dan 1280 belum |
+| Audit modul Publication | [ ] | Menunggu Product Owner |
+
 ## 5. Modul backend
 
 | Modul | Status | Catatan |
@@ -129,6 +151,10 @@ Setiap modul dinilai selesai hanya setelah: prototipe jadi, empat keadaan tampil
 | Post Instagram pada pilih referensi | Masih contoh statis `MOCK_INSTAGRAM_POSTS`; belum membaca akun nyata |
 | Keadaan gagal pada proses generate | Belum ada; tanpa backend tidak ada yang bisa memicunya |
 | Gambar AI pada draf hasil generate | Berasal dari `MOCK_AI_IMAGES`, belum dari antrean batch gambar |
+| Keadaan memuat dan galat Publication | Tanpa backend tidak ada yang bisa memicunya; setiap komponen menandai `shortcut:` di komentarnya |
+| Filter dan paginasi Publication | Belum ada; strip dan bento menampilkan semua baris contoh |
+| Aksi publish, schedule, cancel, dan reconcile | Belum ada; panel detail hanya menampilkan keadaan baris |
+| Kolom prompt pada detail konten | Sengaja tidak ada; teks ditulis di wizard Create |
 
 ## 6. Integrasi
 
@@ -184,7 +210,7 @@ Rencana kerja adalah catatan agen yang tidak masuk repo. Dokumen ini hanya menca
 | Rencana modul Content | Belum dibuat |
 | Rencana modul Create | Belum dibuat |
 | Rencana modul Accounts | Belum dibuat |
-| Rencana modul Publication | Belum dibuat |
+| Rencana modul Publication | Selesai dijalankan; catatan tertunda di §5a |
 | Rencana modul Analytics | Belum dibuat |
 | Rencana modul Dashboard | Belum dibuat |
 
