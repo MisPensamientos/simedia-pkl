@@ -18,9 +18,9 @@ const STATE_LABEL: Record<PublicationState, string> = {
 }
 
 /**
- * Geometry: every tile is `aspect-square`, so a single cell is 279×279 at `max-w-6xl` and the 2×2
- * tile is 570×570 — the square forces the 279px row tracks the plan assumed. Five rows fill two full
- * rows of four cell units, so no dense flow is needed.
+ * Geometry: every tile is `aspect-square` and nothing else imposes a height, so a single cell is
+ * 279×279 at `max-w-6xl` and the 2×2 tile is 570×570 — the square forces the 279px row tracks the
+ * plan assumed. Five rows fill two full rows of four cell units, so no dense flow is needed.
  *
  * shortcut: loading and error states are unreachable without the API, add them with the fetch.
  */
@@ -47,6 +47,8 @@ export const PublicationBento = ({ rows }: { rows: PublishedRow[] }) => (
           const caption =
             row.content.versions?.find((version) => version.id === row.content.selected_version_id)?.caption ?? ''
           const publishedAt = row.publication.updated_at ?? row.content.updated_at
+          const stateLabel = STATE_LABEL[row.publication.state]
+          const publishedAgo = publishedAt ? relativeTime(publishedAt) : ''
 
           return (
             <li
@@ -55,10 +57,10 @@ export const PublicationBento = ({ rows }: { rows: PublishedRow[] }) => (
             >
               <Link
                 href={`/simedia/content/${row.content.id}`}
-                aria-label={row.content.title}
+                aria-label={[row.content.title, stateLabel, publishedAgo].filter(Boolean).join(', ')}
                 className='relative flex h-full min-h-0 flex-col overflow-hidden rounded-xl bg-card ring-1 ring-foreground/10 transition-[box-shadow] hover:ring-ring/60 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none'
               >
-                <span className='bg-muted relative min-h-[120px] flex-1'>
+                <span className='bg-muted relative min-h-0 flex-1'>
                   {imageUrl ? (
                     <img src={imageUrl} alt='' className='absolute inset-0 h-full w-full object-cover' />
                   ) : (
@@ -80,13 +82,13 @@ export const PublicationBento = ({ rows }: { rows: PublishedRow[] }) => (
                           row.publication.state === 'PUBLISHED' ? 'bg-brand' : 'bg-muted-foreground'
                         )}
                       />
-                      {STATE_LABEL[row.publication.state]}
+                      {stateLabel}
                     </span>
                   </span>
 
                   {large && <span className='text-muted-foreground line-clamp-2 text-xs'>{caption}</span>}
 
-                  <span className='text-muted-foreground text-xs'>{publishedAt ? relativeTime(publishedAt) : null}</span>
+                  <span className='text-muted-foreground text-xs'>{publishedAgo || null}</span>
                 </span>
               </Link>
             </li>

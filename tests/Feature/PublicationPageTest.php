@@ -37,5 +37,7 @@ test('publication bento spans only the newest tile and needs no dense flow', fun
         ->and($file)->toContain('Nothing published yet')
         ->and($file)->toContain('Unassigned')
         ->and($file)->toContain('aspect-square')
-        ->and($file)->toContain('aria-label');
+        ->and($file)->toContain('aria-label')
+        ->and($file)->toContain('stateLabel')
+        ->and($file)->toContain('publishedAgo');
 });
