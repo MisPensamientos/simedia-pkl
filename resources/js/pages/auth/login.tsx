@@ -61,14 +61,15 @@ const Login = ({ status }: { status?: string | null }) => {
   return (
     <main className='bg-muted/40 flex min-h-svh flex-col items-center justify-center px-4 py-10'>
       <div className='flex w-full max-w-[25rem] flex-col gap-8'>
-        <div className='flex items-center gap-2.5'>
-          <div
-            aria-hidden='true'
-            className='bg-brand/10 text-brand ring-brand/25 ring-1 flex size-9 items-center justify-center rounded-lg'
-          >
-            <span className='font-heading text-base leading-none font-semibold'>s</span>
-          </div>
-          <span className='font-heading text-base leading-none font-medium tracking-tight'>simedia</span>
+        {/* The lockup carries the product name, so no separate label sits beside it. */}
+        <div className='flex justify-center'>
+          <img
+            src='/mock/Logo 2.png'
+            alt='simedia'
+            width={240}
+            height={48}
+            className='h-12 w-auto object-contain'
+          />
         </div>
 
         <div className='flex flex-col gap-1.5'>

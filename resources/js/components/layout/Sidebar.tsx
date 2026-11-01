@@ -1,8 +1,6 @@
 'use client'
 
 import { Link } from '@inertiajs/react'
-import { SparkleIcon } from '@phosphor-icons/react'
-
 import {
   Sidebar,
   SidebarContent,
@@ -86,17 +84,24 @@ const SidebarNav = ({ pathname }: { pathname: string }) => (
             className='h-11! group-data-[collapsible=icon]:w-full! group-data-[collapsible=icon]:gap-0! gap-2! overflow-visible! bg-transparent! p-2!'
             render={<Link href={themeConfig.homePageUrl} aria-label={`${themeConfig.appName} home`} />}
           >
-            <span className={iconColumnClass} aria-hidden='true'>
-              <SparkleIcon weight='fill' className='text-brand size-7! shrink-0' />
-            </span>
-            <span
-              className={cn(
-                'overflow-hidden text-sm leading-5 font-medium text-nowrap transition-[max-width] duration-200 ease-linear',
-                'group-data-[collapsible=icon]:max-w-0',
-                'group-data-[collapsible=icon]:group-hover/sidenav:max-w-40'
-              )}
-            >
-              simedia
+            {/* Two marks stacked in one slot: the glyph while the rail rests, the full lockup once
+                it widens. They cross-fade on the rail's own 200ms ease, so the swap reads as one
+                motion rather than a swap. */}
+            <span className={cn(iconColumnClass, 'relative')} aria-hidden='true'>
+              <img
+                src='/mock/Logo 1.png'
+                alt=''
+                width={28}
+                height={28}
+                className='size-7 shrink-0 object-contain transition-opacity duration-200 ease-linear group-data-[collapsible=icon]:group-hover/sidenav:opacity-0'
+              />
+              <img
+                src='/mock/Logo 2.png'
+                alt=''
+                width={80}
+                height={28}
+                className='absolute inset-y-0 left-0 h-7 w-auto max-w-none object-contain opacity-0 transition-opacity duration-200 ease-linear group-data-[collapsible=icon]:group-hover/sidenav:opacity-100'
+              />
             </span>
           </SidebarMenuButton>
         </SidebarMenuItem>
