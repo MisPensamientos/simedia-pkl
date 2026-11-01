@@ -197,6 +197,27 @@ resources/
 
 Awalan rute memakai `/simedia`, sama dengan nama sistem, sehingga kode dan alamat tidak memakai nama lama.
 
+### Alur Create di frontend
+
+Rute `/simedia/content/create` merangkai lima tahap di `pages/create.tsx`. Tahap disimpan sebagai `Stage` di state halaman; tidak ada rute terpisah per tahap.
+
+| Tahap | Komponen | Lebar | Kapan muncul |
+| --- | --- | --- | --- |
+| `account` | `create/CreateAccountDialog` | 420px | Selalu, pertama |
+| `mode` | `create/CreateModeDialog` | 420px | Setelah akun dipilih |
+| `source` | `create/CreateSourceDialog` | 510px | Hanya bila mode `ai` |
+| `pick` | `create/CreatePickDialog` | 770px | Setelah sumber dipilih |
+| `wizard` | `wizard/CreateWizard` | 510px dan 770px | Terakhir |
+
+| Aturan | Ketentuan |
+| --- | --- |
+| Data contoh | `MOCK_ACCOUNTS`, `MOCK_NEWS`, `MOCK_INSTAGRAM_POSTS`, `MOCK_TEMPLATES` dari `mock/wizard.ts` |
+| Penyambungan referensi | `draftSeedForReference` di `lib/wizard.ts` mengubah pilihan menjadi `Partial<WizardDraft>` |
+| Masuk ke wizard | `CreateWizard` menerima `initialDraft`; draf berisi langsung membuka tahap Detail |
+| Prototipe | Tidak ada panggilan backend; payload hanya dicetak ke konsol |
+
+Teks AI belum dijalankan. Jalur `Generate with AI` memakai wizard yang sama dengan draf terisi dari referensi; ini dicatat sebagai jalan pintas di `lib/wizard.ts`.
+
 ### Pola data frontend
 
 | Tahap | Alur |

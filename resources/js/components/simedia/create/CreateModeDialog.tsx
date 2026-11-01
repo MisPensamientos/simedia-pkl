@@ -1,9 +1,9 @@
-import { NewspaperIcon, PencilSimpleLineIcon, ShareNetworkIcon } from '@phosphor-icons/react'
+import { PencilSimpleLineIcon, SparkleIcon } from '@phosphor-icons/react'
 
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
 import { cn } from '@/lib/utils'
 
-export type CreateMode = 'manual' | 'news' | 'social'
+export type CreateMode = 'manual' | 'ai'
 
 const MODES: { value: CreateMode; label: string; description: string; icon: typeof PencilSimpleLineIcon; available: boolean }[] = [
   {
@@ -14,18 +14,11 @@ const MODES: { value: CreateMode; label: string; description: string; icon: type
     available: true
   },
   {
-    value: 'news',
-    label: 'From a news article',
-    description: 'Start from a published story',
-    icon: NewspaperIcon,
-    available: false
-  },
-  {
-    value: 'social',
-    label: 'From social media',
-    description: 'Reuse an existing post',
-    icon: ShareNetworkIcon,
-    available: false
+    value: 'ai',
+    label: 'Generate with AI',
+    description: 'Describe the post and let AI draft it',
+    icon: SparkleIcon,
+    available: true
   }
 ]
 
@@ -48,7 +41,7 @@ export const CreateModeDialog = ({
       <div className='flex flex-col gap-1 px-5 pt-5 pb-4'>
         <DialogTitle className='font-heading text-2xl leading-8 font-semibold'>Create content</DialogTitle>
         <DialogDescription className='text-muted-foreground text-sm'>
-          Start from scratch, or from a news article.
+          Write it yourself, or let AI draft it.
         </DialogDescription>
       </div>
 

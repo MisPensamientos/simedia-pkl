@@ -48,3 +48,20 @@ test('create page exists and uses sample data', function () {
         ->and($file)->toContain('buildSavePayload')
         ->and($file)->not->toContain('/api/v1');
 });
+
+test('create page runs account, mode, then the reference pickers before the wizard', function () {
+    $file = file_get_contents(resource_path('js/pages/create.tsx'));
+    $source = file_get_contents(resource_path('js/components/simedia/create/CreateSourceDialog.tsx'));
+    $pick = file_get_contents(resource_path('js/components/simedia/create/CreatePickDialog.tsx'));
+    $mock = file_get_contents(resource_path('js/mock/wizard.ts'));
+
+    expect($file)->toContain("useState<Stage>('account')")
+        ->and($file)->toContain("setStage(mode === 'ai' ? 'source' : 'wizard')")
+        ->and($file)->toContain('draftSeedForReference')
+        ->and($source)->toContain('w-[510px]!')
+        ->and($source)->toContain('InstagramLogoIcon')
+        ->and($pick)->toContain('w-[770px]!')
+        ->and($pick)->toContain('overflow-x-auto')
+        ->and($pick)->toContain('snap-x')
+        ->and($mock)->toContain('MOCK_INSTAGRAM_POSTS');
+});

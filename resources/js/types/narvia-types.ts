@@ -146,6 +146,20 @@ export type NewsItem = {
   imageUrls: string[]
 }
 
+/** A post already published by one of the operator's accounts, used as a reference. */
+export type InstagramPost = {
+  id: string
+  handle: string
+  type: 'Single Image' | 'Carousel'
+  slideCount: number
+  headline: string
+  opening: string
+  caption: string
+  hashtags: string[]
+  publishedAt: string
+  imageUrls: string[]
+}
+
 export type TemplateLayout = 'narvia-default'
 
 export type NarviaTemplate = {

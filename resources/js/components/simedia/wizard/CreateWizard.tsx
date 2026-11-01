@@ -61,6 +61,9 @@ export type CreateWizardProps = {
 
   /** The account chosen before the wizard opened; it seeds the draft and is the publish target. */
   account?: InstagramAccount | null
+
+  /** Values a chosen reference seeds the draft with; the wizard's screens are unchanged. */
+  initialDraft?: Partial<WizardDraft>
   templates: NarviaTemplate[]
   news: { id: string; title: string; source: string; imageUrls: string[] }[]
   onClose: () => void
@@ -75,10 +78,14 @@ export type CreateWizardProps = {
  * Publication are wider because the canvas, the copy column, and each field's slider sit side by side.
  * `Prev` and `Next` are spelled out in the top bar.
  */
-export const CreateWizard = ({ accounts, account, templates, news, onClose, onSave }: CreateWizardProps) => {
-  const [step, setStep] = useState<WizardStep>(0)
-  const [draft, setDraft] = useState<WizardDraft>(() => emptyDraft(account?.handle ?? accounts[0]?.handle ?? ''))
-  const [mediaStage, setMediaStage] = useState<'upload' | 'crop'>('upload')
+export const CreateWizard = ({ accounts, account, initialDraft, templates, news, onClose, onSave }: CreateWizardProps) => {
+  // A seeded draft already has its first step done, so it opens on Detail.
+  const [step, setStep] = useState<WizardStep>(initialDraft?.media?.length ? 1 : 0)
+  const [draft, setDraft] = useState<WizardDraft>(() => ({
+    ...emptyDraft(account?.handle ?? accounts[0]?.handle ?? ''),
+    ...initialDraft
+  }))
+  const [mediaStage, setMediaStage] = useState<'upload' | 'crop'>(initialDraft?.media?.length ? 'crop' : 'upload')
   const [activeSlide, setActiveSlide] = useState(0)
   const [saving, setSaving] = useState(false)
   const [dirty, setDirty] = useState(false)

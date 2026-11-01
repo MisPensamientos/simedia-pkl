@@ -8,7 +8,7 @@ Dokumen ini mencatat status pekerjaan. Seluruh status dibangun dari nol; tidak a
 | --- | --- |
 | Dokumentasi awal | Ditulis dan di-commit |
 | Fondasi frontend | Selesai: shell, tema, dan halaman login |
-| Modul frontend | Belum mulai; enam halaman masih penampung |
+| Modul frontend | Berjalan; Create sudah punya alur mode, sumber, dan wizard |
 | Fondasi backend | Selesai: autentikasi sesi, limiter, rute terlindungi |
 | Modul backend | Belum mulai |
 | Integrasi ujung ke ujung | Belum mulai |
@@ -69,6 +69,26 @@ Keterangan status: `[x]` selesai dengan bukti, `[ ]` belum, `[ ] terhambat` menu
 
 Setiap modul dinilai selesai hanya setelah: prototipe jadi, empat keadaan tampil, tiga ukuran layar lulus, type check, lint, dan build lulus, lalu putusan sesuai dari Product Owner.
 
+### 4a. Progres Create
+
+| Butir | Status | Bukti |
+| --- | --- | --- |
+| Tipe, aturan langkah, dan data contoh wizard | [x] | Commit `b4f59f4` |
+| Primitif wizard dan slider ukuran teks | [x] | Commit `222e108` |
+| Langkah Media | [x] | Commit `6d536ea` |
+| Langkah Detail dengan kanvas dan kolom teks | [x] | Commit `5e80c27` |
+| Langkah Publication tiga lajur | [x] | Commit `ca52d27` |
+| Wizard media, detail, dan publikasi dikunci | [x] | Commit `83d0c08` |
+| Tahap mode dan pilih akun | [x] | Commit `4b20a86` |
+| Tahap pilih sumber berita dan Instagram | [x] | Belum di-commit; `CreateSourceDialog`, 510px |
+| Tahap pilih artikel atau post dengan kotak gulir horizontal | [x] | Belum di-commit; `CreatePickDialog`, 770px |
+| Penyambungan referensi ke draf | [x] | Belum di-commit; `draftSeedForReference`, `initialDraft` |
+| Mode `Generate with AI` aktif | [x] | Belum di-commit; memakai wizard dengan draf terisi |
+| Empat keadaan data pada alur Create | [ ] | Keadaan kosong ada pada pilih artikel dan daftar akun; keadaan memuat dan galat belum |
+| Audit ukuran 375, 768, 1280, dan 1440 | [ ] | Diperiksa 390 dan 1440; 768 dan 1280 belum |
+| Type check, lint, dan build | [x] | 45 test, tsc, eslint, build lulus |
+| Audit modul Create | [ ] | Menunggu Product Owner |
+
 ## 5. Modul backend
 
 | Modul | Status | Catatan |
@@ -92,6 +112,9 @@ Setiap modul dinilai selesai hanya setelah: prototipe jadi, empat keadaan tampil
 | Pilihan tema `system` | Hanya terang dan gelap yang bisa dipilih; belum ada pemilih `system` |
 | Catatan kaki login 4,46:1 | Di bawah ambang 4,5:1 pada tema terang |
 | Pesan terkunci tanpa sisa detik | "Wait a moment" menyembunyikan angka yang diketahui server |
+| Teks AI pada Create | Jalur `Generate with AI` belum menghasilkan teks; ia memakai wizard dengan draf terisi dari referensi |
+| Provenance Instagram pada payload | `buildSavePayload` belum punya kolom sumber Instagram; atribusi baru dikirim untuk berita |
+| Post Instagram pada pilih referensi | Masih contoh statis `MOCK_INSTAGRAM_POSTS`; belum membaca akun nyata |
 
 ## 6. Integrasi
 

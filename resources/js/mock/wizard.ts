@@ -5,7 +5,7 @@
  * hotlinked from a publisher.
  */
 
-import type { InstagramAccount, NarviaTemplate, NewsItem } from '@/types/narvia-types'
+import type { InstagramAccount, InstagramPost, NarviaTemplate, NewsItem } from '@/types/narvia-types'
 import type { WizardVersion } from '@/types/wizard'
 
 export const MOCK_NEWS: NewsItem[] = [
@@ -63,6 +63,74 @@ export const MOCK_NEWS: NewsItem[] = [
     publishedAt: '2026-10-24T06:10:00Z',
     excerpt: 'The new service offers scheduled consultations and referrals from nearby clinics.',
     imageUrls: ['/mock/news-6-a.svg']
+  }
+]
+
+/**
+ * Sample posts for the Instagram reference picker.
+ *
+ * Static samples: no account is read in this stage. Every image is a local asset under `public/mock/`.
+ */
+export const MOCK_INSTAGRAM_POSTS: InstagramPost[] = [
+  {
+    id: 'post-1',
+    handle: '@sample.newsroom',
+    type: 'Carousel',
+    slideCount: 3,
+    headline: 'Five new bus routes open this month',
+    opening: 'The routes reach five districts and run from early morning until late evening.',
+    caption: 'Five districts now have a bus route of their own. Swipe for the full list.',
+    hashtags: ['#transit', '#city'],
+    publishedAt: '2026-10-29T04:00:00Z',
+    imageUrls: ['/mock/ai-1.svg', '/mock/ai-2.svg', '/mock/ai-3.svg']
+  },
+  {
+    id: 'post-2',
+    handle: '@sample.magazine',
+    type: 'Single Image',
+    slideCount: 1,
+    headline: 'A morning at the harbour market',
+    opening: 'Traders start before sunrise and close once the last boat is unloaded.',
+    caption: 'A morning at the harbour market, in eight frames.',
+    hashtags: ['#harbour', '#market'],
+    publishedAt: '2026-10-28T01:30:00Z',
+    imageUrls: ['/mock/ai-2.svg']
+  },
+  {
+    id: 'post-3',
+    handle: '@sample.coastal',
+    type: 'Carousel',
+    slideCount: 4,
+    headline: 'What the tide leaves behind',
+    opening: 'Four stretches of beach, and what each one collects after high tide.',
+    caption: 'What the tide leaves behind. Swipe to the end for the clean-up schedule.',
+    hashtags: ['#coast', '#tide'],
+    publishedAt: '2026-10-27T02:15:00Z',
+    imageUrls: ['/mock/ai-3.svg', '/mock/ai-1.svg', '/mock/ai-2.svg', '/mock/ai-3.svg']
+  },
+  {
+    id: 'post-4',
+    handle: '@sample.kitchen',
+    type: 'Single Image',
+    slideCount: 1,
+    headline: 'One pan, three dinners',
+    opening: 'Three weeknight dinners that share the same pan and the same hour.',
+    caption: 'One pan, three dinners, one shopping list.',
+    hashtags: ['#recipe', '#weeknight'],
+    publishedAt: '2026-10-26T09:00:00Z',
+    imageUrls: ['/mock/ai-1.svg']
+  },
+  {
+    id: 'post-5',
+    handle: '@sample.newsroom',
+    type: 'Carousel',
+    slideCount: 5,
+    headline: 'The waste bank in numbers',
+    opening: 'Household participation, sorted tonnage, and what the co-op pays out.',
+    caption: 'Five slides on a neighbourhood waste bank that grew this term.',
+    hashtags: ['#waste', '#community'],
+    publishedAt: '2026-10-25T06:45:00Z',
+    imageUrls: ['/mock/ai-2.svg', '/mock/ai-3.svg', '/mock/ai-1.svg', '/mock/ai-2.svg', '/mock/ai-3.svg']
   }
 ]
 

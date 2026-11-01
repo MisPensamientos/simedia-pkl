@@ -10,10 +10,12 @@ import type {
   WizardAspect,
   WizardDraft,
   WizardFormat,
+  WizardReference,
   WizardSavePayload,
   WizardSlide,
   WizardStep
 } from '@/types/wizard'
+import type { InstagramPost, NewsItem } from '@/types/narvia-types'
 import { normalizeTextStyle } from '@/lib/text-style'
 
 export const WIZARD_STEPS = ['Media', 'Detail', 'Publication'] as const
@@ -163,6 +165,80 @@ export const parseHashtags = (raw: string): string[] =>
     .map((tag) => tag.trim())
     .filter(Boolean)
     .map((tag) => (tag.startsWith('#') ? tag : `#${tag}`))
+
+/**
+ * The draft values a chosen reference starts the wizard with.
+ *
+ * Media and slides are built the same way the Media step builds them, so the wizard opens on a
+ * complete first step and the operator lands on Detail.
+ *
+ * shortcut: Instagram provenance has no save-payload field, add one when the backend accepts it.
+ */
+export const draftSeedForReference = (
+  reference: WizardReference,
+  news: NewsItem[],
+  posts: InstagramPost[]
+): Partial<WizardDraft> => {
+  const mediaFrom = (urls: string[], source: WizardDraft['media'][number]['source']): WizardDraft['media'] =>
+    urls.slice(0, 5).map((url, index) => ({
+      id: `${reference?.kind ?? 'ref'}-${index}-${Date.now()}`,
+      name: `reference-${index + 1}`,
+      size: 0,
+      mime: 'image/svg+xml',
+      url,
+      source,
+      framing: DEFAULT_FRAMING
+    }))
+
+  if (reference?.kind === 'news') {
+    const item = news.find((entry) => entry.id === reference.id)
+
+    if (!item) {
+      return {}
+    }
+
+    const media = mediaFrom(item.imageUrls, 'news')
+    const format = formatForMediaCount(media.length)
+
+    return {
+      sourceMode: 'news',
+      newsId: item.id,
+      title: item.title,
+      media,
+      format,
+      slideCount: Math.max(1, media.length),
+      slides: slidesFor(media.length, [], carouselSlideCount({ format, slideCount: media.length, media }))
+    }
+  }
+
+  if (reference?.kind === 'instagram') {
+    const post = posts.find((entry) => entry.id === reference.id)
+
+    if (!post) {
+      return {}
+    }
+
+    const media = mediaFrom(post.imageUrls, 'instagram')
+    const format = formatForMediaCount(media.length)
+
+    return {
+      sourceMode: 'instagram',
+      newsId: null,
+      accountName: post.handle.replace(/^@/, ''),
+      title: post.headline,
+      headline: post.headline,
+      opening: post.opening,
+      caption: post.caption,
+      hashtags: post.hashtags.join(' '),
+      media,
+      format,
+      slideCount: Math.max(1, media.length),
+      slides: slidesFor(media.length, [], carouselSlideCount({ format, slideCount: media.length, media }))
+    }
+  }
+
+  return {}
+}
 
 export const textStyleForPayload = (style: TextStyle): TextStyle => normalizeTextStyle(style)
 

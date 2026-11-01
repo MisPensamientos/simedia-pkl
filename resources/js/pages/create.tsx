@@ -5,23 +5,28 @@ import { ArrowLeftIcon } from '@phosphor-icons/react'
 
 import CreateAccountDialog from '@/components/simedia/create/CreateAccountDialog'
 import CreateModeDialog, { type CreateMode } from '@/components/simedia/create/CreateModeDialog'
+import CreatePickDialog from '@/components/simedia/create/CreatePickDialog'
+import CreateSourceDialog, { type ReferenceKind } from '@/components/simedia/create/CreateSourceDialog'
 import CreateWizard from '@/components/simedia/wizard/CreateWizard'
-import { buildSavePayload } from '@/lib/wizard'
-import { MOCK_ACCOUNTS, MOCK_NEWS, MOCK_TEMPLATES } from '@/mock/wizard'
+import { buildSavePayload, draftSeedForReference } from '@/lib/wizard'
+import { MOCK_ACCOUNTS, MOCK_INSTAGRAM_POSTS, MOCK_NEWS, MOCK_TEMPLATES } from '@/mock/wizard'
 import type { InstagramAccount } from '@/types/narvia-types'
+import type { WizardReference } from '@/types/wizard'
 
-type Stage = 'mode' | 'account' | 'wizard'
+type Stage = 'account' | 'mode' | 'source' | 'pick' | 'wizard'
 
 /**
  * Create page.
  *
- * Three stages in order — mode, account, then the wizard — so the operator names what they are
- * making and where it goes before writing anything. Each stage is its own dialog; the wizard is
- * unchanged once it opens.
+ * The account comes first, then the mode: the operator names where the post goes before deciding
+ * how it is made. A generated draft asks for a reference — a source, then the item itself — before
+ * the wizard opens; a manual draft goes straight there.
  */
 const CreatePage = () => {
-  const [stage, setStage] = useState<Stage>('mode')
+  const [stage, setStage] = useState<Stage>('account')
   const [account, setAccount] = useState<InstagramAccount | null>(null)
+  const [kind, setKind] = useState<ReferenceKind>('news')
+  const [reference, setReference] = useState<WizardReference>(null)
 
   const leave = () => {
     window.history.back()
@@ -37,27 +42,50 @@ const CreatePage = () => {
       </div>
 
       <div className='flex flex-1 items-start justify-center'>
+        {stage === 'account' && (
+          <CreateAccountDialog
+            accounts={MOCK_ACCOUNTS}
+            onBack={leave}
+            onClose={leave}
+            onConfirm={(selected) => {
+              setAccount(selected)
+              setStage('mode')
+            }}
+          />
+        )}
+
         {stage === 'mode' && (
           <CreateModeDialog
             onSelect={(mode: CreateMode) => {
-              // News and social reuse the same flow once their source picker exists.
-              if (mode === 'manual') {
-                setStage('account')
-              }
+              setReference(null)
+              setStage(mode === 'ai' ? 'source' : 'wizard')
             }}
             onClose={leave}
           />
         )}
 
-        {stage === 'account' && (
-          <CreateAccountDialog
-            accounts={MOCK_ACCOUNTS}
+        {stage === 'source' && (
+          <CreateSourceDialog
+            onSelect={(selected) => {
+              setKind(selected)
+              setStage('pick')
+            }}
             onBack={() => setStage('mode')}
             onClose={leave}
+          />
+        )}
+
+        {stage === 'pick' && (
+          <CreatePickDialog
+            kind={kind}
+            news={MOCK_NEWS}
+            posts={MOCK_INSTAGRAM_POSTS}
             onConfirm={(selected) => {
-              setAccount(selected)
+              setReference(selected)
               setStage('wizard')
             }}
+            onBack={() => setStage('source')}
+            onClose={leave}
           />
         )}
 
@@ -65,6 +93,7 @@ const CreatePage = () => {
           <CreateWizard
             accounts={MOCK_ACCOUNTS}
             account={account}
+            initialDraft={draftSeedForReference(reference, MOCK_NEWS, MOCK_INSTAGRAM_POSTS)}
             templates={MOCK_TEMPLATES}
             news={MOCK_NEWS}
             onClose={leave}

@@ -6,7 +6,10 @@
  * mapping to a real endpoint stays a single function.
  */
 
-export type WizardSourceMode = 'news' | 'manual'
+export type WizardSourceMode = 'news' | 'instagram' | 'manual'
+
+/** Where the operator chose to start the draft; `null` means from scratch. */
+export type WizardReference = { kind: 'news' | 'instagram'; id: string } | null
 
 export type WizardStep = 0 | 1 | 2
 
@@ -25,9 +28,9 @@ export type WizardMedia = {
   size: number
   mime: string
 
-  /** Local object URL for an upload, or a mock asset URL for news and AI images. */
+  /** Local object URL for an upload, or a mock asset URL for news, Instagram, and AI images. */
   url: string
-  source: 'upload' | 'news' | 'ai'
+  source: 'upload' | 'news' | 'instagram' | 'ai'
   framing: MediaFraming
 }
 
