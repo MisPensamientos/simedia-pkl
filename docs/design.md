@@ -240,6 +240,7 @@ Aturan alur Create:
 - Strip kartu referensi memakai `scroll-pl-5`: dialog memfokuskan kartu pertama saat terbuka, dan tanpa scroll padding browser menggulirnya sehingga padding kiri strip habis.
 - Tahap Generate with AI memakai bar progres datar tanpa gradien; tahap yang berjalan ditandai lingkaran berputar dan kata `In progress`, yang selesai ditandai cek dan `Done`.
 - Hasil generate mendarat di tahap Media supaya gambar yang dihasilkan terlihat pertama, baru Detail dengan teks yang sudah terisi.
+- Semua dialog Create memasang `disablePointerDismissal`: klik di luar dialog tidak menutupnya. Hanya tombol tutup, `Prev`, atau Escape yang menutup, supaya klik nyasar tidak membuang draf yang sudah diisi.
 
 ## 11. Status dan lencana
 

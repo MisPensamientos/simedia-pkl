@@ -62,7 +62,7 @@ export const CreatePickDialog = ({
   const noun = kind === 'news' ? 'article' : 'post'
 
   return (
-    <Dialog open onOpenChange={(open) => !open && onClose()}>
+    <Dialog open disablePointerDismissal onOpenChange={(open) => !open && onClose()}>
       <DialogContent className='w-[770px]! max-w-[calc(100vw-2rem)]! max-h-[calc(100dvh-2rem)] gap-0 overflow-hidden p-0'>
         <div className='flex flex-col gap-1 px-5 pt-5 pb-4'>
           <DialogTitle className='font-heading text-2xl leading-8 font-semibold'>Pick an {noun}</DialogTitle>

@@ -135,3 +135,18 @@ test('generated draft fills a field on every slide, including the closing one', 
         ->and($mock)->toContain('AI_CLOSING_CALL')
         ->and($mock)->toContain('mockAiVersion(1, title, count)');
 });
+
+test('create dialogs close only from their own controls', function () {
+    $dialogs = [
+        'js/components/simedia/create/CreateAccountDialog.tsx',
+        'js/components/simedia/create/CreateModeDialog.tsx',
+        'js/components/simedia/create/CreateSourceDialog.tsx',
+        'js/components/simedia/create/CreatePickDialog.tsx',
+        'js/components/simedia/create/CreateAiProcessDialog.tsx',
+        'js/components/simedia/wizard/CreateWizard.tsx',
+    ];
+
+    foreach ($dialogs as $path) {
+        expect(file_get_contents(resource_path($path)))->toContain('disablePointerDismissal');
+    }
+});

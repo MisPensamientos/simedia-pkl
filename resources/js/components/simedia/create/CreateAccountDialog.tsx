@@ -33,7 +33,7 @@ export const CreateAccountDialog = ({
   const selected = accounts.find((account) => account.id === selectedId) ?? null
 
   return (
-    <Dialog open onOpenChange={(open) => !open && onClose()}>
+    <Dialog open disablePointerDismissal onOpenChange={(open) => !open && onClose()}>
       <DialogContent className='w-[420px]! max-w-[calc(100vw-2rem)]! gap-0 p-0'>
         <div className='flex flex-col gap-1 px-5 pt-5 pb-3'>
           <DialogTitle className='font-heading text-2xl leading-8 font-semibold'>Accounts</DialogTitle>

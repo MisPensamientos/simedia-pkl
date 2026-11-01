@@ -96,7 +96,8 @@ Setiap modul dinilai selesai hanya setelah: prototipe jadi, empat keadaan tampil
 | Latar kolom isian Detail satu warna | [x] | Commit `d35c582`; `bg-muted` pada tiga input dan `TextField` |
 | Empat keadaan data pada alur Create | [ ] | Keadaan kosong ada pada pilih artikel dan daftar akun; keadaan memuat dan galat belum |
 | Audit ukuran 375, 768, 1280, dan 1440 | [ ] | Diperiksa 390 dan 1440; 768 dan 1280 belum |
-| Type check, lint, dan build | [x] | 52 test, 282 assertion, tsc, eslint, build lulus |
+| Dialog Create tidak tertutup oleh klik di luar | [x] | Belum di-commit; `disablePointerDismissal` pada enam dialog |
+| Type check, lint, dan build | [x] | 53 test, 288 assertion, tsc, eslint, build lulus |
 | Audit modul Create | [ ] | Menunggu Product Owner |
 
 ## 5. Modul backend

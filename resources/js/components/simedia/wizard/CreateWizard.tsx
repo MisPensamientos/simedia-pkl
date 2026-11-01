@@ -333,7 +333,9 @@ export const CreateWizard = ({ accounts, account, initialDraft, startAt, templat
 
   return (
     <>
-      <Dialog open onOpenChange={(open) => !open && requestClose()}>
+      {/* Only the close button leaves the wizard: a stray click on the page must not discard a
+          draft that took the operator several steps to write. Escape still closes it. */}
+      <Dialog open disablePointerDismissal onOpenChange={(open) => !open && requestClose()}>
         <DialogContent
           showCloseButton={false}
           className={cn(
