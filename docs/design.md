@@ -218,7 +218,7 @@ Create dibuka sebagai rangkaian dialog berurutan, bukan satu layar panjang. Seti
 | --- | --- | --- | --- |
 | 1 | Accounts | 420px | Daftar akun Instagram, cek di baris terpilih, status tertulis |
 | 2 | Create content | 420px | Dua baris mode: Manual dan Generate with AI |
-| 3 | Choose a source | 510px | Kolom `Slides` (1–5) di atas dua baris: From an article dan From Instagram; hanya pada jalur Generate with AI |
+| 3 | Choose a source | 510px | Baris `Slides` (1–5) selebar konten, label kiri dan input menempel tepi kanan; di atas dua baris From an article dan From Instagram; hanya pada jalur Generate with AI |
 | 4 | Pick an article / Pick an post | 770px | Kotak gulir horizontal kartu 4:5, cek di pojok saat terpilih, baris Start from scratch |
 | 5 | Generate with AI | 770px | Lima tahap berurutan dengan bar progres datar, lalu wizard terbuka |
 | 6 | CreateWizard | 510px dan 770px | Media, Detail, Publication; lebar mengikuti tahap |
@@ -236,6 +236,8 @@ Aturan alur Create:
 - `Next` di tahap Media tidak berjalan tanpa gambar; notice menyebut `Add a photo` dan kotak unggah mendapat fokus.
 - `Cover title`, `Opening text`, dan `Hashtags` wajib pada Single Image maupun Carousel, karena kanvas menggambar ketiganya di kedua format. Notice harus menyebut kolom yang kosong sebelum cabang format, bukan setelahnya.
 - Jumlah slide diisi di tahap pemilihan sumber, bukan di dalam wizard. Nilai di atas lima dikoreksi saat diketik, sehingga kolom tidak pernah menampilkan angka yang tidak bisa ditampung draf.
+- Baris Slides memakai lebar penuh konten dengan label di kiri dan input di tepi kanan, supaya tidak ada bidang kosong di samping input dan tepi kanannya sejajar baris sumber di bawahnya.
+- Strip kartu referensi memakai `scroll-pl-5`: dialog memfokuskan kartu pertama saat terbuka, dan tanpa scroll padding browser menggulirnya sehingga padding kiri strip habis.
 - Tahap Generate with AI memakai bar progres datar tanpa gradien; tahap yang berjalan ditandai lingkaran berputar dan kata `In progress`, yang selesai ditandai cek dan `Done`.
 - Hasil generate mendarat di tahap Media supaya gambar yang dihasilkan terlihat pertama, baru Detail dengan teks yang sudah terisi.
 

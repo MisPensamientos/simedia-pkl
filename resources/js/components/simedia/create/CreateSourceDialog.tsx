@@ -57,7 +57,9 @@ export const CreateSourceDialog = ({
           </DialogDescription>
         </div>
 
-        <div className='border-border flex flex-col gap-2 border-t px-5 py-4'>
+        {/* The row spans the content width so the input ends on the same right edge as the rows
+            below; a narrow field in a narrow row would leave a band of empty space beside it. */}
+        <div className='border-border flex w-full items-center justify-between gap-4 border-t px-5 py-3'>
           <Label htmlFor='source-slide-count' className='text-sm font-medium'>
             Slides
           </Label>
@@ -70,12 +72,8 @@ export const CreateSourceDialog = ({
             step={1}
             value={slides}
             onChange={(event) => setSlides(clampSlideCount(event.target.value))}
-            aria-describedby='source-slide-count-hint'
-            className='h-10 w-24'
+            className='h-9 w-16 text-center'
           />
-          <p id='source-slide-count-hint' className='text-muted-foreground text-xs'>
-            One cover plus up to four slides, five at most.
-          </p>
         </div>
 
         <ul className='border-border flex flex-col border-t'>

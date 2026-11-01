@@ -79,7 +79,9 @@ export const CreatePickDialog = ({
           </p>
         ) : (
           <ul
-            className='no-scrollbar border-border flex snap-x snap-mandatory gap-3 overflow-x-auto border-t px-5 py-4'
+            // Scroll padding keeps the focus ring from eating the strip's left padding when Base UI
+            // focuses the first card on open.
+            className='no-scrollbar border-border flex scroll-pl-5 snap-x snap-mandatory gap-3 overflow-x-auto border-t px-5 py-4'
             aria-label={`Available ${noun}s`}
           >
             {items.map((item) => {

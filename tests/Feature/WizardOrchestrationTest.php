@@ -114,7 +114,16 @@ test('source step caps the slide count at five', function () {
     expect($source)->toContain('source-slide-count')
         ->and($source)->toContain('clampSlideCount')
         ->and($source)->toContain('onSelect(source.value, slideCount)')
+        ->and($source)->toContain('justify-between')
+        ->and($source)->not->toContain('source-slide-count-hint')
         ->and($rules)->toContain('export const MAX_SLIDES = 5');
+});
+
+test('pick strip keeps its left padding when the first card takes focus', function () {
+    $pick = file_get_contents(resource_path('js/components/simedia/create/CreatePickDialog.tsx'));
+
+    expect($pick)->toContain('scroll-pl-5')
+        ->and($pick)->not->toContain('slide-count');
 });
 
 test('generated draft fills a field on every slide, including the closing one', function () {
