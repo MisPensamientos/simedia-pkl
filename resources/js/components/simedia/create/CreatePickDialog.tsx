@@ -4,6 +4,7 @@ import { CheckIcon, DotsThreeVerticalIcon } from '@phosphor-icons/react'
 
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
+import { relativeTime } from '@/lib/relative-time'
 import { cn } from '@/lib/utils'
 import type { InstagramPost, NewsItem } from '@/types/narvia-types'
 import type { WizardReference } from '@/types/wizard'
@@ -17,24 +18,6 @@ type PickItem = {
   /** Time since publication, in words. */
   ago: string
   imageUrl: string | null
-}
-
-const relativeTime = (iso: string): string => {
-  const minutes = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 60000))
-
-  if (minutes < 60) {
-    return `${minutes} minute${minutes === 1 ? '' : 's'} ago`
-  }
-
-  const hours = Math.round(minutes / 60)
-
-  if (hours < 24) {
-    return `${hours} hour${hours === 1 ? '' : 's'} ago`
-  }
-
-  const days = Math.round(hours / 24)
-
-  return `${days} day${days === 1 ? '' : 's'} ago`
 }
 
 const newsItems = (news: NewsItem[]): PickItem[] =>
