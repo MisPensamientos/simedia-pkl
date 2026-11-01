@@ -45,13 +45,11 @@ test('publication bento spans only the newest tile and needs no dense flow', fun
 test('publication page shows the draft strip above the publication bento', function () {
     $page = file_get_contents(resource_path('js/pages/publication.tsx'));
 
-    expect($page)->toContain('DraftStrip')
-        ->and($page)->toContain('PublicationBento')
-        ->and($page)->toContain('buildPublicationGrid')
-        ->and($page)->toContain('MOCK_CONTENTS')
-        ->and($page)->toContain('MOCK_PUBLICATIONS')
-        ->and($page)->toContain('MOCK_ACCOUNTS')
+    expect($page)->toContain('buildPublicationGrid(MOCK_CONTENTS, MOCK_PUBLICATIONS, MOCK_ACCOUNTS)')
         ->and($page)->toContain('SimediaPageHeader')
+        ->and($page)->toContain('Drafts waiting to go out, and the posts already live.')
         ->and($page)->not->toContain('/api/v1')
+        ->and(strpos($page, '<DraftStrip'))->not->toBeFalse()
+        ->and(strpos($page, '<PublicationBento'))->not->toBeFalse()
         ->and(strpos($page, '<DraftStrip'))->toBeLessThan(strpos($page, '<PublicationBento'));
 });

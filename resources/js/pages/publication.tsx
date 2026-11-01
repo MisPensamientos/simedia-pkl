@@ -18,7 +18,10 @@ const Publication = () => {
   return (
     <AppLayout>
       <div className='flex flex-col gap-6'>
-        <SimediaPageHeader title='Publication' description='Drafts waiting to go out, and the posts already live.' />
+        <SimediaPageHeader
+          title='Publication'
+          description='Drafts waiting to go out, and the posts already live.'
+        />
         <DraftStrip contents={grid.drafts} />
         <PublicationBento rows={grid.published} />
       </div>
