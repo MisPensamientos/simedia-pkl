@@ -1,6 +1,6 @@
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardFooter } from '@/components/ui/card'
+import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from '@/components/ui/input-group'
 import { Label } from '@/components/ui/label'
@@ -61,37 +61,45 @@ const Login = ({ status }: { status?: string | null }) => {
   return (
     <main className='bg-muted/40 flex min-h-svh flex-col items-center justify-center px-4 py-10'>
       <div className='flex w-full max-w-[25rem] flex-col gap-8'>
-        {/* The lockup carries the product name, so no separate label sits beside it. */}
+        {/* The lockup carries the product name; each theme gets the variant that reads on it. */}
         <div className='flex justify-center'>
           <img
             src='/mock/Logo 2.png'
             alt='simedia'
-            width={240}
-            height={48}
-            className='h-12 w-auto object-contain'
+            width={226}
+            height={56}
+            className='hidden h-14 w-auto object-contain dark:block'
+          />
+          <img
+            src='/mock/Logo 2-light.png'
+            alt='simedia'
+            width={226}
+            height={56}
+            className='block h-14 w-auto object-contain dark:hidden'
           />
         </div>
 
-        <div className='flex flex-col gap-1.5'>
-          <h1 className='font-heading m-0 text-2xl leading-8 font-semibold tracking-tight'>Sign in</h1>
-          <p className='text-muted-foreground text-sm'>Enter your email and password to continue.</p>
-        </div>
-
-        {status && (
-          <p role='status' className='text-muted-foreground text-sm'>
-            {status}
-          </p>
-        )}
-
-        {tooManyAttempts && (
-          <Alert variant='destructive'>
-            <Warning />
-            <AlertDescription>Too many attempts. Wait a moment and try again.</AlertDescription>
-          </Alert>
-        )}
-
         <Card className='gap-0'>
-          <CardContent className='pt-(--card-spacing)'>
+          <CardHeader className='gap-1.5 pb-4'>
+            <CardTitle>
+              <h1 className='font-heading m-0 text-2xl leading-8 font-semibold tracking-tight'>Sign in</h1>
+            </CardTitle>
+            <CardDescription>Enter your email and password to continue.</CardDescription>
+          </CardHeader>
+
+          <CardContent>
+            {status && (
+              <p role='status' className='text-muted-foreground mb-4 text-sm'>
+                {status}
+              </p>
+            )}
+
+            {tooManyAttempts && (
+              <Alert variant='destructive' className='mb-4'>
+                <Warning />
+                <AlertDescription>Too many attempts. Wait a moment and try again.</AlertDescription>
+              </Alert>
+            )}
             <form onSubmit={submit} className='flex flex-col gap-4'>
               <div className='flex flex-col gap-2'>
                 <Label htmlFor='email'>Email</Label>

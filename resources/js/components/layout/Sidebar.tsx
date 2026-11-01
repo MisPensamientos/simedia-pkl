@@ -88,20 +88,21 @@ const SidebarNav = ({ pathname }: { pathname: string }) => (
             {/* Two marks stacked in one slot: the glyph while the rail rests, the full lockup once
                 it widens. They cross-fade on the rail's own 200ms ease, so the swap reads as one
                 motion rather than a swap. */}
-            <span className={cn(iconColumnClass, 'relative')} aria-hidden='true'>
+            {/* One mark in the rail, sized to sit level with the nav icons. */}
+            <span className={iconColumnClass} aria-hidden='true'>
               <img
                 src='/mock/Logo 1.png'
                 alt=''
-                width={28}
-                height={28}
-                className='size-7 shrink-0 object-contain transition-opacity duration-200 ease-linear group-data-[collapsible=icon]:group-hover/sidenav:opacity-0'
+                width={32}
+                height={32}
+                className='dark:block hidden size-8 shrink-0 object-contain'
               />
               <img
-                src='/mock/Logo 2.png'
+                src='/mock/Logo 1-light.png'
                 alt=''
-                width={80}
-                height={28}
-                className='absolute inset-y-0 left-0 h-7 w-auto max-w-none object-contain opacity-0 transition-opacity duration-200 ease-linear group-data-[collapsible=icon]:group-hover/sidenav:opacity-100'
+                width={32}
+                height={32}
+                className='dark:hidden block size-8 shrink-0 object-contain'
               />
             </span>
           </SidebarMenuButton>
