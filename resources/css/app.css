@@ -98,6 +98,16 @@
     --sidebar-border: var(--border);
     --sidebar-ring: var(--ring);
     --radius: 0.625rem;
+
+    /* Template canvas. The canvas is a fixed 1080px design surface and deliberately does not
+       follow the app theme, so these stay out of the .dark block. */
+    --template-accent: oklch(0.61 0.134 161);
+    --template-tag-bg: oklch(0.35 0.09 161);
+    --template-ink: #ffffff;
+    --template-canvas: #0a0a0a;
+    --template-ink-muted: rgb(255 255 255 / 72%);
+    --template-footer-bg: rgb(0 0 0 / 38%);
+    --template-scrim: rgb(0 0 0 / 96%);
 }
 
 .dark {

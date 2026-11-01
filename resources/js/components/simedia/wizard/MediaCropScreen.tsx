@@ -21,14 +21,15 @@ const ASPECTS: { value: WizardAspect; label: string }[] = [
 ]
 
 /**
- * Crop screen after media is chosen.
+ * Crop screen, following the shape of Instagram's create flow.
  *
- * One canvas fills the step; the controls sit in a single bar beneath it, never overlapping the
- * photo. That is the opposite of the source screen, whose floating gradient toolbar covered the
- * bottom third of the image — at 396×439 that toolbar would have hidden the crop itself.
+ * The photo fills the step and the controls float in its corners: crop and zoom bottom-left, the
+ * photo list bottom-right. Those are 40px circles instead of a bar because a bar would cover the
+ * photo — the same reason Instagram moved its controls to the corners.
  *
- * The frame is a fixed 4:5 or 1:1 box; the photo moves and scales behind it. Drag to reposition,
- * the zoom slider to scale.
+ * Crop opens a small vertical ratio menu beside the button; zoom opens a slider; the photo list
+ * expands as a strip above its button. The canvas stays in place while each opens, so the operator
+ * never loses sight of what they are adjusting.
  */
 export const MediaCropScreen = ({
   media,
@@ -51,8 +52,7 @@ export const MediaCropScreen = ({
 }) => {
   const inputRef = useRef<HTMLInputElement>(null)
   const frameRef = useRef<HTMLDivElement>(null)
-  const [panel, setPanel] = useState<'crop' | 'zoom' | null>(null)
-  const [galleryOpen, setGalleryOpen] = useState(false)
+  const [panel, setPanel] = useState<'crop' | 'zoom' | 'photos' | null>(null)
   const [message, setMessage] = useState<string | null>(null)
 
   const total = media.length
@@ -135,15 +135,27 @@ export const MediaCropScreen = ({
     onAddFiles(images)
   }
 
+  /** A 40px circle over the photo, the same affordance as the reference flow. */
+  const circleClass = cn(
+    'text-background flex size-10 items-center justify-center rounded-full',
+    'bg-foreground/85 transition-colors hover:bg-foreground',
+    'focus-visible:ring-background/60 focus-visible:ring-2 focus-visible:outline-none'
+  )
+
   return (
-    <div className='flex h-full min-h-0 flex-col gap-2'>
-      <div className='bg-muted relative flex min-h-0 flex-1 items-center justify-center overflow-hidden rounded-lg'>
+    <div className='relative flex h-full min-h-0 flex-col overflow-hidden rounded-lg'>
+      <div className='bg-foreground/95 relative flex min-h-0 flex-1 items-center justify-center overflow-hidden'>
         {active && (
           <div
             ref={frameRef}
             role='img'
             aria-label={`Photo ${safeIndex + 1} of ${total}`}
-            className={cn('relative touch-none overflow-hidden bg-foreground/90', square ? 'aspect-square h-full' : 'aspect-[4/5] h-full')}
+            className={cn(
+              'relative touch-none overflow-hidden shadow-lg',
+              // 1:1 fills the crop area; 4:5 keeps its frame and shows the panel ground beside it, so the
+              // preview is honest about what the post will cover.
+              square ? 'size-full' : 'aspect-[4/5] h-full max-h-full'
+            )}
             onPointerDown={handlePointerDown}
             onPointerMove={handlePointerMove}
             onPointerUp={handlePointerUp}
@@ -164,170 +176,142 @@ export const MediaCropScreen = ({
           </div>
         )}
 
-        {total > 1 && (
-          <div className='absolute bottom-2 left-1/2 flex -translate-x-1/2 gap-1.5'>
-            {media.map((item, index) => (
-              <button
-                key={item.id}
-                type='button'
-                onClick={() => onActiveIndexChange(index)}
-                aria-current={index === safeIndex ? 'true' : undefined}
-                aria-label={`Photo ${index + 1}`}
-                className={cn(
-                  'size-2 rounded-full transition-colors',
-                  index === safeIndex ? 'bg-foreground' : 'bg-foreground/30'
-                )}
-              />
-            ))}
-          </div>
-        )}
-      </div>
-
-      <div className='flex shrink-0 items-center justify-between gap-2'>
-        <div className='flex items-center gap-1'>
-          <Button
+        <div className='absolute bottom-3 left-3 flex items-center gap-2'>
+          <button
             type='button'
-            variant={panel === 'crop' ? 'secondary' : 'ghost'}
-            size='icon-sm'
-            className='size-9'
-            aria-label='Aspect ratio'
-            aria-pressed={panel === 'crop'}
+            aria-label='Crop'
+            aria-expanded={panel === 'crop'}
             onClick={() => setPanel((current) => (current === 'crop' ? null : 'crop'))}
+            className={circleClass}
           >
-            <CropIcon aria-hidden='true' />
-          </Button>
+            <CropIcon aria-hidden='true' className='size-5' />
+          </button>
 
-          <Button
+          <button
             type='button'
-            variant={panel === 'zoom' ? 'secondary' : 'ghost'}
-            size='icon-sm'
-            className='size-9'
             aria-label='Zoom'
             aria-pressed={panel === 'zoom'}
             onClick={() => setPanel((current) => (current === 'zoom' ? null : 'zoom'))}
+            className={circleClass}
           >
-            <MagnifyingGlassPlusIcon aria-hidden='true' />
-          </Button>
+            <MagnifyingGlassPlusIcon aria-hidden='true' className='size-5' />
+          </button>
+        </div>
 
-          <Button
-            type='button'
-            variant={galleryOpen ? 'secondary' : 'ghost'}
-            size='icon-sm'
-            className='size-9'
-            aria-label={galleryOpen ? 'Close photo list' : 'Open photo list'}
-            aria-expanded={galleryOpen}
-            onClick={() => setGalleryOpen((current) => !current)}
+        <button
+          type='button'
+          aria-label='Photos'
+          aria-expanded={panel === 'photos'}
+          onClick={() => setPanel((current) => (current === 'photos' ? null : 'photos'))}
+          className={cn(circleClass, 'absolute right-3 bottom-3')}
+        >
+          <ImageSquareIcon aria-hidden='true' className='size-5' />
+        </button>
+
+        {panel === 'crop' && (
+          <div
+            role='menu'
+            aria-label='Aspect ratio'
+            className='bg-popover text-popover-foreground ring-foreground/10 absolute bottom-16 left-3 w-[72px] rounded-lg p-1 shadow-md ring-1'
           >
-            <ImageSquareIcon aria-hidden='true' />
-          </Button>
-        </div>
-
-        <span className='text-muted-foreground font-mono text-xs tabular-nums'>
-          {safeIndex + 1} / {total}
-        </span>
-      </div>
-
-      {panel === 'crop' && (
-        <div className='flex shrink-0 items-center gap-1'>
-          {ASPECTS.map((item) => (
-            <Button
-              key={item.value}
-              type='button'
-              variant={aspect === item.value ? 'secondary' : 'outline'}
-              size='sm'
-              className='h-8 flex-1 rounded-md text-xs'
-              aria-pressed={aspect === item.value}
-              onClick={() => {
-                onAspectChange(item.value)
-
-                if (item.value === '1/1') {
-                  onFramingChange(safeIndex, { ...DEFAULT_FRAMING })
-                }
-
-                setPanel(null)
-              }}
-            >
-              <SquareIcon aria-hidden='true' className='size-3.5' />
-              {item.label}
-            </Button>
-          ))}
-        </div>
-      )}
-
-      {panel === 'zoom' && (
-        <div className='flex shrink-0 items-center gap-3'>
-          <span className='text-muted-foreground shrink-0 text-xs'>Zoom</span>
-          <Slider
-            value={[Math.round(frame.zoom * 100)]}
-            min={100}
-            max={300}
-            step={1}
-            onValueChange={(next) => {
-              const first = Array.isArray(next) ? next[0] : next
-
-              if (typeof first === 'number') {
-                patchFrame({ zoom: first / 100 })
-              }
-            }}
-            aria-label='Zoom photo'
-            className='min-w-0 flex-1'
-          />
-          <span className='text-muted-foreground w-10 shrink-0 text-right font-mono text-xs tabular-nums'>
-            {Math.round(frame.zoom * 100)}%
-          </span>
-        </div>
-      )}
-
-      {galleryOpen && (
-        <div className='flex shrink-0 flex-wrap items-center gap-2'>
-          {media.map((item, index) => (
-            <div key={item.id} className='relative'>
+            {ASPECTS.map((item) => (
               <button
+                key={item.value}
                 type='button'
-                onClick={() => onActiveIndexChange(index)}
-                aria-current={index === safeIndex ? 'true' : undefined}
-                aria-label={`Choose photo ${index + 1}`}
+                role='menuitemradio'
+                aria-checked={aspect === item.value}
+                onClick={() => {
+                  onAspectChange(item.value)
+
+                  if (item.value === '1/1') {
+                    onFramingChange(safeIndex, { ...DEFAULT_FRAMING })
+                  }
+
+                  setPanel(null)
+                }}
                 className={cn(
-                  'block size-12 overflow-hidden rounded-md border-2 transition-colors',
-                  index === safeIndex ? 'border-primary' : 'border-transparent'
+                  'hover:bg-muted flex h-9 w-full items-center justify-between gap-2 rounded-md px-2 text-xs transition-colors',
+                  aspect === item.value ? 'bg-muted text-foreground font-medium' : 'text-muted-foreground'
                 )}
               >
-                <img src={item.url} alt='' className='size-full object-cover' />
+                <span>{item.label}</span>
+                <SquareIcon aria-hidden='true' className='size-5' />
               </button>
-              <Button
-                type='button'
-                variant='ghost'
-                size='icon-xs'
-                aria-label={`Remove photo ${index + 1}`}
-                onClick={() => onRemove(item.id)}
-                className='bg-background absolute -top-1.5 -right-1.5 size-5 rounded-full border p-0'
-              >
-                <XIcon aria-hidden='true' className='size-3' />
-              </Button>
+            ))}
+          </div>
+        )}
+
+        {panel === 'zoom' && (
+          <div className='bg-popover text-popover-foreground ring-foreground/10 absolute bottom-16 left-16 w-44 rounded-lg p-3 shadow-md ring-1'>
+            <div className='flex items-center gap-2'>
+              <Slider
+                value={[Math.round(frame.zoom * 100)]}
+                min={100}
+                max={300}
+                step={1}
+                onValueChange={(next) => {
+                  const first = Array.isArray(next) ? next[0] : next
+
+                  if (typeof first === 'number') {
+                    patchFrame({ zoom: first / 100 })
+                  }
+                }}
+                aria-label='Zoom photo'
+                className='min-w-0 flex-1'
+              />
+              <span className='text-muted-foreground w-9 shrink-0 text-right font-mono text-xs tabular-nums'>
+                {Math.round(frame.zoom * 100)}%
+              </span>
             </div>
-          ))}
+          </div>
+        )}
 
-          {total < 5 && (
-            <button
-              type='button'
-              aria-label='Add photo'
-              onClick={() => inputRef.current?.click()}
-              className='border-border text-muted-foreground hover:bg-muted flex size-12 items-center justify-center rounded-md border border-dashed transition-colors'
-            >
-              <PlusIcon aria-hidden='true' className='size-5' />
-            </button>
-          )}
-        </div>
-      )}
+        {panel === 'photos' && (
+          <div className='absolute inset-x-3 bottom-16 flex items-end gap-2 overflow-x-auto rounded-lg bg-foreground/70 p-2 backdrop-blur-sm'>
+            {media.map((item, index) => (
+              <div key={item.id} className='relative shrink-0'>
+                <button
+                  type='button'
+                  onClick={() => onActiveIndexChange(index)}
+                  aria-current={index === safeIndex ? 'true' : undefined}
+                  aria-label={`Choose photo ${index + 1}`}
+                  className={cn(
+                    'block size-16 overflow-hidden rounded-md border-2 transition-colors',
+                    index === safeIndex ? 'border-background' : 'border-transparent'
+                  )}
+                >
+                  <img src={item.url} alt='' className='size-full object-cover' />
+                </button>
+                <Button
+                  type='button'
+                  variant='ghost'
+                  size='icon-xs'
+                  aria-label={`Remove photo ${index + 1}`}
+                  onClick={() => onRemove(item.id)}
+                  className='bg-foreground text-background absolute -top-1.5 -right-1.5 size-5 rounded-full p-0'
+                >
+                  <XIcon aria-hidden='true' className='size-3' />
+                </Button>
+              </div>
+            ))}
 
-      {total === 2 && (
-        <p role='status' className='text-muted-foreground shrink-0 text-xs'>
-          A carousel needs at least 3 slides. Add one more photo.
-        </p>
-      )}
+            {total < 5 && (
+              <button
+                type='button'
+                aria-label='Add photo'
+                onClick={() => inputRef.current?.click()}
+                className='border-background/50 text-background hover:bg-background/10 flex size-16 shrink-0 items-center justify-center rounded-md border border-dashed transition-colors'
+              >
+                <PlusIcon aria-hidden='true' className='size-5' />
+              </button>
+            )}
+          </div>
+        )}
+
+      </div>
 
       {message && (
-        <p role='alert' className='text-destructive shrink-0 text-xs'>
+        <p role='alert' className='text-destructive shrink-0 px-1 pt-2 text-xs'>
           {message}
         </p>
       )}

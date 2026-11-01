@@ -1,9 +1,8 @@
 import { useState } from 'react'
 
-import { CheckCircleIcon, CircleDashedIcon } from '@phosphor-icons/react'
+import { CaretLeftIcon, CaretRightIcon, CheckCircleIcon, CircleDashedIcon } from '@phosphor-icons/react'
 
 import TemplateSlide from '@/components/simedia/wizard/TemplateSlide'
-import { Button } from '@/components/ui/button'
 import { Separator } from '@/components/ui/separator'
 import { carouselSlideCount, displayAccountHandle } from '@/lib/wizard'
 import { cn } from '@/lib/utils'
@@ -27,19 +26,19 @@ const slideLabel = (draft: WizardDraft, index: number, total: number): string =>
 }
 
 const DetailRow = ({ label, value }: { label: string; value: string }) => (
-  <div className='flex flex-col gap-0.5'>
+  <div className='flex min-w-0 flex-col gap-0.5'>
     <span className='text-muted-foreground text-xs'>{label}</span>
     <span className='text-foreground truncate text-sm'>{value}</span>
   </div>
 )
 
 /**
- * Publication step: the canvas leads, the facts sit beside it, and one action closes the flow.
+ * Publication step.
  *
- * The source stacked a slide gallery, a format label, an account card, and the save button, which
- * at 736×439 would have pushed the canvas off the screen. This layout gives the canvas a fixed
- * column and states the account, format, slide count, template, and news source as label/value
- * pairs — no icon tiles, no repeated cards — so the operator can check the post before saving.
+ * The canvas fills its column with no padding and carries its own slide arrows, the same way the
+ * Detail step does. The facts sit in the narrow column beside it — account, format, ratio, slides,
+ * template, news source — stated as label/value pairs rather than cards. That column scrolls with
+ * its scrollbar hidden, because the panel height is fixed.
  */
 export const PublicationStep = ({
   draft,
@@ -80,97 +79,90 @@ export const PublicationStep = ({
   }
 
   return (
-    <div className='flex h-full min-h-0 gap-4'>
-      <div className='flex min-h-0 w-[300px] shrink-0 flex-col gap-2'>
-        <div className='min-h-0 flex-1 overflow-hidden rounded-lg border'>
-          <TemplateSlide
-            aspect={draft.aspect}
-            accent={template?.accent ?? 'var(--template-accent)'}
-            imageUrl={media?.url ?? null}
-            framing={media?.framing ?? slide?.framing ?? { fit: 'cover', x: 50, y: 50, zoom: 1 }}
-            category={draft.category || 'NEWS'}
-            headline={isCover || isClosing ? draft.headline : (slide?.headline ?? '')}
-            opening={isCover ? draft.opening : (slide?.body ?? '')}
-            handle={accountLabel}
-            textStyle={draft.textStyle}
-            role={isClosing ? 'cta' : isCover ? (draft.format === 'Carousel' ? 'cover' : 'single') : 'content'}
-          />
-        </div>
+    <div className='flex h-full min-h-0 flex-col gap-3 md:flex-row md:gap-4'>
+      <div className='bg-background relative flex min-h-0 shrink-0 basis-[60%] items-center justify-center overflow-hidden md:h-full md:flex-1 md:basis-auto md:w-[452px] md:flex-none'>
+        <TemplateSlide
+          aspect={draft.aspect}
+          accent={template?.accent ?? 'var(--template-accent)'}
+          imageUrl={media?.url ?? null}
+          framing={media?.framing ?? slide?.framing ?? { fit: 'cover', x: 50, y: 50, zoom: 1 }}
+          category={draft.category || 'NEWS'}
+          headline={isCover || isClosing ? draft.headline : (slide?.headline ?? '')}
+          opening={isCover ? draft.opening : (slide?.body ?? '')}
+          handle={accountLabel}
+          textStyle={draft.textStyle}
+          role={isClosing ? 'cta' : isCover ? (draft.format === 'Carousel' ? 'cover' : 'single') : 'content'}
+        />
 
-        <div className='flex shrink-0 items-center justify-between gap-2'>
-          <Button
-            type='button'
-            variant='ghost'
-            size='sm'
-            className='h-8 px-2 text-xs'
-            disabled={safeIndex === 0}
-            onClick={() => setActiveSlide(safeIndex - 1)}
-          >
-            Previous
-          </Button>
+        {total > 1 && (
+          <>
+            <button
+              type='button'
+              aria-label='Previous slide'
+              disabled={safeIndex === 0}
+              onClick={() => setActiveSlide(safeIndex - 1)}
+              className='bg-foreground/60 text-background hover:bg-foreground/80 absolute top-1/2 left-2 z-20 flex size-8 -translate-y-1/2 items-center justify-center rounded-full transition-colors disabled:opacity-30'
+            >
+              <CaretLeftIcon aria-hidden='true' className='size-4' />
+            </button>
 
-          <span className='text-muted-foreground font-mono text-xs tabular-nums'>
-            {safeIndex + 1} / {total}
-          </span>
+            <button
+              type='button'
+              aria-label='Next slide'
+              disabled={safeIndex >= total - 1}
+              onClick={() => setActiveSlide(safeIndex + 1)}
+              className='bg-foreground/60 text-background hover:bg-foreground/80 absolute top-1/2 right-2 z-20 flex size-8 -translate-y-1/2 items-center justify-center rounded-full transition-colors disabled:opacity-30'
+            >
+              <CaretRightIcon aria-hidden='true' className='size-4' />
+            </button>
 
-          <Button
-            type='button'
-            variant='ghost'
-            size='sm'
-            className='h-8 px-2 text-xs'
-            disabled={safeIndex >= total - 1}
-            onClick={() => setActiveSlide(safeIndex + 1)}
-          >
-            Next
-          </Button>
-        </div>
+            <span className='bg-foreground/60 text-background absolute bottom-2 left-1/2 z-20 -translate-x-1/2 rounded-full px-2 py-0.5 font-mono text-[11px] tabular-nums'>
+              {safeIndex + 1} / {total}
+            </span>
+          </>
+        )}
       </div>
 
-      <div className='flex min-h-0 min-w-0 flex-1 flex-col justify-between gap-3'>
-        <div className='flex flex-col gap-3'>
-          <div className='flex items-center gap-2'>
-            {connected ? (
-              <CheckCircleIcon aria-hidden='true' className='text-primary size-4 shrink-0' weight='fill' />
-            ) : null}
-            <span className='text-sm font-medium'>{accountLabel}</span>
-            <span className='text-muted-foreground text-xs'>{connected ? 'Connected' : 'Not connected'}</span>
-          </div>
+      <div className='no-scrollbar flex min-h-0 w-full min-w-0 flex-1 flex-col gap-3 overflow-y-auto md:flex-none md:w-[274px]'>
+        <div className='flex items-center gap-2'>
+          {connected ? (
+            <CheckCircleIcon aria-hidden='true' className='text-primary size-4 shrink-0' weight='fill' />
+          ) : null}
+          <span className='truncate text-sm font-medium'>{accountLabel}</span>
+          <span className='text-muted-foreground shrink-0 text-xs'>{connected ? 'Connected' : 'Not connected'}</span>
+        </div>
 
-          <Separator />
+        <Separator />
 
-          <div className='grid grid-cols-2 gap-3'>
-            <DetailRow label='Format' value={draft.format === 'Single Image' ? 'Single image' : 'Carousel'} />
-            <DetailRow label='Ratio' value={draft.aspect} />
-            <DetailRow label='Slides' value={String(total)} />
-            <DetailRow label='Template' value={template?.name ?? 'Default'} />
-          </div>
+        <div className='grid grid-cols-2 gap-3'>
+          <DetailRow label='Format' value={draft.format === 'Single Image' ? 'Single image' : 'Carousel'} />
+          <DetailRow label='Ratio' value={draft.aspect} />
+          <DetailRow label='Slides' value={String(total)} />
+          <DetailRow label='Template' value={template?.name ?? 'Default'} />
+        </div>
 
-          <Separator />
+        <Separator />
 
-          <DetailRow
-            label='News source'
-            value={news ? `${news.source} — ${news.title}` : 'No news source (manual)'}
-          />
+        <DetailRow label='News source' value={news ? `${news.source} — ${news.title}` : 'No news source (manual)'} />
 
-          <div className='flex flex-col gap-1'>
-            <span className='text-muted-foreground text-xs'>Slides in this post</span>
-            <div className='flex flex-wrap gap-1'>
-              {Array.from({ length: total }, (_, index) => (
-                <span
-                  key={index}
-                  className={cn(
-                    'rounded-md border px-2 py-0.5 text-xs',
-                    index === safeIndex ? 'border-primary text-foreground' : 'border-border text-muted-foreground'
-                  )}
-                >
-                  {slideLabel(draft, index, total)}
-                </span>
-              ))}
-            </div>
+        <div className='flex flex-col gap-1'>
+          <span className='text-muted-foreground text-xs'>Slides in this post</span>
+          <div className='flex flex-wrap gap-1'>
+            {Array.from({ length: total }, (_, index) => (
+              <span
+                key={index}
+                className={cn(
+                  'rounded-md border px-2 py-0.5 text-xs',
+                  index === safeIndex ? 'border-primary text-foreground' : 'border-border text-muted-foreground'
+                )}
+              >
+                {slideLabel(draft, index, total)}
+              </span>
+            ))}
           </div>
         </div>
 
-        <p className='text-muted-foreground text-xs'>
+        <p className='text-muted-foreground mt-auto text-xs'>
           Saving keeps this post as a draft. Publishing and scheduling happen in the Publication panel.
         </p>
       </div>

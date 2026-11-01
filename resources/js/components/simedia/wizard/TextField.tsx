@@ -1,5 +1,3 @@
-import { useId } from 'react'
-
 import { AutoGrowTextarea } from '@/components/simedia/wizard/AutoGrowTextarea'
 import { Label } from '@/components/ui/label'
 import { Slider } from '@/components/ui/slider'
@@ -13,7 +11,7 @@ const fieldFor = (key: TextStyleKey) => TEXT_STYLE_FIELDS.find((field) => field.
  * One editor column: label, auto-growing textarea, and a size slider directly beneath it.
  *
  * The size control is a slider the width of the field rather than a spinbox beside it. Five of these
- * columns share a 439px-tall panel, so a separate control column would have cost more height than
+ * columns share one scrolling panel, so a separate control column would cost more height than
  * the copy it controls. The value is a percentage because that is what the draft stores.
  */
 export const TextField = ({
@@ -25,6 +23,11 @@ export const TextField = ({
   onPercentChange,
   maxRows = 6,
   placeholder,
+  showSize = true,
+  hint,
+  invalid = false,
+  idPrefix = 'text-field',
+  slideIndex,
   className
 }: {
   fieldKey: TextStyleKey
@@ -35,16 +38,29 @@ export const TextField = ({
   onPercentChange: (percent: number) => void
   maxRows?: number
   placeholder?: string
+  showSize?: boolean
+  /** Small trailing note beside the label, e.g. "(optional)". */
+  hint?: string
+  /** Draws the destructive outline while the field is still empty after a blocked Next. */
+  invalid?: boolean
+  /** Deterministic id root, so the validation notice can point at this exact field. */
+  idPrefix?: string
+  /** Position of the slide this field edits; makes the id unique across carousel slides. */
+  slideIndex?: number
   className?: string
 }) => {
-  const id = useId()
-  const sizeId = useId()
+  // A stable id, not : the validation notice addresses fields by id across tabs.
+  const baseId = idPrefix === "text-field" ? `text-field-${fieldKey}` : idPrefix
+  // Slide fields repeat per slide, so the position is part of the id the notice targets.
+  const id = slideIndex === undefined ? baseId : `${baseId}-${slideIndex}`
+  const sizeId = `${id}-size`
   const field = fieldFor(fieldKey)
 
   return (
     <div className={cn('flex flex-col gap-2', className)}>
-      <Label htmlFor={id} className='text-sm font-medium'>
+      <Label htmlFor={id} className='text-sm font-medium break-words whitespace-normal'>
         {label}
+        {hint ? <span className='text-muted-foreground text-xs font-normal'>{hint}</span> : null}
       </Label>
 
       <AutoGrowTextarea
@@ -54,13 +70,24 @@ export const TextField = ({
         value={value}
         placeholder={placeholder}
         onChange={(event) => onChange(event.target.value)}
-        className='min-h-11 resize-none rounded-lg'
+        aria-invalid={invalid || undefined}
+        className={cn(
+          'min-h-11 resize-none rounded-lg',
+          // The empty-field outline outranks hover and focus, so a filled-in field is the only
+          // thing that clears it.
+          invalid &&
+            'border-destructive ring-destructive/20 ring-2 hover:border-destructive focus-visible:border-destructive focus-visible:ring-destructive/30'
+        )}
       />
 
-      <div className='flex items-center gap-3'>
-        <Label htmlFor={sizeId} className='text-muted-foreground shrink-0 text-xs font-normal'>
-          Size
-        </Label>
+      {showSize && (
+      <div className='flex flex-col gap-1.5'>
+        <div className='flex items-center justify-between gap-2'>
+          <Label htmlFor={sizeId} className='text-muted-foreground text-xs font-normal'>
+            Size
+          </Label>
+          <span className='text-muted-foreground shrink-0 font-mono text-xs tabular-nums'>{percent}%</span>
+        </div>
 
         <Slider
           id={sizeId}
@@ -76,13 +103,10 @@ export const TextField = ({
             }
           }}
           aria-label={`${label} size in percent`}
-          className='min-w-0 flex-1'
+          className='w-full min-w-0'
         />
-
-        <span className='text-muted-foreground w-10 shrink-0 text-right font-mono text-xs tabular-nums'>
-          {percent}%
-        </span>
       </div>
+      )}
     </div>
   )
 }

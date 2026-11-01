@@ -3,10 +3,10 @@
 test('create wizard changes width per step', function () {
     $file = file_get_contents(resource_path('js/components/simedia/wizard/CreateWizard.tsx'));
 
-    expect($file)->toContain("0: 'w-[396px]'")
-        ->and($file)->toContain("1: 'w-[736px]'")
-        ->and($file)->toContain("2: 'w-[736px]'")
-        ->and($file)->toContain('h-[439px]');
+    expect($file)->toContain("0: 'w-[510px]!'")
+        ->and($file)->toContain("1: 'w-[770px]!'")
+        ->and($file)->toContain("2: 'w-[770px]!'")
+        ->and($file)->toContain('h-[min(560px,calc(100dvh-2rem))]');
 });
 
 test('create wizard spells prev and next rather than using arrow labels', function () {

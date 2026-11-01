@@ -8,7 +8,7 @@ import { cn } from '@/lib/utils'
 /**
  * Empty state of the Media step: one drop area and one action.
  *
- * At 396×439 there is room for an illustration, one instruction and one button — nothing else. The
+ * At the media step's width there is room for an illustration, one instruction and one button. The
  * whole area is the drop target, and the button inside it opens the same file dialog, so a mouse
  * user never has to discover drag-and-drop.
  */

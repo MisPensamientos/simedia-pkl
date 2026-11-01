@@ -1,4 +1,4 @@
-import { ArrowLeftIcon, XIcon } from '@phosphor-icons/react'
+import { CaretLeftIcon, CaretRightIcon, XIcon } from '@phosphor-icons/react'
 
 import { Button } from '@/components/ui/button'
 import { DialogTitle } from '@/components/ui/dialog'
@@ -7,12 +7,13 @@ import { cn } from '@/lib/utils'
 /**
  * Wizard header.
  *
- * Navigation is spelled out rather than drawn: `Prev` and `Next` are text buttons, so the operator
- * never has to decode an arrow. The title is the dialog's accessible name and shrinks with an
- * ellipsis instead of being centred absolutely, so it can never overlap the buttons beside it.
+ * Movement is two arrows, not words: one on each side of the pipeline, so the eye travels left to
+ * right through the steps and the arrows sit where that movement happens. The step title is not
+ * shown — the pipeline already names the current step — but it stays in the DOM as the dialog's
+ * accessible name.
  *
- * `overlay` paints a solid ground rather than a gradient: white text over a light photo would
- * disappear if the bar let the image through.
+ * On the final step the right arrow becomes the save action, matching the flow it was modelled on:
+ * the same place that moved the operator forward now finishes the job.
  */
 export const WizardTopBar = ({
   title,
@@ -22,7 +23,8 @@ export const WizardTopBar = ({
   nextDisabled = false,
   nextLoading = false,
   overlay = false,
-  onClose
+  onClose,
+  children
 }: {
   title: string
   onBack?: () => void
@@ -31,61 +33,91 @@ export const WizardTopBar = ({
   nextDisabled?: boolean
   nextLoading?: boolean
   overlay?: boolean
-  onClose: () => void
+  /** Shown in the header on small screens, where the pinned corner button would overlap it. */
+  onClose?: () => void
+  children?: React.ReactNode
 }) => (
   <header
     className={cn(
-      'grid h-11 shrink-0 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-1 px-1',
+      'relative z-10 grid h-14 shrink-0 grid-cols-[56px_minmax(0,1fr)_56px] md:h-16 md:grid-cols-[88px_minmax(0,1fr)_88px] items-center px-4 border-b border-border/60 bg-background',
       overlay && 'bg-overlay text-foreground backdrop-blur-sm'
     )}
   >
-    <div className='flex min-w-0 items-center'>
-      {onBack ? (
-        <Button
-          type='button'
-          variant='ghost'
-          size='sm'
-          className='text-foreground h-11 shrink-0 px-2 text-sm font-medium'
-          onClick={onBack}
-        >
-          <ArrowLeftIcon aria-hidden='true' className='size-4' />
-          Prev
-        </Button>
-      ) : (
-        <span className='h-11 w-14 shrink-0' aria-hidden='true' />
-      )}
+    <DialogTitle className='sr-only'>{title}</DialogTitle>
+
+    <div className='flex items-center justify-start'>
+      <Button
+        type='button'
+        variant='ghost'
+        size='icon-sm'
+        className='text-foreground size-8 shrink-0 rounded-full'
+        aria-label='Previous step'
+        disabled={!onBack}
+        onClick={onBack}
+      >
+        <CaretLeftIcon aria-hidden='true' className='size-4' />
+      </Button>
     </div>
 
-    <DialogTitle className='min-w-0 truncate text-center text-base leading-5 font-semibold'>
-      {title}
-    </DialogTitle>
+    <div className='flex min-w-0 flex-1 items-center justify-center px-4 min-h-[52px]'>{children}</div>
 
-    <div className='flex min-w-0 shrink-0 items-center justify-end gap-0.5'>
-      {onNext && (
+    {/* The right side keeps one width in every step, so the pipeline never shifts when the arrow
+        becomes the save action. */}
+    <div className='flex items-center justify-end gap-1'>
+      {nextLabel === 'Save draft' ? (
         <Button
           type='button'
           variant='ghost'
           size='sm'
-          className='text-primary h-11 px-2 text-sm font-medium disabled:text-muted-foreground disabled:opacity-70'
+          className='text-primary h-8 w-full px-2 text-sm font-semibold disabled:opacity-50'
           disabled={nextDisabled || nextLoading}
           onClick={onNext}
         >
           {nextLoading ? 'Saving…' : nextLabel}
         </Button>
+      ) : (
+        <Button
+          type='button'
+          variant='ghost'
+          size='icon-sm'
+          className='text-foreground size-8 shrink-0 rounded-full'
+          aria-label='Next step'
+          disabled={nextDisabled || nextLoading || !onNext}
+          onClick={onNext}
+        >
+          <CaretRightIcon aria-hidden='true' className='size-4' />
+        </Button>
       )}
 
-      <Button
-        type='button'
-        variant='ghost'
-        size='icon-sm'
-        className='size-11 shrink-0 rounded-full'
-        aria-label='Close'
-        onClick={onClose}
-      >
-        <XIcon aria-hidden='true' className='size-[18px]' />
-      </Button>
+      {onClose ? (
+        <Button
+          type='button'
+          variant='ghost'
+          size='icon-sm'
+          className='text-foreground size-8 shrink-0 rounded-full md:hidden'
+          aria-label='Close'
+          onClick={onClose}
+        >
+          <XIcon aria-hidden='true' className='size-4' />
+        </Button>
+      ) : null}
     </div>
+
   </header>
+)
+
+/** Rendered outside the dialog: pinned to the viewport corner, above the overlay. */
+export const WizardCloseButton = ({ onClose }: { onClose: () => void }) => (
+  <Button
+    type='button'
+    variant='ghost'
+    size='icon-sm'
+    className='text-foreground hover:bg-muted size-8 shrink-0 rounded-full'
+    aria-label='Close'
+    onClick={onClose}
+  >
+    <XIcon aria-hidden='true' className='size-4' />
+  </Button>
 )
 
 export default WizardTopBar

@@ -3,7 +3,7 @@
 test('detail step splits canvas and a scrolling editor column', function () {
     $file = file_get_contents(resource_path('js/components/simedia/wizard/DetailStep.tsx'));
 
-    expect($file)->toContain('w-[330px]')
+    expect($file)->toContain('w-[274px]')
         ->and($file)->toContain('overflow-y-auto')
         ->and($file)->toContain('TemplateSlide')
         ->and($file)->toContain('TextField');
@@ -29,7 +29,9 @@ test('detail step copy is english', function () {
 test('template canvas uses template tokens and english defaults', function () {
     $file = file_get_contents(resource_path('js/components/simedia/wizard/TemplateSlide.tsx'));
 
-    expect($file)->toContain('var(--template-accent)')
+    // The badge and footer are outlined in white ink; the accent token now lives in app.css and is
+    // no longer referenced by the canvas component itself.
+    expect($file)->toContain('var(--template-ink)')
         ->and($file)->toContain('var(--template-canvas)')
         ->and($file)->toContain("'NEWS'")
         ->and($file)->not->toContain('BERITA')

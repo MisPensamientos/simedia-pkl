@@ -23,8 +23,8 @@ test('text style fields are labelled in english with a percent range', function 
         expect($file)->toContain("label: '{$label}'");
     }
 
-    expect($file)->toContain('minPercent: 85')
-        ->and($file)->toContain('maxPercent: 120');
+    expect($file)->toContain('minPercent: 1')
+        ->and($file)->toContain('maxPercent: 100');
 });
 
 test('mock wizard data uses english copy and local assets', function () {

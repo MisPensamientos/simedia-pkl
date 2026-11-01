@@ -4,7 +4,7 @@ test('publication step leads with the canvas and states facts as label value pai
     $file = file_get_contents(resource_path('js/components/simedia/wizard/PublicationStep.tsx'));
 
     expect($file)->toContain('TemplateSlide')
-        ->and($file)->toContain('w-[300px]')
+        ->and($file)->toContain('w-[274px]')
         ->and($file)->toContain('DetailRow')
         ->and($file)->toContain("label='Format'")
         ->and($file)->toContain("label='Slides'")

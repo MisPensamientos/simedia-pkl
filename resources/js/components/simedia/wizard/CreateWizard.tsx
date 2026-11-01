@@ -5,7 +5,8 @@ import DetailStep from '@/components/simedia/wizard/DetailStep'
 import MediaStep from '@/components/simedia/wizard/MediaStep'
 import PublicationStep from '@/components/simedia/wizard/PublicationStep'
 import WizardStepNav from '@/components/simedia/wizard/WizardStepNav'
-import WizardTopBar from '@/components/simedia/wizard/WizardTopBar'
+import WizardTopBar, { WizardCloseButton } from '@/components/simedia/wizard/WizardTopBar'
+import WizardValidationNotice, { missingForStep, type MissingField } from '@/components/simedia/wizard/WizardValidationNotice'
 import {
   DEFAULT_FRAMING,
   carouselSlideCount,
@@ -20,11 +21,17 @@ import { cn } from '@/lib/utils'
 import type { InstagramAccount, NarviaTemplate } from '@/types/narvia-types'
 import type { MediaFraming, TextStyleKey, WizardAspect, WizardDraft, WizardMedia, WizardStep } from '@/types/wizard'
 
-/** Width of each step. Upload and crop stay narrow; the two data steps need the canvas and facts. */
+/**
+ * Width of each step.
+ *
+ * The two data steps need room for a canvas, a column of copy, and the size slider inside each
+ * field — the slider has a label and a percentage beside it, so the column is the part that sets
+ * the width. Media stays narrow because it holds one image and its controls.
+ */
 const STEP_WIDTH: Record<WizardStep, string> = {
-  0: 'w-[396px]',
-  1: 'w-[736px]',
-  2: 'w-[736px]'
+  0: 'w-[510px]!',
+  1: 'w-[770px]!',
+  2: 'w-[770px]!'
 }
 
 const emptyDraft = (accountName: string): WizardDraft => ({
@@ -34,7 +41,7 @@ const emptyDraft = (accountName: string): WizardDraft => ({
   title: '',
   category: '',
   format: 'Single Image',
-  aspect: '4/5',
+  aspect: '1/1',
   slideCount: 1,
   media: [],
   slides: slidesFor(1, []),
@@ -51,6 +58,9 @@ const emptyDraft = (accountName: string): WizardDraft => ({
 
 export type CreateWizardProps = {
   accounts: InstagramAccount[]
+
+  /** The account chosen before the wizard opened; it seeds the draft and is the publish target. */
+  account?: InstagramAccount | null
   templates: NarviaTemplate[]
   news: { id: string; title: string; source: string; imageUrls: string[] }[]
   onClose: () => void
@@ -61,18 +71,20 @@ export type CreateWizardProps = {
  * The Create wizard.
  *
  * One dialog that changes width with the step, rather than three screens: the operator sees the post
- * take shape in place. Media is 396 wide because it holds one image and its controls; Detail and
- * Publication are 736 because the canvas and the facts sit side by side. `Prev` and `Next` are
- * spelled out in the top bar.
+ * take shape in place. Media stays narrow because it holds one image and its controls; Detail and
+ * Publication are wider because the canvas, the copy column, and each field's slider sit side by side.
+ * `Prev` and `Next` are spelled out in the top bar.
  */
-export const CreateWizard = ({ accounts, templates, news, onClose, onSave }: CreateWizardProps) => {
+export const CreateWizard = ({ accounts, account, templates, news, onClose, onSave }: CreateWizardProps) => {
   const [step, setStep] = useState<WizardStep>(0)
-  const [draft, setDraft] = useState<WizardDraft>(() => emptyDraft(accounts[0]?.handle ?? ''))
+  const [draft, setDraft] = useState<WizardDraft>(() => emptyDraft(account?.handle ?? accounts[0]?.handle ?? ''))
   const [mediaStage, setMediaStage] = useState<'upload' | 'crop'>('upload')
   const [activeSlide, setActiveSlide] = useState(0)
   const [saving, setSaving] = useState(false)
   const [dirty, setDirty] = useState(false)
   const [confirmClose, setConfirmClose] = useState(false)
+  const [noticeVisible, setNoticeVisible] = useState(false)
+  const [detailTab, setDetailTab] = useState<"text" | "caption">("text")
   const objectUrls = useRef<string[]>([])
 
   useEffect(
@@ -81,6 +93,9 @@ export const CreateWizard = ({ accounts, templates, news, onClose, onSave }: Cre
     },
     []
   )
+
+  // Derived on every render, so a field stops being flagged the moment it is filled.
+  const missing: MissingField[] = noticeVisible ? missingForStep(step, draft) : []
 
   const completed = useMemo(
     () => [0, 1, 2].map((index) => stepComplete(index as WizardStep, draft)),
@@ -205,7 +220,50 @@ export const CreateWizard = ({ accounts, templates, news, onClose, onSave }: Cre
     setDraft((current) => ({ ...current, textStyle: { ...current.textStyle, [key]: percent } }))
   }
 
+  /**
+   * Take the operator to the field the notice named.
+   *
+   * A slide change and a tab change are separate commits, so waiting a fixed number of frames is a
+   * guess. This waits for the element to exist instead: it retries on animation frames until the id
+   * appears, then scrolls and focuses. A deadline stops it retrying forever.
+   */
+  const focusMissingField = (field: MissingField) => {
+    if (field.slideIndex !== undefined) {
+      const target = Math.max(0, Math.min(field.slideIndex, carouselSlideCount(draft) - 1))
+      setActiveSlide(target)
+    }
+
+    setDetailTab(field.tab)
+
+    const deadline = performance.now() + 600
+
+    const attempt = () => {
+      const element = document.getElementById(field.fieldId)
+
+      if (element) {
+        element.scrollIntoView({ block: 'center', behavior: 'smooth' })
+        element.focus({ preventScroll: true })
+
+        return
+      }
+
+      if (performance.now() < deadline) {
+        requestAnimationFrame(attempt)
+      }
+    }
+
+    requestAnimationFrame(attempt)
+  }
+
   const goNext = async () => {
+    if (!completed[step] && step !== 0) {
+      setNoticeVisible(true)
+
+      return
+    }
+
+    setNoticeVisible(false)
+
     if (step < 2) {
       setStep((step + 1) as WizardStep)
 
@@ -243,7 +301,12 @@ export const CreateWizard = ({ accounts, templates, news, onClose, onSave }: Cre
       <Dialog open onOpenChange={(open) => !open && requestClose()}>
         <DialogContent
           showCloseButton={false}
-          className={cn('flex h-[439px] max-h-[calc(100dvh-2rem)] flex-col gap-0 overflow-hidden rounded-xl p-0', STEP_WIDTH[step])}
+          className={cn(
+            // Height stays compact so the wizard reads as a working dialog, not a page. Width is
+            // capped by the viewport so a small screen never forces sideways scrolling.
+            'flex h-[calc(100dvh-1rem)]! max-h-[calc(100dvh-1rem)] md:h-[min(560px,calc(100dvh-2rem))]! md:max-h-[calc(100dvh-2rem)] max-w-[calc(100vw-2rem)]! flex-col gap-0 overflow-hidden rounded-xl p-0',
+            STEP_WIDTH[step]
+          )}
         >
           <DialogTitle className='sr-only'>Create content</DialogTitle>
           <DialogDescription className='sr-only'>
@@ -253,18 +316,16 @@ export const CreateWizard = ({ accounts, templates, news, onClose, onSave }: Cre
           <WizardTopBar
             title='Create'
             onBack={step > 0 ? () => setStep((step - 1) as WizardStep) : undefined}
-            onNext={completed[step] || step === 0 ? goNext : undefined}
+            onNext={step === 2 ? goNext : goNext}
             nextLabel={nextLabel}
-            nextDisabled={!completed[step] && step !== 0}
+            nextDisabled={step === 2 ? saving : false}
             nextLoading={saving}
             onClose={requestClose}
-          />
-
-          <div className='border-border shrink-0 border-b px-3 py-2'>
+          >
             <WizardStepNav current={step} completed={completed} reachable={reachable} onSelect={setStep} />
-          </div>
+          </WizardTopBar>
 
-          <div className='min-h-0 flex-1 overflow-hidden p-3'>
+          <div className='min-h-0 flex-1 overflow-hidden p-2 md:p-3 md:pt-2'>
             {step === 0 && (
               <MediaStep
                 draft={draft}
@@ -288,6 +349,9 @@ export const CreateWizard = ({ accounts, templates, news, onClose, onSave }: Cre
                 onHashtags={(value) => patch({ hashtags: value })}
                 onSlideField={setSlideField}
                 onTextStyle={setTextStyle}
+                tab={detailTab}
+                onTabChange={setDetailTab}
+                invalidFields={missing.map((field) => field.fieldId)}
               />
             )}
 
@@ -314,6 +378,18 @@ export const CreateWizard = ({ accounts, templates, news, onClose, onSave }: Cre
           )}
         </DialogContent>
       </Dialog>
+
+      <WizardValidationNotice
+        missing={missing}
+        onDismiss={() => setNoticeVisible(false)}
+        onFocusField={focusMissingField}
+      />
+
+      <div className='pointer-events-none fixed top-6 right-6 z-[60] hidden md:right-7 md:top-7 md:block'>
+        <div className='pointer-events-auto'>
+          <WizardCloseButton onClose={requestClose} />
+        </div>
+      </div>
 
       <Dialog open={confirmClose} onOpenChange={setConfirmClose}>
         <DialogContent className='sm:max-w-sm'>

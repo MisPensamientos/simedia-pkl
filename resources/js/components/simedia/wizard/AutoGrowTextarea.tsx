@@ -10,7 +10,7 @@ type AutoGrowTextareaProps = ComponentProps<typeof Textarea> & {
 /**
  * A textarea whose height follows its content and never widens.
  *
- * The Detail step stacks five of these inside a 439px-tall column, so each one starts at a single
+ * The Detail step stacks several of these in a scrolling column, so each one starts at a single
  * line and stops growing at `maxRows`, where it scrolls instead of pushing its neighbours away.
  */
 export const AutoGrowTextarea = ({ className, maxRows = 6, rows = 1, value, ...props }: AutoGrowTextareaProps) => {

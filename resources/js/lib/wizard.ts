@@ -56,17 +56,17 @@ export const UNSUPPORTED_REASONS: Record<string, string> = {
 }
 
 export const mediaRange = (format: WizardFormat): { min: number; max: number } =>
-  format === 'Single Image' ? { min: 1, max: 1 } : { min: 3, max: 5 }
+  format === 'Single Image' ? { min: 1, max: 1 } : { min: 2, max: 5 }
 
 /** Format follows the media count; there is no separate format picker. */
 export const formatForMediaCount = (count: number): WizardFormat => (count <= 1 ? 'Single Image' : 'Carousel')
 
 /** Media counts that may continue: one for a single image, three to five for a carousel. */
-export const isValidMediaCount = (count: number): boolean => count === 1 || (count >= 3 && count <= 5)
+export const isValidMediaCount = (count: number): boolean => count === 1 || (count >= 2 && count <= 5)
 
 /** Slides the wizard renders; two media is an incomplete carousel, so it still reserves three. */
 export const carouselSlideCount = (draft: Pick<WizardDraft, 'format' | 'slideCount' | 'media'>): number =>
-  draft.format === 'Carousel' ? Math.max(3, draft.media.length) : 1
+  draft.format === 'Carousel' ? Math.max(2, draft.media.length) : 1
 
 /** One slide per media slot; empty slots are kept so they can be filled later. */
 export const slidesFor = (
@@ -109,15 +109,20 @@ export const stepComplete = (step: WizardStep, draft: WizardDraft): boolean => {
         return false
       }
 
-      if (!draft.title.trim() || !draft.category.trim() || !draft.caption.trim()) {
+      if (!draft.title.trim() || !draft.category.trim() || !draft.caption.trim() || !draft.hashtags.trim()) {
+        return false
+      }
+
+      // The cover shows the opening text in both formats, so it is required either way.
+      if (!draft.opening.trim()) {
         return false
       }
 
       if (draft.format === 'Single Image') {
-        return Boolean(draft.opening.trim())
+        return true
       }
 
-      if (draft.slides.length < 3) {
+      if (draft.slides.length < 2) {
         return false
       }
 

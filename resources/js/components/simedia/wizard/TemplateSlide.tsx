@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { CSSProperties } from 'react'
 
-import { ArrowRightIcon, UserPlusIcon } from '@phosphor-icons/react'
+import { ArrowRightIcon } from '@phosphor-icons/react'
 
 import { normalizeFraming } from '@/lib/wizard'
 import { normalizeTextStyle, textStyleCqw, textStyleScale } from '@/lib/text-style'
@@ -29,7 +29,6 @@ export type TemplateSlideProps = {
   textStyle: TextStyle
   role?: TemplateRole
   isSlide?: boolean
-  fill?: boolean
   className?: string
 }
 
@@ -60,9 +59,6 @@ const tokens = (aspect: WizardAspect, style: TextStyle) => {
     ctaHandle: c(3.6),
     ctaBody: styled('cta_text'),
     ctaRuleGap: c(6),
-    ctaRule: c(0.37),
-    ctaIconGap: c(3.2),
-    ctaIcon: c(12.22),
     ctaPad: c(11.4),
     ctaPadTop: c(4),
     ctaPadBottom: c(3.2)
@@ -136,17 +132,25 @@ const Photo = ({ url, framing }: { url: string | null; framing: MediaFraming }) 
   )
 }
 
+/**
+ * Category badge: an outlined pill, no fill.
+ *
+ * The canvas is exported to an image, so nothing decorative is used to make the text readable —
+ * only a solid stroke and solid ink, both of which survive that export.
+ */
 const Tag = ({ children, t }: { children: string; t: Tokens }) => (
   <span
     className='inline-flex w-fit items-center uppercase'
     style={{
-      backgroundColor: 'var(--template-tag-bg)',
+      backgroundColor: 'transparent',
       color: 'var(--template-ink)',
+      border: '1px solid var(--template-ink)',
       fontSize: t.tagFont,
       fontWeight: 700,
-      letterSpacing: '0.08em',
+      letterSpacing: '0.06em',
       lineHeight: 1,
       padding: `${t.tagPadY} ${t.tagPadX}`,
+      borderRadius: '999px',
       whiteSpace: 'nowrap'
     }}
   >
@@ -158,7 +162,7 @@ const Footer = ({ label, handle, t }: { label: string; handle: string; t: Tokens
   <div className='relative z-10 grid' style={{ gridTemplateRows: '24% 44% 32%' }}>
     <div />
     <div
-      className='flex items-center justify-between border border-(--template-accent)'
+      className='flex items-center justify-between border border-(--template-ink)'
       style={{
         marginLeft: SIDE_INSET,
         marginRight: SIDE_INSET,
@@ -247,7 +251,7 @@ const CtaPanel = ({
         ref={boxRef}
         className='bg-black text-white'
         style={{
-          width: '77.3%',
+          width: '64%',
           height: square ? '66%' : '68%',
           display: 'flex',
           flexDirection: 'column',
@@ -270,30 +274,31 @@ const CtaPanel = ({
           </p>
         </div>
         <div style={{ marginTop: 'auto' }}>
-          <p
-            className='w-full max-w-full font-extrabold'
-            style={{
-              fontSize: t.ctaHandle,
-              lineHeight: 1,
-              minWidth: 0,
-              flexShrink: 0,
-              overflow: 'hidden',
-              textOverflow: 'ellipsis',
-              whiteSpace: 'nowrap'
-            }}
-          >
-            {values.keyword || handle}
-          </p>
-          <div style={{ backgroundColor: 'var(--template-accent)', height: t.ctaRule, marginTop: t.ctaRuleGap }} />
-          <div style={{ marginTop: t.ctaIconGap }}>
+          <span className='inline-block max-w-full'>
             <span
               aria-hidden='true'
-              className='flex items-center justify-center rounded-full text-black'
-              style={{ backgroundColor: 'var(--template-accent)', width: t.ctaIcon, height: t.ctaIcon }}
+              className='block'
+              style={{
+                height: 1,
+                marginBottom: `calc(${t.ctaRuleGap} / 2)`,
+                backgroundImage: 'linear-gradient(90deg, #ffffff, transparent)'
+              }}
+            />
+            <p
+              className='max-w-full font-extrabold'
+              style={{
+                fontSize: t.ctaHandle,
+                lineHeight: 1,
+                minWidth: 0,
+                overflow: 'hidden',
+                textOverflow: 'ellipsis',
+                whiteSpace: 'nowrap',
+                margin: 0
+              }}
             >
-              <UserPlusIcon className='size-[55%]' weight='bold' />
-            </span>
-          </div>
+              {handle}
+            </p>
+          </span>
         </div>
       </div>
     </div>
@@ -314,7 +319,6 @@ export const TemplateSlide = ({
   textStyle,
   role,
   isSlide = false,
-  fill = false,
   className
 }: TemplateSlideProps) => {
   const resolvedRole: TemplateRole = role ?? (isSlide ? 'content' : 'single')
@@ -377,10 +381,14 @@ export const TemplateSlide = ({
   }, [copyFitKey, fitFloor, isCta])
 
   const shellStyle: CSSProperties = {
+    // Height drives the frame: the column supplies 100%, the ratio derives the width, and the photo
+    // is cropped inside it. A width-driven frame collapsed to zero inside a flex row, because the
+    // canvas has no intrinsic content to give it a width.
     aspectRatio: aspect,
     containerType: 'inline-size',
     fontFamily: FONT_FAMILY,
-    height: fill ? '100%' : undefined
+    height: '100%',
+    width: 'auto'
   }
 
   return (
@@ -388,7 +396,7 @@ export const TemplateSlide = ({
       ref={shellRef}
       data-template-slide
       data-slide-role={resolvedRole}
-      className={cn('relative isolate w-full overflow-hidden bg-neutral-950 text-white', className)}
+      className={cn('relative isolate max-w-full shrink-0 overflow-hidden bg-neutral-950 text-white ring-1 ring-foreground/10', className)}
       style={shellStyle}
       role='img'
       aria-label={`Canvas ${aspect}. ${isCta ? 'CTA' : isContent ? 'Slide' : 'Cover'}: ${title || 'no title yet'}`}

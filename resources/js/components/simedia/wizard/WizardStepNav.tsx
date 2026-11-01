@@ -26,7 +26,7 @@ export const WizardStepNav = ({
     <div className='relative isolate'>
       <div
         aria-hidden='true'
-        className='bg-border pointer-events-none absolute top-3.5 z-0 h-0.5 -translate-y-1/2 rounded-full'
+        className='bg-border pointer-events-none absolute top-3.5 z-0 h-px -translate-y-1/2 rounded-full'
         style={{ left: `${50 / WIZARD_STEPS.length}%`, right: `${50 / WIZARD_STEPS.length}%` }}
       >
         <div
@@ -36,7 +36,7 @@ export const WizardStepNav = ({
       </div>
 
       <ol
-        className='relative z-10 grid gap-2'
+        className='relative z-10 grid min-w-0 gap-2 md:gap-10'
         style={{ gridTemplateColumns: `repeat(${WIZARD_STEPS.length}, minmax(0, 1fr))` }}
       >
         {WIZARD_STEPS.map((label, index) => {
@@ -70,11 +70,12 @@ export const WizardStepNav = ({
                 </span>
                 <span
                   className={cn(
-                    'w-full truncate text-xs transition-colors',
+                    'w-full truncate text-[10px] leading-none transition-colors sm:text-[11px] md:text-xs',
                     isActive || isComplete ? 'text-foreground font-medium' : 'text-muted-foreground'
                   )}
                 >
-                  {label}
+                  <span className='sm:hidden'>{label === 'Publication' ? 'Publish' : label}</span>
+                  <span className='hidden sm:inline'>{label}</span>
                 </span>
               </button>
             </li>
