@@ -181,7 +181,7 @@ export const DetailStep = ({
                       value={draft.title}
                       onChange={(event) => onField('title', event.target.value)}
                       aria-invalid={isInvalid('content-title') || undefined}
-                      className={cn('h-10 w-full min-w-0 rounded-lg border bg-transparent px-3 text-sm placeholder:text-muted-foreground focus-visible:outline-none', isInvalid('content-title') ? 'border-destructive ring-destructive/20 ring-2 hover:border-destructive focus-visible:border-destructive focus-visible:ring-destructive/30' : 'border-input hover:border-ring/60 focus-visible:border-ring focus-visible:ring-ring/40 focus-visible:ring-2')}
+                      className={cn('h-10 w-full min-w-0 rounded-lg border bg-muted px-3 text-sm placeholder:text-muted-foreground focus-visible:outline-none', isInvalid('content-title') ? 'border-destructive ring-destructive/20 ring-2 hover:border-destructive focus-visible:border-destructive focus-visible:ring-destructive/30' : 'border-input hover:border-ring/60 focus-visible:border-ring focus-visible:ring-ring/40 focus-visible:ring-2')}
                     />
                   </div>
 
@@ -196,7 +196,7 @@ export const DetailStep = ({
                       maxLength={24}
                       onChange={(event) => onField('category', event.target.value)}
                       aria-invalid={isInvalid('content-category') || undefined}
-                      className={cn('h-10 w-full min-w-0 rounded-lg border bg-transparent px-3 text-sm placeholder:text-muted-foreground focus-visible:outline-none', isInvalid('content-category') ? 'border-destructive ring-destructive/20 ring-2 hover:border-destructive focus-visible:border-destructive focus-visible:ring-destructive/30' : 'border-input hover:border-ring/60 focus-visible:border-ring focus-visible:ring-ring/40 focus-visible:ring-2')}
+                      className={cn('h-10 w-full min-w-0 rounded-lg border bg-muted px-3 text-sm placeholder:text-muted-foreground focus-visible:outline-none', isInvalid('content-category') ? 'border-destructive ring-destructive/20 ring-2 hover:border-destructive focus-visible:border-destructive focus-visible:ring-destructive/30' : 'border-input hover:border-ring/60 focus-visible:border-ring focus-visible:ring-ring/40 focus-visible:ring-2')}
                     />
                   </div>
 
@@ -286,7 +286,7 @@ export const DetailStep = ({
                   onChange={(event) => onHashtags(event.target.value)}
                   placeholder='#news #local'
                   aria-invalid={isInvalid('content-hashtags') || undefined}
-                  className={cn('h-10 w-full min-w-0 rounded-lg border bg-transparent px-3 text-sm placeholder:text-muted-foreground focus-visible:outline-none', isInvalid('content-hashtags') ? 'border-destructive ring-destructive/20 ring-2 hover:border-destructive focus-visible:border-destructive focus-visible:ring-destructive/30' : 'border-input hover:border-ring/60 focus-visible:border-ring focus-visible:ring-ring/40 focus-visible:ring-2')}
+                  className={cn('h-10 w-full min-w-0 rounded-lg border bg-muted px-3 text-sm placeholder:text-muted-foreground focus-visible:outline-none', isInvalid('content-hashtags') ? 'border-destructive ring-destructive/20 ring-2 hover:border-destructive focus-visible:border-destructive focus-visible:ring-destructive/30' : 'border-input hover:border-ring/60 focus-visible:border-ring focus-visible:ring-ring/40 focus-visible:ring-2')}
                 />
               </div>
 

@@ -37,3 +37,12 @@ test('template canvas uses template tokens and english defaults', function () {
         ->and($file)->not->toContain('BERITA')
         ->and($file)->not->toContain('Baca selengkapnya');
 });
+
+test('every detail field shares one grey fill', function () {
+    $detail = file_get_contents(resource_path('js/components/simedia/wizard/DetailStep.tsx'));
+    $field = file_get_contents(resource_path('js/components/simedia/wizard/TextField.tsx'));
+
+    expect(substr_count($detail, 'border bg-muted px-3 text-sm'))->toBe(3)
+        ->and($detail)->not->toContain('bg-transparent')
+        ->and($field)->toContain('bg-muted dark:bg-muted');
+});

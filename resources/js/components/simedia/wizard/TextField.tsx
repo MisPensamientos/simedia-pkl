@@ -72,7 +72,9 @@ export const TextField = ({
         onChange={(event) => onChange(event.target.value)}
         aria-invalid={invalid || undefined}
         className={cn(
-          'min-h-11 resize-none rounded-lg',
+          // One grey fill for every editor field, matching the plain inputs above the textareas;
+          // the dark variant is repeated because the textarea primitive sets its own dark fill.
+          'bg-muted dark:bg-muted min-h-11 resize-none rounded-lg',
           // The empty-field outline outranks hover and focus, so a filled-in field is the only
           // thing that clears it.
           invalid &&

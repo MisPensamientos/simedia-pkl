@@ -64,6 +64,7 @@ Aturan pemakaian:
 | Status | Memakai pasangan latar dan teks yang kontras |
 | Larangan | Tidak boleh memakai `text-white` atau `bg-black` langsung |
 | Hijau dan kuning | Warna emerald dan amber hanya di lencana status, tidak di tombol, latar halaman, atau grafik |
+| Kolom isian | Semua kolom teks memakai latar `muted` di terang dan gelap; bukan latar transparan |
 
 ## 4. Tipografi
 
