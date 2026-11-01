@@ -219,7 +219,7 @@ Create dibuka sebagai rangkaian dialog berurutan, bukan satu layar panjang. Seti
 | 1 | Accounts | 420px | Daftar akun Instagram, cek di baris terpilih, status tertulis |
 | 2 | Create content | 420px | Dua baris mode: Manual dan Generate with AI |
 | 3 | Choose a source | 510px | Baris `Slides` (1–5) selebar konten, label kiri dan input menempel tepi kanan; di atas dua baris From an article dan From Instagram; hanya pada jalur Generate with AI |
-| 4 | Pick an article / Pick an post | 770px | Kotak gulir horizontal kartu 4:5, cek di pojok saat terpilih, baris Start from scratch |
+| 4 | Pick an article / Pick an post | 770px | Kotak gulir horizontal kartu ala feed: gambar 4:3, judul tiga baris, waktu relatif, sumber dengan inisial dan titik tiga; cek di pojok saat terpilih; baris Start from scratch |
 | 5 | Generate with AI | 770px | Lima tahap berurutan dengan bar progres datar, lalu wizard terbuka |
 | 6 | CreateWizard | 510px dan 770px | Media, Detail, Publication; lebar mengikuti tahap |
 
@@ -228,7 +228,8 @@ Aturan alur Create:
 - Dialog tahap 1–3 memakai cangkang yang sama: judul `text-2xl` serif, deskripsi `text-sm`, baris dengan garis bawah, fokus `ring-2 ring-ring` di dalam baris.
 - Dialog tahap 4 selebar tahap Detail wizard (770px) karena kartu referensi dinilai dari gambarnya.
 - Kotak gulir horizontal memakai `snap-x snap-mandatory`, scrollbar tersembunyi, kartu `shrink-0`.
-- Kartu terpilih ditandai cincin `ring-2 ring-primary` dan cek di pojok; latar kartu tidak berubah, sama dengan baris akun.
+- Kartu terpilih ditandai cek di pojok dan garis tepi `border-ring`; latar kartu tidak berubah, sama dengan baris akun.
+- Kartu referensi berbentuk kartu feed: gambar `4:3` di atas, judul maksimal tiga baris, lalu waktu relatif dan nama sumber di kaki. Tiga baris judul selalu dicadangkan dan kaki kartu memakai `mt-auto`, sehingga waktu dan nama sumber sejajar di semua kartu.
 - Baris `Start from scratch` selalu ada agar jalur Generate with AI tidak terjebak bila tidak ada referensi yang dipilih.
 - Draf yang terisi dari referensi langsung membuka tahap Detail.
 - `Manual` melewati tahap 3 dan 4 sepenuhnya.

@@ -1,6 +1,6 @@
 import { useState } from 'react'
 
-import { CheckIcon } from '@phosphor-icons/react'
+import { CheckIcon, DotsThreeVerticalIcon } from '@phosphor-icons/react'
 
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
@@ -12,18 +12,37 @@ import type { ReferenceKind } from '@/components/simedia/create/CreateSourceDial
 type PickItem = {
   id: string
   title: string
-  meta: string
+  /** Who published it: the newsroom or the account handle. */
+  source: string
+  /** Time since publication, in words. */
+  ago: string
   imageUrl: string | null
 }
 
-const formatDay = (iso: string): string =>
-  new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })
+const relativeTime = (iso: string): string => {
+  const minutes = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 60000))
+
+  if (minutes < 60) {
+    return `${minutes} minute${minutes === 1 ? '' : 's'} ago`
+  }
+
+  const hours = Math.round(minutes / 60)
+
+  if (hours < 24) {
+    return `${hours} hour${hours === 1 ? '' : 's'} ago`
+  }
+
+  const days = Math.round(hours / 24)
+
+  return `${days} day${days === 1 ? '' : 's'} ago`
+}
 
 const newsItems = (news: NewsItem[]): PickItem[] =>
   news.map((item) => ({
     id: item.id,
     title: item.title,
-    meta: `${item.source} · ${formatDay(item.publishedAt)}`,
+    source: item.source,
+    ago: relativeTime(item.publishedAt),
     imageUrl: item.imageUrls[0] ?? null
   }))
 
@@ -31,16 +50,18 @@ const postItems = (posts: InstagramPost[]): PickItem[] =>
   posts.map((post) => ({
     id: post.id,
     title: post.headline,
-    meta: `${post.handle} · ${post.type === 'Carousel' ? `${post.slideCount} slides` : 'Single image'}`,
+    source: post.handle,
+    ago: relativeTime(post.publishedAt),
     imageUrl: post.imageUrls[0] ?? null
   }))
 
 /**
  * Reference picker, one dialog for both sources.
  *
- * Cards run in a horizontal strip: a reference is judged by its picture, and a row at 4:5 shows the
- * crop the draft will actually use. The strip scrolls on its own so the dialog height stays fixed.
- * "Start from scratch" is a full row, not a card, because it is not a reference.
+ * Cards take the shape of a feed card — picture, headline, time since publication, then who
+ * published it — because that is how the operator already recognises a story worth reusing. They
+ * run in a scrolling strip so the dialog height stays fixed. "Start from scratch" is a full row,
+ * not a card, because it is not a reference.
  */
 export const CreatePickDialog = ({
   kind,
@@ -88,25 +109,25 @@ export const CreatePickDialog = ({
               const active = item.id === selectedId
 
               return (
-                <li key={item.id} className='w-[132px] shrink-0 snap-start'>
+                <li key={item.id} className='w-[208px] shrink-0 snap-start'>
                   <button
                     type='button'
                     aria-pressed={active}
                     onClick={() => setSelectedId(item.id)}
-                    className='focus-visible:ring-ring group flex w-full flex-col gap-2 rounded-lg text-left focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none'
+                    className={cn(
+                      'focus-visible:ring-ring bg-card group flex h-full w-full flex-col overflow-hidden rounded-lg border text-left transition-colors focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none',
+                      active ? 'border-ring' : 'border-border hover:border-ring/60'
+                    )}
                   >
                     <span className='relative block'>
                       {item.imageUrl ? (
                         <img
                           src={item.imageUrl}
                           alt=''
-                          className={cn(
-                            'aspect-[4/5] w-full rounded-lg object-cover transition-opacity',
-                            active ? 'ring-primary ring-2' : 'group-hover:opacity-90'
-                          )}
+                          className='aspect-[4/3] w-full object-cover transition-opacity group-hover:opacity-95'
                         />
                       ) : (
-                        <span className='bg-muted block aspect-[4/5] w-full rounded-lg' />
+                        <span className='bg-muted block aspect-[4/3] w-full' />
                       )}
 
                       {active ? (
@@ -116,9 +137,29 @@ export const CreatePickDialog = ({
                       ) : null}
                     </span>
 
-                    <span className='flex flex-col gap-0.5'>
-                      <span className='text-foreground line-clamp-2 text-xs leading-4 font-medium'>{item.title}</span>
-                      <span className='text-muted-foreground line-clamp-2 text-[11px] leading-4'>{item.meta}</span>
+                    {/* Feed shape: headline, then the time and publisher pinned to the foot, so
+                        cards with two-line and three-line headlines still line up. */}
+                    <span className='flex flex-1 flex-col px-3 py-2.5'>
+                      {/* Three lines are reserved even for a one-line headline: the time and the
+                          publisher then sit on the same baseline in every card. */}
+                      <span className='text-foreground line-clamp-3 min-h-[3.75rem] text-sm leading-5 font-medium'>
+                        {item.title}
+                      </span>
+
+                      <span className='mt-auto flex flex-col gap-1.5'>
+                        <span className='text-muted-foreground text-xs'>{item.ago}</span>
+
+                        <span className='flex items-center gap-1.5'>
+                          <span
+                            aria-hidden='true'
+                            className='bg-muted text-muted-foreground flex size-4 shrink-0 items-center justify-center rounded-full text-[9px] leading-none font-semibold'
+                          >
+                            {item.source.replace(/^@/, '').charAt(0).toUpperCase()}
+                          </span>
+                          <span className='text-foreground min-w-0 flex-1 truncate text-xs font-medium'>{item.source}</span>
+                          <DotsThreeVerticalIcon aria-hidden='true' className='text-muted-foreground size-4 shrink-0' />
+                        </span>
+                      </span>
                     </span>
                   </button>
                 </li>

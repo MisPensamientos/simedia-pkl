@@ -150,3 +150,16 @@ test('create dialogs close only from their own controls', function () {
         expect(file_get_contents(resource_path($path)))->toContain('disablePointerDismissal');
     }
 });
+
+test('reference cards keep one image ratio and one footer baseline', function () {
+    $pick = file_get_contents(resource_path('js/components/simedia/create/CreatePickDialog.tsx'));
+
+    // Every card shares the crop and reserves three lines of headline, so the time and publisher
+    // sit on the same baseline whether the headline runs to one line or three.
+    expect($pick)->toContain('aspect-[4/3]')
+        ->and($pick)->toContain('min-h-[3.75rem]')
+        ->and($pick)->toContain('mt-auto flex flex-col gap-1.5')
+        ->and($pick)->toContain('relativeTime')
+        ->and($pick)->not->toContain('aspect-[16/9]')
+        ->and($pick)->not->toContain('aspect-[4/5]');
+});
