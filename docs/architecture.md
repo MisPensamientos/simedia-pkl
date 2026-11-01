@@ -214,6 +214,9 @@ Rute `/simedia/content/create` merangkai lima tahap di `pages/create.tsx`. Tahap
 | Data contoh | `MOCK_ACCOUNTS`, `MOCK_NEWS`, `MOCK_INSTAGRAM_POSTS`, `MOCK_TEMPLATES` dari `mock/wizard.ts` |
 | Penyambungan referensi | `draftSeedForReference` di `lib/wizard.ts` mengubah pilihan menjadi `Partial<WizardDraft>` |
 | Masuk ke wizard | `CreateWizard` menerima `initialDraft`; draf berisi langsung membuka tahap Detail |
+| Kembali dari Media | `CreateWizard` menerima `onBack`; panah kiri di tahap Media kembali ke `pick` bila ada referensi, selain itu ke `mode` |
+| Gerbang tiap tahap | `stepComplete` di `lib/wizard.ts` menggerbangi ketiga tahap, termasuk Media yang mensyaratkan 1 gambar atau 3–5 untuk carousel |
+| Notice validasi | `missingForStep` di `WizardValidationNotice.tsx` harus mencerminkan `stepComplete`; kolom yang wajib di kedua format disebut sebelum cabang format |
 | Prototipe | Tidak ada panggilan backend; payload hanya dicetak ke konsol |
 
 Teks AI belum dijalankan. Jalur `Generate with AI` memakai wizard yang sama dengan draf terisi dari referensi; ini dicatat sebagai jalan pintas di `lib/wizard.ts`.

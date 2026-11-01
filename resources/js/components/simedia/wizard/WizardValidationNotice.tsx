@@ -40,21 +40,23 @@ export const missingForStep = (step: WizardStep, draft: WizardDraft): MissingFie
       missing.push({ label: 'Caption', fieldId: 'text-field-caption', tab: 'caption' })
     }
 
-    // Opening text is shown on the cover in both formats, so it is required in both.
-    if (!draft.opening.trim()) {
-      missing.push({ label: 'Opening text', fieldId: 'text-field-cover_opening', tab: 'text', slideIndex: 0 })
+    if (!draft.hashtags.trim()) {
+      missing.push({ label: 'Hashtags', fieldId: 'content-hashtags', tab: 'caption' })
     }
 
-    if (draft.format === 'Single Image') {
-      return missing
+    // Opening text and the cover title are drawn on the cover in both formats, so both are required
+    // either way. They must be listed before the format check, or a one-slide draft blocks Next
+    // without naming the field that is missing.
+    if (!draft.opening.trim()) {
+      missing.push({ label: 'Opening text', fieldId: 'text-field-cover_opening', tab: 'text', slideIndex: 0 })
     }
 
     if (!draft.headline.trim()) {
       missing.push({ label: 'Cover title', fieldId: 'text-field-cover_title', tab: 'text', slideIndex: 0 })
     }
 
-    if (!draft.hashtags.trim()) {
-      missing.push({ label: 'Hashtags', fieldId: 'content-hashtags', tab: 'caption' })
+    if (draft.format === 'Single Image') {
+      return missing
     }
 
     const cover = draft.slides[0]

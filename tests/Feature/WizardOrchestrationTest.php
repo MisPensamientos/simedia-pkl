@@ -65,3 +65,28 @@ test('create page runs account, mode, then the reference pickers before the wiza
         ->and($pick)->toContain('snap-x')
         ->and($mock)->toContain('MOCK_INSTAGRAM_POSTS');
 });
+
+test('media step blocks Next without a photo and can go back a stage', function () {
+    $wizard = file_get_contents(resource_path('js/components/simedia/wizard/CreateWizard.tsx'));
+    $upload = file_get_contents(resource_path('js/components/simedia/wizard/MediaUpload.tsx'));
+    $page = file_get_contents(resource_path('js/pages/create.tsx'));
+
+    expect($wizard)->not->toContain('step !== 0')
+        ->and($upload)->toContain("id='media-upload'")
+        ->and($wizard)->toContain('onBack')
+        ->and($page)->toContain("setStage(reference ? 'pick' : 'mode')");
+});
+
+test('cover title is required in both formats and named when missing', function () {
+    $notice = file_get_contents(resource_path('js/components/simedia/wizard/WizardValidationNotice.tsx'));
+    $rules = file_get_contents(resource_path('js/lib/wizard.ts'));
+
+    $coverTitle = strpos($notice, "label: 'Cover title'");
+    $formatCheck = strpos($notice, "draft.format === 'Single Image'");
+
+    expect($coverTitle)->not->toBeFalse()
+        ->and($formatCheck)->not->toBeFalse()
+        ->and($coverTitle)->toBeLessThan($formatCheck)
+        ->and($rules)->toContain('!draft.headline.trim()')
+        ->and(substr_count($notice, "label: 'Hashtags'"))->toBe(1);
+});

@@ -115,8 +115,8 @@ export const stepComplete = (step: WizardStep, draft: WizardDraft): boolean => {
         return false
       }
 
-      // The cover shows the opening text in both formats, so it is required either way.
-      if (!draft.opening.trim()) {
+      // The cover draws both the opening text and the headline in every format, so both are required.
+      if (!draft.opening.trim() || !draft.headline.trim()) {
         return false
       }
 
@@ -204,6 +204,7 @@ export const draftSeedForReference = (
       sourceMode: 'news',
       newsId: item.id,
       title: item.title,
+      headline: item.title,
       media,
       format,
       slideCount: Math.max(1, media.length),

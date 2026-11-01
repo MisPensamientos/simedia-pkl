@@ -230,6 +230,9 @@ Aturan alur Create:
 - Baris `Start from scratch` selalu ada agar jalur Generate with AI tidak terjebak bila tidak ada referensi yang dipilih.
 - Draf yang terisi dari referensi langsung membuka tahap Detail.
 - `Manual` melewati tahap 3 dan 4 sepenuhnya.
+- Panah kiri di tahap Media meninggalkan wizard dan kembali ke tahap pembuka; bila draf sudah berubah, muncul dialog konfirmasi yang sama dengan tombol tutup.
+- `Next` di tahap Media tidak berjalan tanpa gambar; notice menyebut `Add a photo` dan kotak unggah mendapat fokus.
+- `Cover title`, `Opening text`, dan `Hashtags` wajib pada Single Image maupun Carousel, karena kanvas menggambar ketiganya di kedua format. Notice harus menyebut kolom yang kosong sebelum cabang format, bukan setelahnya.
 
 ## 11. Status dan lencana
 

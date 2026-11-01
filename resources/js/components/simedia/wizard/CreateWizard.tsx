@@ -67,6 +67,9 @@ export type CreateWizardProps = {
   templates: NarviaTemplate[]
   news: { id: string; title: string; source: string; imageUrls: string[] }[]
   onClose: () => void
+
+  /** Leaves the wizard from the Media step, back to the screen that opened it. */
+  onBack?: () => void
   onSave?: (draft: WizardDraft) => Promise<void> | void
 }
 
@@ -78,7 +81,7 @@ export type CreateWizardProps = {
  * Publication are wider because the canvas, the copy column, and each field's slider sit side by side.
  * `Prev` and `Next` are spelled out in the top bar.
  */
-export const CreateWizard = ({ accounts, account, initialDraft, templates, news, onClose, onSave }: CreateWizardProps) => {
+export const CreateWizard = ({ accounts, account, initialDraft, templates, news, onClose, onBack, onSave }: CreateWizardProps) => {
   // A seeded draft already has its first step done, so it opens on Detail.
   const [step, setStep] = useState<WizardStep>(initialDraft?.media?.length ? 1 : 0)
   const [draft, setDraft] = useState<WizardDraft>(() => ({
@@ -89,7 +92,8 @@ export const CreateWizard = ({ accounts, account, initialDraft, templates, news,
   const [activeSlide, setActiveSlide] = useState(0)
   const [saving, setSaving] = useState(false)
   const [dirty, setDirty] = useState(false)
-  const [confirmClose, setConfirmClose] = useState(false)
+  /** Which exit the discard dialog confirms: closing the wizard, or going back a stage. */
+  const [confirmExit, setConfirmExit] = useState<'close' | 'back' | null>(null)
   const [noticeVisible, setNoticeVisible] = useState(false)
   const [detailTab, setDetailTab] = useState<"text" | "caption">("text")
   const objectUrls = useRef<string[]>([])
@@ -263,7 +267,7 @@ export const CreateWizard = ({ accounts, account, initialDraft, templates, news,
   }
 
   const goNext = async () => {
-    if (!completed[step] && step !== 0) {
+    if (!completed[step]) {
       setNoticeVisible(true)
 
       return
@@ -293,12 +297,33 @@ export const CreateWizard = ({ accounts, account, initialDraft, templates, news,
 
   const requestClose = () => {
     if (dirty) {
-      setConfirmClose(true)
+      setConfirmExit('close')
 
       return
     }
 
     onClose()
+  }
+
+  /** Media is the first step, so its back arrow leaves the wizard instead of moving a step. */
+  const goBack = () => {
+    if (step > 0) {
+      setStep((step - 1) as WizardStep)
+
+      return
+    }
+
+    if (!onBack) {
+      return
+    }
+
+    if (dirty) {
+      setConfirmExit('back')
+
+      return
+    }
+
+    onBack()
   }
 
   const nextLabel = step === 2 ? 'Save draft' : 'Next'
@@ -322,7 +347,7 @@ export const CreateWizard = ({ accounts, account, initialDraft, templates, news,
 
           <WizardTopBar
             title='Create'
-            onBack={step > 0 ? () => setStep((step - 1) as WizardStep) : undefined}
+            onBack={step > 0 || onBack ? goBack : undefined}
             onNext={step === 2 ? goNext : goNext}
             nextLabel={nextLabel}
             nextDisabled={step === 2 ? saving : false}
@@ -398,19 +423,28 @@ export const CreateWizard = ({ accounts, account, initialDraft, templates, news,
         </div>
       </div>
 
-      <Dialog open={confirmClose} onOpenChange={setConfirmClose}>
+      <Dialog open={confirmExit !== null} onOpenChange={(open) => !open && setConfirmExit(null)}>
         <DialogContent className='sm:max-w-sm'>
           <DialogTitle>Discard this draft?</DialogTitle>
           <DialogDescription>Your unsaved changes will be lost.</DialogDescription>
           <div className='flex justify-end gap-2'>
-            <button type='button' className='h-9 rounded-md px-3 text-sm' onClick={() => setConfirmClose(false)}>
+            <button type='button' className='h-9 rounded-md px-3 text-sm' onClick={() => setConfirmExit(null)}>
               Keep editing
             </button>
             <button
               type='button'
               className='bg-destructive/10 text-destructive h-9 rounded-md px-3 text-sm'
               onClick={() => {
-                setConfirmClose(false)
+                const exit = confirmExit
+
+                setConfirmExit(null)
+
+                if (exit === 'back') {
+                  onBack?.()
+
+                  return
+                }
+
                 onClose()
               }}
             >

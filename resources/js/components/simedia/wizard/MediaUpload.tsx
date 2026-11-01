@@ -37,6 +37,8 @@ export const MediaUpload = ({ onFiles }: { onFiles: (files: File[]) => void }) =
   return (
     <div className='relative flex h-full min-h-0 flex-col'>
       <div
+        id='media-upload'
+        tabIndex={-1}
         onClick={() => inputRef.current?.click()}
         onDragOver={(event) => {
           event.preventDefault()

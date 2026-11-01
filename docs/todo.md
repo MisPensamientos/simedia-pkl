@@ -80,10 +80,13 @@ Setiap modul dinilai selesai hanya setelah: prototipe jadi, empat keadaan tampil
 | Langkah Publication tiga lajur | [x] | Commit `ca52d27` |
 | Wizard media, detail, dan publikasi dikunci | [x] | Commit `83d0c08` |
 | Tahap mode dan pilih akun | [x] | Commit `4b20a86` |
-| Tahap pilih sumber berita dan Instagram | [x] | Belum di-commit; `CreateSourceDialog`, 510px |
-| Tahap pilih artikel atau post dengan kotak gulir horizontal | [x] | Belum di-commit; `CreatePickDialog`, 770px |
-| Penyambungan referensi ke draf | [x] | Belum di-commit; `draftSeedForReference`, `initialDraft` |
-| Mode `Generate with AI` aktif | [x] | Belum di-commit; memakai wizard dengan draf terisi |
+| Tahap pilih sumber berita dan Instagram | [x] | Commit `f3afac9`; `CreateSourceDialog`, 510px |
+| Tahap pilih artikel atau post dengan kotak gulir horizontal | [x] | Commit `f3afac9`; `CreatePickDialog`, 770px |
+| Penyambungan referensi ke draf | [x] | Commit `f3afac9`; `draftSeedForReference`, `initialDraft` |
+| Mode `Generate with AI` aktif | [x] | Commit `f3afac9`; memakai wizard dengan draf terisi |
+| Kembali dari tahap Media ke tahap pembuka | [x] | Belum di-commit; prop `onBack` di `CreateWizard` |
+| Gerbang Media tanpa gambar | [x] | Belum di-commit; `stepComplete` berlaku di ketiga tahap |
+| Cover title dan Hashtags wajib di kedua format | [x] | Belum di-commit; notice kini menyebut kolom sebelum cabang format |
 | Empat keadaan data pada alur Create | [ ] | Keadaan kosong ada pada pilih artikel dan daftar akun; keadaan memuat dan galat belum |
 | Audit ukuran 375, 768, 1280, dan 1440 | [ ] | Diperiksa 390 dan 1440; 768 dan 1280 belum |
 | Type check, lint, dan build | [x] | 45 test, tsc, eslint, build lulus |

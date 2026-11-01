@@ -97,6 +97,7 @@ const CreatePage = () => {
             templates={MOCK_TEMPLATES}
             news={MOCK_NEWS}
             onClose={leave}
+            onBack={() => setStage(reference ? 'pick' : 'mode')}
             onSave={(draft) => {
               const payload = buildSavePayload(draft, null)
 
