@@ -84,12 +84,13 @@ Setiap modul dinilai selesai hanya setelah: prototipe jadi, empat keadaan tampil
 | Tahap pilih artikel atau post dengan kotak gulir horizontal | [x] | Commit `f3afac9`; `CreatePickDialog`, 770px |
 | Penyambungan referensi ke draf | [x] | Commit `f3afac9`; `draftSeedForReference`, `initialDraft` |
 | Mode `Generate with AI` aktif | [x] | Commit `f3afac9`; memakai wizard dengan draf terisi |
-| Kembali dari tahap Media ke tahap pembuka | [x] | Belum di-commit; prop `onBack` di `CreateWizard` |
-| Gerbang Media tanpa gambar | [x] | Belum di-commit; `stepComplete` berlaku di ketiga tahap |
-| Cover title dan Hashtags wajib di kedua format | [x] | Belum di-commit; notice kini menyebut kolom sebelum cabang format |
+| Kembali dari tahap Media ke tahap pembuka | [x] | Commit `5049643`; prop `onBack` di `CreateWizard` |
+| Gerbang Media tanpa gambar | [x] | Commit `5049643`; `stepComplete` berlaku di ketiga tahap |
+| Cover title dan Hashtags wajib di kedua format | [x] | Commit `5049643`; notice menyebut kolom sebelum cabang format |
+| Latar kolom isian Detail satu warna | [x] | Commit `d35c582`; `bg-muted` pada tiga input dan `TextField` |
 | Empat keadaan data pada alur Create | [ ] | Keadaan kosong ada pada pilih artikel dan daftar akun; keadaan memuat dan galat belum |
 | Audit ukuran 375, 768, 1280, dan 1440 | [ ] | Diperiksa 390 dan 1440; 768 dan 1280 belum |
-| Type check, lint, dan build | [x] | 45 test, tsc, eslint, build lulus |
+| Type check, lint, dan build | [x] | 48 test, 262 assertion, tsc, eslint, build lulus |
 | Audit modul Create | [ ] | Menunggu Product Owner |
 
 ## 5. Modul backend
