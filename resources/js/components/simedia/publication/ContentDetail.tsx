@@ -32,6 +32,14 @@ const SUMMARY_CLASS =
 
 const DETAILS_CLASS = 'border-border group border-t pt-3'
 
+/** Arrow keys belong to the widget only when the user is not typing and no modifier is held. */
+const shouldIgnoreKey = (event: { key: string; metaKey: boolean; ctrlKey: boolean; altKey: boolean; target: EventTarget | null }): boolean =>
+  event.metaKey ||
+  event.ctrlKey ||
+  event.altKey ||
+  (event.target instanceof HTMLElement &&
+    Boolean(event.target.closest('input, textarea, select, [contenteditable="true"]')))
+
 const Chevron = () => (
   <CaretDownIcon aria-hidden='true' className='size-4 transition-transform group-open:rotate-180' />
 )
@@ -51,16 +59,24 @@ export const ContentDetail = ({
 }) => {
   const [active, setActive] = useState(0)
   const mediaRef = useRef<HTMLDivElement>(null)
+  const tabRefs = useRef<(HTMLButtonElement | null)[]>([])
 
   const slides = content.targets?.[0]?.media_urls ?? (content.media_url ? [content.media_url] : [])
-  const current = slides[Math.min(active, Math.max(slides.length - 1, 0))] ?? null
+  // Inertia keeps this component mounted across ids, so a stale index must never outrun the new slides.
+  const activeIndex = Math.min(active, Math.max(slides.length - 1, 0))
+  const current = slides[activeIndex] ?? null
   const many = slides.length > 1
 
   const version =
     content.versions?.find((entry) => entry.id === content.selected_version_id) ?? content.versions?.[0]
+  const caption = version?.caption?.trim() ?? ''
   const accountId = content.targets?.[0]?.account_id ?? publication?.account_id
   const handle = MOCK_ACCOUNTS.find((account) => account.id === accountId)?.handle ?? 'Unassigned'
   const stateLabel = publication ? STATE_LABEL[publication.state] : 'Draft'
+
+  useEffect(() => {
+    setActive(0)
+  }, [content.id])
 
   // Listeners sit on the media panel, not `window`, so arrow keys only move slides while it has focus.
   useEffect(() => {
@@ -71,11 +87,7 @@ export const ContentDetail = ({
     }
 
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.metaKey || event.ctrlKey || event.altKey) {
-        return
-      }
-
-      if ((event.target as HTMLElement).closest('input, textarea, select, [contenteditable="true"]')) {
+      if (shouldIgnoreKey(event)) {
         return
       }
 
@@ -95,9 +107,21 @@ export const ContentDetail = ({
     return () => node.removeEventListener('keydown', onKeyDown)
   }, [slides.length])
 
+  // A tab list owns its arrow keys: move focus and selection together, wrapping at both ends.
+  const selectTab = (index: number) => {
+    const next = (index + slides.length) % slides.length
+
+    setActive(next)
+    tabRefs.current[next]?.focus()
+  }
+
   const copyCaption = async () => {
+    if (!caption) {
+      return
+    }
+
     try {
-      await navigator.clipboard.writeText(version?.caption ?? '')
+      await navigator.clipboard.writeText(caption)
       toast.success('Caption copied')
     } catch {
       toast.error('Could not copy the caption')
@@ -120,21 +144,42 @@ export const ContentDetail = ({
           <div
             role='tablist'
             aria-label='Slides'
-            aria-orientation='vertical'
             className='no-scrollbar flex gap-2 overflow-x-auto lg:flex-col'
+            onKeyDown={(event) => {
+              if (shouldIgnoreKey(event)) {
+                return
+              }
+
+              const delta =
+                event.key === 'ArrowLeft' || event.key === 'ArrowUp'
+                  ? -1
+                  : event.key === 'ArrowRight' || event.key === 'ArrowDown'
+                    ? 1
+                    : 0
+
+              if (delta !== 0) {
+                event.preventDefault()
+                selectTab(activeIndex + delta)
+              }
+            }}
           >
             {slides.map((url, index) => (
               <button
                 key={`${url}-${index}`}
+                ref={(node) => {
+                  tabRefs.current[index] = node
+                }}
                 type='button'
                 role='tab'
-                aria-selected={index === active}
+                aria-label={`Slide ${index + 1}`}
+                aria-selected={index === activeIndex}
                 aria-controls='content-slide'
                 id={`slide-tab-${index}`}
+                tabIndex={index === activeIndex ? 0 : -1}
                 onClick={() => setActive(index)}
                 className={cn(
                   'size-14 shrink-0 overflow-hidden rounded-md ring-offset-background focus-visible:ring-2 focus-visible:ring-ring',
-                  index === active ? 'ring-2 ring-ring ring-offset-2' : 'opacity-70 hover:opacity-100'
+                  index === activeIndex ? 'ring-2 ring-ring ring-offset-2' : 'opacity-70 hover:opacity-100'
                 )}
               >
                 <img src={url} alt='' className='h-full w-full object-cover' />
@@ -146,9 +191,9 @@ export const ContentDetail = ({
         <div
           ref={mediaRef}
           id='content-slide'
-          role='tabpanel'
-          aria-labelledby={many ? `slide-tab-${active}` : undefined}
-          tabIndex={0}
+          role={many ? 'tabpanel' : undefined}
+          aria-labelledby={many ? `slide-tab-${activeIndex}` : undefined}
+          tabIndex={many ? 0 : undefined}
           className='bg-muted relative overflow-hidden rounded-xl focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none'
           style={{ aspectRatio: content.aspect.replace('/', ' / ') }}
         >
@@ -166,7 +211,7 @@ export const ContentDetail = ({
               <button
                 type='button'
                 aria-label='Previous slide'
-                disabled={active === 0}
+                disabled={activeIndex === 0}
                 onClick={() => setActive((value) => Math.max(0, value - 1))}
                 className='group absolute inset-y-0 left-0 z-10 flex w-12 items-center justify-center disabled:opacity-30 focus-visible:outline-none'
               >
@@ -178,7 +223,7 @@ export const ContentDetail = ({
               <button
                 type='button'
                 aria-label='Next slide'
-                disabled={active === slides.length - 1}
+                disabled={activeIndex === slides.length - 1}
                 onClick={() => setActive((value) => Math.max(0, Math.min(slides.length - 1, value + 1)))}
                 className='group absolute inset-y-0 right-0 z-10 flex w-12 items-center justify-center disabled:opacity-30 focus-visible:outline-none'
               >
@@ -196,7 +241,7 @@ export const ContentDetail = ({
             aria-atomic='true'
             className='text-muted-foreground text-center text-xs tabular-nums'
           >
-            {active + 1} / {slides.length}
+            {activeIndex + 1} / {slides.length}
           </p>
         )}
       </div>
@@ -225,14 +270,14 @@ export const ContentDetail = ({
           </summary>
 
           <div className='flex flex-col gap-2 pt-2'>
-            <p className='text-sm whitespace-pre-line'>{version?.caption || 'No caption yet'}</p>
+            <p className='text-sm whitespace-pre-line'>{caption || 'No caption yet'}</p>
 
             {version?.hashtags?.length ? (
               <p className='text-muted-foreground text-xs'>{version.hashtags.join(' ')}</p>
             ) : null}
 
             <div>
-              <Button type='button' variant='ghost' size='sm' onClick={copyCaption}>
+              <Button type='button' variant='ghost' size='sm' disabled={!caption} onClick={copyCaption}>
                 <CopyIcon aria-hidden='true' />
                 Copy
               </Button>
@@ -283,25 +328,32 @@ export const ContentDetail = ({
         </details>
 
         <div className='border-border mt-auto flex flex-wrap items-center gap-2 border-t pt-4'>
-          {publication?.publication_url ? (
+          {/* A draft opens the wizard; a live post opens Instagram; a pending one has no honest action. */}
+          {publication === null ? (
+            <Button size='sm' nativeButton={false} render={<Link href='/simedia/content/create' />}>
+              Edit draft
+            </Button>
+          ) : publication.publication_url ? (
             <Button
               size='sm'
-              render={<a href={publication.publication_url} target='_blank' rel='noopener noreferrer' />}
+              nativeButton={false}
+              render={
+                <a href={publication.publication_url} target='_blank' rel='noopener noreferrer' />
+              }
             >
               Open in Instagram
             </Button>
           ) : (
-            <Button size='sm' render={<Link href='/simedia/content/create' />}>
-              Edit draft
-            </Button>
+            <span className='text-muted-foreground text-xs'>Link not available yet</span>
           )}
 
           {current && (
             <Button
               size='icon-sm'
               variant='ghost'
+              nativeButton={false}
               aria-label='Download image'
-              render={<a href={current} download={`simedia-${content.id}-${active + 1}.svg`} />}
+              render={<a href={current} download={`simedia-${content.id}-${activeIndex + 1}.svg`} />}
             >
               <DownloadSimpleIcon aria-hidden='true' />
             </Button>

@@ -35,7 +35,11 @@ const ContentDetailPage = () => {
         {backLink}
 
         {row ? (
-          <ContentDetail content={row.content} publication={row.publication} />
+          <>
+            {/* Screen readers get the post's name; the panel already shows the handle in view. */}
+            <h1 className='sr-only'>{row.content.title}</h1>
+            <ContentDetail content={row.content} publication={row.publication} />
+          </>
         ) : (
           <div className='border-border rounded-lg border border-dashed'>
             <SimediaEmptyState
@@ -43,7 +47,11 @@ const ContentDetailPage = () => {
               title='Content not found'
               description='This post may have been deleted.'
               action={
-                <Button variant='outline' render={<Link href='/simedia/publication' />}>
+                <Button
+                  variant='outline'
+                  nativeButton={false}
+                  render={<Link href='/simedia/publication' />}
+                >
                   Back to publication
                 </Button>
               }

@@ -48,3 +48,18 @@ test('content detail hides carousel controls for a single image', function () {
     expect($file)->toContain('slides.length > 1')
         ->and($file)->toContain('aria-live');
 });
+
+test('content detail names each slide tab and keeps one of them in the tab order', function () {
+    $file = file_get_contents(resource_path('js/components/simedia/publication/ContentDetail.tsx'));
+
+    expect($file)->toContain('aria-label={`Slide ${index + 1}`}')
+        ->and($file)->toContain('tabIndex={index === activeIndex ? 0 : -1}');
+});
+
+test('content detail renders anchors without button semantics', function () {
+    $component = file_get_contents(resource_path('js/components/simedia/publication/ContentDetail.tsx'));
+    $page = file_get_contents(resource_path('js/pages/content-detail.tsx'));
+
+    expect($component)->toContain('nativeButton={false}')
+        ->and($page)->toContain('nativeButton={false}');
+});
