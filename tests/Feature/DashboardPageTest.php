@@ -68,3 +68,18 @@ test('the composition donut and the activity bars stay monochrome', function () 
         ->and($bars)->toContain('var(--destructive)')
         ->and($bars)->toContain('axisDate');
 });
+
+test('the recent list opens the shared post detail', function () {
+    $file = file_get_contents(resource_path('js/components/simedia/dashboard/RecentPublications.tsx'));
+
+    expect($file)->toContain('export const RecentPublications')
+        ->and($file)->toContain('onOpen')
+        ->and($file)->toContain('STATE_LABEL')
+        ->and($file)->toContain('relativeTime')
+        ->and($file)->toContain('Badge')
+        ->and($file)->toContain('truncate')
+        ->and($file)->toContain('SimediaEmptyState')
+        // Rows are buttons so the keyboard can reach them, exactly like the account table.
+        ->and($file)->toContain('aria-label')
+        ->and($file)->not->toContain('/api/v1');
+});
