@@ -19,7 +19,7 @@ test('create wizard spells prev and next rather than using arrow labels', functi
         ->and($wizard)->not->toContain('Continue');
 });
 
-test('the schedule switch renames the top bar action and adds publish now', function () {
+test('the schedule switch renames the top bar action and swaps in publish now', function () {
     $wizard = file_get_contents(resource_path('js/components/simedia/wizard/CreateWizard.tsx'));
     $publication = file_get_contents(resource_path('js/components/simedia/wizard/PublicationStep.tsx'));
     $topBar = file_get_contents(resource_path('js/components/simedia/wizard/WizardTopBar.tsx'));
@@ -31,10 +31,27 @@ test('the schedule switch renames the top bar action and adds publish now', func
         ->and($topBar)->not->toContain("nextLabel === 'Save draft'")
         ->and($publication)->toContain("htmlFor='publication-schedule'")
         ->and($publication)->toContain('Schedule content')
-        ->and($publication)->toContain('Publish now')
         ->and($publication)->toContain("type='date'")
         ->and($publication)->toContain("type='time'")
         ->and($publication)->toContain('min={todayIsoDate()}');
+});
+
+test('publish now is the action for the off state, not a rival of schedule', function () {
+    $publication = file_get_contents(resource_path('js/components/simedia/wizard/PublicationStep.tsx'));
+    $wizard = file_get_contents(resource_path('js/components/simedia/wizard/CreateWizard.tsx'));
+
+    // `Publish now` sits in the else branch of the schedule fields, so it can never show while
+    // Schedule is the top bar action. Moving it back inside the enabled branch fails here.
+    $enabled = strpos($publication, '{schedule.enabled ? (');
+    $publish = strpos($publication, 'Publish now');
+    $else = strpos($publication, ') : (', $enabled);
+
+    expect($enabled)->not->toBeFalse()
+        ->and($else)->not->toBeFalse()
+        ->and($publish)->not->toBeFalse()
+        ->and($publish)->toBeGreaterThan($else)
+        ->and($wizard)->toContain('publishDisabled={saving}')
+        ->and($wizard)->not->toContain('publishDisabled={!scheduleReady}');
 });
 
 test('a schedule needs a date and a time before it can be saved', function () {

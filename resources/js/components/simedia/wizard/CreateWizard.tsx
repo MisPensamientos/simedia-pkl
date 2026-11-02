@@ -421,12 +421,8 @@ export const CreateWizard = ({ accounts, account, initialDraft, startAt, templat
                 accounts={accounts}
                 schedule={draft.schedule}
                 onScheduleChange={(schedule) => patch({ schedule })}
-                publishDisabled={!scheduleReady}
-                onPublishNow={() => {
-                  if (scheduleReady) {
-                    void submit('publish')
-                  }
-                }}
+                publishDisabled={saving}
+                onPublishNow={() => void submit('publish')}
               />
             )}
           </div>

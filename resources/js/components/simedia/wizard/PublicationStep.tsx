@@ -190,6 +190,8 @@ export const PublicationStep = ({
             />
           </div>
 
+          {/* One terminal action per state: the switch chooses between an immediate publish and
+              a scheduled one, so the two never compete for the same click. */}
           {schedule.enabled ? (
             <div id='publication-schedule-fields' className='flex flex-col gap-3'>
               <div className='flex flex-col gap-1.5'>
@@ -216,24 +218,24 @@ export const PublicationStep = ({
                   onChange={(event) => onScheduleChange({ ...schedule, time: event.target.value })}
                 />
               </div>
-
-              <Button
-                type='button'
-                variant='outline'
-                className='w-full'
-                disabled={publishDisabled}
-                onClick={onPublishNow}
-              >
-                Publish now
-              </Button>
             </div>
-          ) : null}
+          ) : (
+            <Button
+              type='button'
+              variant='outline'
+              className='w-full'
+              disabled={publishDisabled}
+              onClick={onPublishNow}
+            >
+              Publish now
+            </Button>
+          )}
         </div>
 
         <p className='text-muted-foreground mt-auto text-xs'>
           {schedule.enabled
-            ? 'Scheduling publishes this post at the date and time above. Save it as a draft first if the copy is not final.'
-            : 'Saving keeps this post as a draft. It appears in your Content library once saved.'}
+            ? 'This post is published at the date and time above. Save it as a draft first if the copy is not final.'
+            : 'Save this post as a draft, or publish it to Instagram now.'}
         </p>
       </div>
     </div>
