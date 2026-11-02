@@ -143,7 +143,7 @@ export const MOCK_INSTAGRAM_POSTS: InstagramPost[] = [
 export const MOCK_TEMPLATES: NarviaTemplate[] = [
   {
     id: 'simedia-single-45',
-    name: 'Portrait',
+    name: 'Media Portal Clean',
     description: 'Full-bleed photo with a news label, a large headline, and an action footer.',
     contentType: 'Single Image',
     aspect: '4/5',
@@ -152,7 +152,7 @@ export const MOCK_TEMPLATES: NarviaTemplate[] = [
   },
   {
     id: 'simedia-single-11',
-    name: 'Square',
+    name: 'Economy Halftone',
     description: 'The same arrangement with a shorter photo area.',
     contentType: 'Single Image',
     aspect: '1/1',
@@ -161,7 +161,7 @@ export const MOCK_TEMPLATES: NarviaTemplate[] = [
   },
   {
     id: 'simedia-single-mono',
-    name: 'Portrait neutral',
+    name: 'Quiet Editorial',
     description: 'A neutral accent for stories that need a quieter tone.',
     contentType: 'Single Image',
     aspect: '4/5',
@@ -170,7 +170,7 @@ export const MOCK_TEMPLATES: NarviaTemplate[] = [
   },
   {
     id: 'simedia-carousel-45',
-    name: 'Carousel',
+    name: 'Newsroom Carousel',
     description: 'Cover, three to five content slides, and a consistent closing slide.',
     contentType: 'Carousel',
     aspect: '4/5',
@@ -179,7 +179,7 @@ export const MOCK_TEMPLATES: NarviaTemplate[] = [
   },
   {
     id: 'simedia-carousel-11',
-    name: 'Square carousel',
+    name: 'Warm Broadcast',
     description: 'The square variant for a 1/1 feed.',
     contentType: 'Carousel',
     aspect: '1/1',
@@ -188,7 +188,7 @@ export const MOCK_TEMPLATES: NarviaTemplate[] = [
   },
   {
     id: 'simedia-carousel-mono',
-    name: 'Carousel neutral',
+    name: 'Evening Feature',
     description: 'Neutral accent with emphasis on the copy.',
     contentType: 'Carousel',
     aspect: '4/5',

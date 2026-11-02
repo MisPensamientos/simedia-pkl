@@ -104,3 +104,15 @@ test('the template tab peeks three slides and moves them with arrow buttons', fu
         ->and($carousel)->toContain('Math.max')
         ->and($carousel)->toContain('relative mx-auto w-full max-w-[24rem]');
 });
+
+test('the templates are named after their design, not their ratio', function () {
+    $mock = file_get_contents(resource_path('js/mock/wizard.ts'));
+
+    foreach (['Media Portal Clean', 'Economy Halftone', 'Quiet Editorial', 'Newsroom Carousel', 'Warm Broadcast', 'Evening Feature'] as $name) {
+        expect($mock)->toContain("name: '{$name}'");
+    }
+
+    expect($mock)->not->toContain("name: 'Portrait'")
+        ->and($mock)->not->toContain("name: 'Carousel'")
+        ->and($mock)->not->toContain("name: 'Square'");
+});
