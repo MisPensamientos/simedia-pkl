@@ -56,6 +56,7 @@ export const ContentGrid = ({
                 stateLabel={row.stateLabel}
                 time={row.time}
                 meta={row.meta}
+                stats={row.stats}
                 onOpen={() => onOpen(row.id)}
               />
             </li>

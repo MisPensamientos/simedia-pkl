@@ -1,5 +1,6 @@
-import { ImageSquareIcon } from '@phosphor-icons/react'
+import { ChatCircleIcon, HeartIcon, ImageSquareIcon } from '@phosphor-icons/react'
 
+import { formatCount } from '@/lib/analytics'
 import { cn } from '@/lib/utils'
 
 /**
@@ -9,6 +10,9 @@ import { cn } from '@/lib/utils'
  * The reference darkens the picture with a black gradient; a fixed dark colour is forbidden by the
  * token rules, so the chips are light token surfaces instead.
  *
+ * `stats` is optional: the Content grid omits it, the Analytics grid supplies it, and the tile
+ * reveals the two counts on hover without becoming a second card.
+ *
  * shortcut: error state is unreachable without the API, add it with the fetch.
  */
 export const MediaTile = ({
@@ -17,6 +21,7 @@ export const MediaTile = ({
   stateLabel,
   time,
   meta,
+  stats,
   onOpen
 }: {
   title: string
@@ -24,6 +29,7 @@ export const MediaTile = ({
   stateLabel: string
   time: string
   meta: string
+  stats?: { likes: number; comments: number }
   onOpen: () => void
 }) => {
   const published = stateLabel === 'Published'
@@ -32,7 +38,9 @@ export const MediaTile = ({
     <button
       type='button'
       aria-haspopup='dialog'
-      aria-label={[title, stateLabel, time, meta].filter(Boolean).join(', ')}
+      aria-label={[title, stateLabel, time, meta, stats ? `${stats.likes} likes, ${stats.comments} comments` : '']
+        .filter(Boolean)
+        .join(', ')}
       onClick={onOpen}
       className='group block bg-card ring-foreground/10 focus-visible:ring-ring relative isolate aspect-[4/5] w-full overflow-hidden rounded-xl text-left ring-1 focus-visible:ring-2 focus-visible:outline-none'
     >
@@ -61,7 +69,21 @@ export const MediaTile = ({
         ) : null}
       </span>
 
-      <span className='pointer-events-none absolute inset-x-0 bottom-0 z-20 p-2'>
+      <span className='pointer-events-none absolute inset-x-0 bottom-0 z-20 flex flex-col items-start gap-1 p-2'>
+        {stats ? (
+          <span className='bg-background/90 text-foreground flex items-center gap-1.5 rounded-lg px-2 py-1 text-xs shadow-sm opacity-0 transition-opacity duration-150 group-hover:opacity-100 group-focus-visible:opacity-100 motion-reduce:transition-none pointer-coarse:opacity-100'>
+            <span className='flex items-center gap-1 tabular-nums'>
+              <HeartIcon aria-hidden='true' className='size-3.5' weight='fill' />
+              {formatCount(stats.likes)}
+            </span>
+
+            <span className='flex items-center gap-1 tabular-nums'>
+              <ChatCircleIcon aria-hidden='true' className='size-3.5' weight='fill' />
+              {formatCount(stats.comments)}
+            </span>
+          </span>
+        ) : null}
+
         <span className='bg-background/90 text-foreground line-clamp-2 rounded-lg px-2 py-1.5 text-xs shadow-sm opacity-0 transition-opacity duration-150 group-hover:opacity-100 group-focus-visible:opacity-100 motion-reduce:transition-none pointer-coarse:opacity-100'>
           {meta}
         </span>
