@@ -62,7 +62,7 @@ Keterangan status: `[x]` selesai dengan bukti, `[ ]` belum, `[ ] terhambat` menu
 | --- | --- | --- |
 | Content | [ ] | Prototipe ada |
 | Create | [ ] | |
-| Accounts | [ ] | |
+| Accounts | [ ] | Prototipe ada; branch `feat/modul-accounts` sudah di-merge |
 | Publication | [ ] tidak termasuk | Digabung ke Content |
 | Analytics | [ ] | |
 | Dashboard | [ ] | |
@@ -128,6 +128,17 @@ Setiap modul dinilai selesai hanya setelah: prototipe jadi, empat keadaan tampil
 | Keadaan memuat dan galat Content | [ ] | Tanpa backend tidak ada yang bisa memicunya |
 | Audit ukuran 375, 768, 1280, dan 1440 | [ ] | Diperiksa 390, 640, 700, 767, dan 1440; 375, 768, dan 1280 belum |
 | Audit modul Content | [ ] | Menunggu Product Owner |
+
+### 4c. Progres Accounts
+
+| Butir | Status | Bukti |
+| --- | --- | --- |
+| Tiga KPI akun | [x] | Merge `feat/modul-accounts`; Total, Connected, Disconnected |
+| Tabel akun dengan baris sebagai pembuka | [x] | Merge `feat/modul-accounts`; `aria-label="View {handle} details"` |
+| Dialog detail dengan tab Info dan Template | [x] | Merge `feat/modul-accounts`; tinggi panel sama di kedua tab |
+| Preview template 1:1 dengan strip thumbnail | [x] | Merge `feat/modul-accounts`; nama desain, bukan nama rasio |
+| Tab benar-benar bertumpuk di atas panel | [x] | Commit `ece27c1`; `data-horizontal` diganti `data-[orientation=horizontal]` dan dibawa ke `main` saat merge |
+| Audit modul Accounts | [ ] | Menunggu Product Owner |
 
 ## 5. Modul backend
 
