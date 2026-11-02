@@ -141,6 +141,20 @@ Setiap modul dinilai selesai hanya setelah: prototipe jadi, empat keadaan tampil
 | Tab benar-benar bertumpuk di atas panel | [x] | Commit `ece27c1`; `data-horizontal` diganti `data-[orientation=horizontal]` dan dibawa ke `main` saat merge |
 | Audit modul Accounts | [ ] | Menunggu Product Owner |
 
+### 4d. Progres Analytics
+
+| Butir | Status | Bukti |
+| --- | --- | --- |
+| Tiga KPI likes, komentar, dan total pos | [x] | `AnalyticsKpiRow`; baris flex, tiap kartu `flex-1` |
+| Grafik area dengan kontrol periode | [x] | `AnalyticsChart`; tiga rentang, `seriesForPeriod` memotong 90/30/7 hari |
+| Grafik monokrom sesuai referensi | [x] | Seri Likes `--color-foreground`, Comments `--color-muted-foreground`, tanpa token chart |
+| Kontrol periode tetap saat rentang berganti | [x] | Judul kiri, kontrol kanan `sm:w-72`, segmen berbagi `flex-1`; diukur di 1280 dan 390 |
+| Pemilih akun menggerakkan KPI, grafik, dan kisi | [x] | `seriesForAccount` dan saringan `account_id` di halaman |
+| Kisi pos terbit dengan suka dan komentar saat hover | [x] | `GridRow.stats`, chip di `MediaTile`, tetap tampil di perangkat sentuh |
+| Grafik kosong saat tidak ada pos terbit | [x] | `SimediaEmptyState` menggantikan kisi, bukan grafik kosong |
+| Metrik tidak tersedia ditandai, bukan nol | [ ] | PRD §11; data contoh memakai angka nyata, penandaan menunggu API |
+| Audit modul Analytics | [ ] | Menunggu Product Owner |
+
 ## 5. Modul backend
 
 | Modul | Status | Catatan |
@@ -150,7 +164,7 @@ Setiap modul dinilai selesai hanya setelah: prototipe jadi, empat keadaan tampil
 | Create | [ ] | |
 | Accounts | [ ] | |
 | Publication | [ ] | |
-| Analytics | [ ] | Tool metrik belum terbukti tersedia |
+| Analytics | [ ] | Modul prototipe selesai; tool metrik belum terbukti tersedia |
 | Dashboard | [ ] | |
 
 ## 5a. Pekerjaan tertunda
@@ -230,7 +244,7 @@ Rencana kerja adalah catatan agen yang tidak masuk repo. Dokumen ini hanya menca
 | Rencana modul Create | Belum dibuat |
 | Rencana modul Accounts | Belum dibuat |
 | Rencana modul Publication | Selesai dijalankan; halaman Publication digantikan pustaka Content di `14f76ae` |
-| Rencana modul Analytics | Belum dibuat |
+| Rencana modul Analytics | Selesai dijalankan; 5 task, modul prototipe di `main` |
 | Rencana modul Dashboard | Belum dibuat |
 
 ## 10. Catatan
@@ -243,6 +257,7 @@ Rencana kerja adalah catatan agen yang tidak masuk repo. Dokumen ini hanya menca
 | Sumber dokumentasi | `D:\Projects\narvia-v2\docs`, ditulis ulang |
 | Perubahan belum di-commit pada repo sumber | Tidak dibawa sebagai status |
 | Tool metrik Analytics | Ketersediaan belum dibuktikan |
+| Metrik Analytics yang tidak tersedia | PRD §11 meminta penandaan, bukan angka nol; baru bisa dikerjakan saat API metrik ada |
 | Alat audit visual | Playwright sebagai devDependency; artefak `.impeccable` dan `.taste-skill` diabaikan git |
 | Middleware `auth` | Terpasang; sempat dilepas sementara untuk review UI lalu dikembalikan |
 | `.env` dan `.env.local` | Tidak boleh dibaca untuk dokumen, disalin, atau di-commit |

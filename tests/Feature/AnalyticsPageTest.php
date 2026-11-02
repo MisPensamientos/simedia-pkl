@@ -49,7 +49,7 @@ test('the kpi row states likes, comments and posts in one flex row', function ()
         ->and($file)->not->toContain('value &&');
 });
 
-test('the chart draws two token coloured series with a period control', function () {
+test('the chart draws two monochrome token series with a period control', function () {
     $file = file_get_contents(resource_path('js/components/simedia/analytics/AnalyticsChart.tsx'));
 
     expect($file)->toContain("from 'recharts'")
@@ -57,9 +57,11 @@ test('the chart draws two token coloured series with a period control', function
         ->and($file)->toContain('AreaChart')
         ->and($file)->toContain("dataKey='likes'")
         ->and($file)->toContain("dataKey='comments'")
-        // Colours come from the chart tokens only; a raw hex would break the token rule.
-        ->and($file)->toContain('var(--chart-1)')
-        ->and($file)->toContain('var(--chart-2)')
+        // The Product Owner asked for the reference's white-to-black gradient: the series are ink
+        // and muted ink, so no coloured chart token appears anywhere in the file.
+        ->and($file)->toContain('var(--color-foreground)')
+        ->and($file)->toContain('var(--color-muted-foreground)')
+        ->and($file)->not->toContain('var(--chart-')
         ->and($file)->not->toContain('stroke=\'#')
         ->and($file)->not->toContain('stopColor=\'#')
         ->and($file)->toContain('PERIODS')
@@ -77,5 +79,29 @@ test('the chart card names its metric and points at the period', function () {
     $file = file_get_contents(resource_path('js/components/simedia/analytics/AnalyticsChart.tsx'));
 
     expect($file)->toContain("'Likes and comments'")
-        ->and($file)->toContain('Total for the ');
+        ->and($file)->toContain('Total for the ')
+        // Title flush left, period control pinned top-right as in the reference.
+        ->and($file)->toContain('flex flex-wrap items-start justify-between gap-3')
+        ->and($file)->not->toContain('CardAction')
+        // A fixed control width keeps the segments still when the active range changes; the
+        // primitive gives every trigger `flex-1`, so each segment is the same size.
+        ->and($file)->toContain('w-full sm:w-72');
+});
+
+test('the analytics page composes kpi, chart, account filter and the post grid', function () {
+    $page = file_get_contents(resource_path('js/pages/analytics.tsx'));
+
+    expect($page)->toContain('AnalyticsKpiRow')
+        ->and($page)->toContain('AnalyticsChart')
+        ->and($page)->toContain('ContentGrid')
+        ->and($page)->toContain('seriesForPeriod')
+        ->and($page)->toContain('analyticsSummary')
+        ->and($page)->toContain("useState<AnalyticsPeriod>('3m')")
+        ->and($page)->toContain("'all'")
+        ->and($page)->toContain('Select')
+        ->and($page)->toContain("'All accounts'")
+        // The grid must be fed only posts whose account matches the filter.
+        ->and($page)->toContain('MOCK_METRICS')
+        ->and($page)->toContain('SimediaEmptyState')
+        ->and($page)->not->toContain('/api/v1');
 });

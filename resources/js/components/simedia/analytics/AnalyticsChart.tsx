@@ -16,7 +16,10 @@ import type { AnalyticsPeriod, MetricPoint } from '@/types/narvia-types'
 
 const seriesLabel = (value: string): string => (value === 'likes' ? 'Likes' : 'Comments')
 
-const seriesColor = (value: string): string => (value === 'likes' ? 'var(--chart-1)' : 'var(--chart-2)')
+// The reference has no colour: the primary series is ink and the secondary is muted ink, so the
+// two read apart by tone alone and follow the theme in both modes.
+const seriesColor = (value: string): string =>
+  value === 'likes' ? 'var(--color-foreground)' : 'var(--color-muted-foreground)'
 
 /**
  * Tooltip that always lists both series, so a day with zero comments still shows a zero instead of
@@ -73,14 +76,21 @@ export const AnalyticsChart = ({
 
   return (
     <Card className='gap-4'>
-      <CardHeader className='flex-row items-start justify-between gap-3'>
+      {/* Title flush left, period control pinned top-right as in the reference. The control has a
+          fixed width and every segment shares it, so nothing moves when the active range changes;
+          below `sm` it drops to the full row under the title. */}
+      <CardHeader className='flex flex-wrap items-start justify-between gap-3'>
         <div className='flex min-w-0 flex-col gap-1'>
           <CardTitle>{'Likes and comments'}</CardTitle>
           <CardDescription>{`Total for the ${periodLabel.toLowerCase()}`}</CardDescription>
         </div>
 
-        <Tabs value={period} onValueChange={(next) => onPeriodChange(next as AnalyticsPeriod)}>
-          <TabsList aria-label='Chart period'>
+        <Tabs
+          value={period}
+          onValueChange={(next) => onPeriodChange(next as AnalyticsPeriod)}
+          className='w-full sm:w-72'
+        >
+          <TabsList aria-label='Chart period' className='w-full'>
             {PERIODS.map((entry) => (
               <TabsTrigger key={entry.value} value={entry.value} className='text-xs'>
                 {entry.label}
@@ -95,12 +105,12 @@ export const AnalyticsChart = ({
           <AreaChart data={points} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
             <defs>
               <linearGradient id='analytics-likes' x1='0' y1='0' x2='0' y2='1'>
-                <stop offset='0%' stopColor='var(--chart-1)' stopOpacity={0.35} />
-                <stop offset='100%' stopColor='var(--chart-1)' stopOpacity={0} />
+                <stop offset='0%' stopColor='var(--color-foreground)' stopOpacity={0.85} />
+                <stop offset='100%' stopColor='var(--color-foreground)' stopOpacity={0} />
               </linearGradient>
               <linearGradient id='analytics-comments' x1='0' y1='0' x2='0' y2='1'>
-                <stop offset='0%' stopColor='var(--chart-2)' stopOpacity={0.35} />
-                <stop offset='100%' stopColor='var(--chart-2)' stopOpacity={0} />
+                <stop offset='0%' stopColor='var(--color-muted-foreground)' stopOpacity={0.45} />
+                <stop offset='100%' stopColor='var(--color-muted-foreground)' stopOpacity={0} />
               </linearGradient>
             </defs>
 
@@ -128,7 +138,7 @@ export const AnalyticsChart = ({
               type='monotone'
               dataKey='likes'
               name='Likes'
-              stroke='var(--chart-1)'
+              stroke='var(--color-foreground)'
               strokeWidth={2}
               fill='url(#analytics-likes)'
               dot={false}
@@ -138,7 +148,7 @@ export const AnalyticsChart = ({
               type='monotone'
               dataKey='comments'
               name='Comments'
-              stroke='var(--chart-2)'
+              stroke='var(--color-muted-foreground)'
               strokeWidth={2}
               fill='url(#analytics-comments)'
               dot={false}
