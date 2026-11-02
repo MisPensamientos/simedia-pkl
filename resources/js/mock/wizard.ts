@@ -23,7 +23,8 @@ export const MOCK_NEWS: NewsItem[] = [
     publishedAt: '2026-10-28T02:15:00Z',
     excerpt:
       'The expanded routes add five districts and target full operation by the start of next quarter.',
-    imageUrls: ['/mock/news-1-a.svg', '/mock/news-1-b.svg']
+    imageUrls: ['/mock/news-1-a.svg', '/mock/news-1-b.svg'],
+    scope: 'national'
   },
   {
     id: 'news-2',
@@ -32,7 +33,8 @@ export const MOCK_NEWS: NewsItem[] = [
     sourceUrl: 'https://example.invalid/news/fishers-coop',
     publishedAt: '2026-10-27T07:40:00Z',
     excerpt: 'Digital records make catch tracing and member payouts easier to follow.',
-    imageUrls: ['/mock/news-2-a.svg']
+    imageUrls: ['/mock/news-2-a.svg'],
+    scope: 'local'
   },
   {
     id: 'news-3',
@@ -41,7 +43,8 @@ export const MOCK_NEWS: NewsItem[] = [
     sourceUrl: 'https://example.invalid/news/literacy-week',
     publishedAt: '2026-10-27T01:05:00Z',
     excerpt: 'The week brings a mobile library and writing workshops to students.',
-    imageUrls: ['/mock/news-3-a.svg', '/mock/news-3-b.svg', '/mock/news-3-c.svg']
+    imageUrls: ['/mock/news-3-a.svg', '/mock/news-3-b.svg', '/mock/news-3-c.svg'],
+    scope: 'local'
   },
   {
     id: 'news-4',
@@ -50,7 +53,8 @@ export const MOCK_NEWS: NewsItem[] = [
     sourceUrl: 'https://example.invalid/news/waste-bank',
     publishedAt: '2026-10-26T09:30:00Z',
     excerpt: 'Household sorting programmes at the neighbourhood level brought in new members.',
-    imageUrls: ['/mock/news-4-a.svg']
+    imageUrls: ['/mock/news-4-a.svg'],
+    scope: 'local'
   },
   {
     id: 'news-5',
@@ -59,7 +63,8 @@ export const MOCK_NEWS: NewsItem[] = [
     sourceUrl: 'https://example.invalid/news/drip-irrigation',
     publishedAt: '2026-10-25T03:20:00Z',
     excerpt: 'Drip irrigation saves water and raises yields on land that used to depend on rain.',
-    imageUrls: ['/mock/news-5-a.svg', '/mock/news-5-b.svg']
+    imageUrls: ['/mock/news-5-a.svg', '/mock/news-5-b.svg'],
+    scope: 'national'
   },
   {
     id: 'news-6',
@@ -68,7 +73,68 @@ export const MOCK_NEWS: NewsItem[] = [
     sourceUrl: 'https://example.invalid/news/mental-health',
     publishedAt: '2026-10-24T06:10:00Z',
     excerpt: 'The new service offers scheduled consultations and referrals from nearby clinics.',
-    imageUrls: ['/mock/news-6-a.svg']
+    imageUrls: ['/mock/news-6-a.svg'],
+    scope: 'national'
+  },
+  {
+    id: 'news-7',
+    title: 'District library opens a weekend reading room',
+    source: 'Sample Newsroom',
+    sourceUrl: 'https://example.invalid/news/weekend-reading-room',
+    publishedAt: '2026-10-23T05:25:00Z',
+    excerpt: 'The reading room opens on Saturdays and lends books to families across the district.',
+    imageUrls: ['/mock/news-4-a.svg'],
+    scope: 'local'
+  },
+  {
+    id: 'news-8',
+    title: 'Rail operator adds overnight services on two lines',
+    source: 'Sample Newsroom',
+    sourceUrl: 'https://example.invalid/news/overnight-services',
+    publishedAt: '2026-10-22T04:50:00Z',
+    excerpt: 'The added departures cover the two busiest lines and run through the night.',
+    imageUrls: ['/mock/news-5-a.svg', '/mock/news-5-b.svg'],
+    scope: 'national'
+  },
+  {
+    id: 'news-9',
+    title: 'Neighbourhood clinic extends its evening hours',
+    source: 'Sample Newsroom',
+    sourceUrl: 'https://example.invalid/news/clinic-evening-hours',
+    publishedAt: '2026-10-21T08:15:00Z',
+    excerpt: 'The clinic now stays open until eight on weekdays to reach patients after work.',
+    imageUrls: ['/mock/news-6-a.svg'],
+    scope: 'local'
+  },
+  {
+    id: 'news-10',
+    title: 'Coastal provinces agree on a shared ferry timetable',
+    source: 'Sample Newsroom',
+    sourceUrl: 'https://example.invalid/news/ferry-timetable',
+    publishedAt: '2026-10-20T03:35:00Z',
+    excerpt: 'One timetable replaces separate schedules and keeps crossings aligned across ports.',
+    imageUrls: ['/mock/news-1-a.svg', '/mock/news-1-b.svg'],
+    scope: 'national'
+  },
+  {
+    id: 'news-11',
+    title: 'New footpath links the market to the riverbank',
+    source: 'Sample Newsroom',
+    sourceUrl: 'https://example.invalid/news/riverbank-footpath',
+    publishedAt: '2026-10-19T06:40:00Z',
+    excerpt: 'The paved path shortens the walk from the market to the riverbank by ten minutes.',
+    imageUrls: ['/mock/news-2-a.svg'],
+    scope: 'local'
+  },
+  {
+    id: 'news-12',
+    title: 'Household survey moves to online forms this year',
+    source: 'Sample Newsroom',
+    sourceUrl: 'https://example.invalid/news/household-survey',
+    publishedAt: '2026-10-18T01:55:00Z',
+    excerpt: 'Households can fill the survey online, with paper forms still available on request.',
+    imageUrls: ['/mock/news-3-a.svg', '/mock/news-3-b.svg'],
+    scope: 'national'
   }
 ]
 

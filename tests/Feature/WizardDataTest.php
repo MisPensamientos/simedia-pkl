@@ -36,6 +36,26 @@ test('mock wizard data uses english copy and local assets', function () {
         ->and($file)->not->toContain('https://contoh.invalid');
 });
 
+test('every news item declares a scope and both scopes have rows', function () {
+    $mock = file_get_contents(resource_path('js/mock/wizard.ts'));
+
+    expect(substr_count($mock, "scope: 'national'"))->toBe(6)
+        ->and(substr_count($mock, "scope: 'local'"))->toBe(6);
+
+    $types = file_get_contents(resource_path('js/types/narvia-types.ts'));
+
+    expect($types)->toContain("scope: 'national' | 'local'");
+});
+
+test('the switch primitive is built on base ui', function () {
+    $switch = file_get_contents(resource_path('js/components/ui/switch.tsx'));
+
+    expect($switch)->toContain('SwitchPrimitive.Root')
+        ->and($switch)->toContain('SwitchPrimitive.Thumb')
+        ->and($switch)->toContain("data-slot='switch'")
+        ->and($switch)->not->toContain('#');
+});
+
 test('mock assets exist for every referenced image', function () {
     foreach (['ai-1.svg', 'news-1-a.svg', 'news-2-a.svg', 'news-3-a.svg'] as $asset) {
         expect(public_path('mock/'.$asset))->toBeFile();

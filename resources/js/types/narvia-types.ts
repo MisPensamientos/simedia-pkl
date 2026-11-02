@@ -144,6 +144,8 @@ export type NewsItem = {
   publishedAt: string
   excerpt: string
   imageUrls: string[]
+  /** Which edition the story belongs to; the source picker filters on it. */
+  scope: 'national' | 'local'
 }
 
 /** A post already published by one of the operator's accounts, used as a reference. */
