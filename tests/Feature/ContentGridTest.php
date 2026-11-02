@@ -9,6 +9,7 @@ test('a tile is an edge to edge 4:5 picture with no card footer', function () {
         ->and($file)->toContain("aria-haspopup='dialog'")
         ->and($file)->toContain('onOpen')
         ->and($file)->toContain('ImageSquareIcon')
+        ->and($file)->toContain('[title, stateLabel, time, meta]')
         ->and($file)->not->toContain('border-t');
 });
 

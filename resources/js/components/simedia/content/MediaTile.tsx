@@ -32,9 +32,9 @@ export const MediaTile = ({
     <button
       type='button'
       aria-haspopup='dialog'
-      aria-label={[title, stateLabel].filter(Boolean).join(', ')}
+      aria-label={[title, stateLabel, time, meta].filter(Boolean).join(', ')}
       onClick={onOpen}
-      className='group bg-card ring-foreground/10 focus-visible:ring-ring relative isolate aspect-[4/5] w-full overflow-hidden rounded-xl text-left ring-1 focus-visible:ring-2 focus-visible:outline-none'
+      className='group block bg-card ring-foreground/10 focus-visible:ring-ring relative isolate aspect-[4/5] w-full overflow-hidden rounded-xl text-left ring-1 focus-visible:ring-2 focus-visible:outline-none'
     >
       {imageUrl ? (
         <img
@@ -56,7 +56,9 @@ export const MediaTile = ({
           {stateLabel}
         </span>
 
-        <span className='bg-background/90 text-muted-foreground rounded-full px-2 py-1 text-xs shadow-sm'>{time}</span>
+        {time ? (
+          <span className='bg-background/90 text-muted-foreground rounded-full px-2 py-1 text-xs shadow-sm'>{time}</span>
+        ) : null}
       </span>
 
       <span className='pointer-events-none absolute inset-x-0 bottom-0 z-20 p-2'>
