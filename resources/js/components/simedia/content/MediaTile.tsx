@@ -60,7 +60,7 @@ export const MediaTile = ({
       </span>
 
       <span className='pointer-events-none absolute inset-x-0 bottom-0 z-20 p-2'>
-        <span className='bg-background/90 text-foreground block truncate rounded-lg px-2 py-1.5 text-xs shadow-sm opacity-0 transition-opacity duration-150 group-hover:opacity-100 group-focus-visible:opacity-100 motion-reduce:transition-none pointer-coarse:opacity-100'>
+        <span className='bg-background/90 text-foreground line-clamp-2 rounded-lg px-2 py-1.5 text-xs shadow-sm opacity-0 transition-opacity duration-150 group-hover:opacity-100 group-focus-visible:opacity-100 motion-reduce:transition-none pointer-coarse:opacity-100'>
           {meta}
         </span>
       </span>

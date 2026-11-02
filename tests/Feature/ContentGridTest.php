@@ -4,11 +4,11 @@ test('a tile is an edge to edge 4:5 picture with no card footer', function () {
     $file = file_get_contents(resource_path('js/components/simedia/content/MediaTile.tsx'));
 
     expect($file)->toContain('aspect-[4/5]')
+        ->and(substr_count($file, 'aspect-[4/5]'))->toBe(1)
         ->and($file)->toContain('object-cover')
         ->and($file)->toContain("aria-haspopup='dialog'")
         ->and($file)->toContain('onOpen')
         ->and($file)->toContain('ImageSquareIcon')
-        ->and($file)->not->toContain('line-clamp-2')
         ->and($file)->not->toContain('border-t');
 });
 
