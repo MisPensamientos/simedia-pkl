@@ -55,6 +55,11 @@ export const ContentDetailDialog = ({
         return
       }
 
+      // A modified arrow is the browser's Back/Forward, not ours.
+      if (event.metaKey || event.ctrlKey || event.altKey) {
+        return
+      }
+
       if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') {
         return
       }
@@ -195,7 +200,7 @@ export const ContentDetailDialog = ({
               ) : (
                 <span
                   aria-hidden='true'
-                  className='bg-muted text-muted-foreground flex size-8 shrink-0 items-center justify-center rounded-full text-[11px] font-bold'
+                  className='bg-muted text-muted-foreground flex size-8 shrink-0 items-center justify-center rounded-full text-xs font-bold'
                 >
                   {handle.slice(0, 1).toUpperCase()}
                 </span>

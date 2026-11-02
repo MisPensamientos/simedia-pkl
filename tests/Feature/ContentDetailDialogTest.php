@@ -10,7 +10,7 @@ test('the detail route and page are gone', function () {
 test('the detail is a dialog with a 24rem panel and no thumbnail rail', function () {
     $file = file_get_contents(resource_path('js/components/simedia/content/ContentDetailDialog.tsx'));
 
-    expect($file)->toContain('Dialog')
+    expect($file)->toContain('<Dialog open')
         ->and($file)->toContain('24rem')
         ->and($file)->toContain('object-cover')
         ->and($file)->not->toContain("role='tab'")
@@ -23,6 +23,7 @@ test('carousel controls appear only with more than one slide', function () {
     $file = file_get_contents(resource_path('js/components/simedia/content/ContentDetailDialog.tsx'));
 
     expect($file)->toContain('slides.length > 1')
+        ->and($file)->toContain('{many && (')
         ->and($file)->toContain('aria-live')
         ->and($file)->toContain('ArrowLeftIcon')
         ->and($file)->toContain('ArrowRightIcon');

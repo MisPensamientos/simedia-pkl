@@ -27,38 +27,43 @@ export const ContentGrid = ({
   heading?: string
   emptyTitle?: string
   emptyDescription?: string
-}) => (
-  <section className='flex flex-col gap-3' aria-labelledby='published-heading'>
-    <div className='flex items-baseline justify-between gap-3'>
-      <h2 id='published-heading' className='font-heading text-lg font-medium'>
-        {heading}
-      </h2>
-      <span className='text-muted-foreground text-sm tabular-nums'>{rows.length}</span>
-    </div>
+}) => {
+  // Derived from the heading so a second grid on the same page cannot duplicate the id.
+  const headingId = `content-grid-${heading.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`
 
-    {rows.length === 0 ? (
-      <SimediaEmptyState
-        icon={<PaperPlaneTiltIcon aria-hidden='true' className='size-5' />}
-        title={emptyTitle}
-        description={emptyDescription}
-      />
-    ) : (
-      <ul className='grid grid-cols-2 gap-3 md:grid-cols-4'>
-        {rows.slice(0, visibleCount).map((row) => (
-          <li key={row.id} className='min-w-0'>
-            <MediaTile
-              title={row.title}
-              imageUrl={row.imageUrl}
-              stateLabel={row.stateLabel}
-              time={row.time}
-              meta={row.meta}
-              onOpen={() => onOpen(row.id)}
-            />
-          </li>
-        ))}
-      </ul>
-    )}
-  </section>
-)
+  return (
+    <section className='flex flex-col gap-3' aria-labelledby={headingId}>
+      <div className='flex items-baseline justify-between gap-3'>
+        <h2 id={headingId} className='font-heading text-lg font-medium'>
+          {heading}
+        </h2>
+        <span className='text-muted-foreground text-sm tabular-nums'>{rows.length}</span>
+      </div>
+
+      {rows.length === 0 ? (
+        <SimediaEmptyState
+          icon={<PaperPlaneTiltIcon aria-hidden='true' className='size-5' />}
+          title={emptyTitle}
+          description={emptyDescription}
+        />
+      ) : (
+        <ul className='grid grid-cols-2 gap-3 md:grid-cols-4'>
+          {rows.slice(0, visibleCount).map((row) => (
+            <li key={row.id} className='min-w-0'>
+              <MediaTile
+                title={row.title}
+                imageUrl={row.imageUrl}
+                stateLabel={row.stateLabel}
+                time={row.time}
+                meta={row.meta}
+                onOpen={() => onOpen(row.id)}
+              />
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  )
+}
 
 export default ContentGrid

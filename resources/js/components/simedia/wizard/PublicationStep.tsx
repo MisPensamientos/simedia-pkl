@@ -163,7 +163,7 @@ export const PublicationStep = ({
         </div>
 
         <p className='text-muted-foreground mt-auto text-xs'>
-          Saving keeps this post as a draft. Publishing and scheduling happen in the Publication panel.
+          Saving keeps this post as a draft. It appears in your Content library once saved.
         </p>
       </div>
     </div>

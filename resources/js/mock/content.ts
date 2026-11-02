@@ -1,11 +1,11 @@
 /**
- * Sample content and publication rows for the Publication page.
+ * Sample content and publication rows for the Content library.
  *
  * Every value is fictional and neutral, and every image is a local asset under `public/mock/`.
- * Content carries no caption of its own: the card and the panel read it from the selected version.
+ * Content carries no caption of its own: the card and the dialog read it from the selected version.
  *
- * shortcut: publication rows have no URL yet — the real API returns one, so the UI shows the
- * draft action until `publication_url` is filled.
+ * shortcut: publication rows have no URL yet — the real API returns one, and the dialog shows the
+ * link action only when it arrives.
  */
 
 import type {

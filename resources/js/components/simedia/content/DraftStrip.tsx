@@ -8,8 +8,8 @@ import { relativeTime } from '@/lib/relative-time'
 /**
  * A strip because there are many drafts and few matter right now: a stack would push the feed down.
  *
- * `meta` is the title: a draft has no account worth showing, and the title is what the operator
- * scans for.
+ * `meta` is the title here, while the Drafts tab passes the account handle: the strip is scanned
+ * for the draft itself, the full grid for the account it belongs to.
  *
  * shortcut: loading and error states are unreachable without the API, add them with the fetch.
  */
