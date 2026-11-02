@@ -1,0 +1,41 @@
+/**
+ * Rules for the Analytics module: period slicing, totals, and the shapes the chart and the tiles
+ * read. Nothing here touches React, so every rule can be read and tested on its own.
+ */
+
+import type { AnalyticsPeriod, MetricPoint } from '@/types/narvia-types'
+
+export const PERIODS: { value: AnalyticsPeriod; label: string }[] = [
+  { value: '3m', label: 'Last 3 months' },
+  { value: '30d', label: 'Last 30 days' },
+  { value: '7d', label: 'Last 7 days' }
+]
+
+export const periodDays = (period: AnalyticsPeriod): number =>
+  period === '7d' ? 7 : period === '30d' ? 30 : 90
+
+/** The last N days of a series; the sample rows are stored oldest first. */
+export const seriesForPeriod = (points: MetricPoint[], period: AnalyticsPeriod): MetricPoint[] =>
+  points.slice(-periodDays(period))
+
+export const analyticsSummary = (
+  rows: { likes: number; comments: number }[]
+): { likes: number; comments: number; posts: number } => ({
+  likes: rows.reduce((total, row) => total + row.likes, 0),
+  comments: rows.reduce((total, row) => total + row.comments, 0),
+  posts: rows.length
+})
+
+export const formatCount = (value: number): string => new Intl.NumberFormat('en-US').format(value)
+
+/**
+ * `yyyy-mm-dd` parsed at local midnight: a bare `new Date('2026-11-01')` is UTC, so west of
+ * Greenwich it would render the previous day on the axis.
+ */
+const asLocalDate = (iso: string): Date => new Date(`${iso}T00:00:00`)
+
+const dayFormat = new Intl.DateTimeFormat('en-GB', { month: 'short', day: 'numeric' })
+
+export const axisDate = (iso: string): string => dayFormat.format(asLocalDate(iso))
+
+export const tooltipDate = (iso: string): string => dayFormat.format(asLocalDate(iso))

@@ -201,3 +201,19 @@ export type ImageGenerationBatch = {
   images: ImageGenerationImage[]
   error?: string
 }
+
+export type AnalyticsPeriod = '3m' | '30d' | '7d'
+
+/** One day of the chart series; `date` is `yyyy-mm-dd` so string sorting is chronological. */
+export type MetricPoint = {
+  date: string
+  likes: number
+  comments: number
+}
+
+/** Totals for one published post, keyed by the content id the grid already uses. */
+export type PostMetric = {
+  content_id: number
+  likes: number
+  comments: number
+}
