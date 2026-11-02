@@ -43,7 +43,7 @@ test('accounts page renders with three kpi cards in a flex row', function () {
         ->and($page)->toContain('MOCK_ACCOUNT_ROWS');
 });
 
-test('the accounts table lists every field and opens the detail from the arrow', function () {
+test('the accounts table lists every field and opens the detail from the row', function () {
     $page = file_get_contents(resource_path('js/pages/accounts.tsx'));
 
     expect($page)->toContain('<table')
@@ -51,7 +51,10 @@ test('the accounts table lists every field and opens the detail from the arrow',
         ->and($page)->toContain('>Location<')
         ->and($page)->toContain('>Template<')
         ->and($page)->toContain('>Platform<')
-        ->and($page)->toContain('ArrowRightIcon')
+        ->and($page)->toContain('tabIndex={0}')
+        ->and($page)->toContain('aria-label={`View ${row.handle} details`}')
+        ->and($page)->toContain("event.key === 'Enter'")
+        ->and($page)->not->toContain('ArrowRightIcon')
         ->and($page)->toContain('AccountDetailDialog')
         ->and($page)->toContain('bg-brand')
         ->and($page)->toContain('bg-destructive')

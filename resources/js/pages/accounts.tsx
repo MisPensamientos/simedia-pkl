@@ -1,6 +1,6 @@
 import { useState } from 'react'
 
-import { ArrowRightIcon, UsersThreeIcon } from '@phosphor-icons/react'
+import { UsersThreeIcon } from '@phosphor-icons/react'
 
 import { AccountDetailDialog } from '@/components/simedia/accounts/AccountDetailDialog'
 import { SimediaEmptyState, SimediaPageHeader } from '@/components/simedia/SimediaUi'
@@ -68,9 +68,6 @@ const Accounts = () => {
                   <th scope='col' className='hidden px-3 py-2 font-medium lg:table-cell'>Template</th>
                   <th scope='col' className='hidden px-3 py-2 font-medium sm:table-cell'>Platform</th>
                   <th scope='col' className='px-3 py-2 font-medium'>Status</th>
-                  <th scope='col' className='px-3 py-2'>
-                    <span className='sr-only'>Detail</span>
-                  </th>
                 </tr>
               </thead>
               <tbody>
@@ -81,8 +78,16 @@ const Accounts = () => {
                   return (
                     <tr
                       key={row.id}
+                      tabIndex={0}
+                      aria-label={`View ${row.handle} details`}
                       onClick={() => setSelectedId(row.id)}
-                      className='border-border hover:bg-muted/40 cursor-pointer border-t'
+                      onKeyDown={(event) => {
+                        if (event.key === 'Enter' || event.key === ' ') {
+                          event.preventDefault()
+                          setSelectedId(row.id)
+                        }
+                      }}
+                      className='border-border hover:bg-muted/40 focus-visible:bg-muted/40 cursor-pointer border-t outline-none'
                     >
                       <td className='hidden px-3 py-2 tabular-nums sm:table-cell'>{row.id}</td>
 
@@ -137,18 +142,6 @@ const Accounts = () => {
                           />
                           {row.connected ? 'Connected' : 'Disconnected'}
                         </span>
-                      </td>
-
-                      <td className='px-3 py-2 text-right'>
-                        <Button
-                          variant='ghost'
-                          size='icon'
-                          className='size-11'
-                          aria-label={`View ${row.handle} details`}
-                          onClick={() => setSelectedId(row.id)}
-                        >
-                          <ArrowRightIcon aria-hidden='true' />
-                        </Button>
                       </td>
                     </tr>
                   )
