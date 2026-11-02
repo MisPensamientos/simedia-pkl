@@ -192,19 +192,17 @@ resources/
 | /simedia/accounts/{id}/setup/location | Onboarding lokasi |
 | /simedia/accounts/{id}/setup/template | Onboarding template |
 | /simedia/accounts/callback | Penyelesaian penghubungan akun |
-| /simedia/publication | Publication |
-| /simedia/content/{id} | Detail konten |
 | /simedia/analytics | Analytics |
 
 Awalan rute memakai `/simedia`, sama dengan nama sistem, sehingga kode dan alamat tidak memakai nama lama.
 
-Tabel di atas memuat seluruh rute frontend yang direncanakan. Yang sudah terpasang di `routes/web.php`: home, content, content/create, content/{id}, accounts, publication, dan analytics. Tiga rute onboarding akun masih rencana.
+Tabel di atas memuat seluruh rute frontend yang direncanakan. Lima rute halaman frontend yang sudah terpasang di `routes/web.php`: `home`, `content`, `content/create`, `accounts`, dan `analytics`. Empat rute akun masih rencana: detail akun, onboarding lokasi, onboarding template, dan callback. `php artisan route:list --except-vendor` melaporkan sembilan rute terpasang: lima rute halaman itu, rute `/` yang mengalihkan ke `/simedia/home`, `login` GET, `login` POST, dan `logout` POST. Tidak ada rute `/simedia/publication` maupun `/simedia/content/{id}`.
 
-### Alur Publication di frontend
+### Alur Content di frontend
 
-Rute `/simedia/publication` menyusun `pages/publication.tsx` dari `mock/publication.ts`: `buildPublicationGrid` di `lib/publication-grid.ts` memisahkan draf dari publikasi, lalu `DraftStrip` dan `PublicationBento` merendernya. Tidak ada rute API.
+Rute `/simedia/content` menyusun `pages/content.tsx` dari `mock/content.ts`, yang berisi dua belas baris terbit dan delapan draf. `buildPublicationGrid` di `lib/content-grid.ts` memisahkan draf dari publikasi dan memilih satu percobaan per konten; `STATE_LABEL` memberi label status. Halaman memegang tab, jumlah baris yang terlihat (`PAGE_SIZE = 8`), dan id yang sedang dibuka di dialog. Tab `All` merender `DraftStrip` di atas `ContentGrid`; tab `Published` dan `Drafts` merender `ContentGrid` yang sama. `ContentDetailDialog` menampilkan detail dari baris yang dipilih.
 
-Rute `/simedia/content/{id}` memakai `whereNumber('id')`, sehingga path literal seperti `/simedia/content/create` tidak pernah tertangkap rute ini walau urutannya berubah. Halaman `pages/content-detail.tsx` mengambil `id` dari props Inertia, mencari barisnya di sisi klien dengan `findPublicationRow`, dan menampilkan keadaan `Content not found` untuk id yang tidak ada. Detail belum punya endpoint backend.
+Tidak ada rute detail dan tidak ada rute API untuk Content. Detail konten adalah dialog di halaman yang sama, sehingga tidak ada `whereNumber('id')` dan tidak ada endpoint backend untuk detail.
 
 ### Alur Create di frontend
 
@@ -289,4 +287,4 @@ Rahasia hanya boleh berada di `.env`. Rahasia tidak boleh masuk dokumen, log, at
 
 - Dokumen ini tidak memuat keputusan produk; keputusan produk berada di `PRD.md`.
 - Perubahan kontrak API harus dicatat di dokumen ini sebelum dipakai frontend.
-- Nama tabel dan rute lama sengaja dipertahankan pada tahap ini.
+- Nama tabel lama sengaja dipertahankan pada tahap ini. Rute halaman tidak demikian: `/simedia/publication` dan `/simedia/content/{id}` sudah dihapus.

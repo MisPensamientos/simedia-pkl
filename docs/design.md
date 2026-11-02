@@ -19,7 +19,7 @@ Seluruh teks antarmuka memakai bahasa Inggris. Ini berlaku untuk judul halaman, 
 
 | Contoh | Penulisan |
 | --- | --- |
-| Nama modul | Dashboard, Content, Create, Accounts, Publication, Analytics |
+| Nama modul | Dashboard, Content, Create, Accounts, Analytics |
 | Status konten | Draft, Published |
 | Status publikasi | Pending, Sending, Published, Failed, Unknown, Cancelled |
 | Tombol utama | Save draft, Schedule, Publish now, Retry |
@@ -126,19 +126,19 @@ Jarak antar bagian harus lebih besar daripada jarak di dalam bagian. Skala Tailw
 
 | Hal | Ketentuan |
 | --- | --- |
-| Sidebar desktop | Enam tujuan berlabel bahasa Inggris |
+| Sidebar desktop | Lima tujuan berlabel bahasa Inggris |
 | Keadaan diam | Rel ikon yang menyatu dengan latar halaman |
 | Saat kursor masuk | Rel melebar sebagai lapisan di atas konten, dengan latar dan bayangan sendiri |
 | Penanda aktif | Ikon tujuan aktif memakai berat fill; latar baris tidak diwarnai |
 | Konten | Tidak boleh bergeser saat sidebar melebar |
-| Navigasi bawah | Di bawah 768 piksel; lima slot pertama, Analytics lewat menu More |
+| Navigasi bawah | Di bawah 768 piksel; empat tujuan pertama plus menu More yang memuat Analytics |
 | Palet perintah | Hanya memuat tujuan yang ada |
 | Rute aktif | Rute persis menang atas awalan; wizard tetap menandai Content |
 | Remah roti | Tidak dipakai |
 | Tombol tema | Di header; pilihan diingat dan diterapkan sebelum tampilan pertama |
 | Judul halaman | Lewat `SimediaPageHeader` berisi judul, deskripsi, dan aksi |
 
-Urutan tujuan: Dashboard, Content, Create, Accounts, Publication, Analytics. Create tetap menjadi tujuan di sidebar dan membuka menu platform.
+Urutan tujuan: Dashboard, Content, Create, Accounts, Analytics. Create tetap menjadi tujuan di sidebar dan membuka menu platform.
 
 ## 7. Daftar platform
 
@@ -151,7 +151,7 @@ Urutan tujuan: Dashboard, Content, Create, Accounts, Publication, Analytics. Cre
 | Facebook | Ikon dan label Read only | Tidak |
 | YouTube | Ikon dan label Read only | Tidak |
 
-Satu daftar konfigurasi menjadi sumber label, ikon, dan status untuk Accounts, Publication, dan Analytics. Label Read only harus berupa teks, bukan hanya warna.
+Satu daftar konfigurasi menjadi sumber label, ikon, dan status platform. Label Read only harus berupa teks, bukan hanya warna.
 
 ## 8. Komponen
 
@@ -167,7 +167,7 @@ Satu daftar konfigurasi menjadi sumber label, ikon, dan status untuk Accounts, P
 | Komposisi simedia | SimediaPageHeader, SimediaSection, SimediaEmptyState, SimediaErrorBanner, SimediaBadgeRow |
 | Wizard | ContentWizard, WizardStepNav, ContentSummary, MediaPicker, MediaCarousel, ImageFramingPicker, VersionSelector, TextSizeStepper |
 | Create | CreateModeDialog, CreateAccountDialog, CreateSourceDialog, CreatePickDialog, CreateAiProcessDialog |
-| Publikasi | DraftStrip, PublicationBento, ContentDetail |
+| Content | MediaTile, DraftStrip, ContentGrid, ContentTabs, ContentDetailDialog |
 
 Aturan komponen:
 
@@ -194,10 +194,9 @@ Aturan komponen:
 | Halaman | Susunan | Aksi utama |
 | --- | --- | --- |
 | Dashboard | Kepala halaman, kartu ringkasan, grafik komposisi konten, grafik aktivitas empat belas hari, daftar terbit terbaru | Membuka Create |
-| Content | Kepala halaman, filter status dan pencarian, daftar kartu, paginasi | Membuat konten atau membuka detail |
+| Content | Kepala halaman, tab All/Published/Drafts, strip draf atau kisi 4:5, paginasi | Membuka detail atau membuat konten |
 | Create | Kepala halaman, langkah wizard, panel isi, ringkasan | Menyimpan draft |
 | Accounts | Kepala halaman, daftar platform dan akun, status, alur menghubungkan | Menghubungkan akun |
-| Publication | Kepala halaman, strip draf bergulir horizontal, bento publikasi | Membuka detail |
 | Analytics | Kepala halaman, ringkasan akun dan periode, daftar pos, detail pos | Memilih periode |
 
 Aturan pola:
@@ -243,28 +242,32 @@ Aturan alur Create:
 - Hasil generate mendarat di tahap Media supaya gambar yang dihasilkan terlihat pertama, baru Detail dengan teks yang sudah terisi.
 - Semua dialog Create memasang `disablePointerDismissal`: klik di luar dialog tidak menutupnya. Hanya tombol tutup, `Prev`, atau Escape yang menutup, supaya klik nyasar tidak membuang draf yang sudah diisi.
 
-### Alur Publication
+### Alur Content
 
-Publication menampilkan pekerjaan yang masih di tangan lebih dulu, lalu yang sudah terbit. Detail konten berada di halaman sendiri, bukan dialog.
+Content menggabungkan draf dan pos terbit dalam satu halaman. Tidak ada halaman Publication lagi, dan detail konten berada di dialog, bukan di halaman sendiri.
 
 | Bagian | Ketentuan |
 | --- | --- |
-| Strip draf | Satu baris bergulir horizontal; kartu potret 212px, gambar 4:5, `snap-x snap-mandatory`, scrollbar tersembunyi |
-| Bento publikasi | Kisi 4 kolom `gap-3`, sel 279px; hanya kartu terbaru yang besar, `2×2` (570px) |
-| Halaman detail | `/simedia/content/{id}`, dua kolom `minmax(0,1fr)` dan `24rem`, dipisah mulai `lg` |
+| Tab | Tiga tab `All`, `Published`, dan `Drafts` dengan jumlah baris di sebelah label |
+| Strip draf | Hanya di tab `All`; satu baris bergulir horizontal, kartu 212px, `snap-x snap-mandatory`, scrollbar tersembunyi |
+| Kisi | Kartu 4:5 penuh dengan gambar `object-cover`; dua kolom di layar kecil, empat kolom mulai `md` |
+| Paginasi | Delapan kartu per halaman; tombol `Load more` hanya muncul bila masih ada sisa baris |
+| Dialog detail | Media pada rasio aslinya, panel samping `24rem` berisi judul, caption, hashtag, dan fakta Ratio, Updated, Versions |
 
-Aturan alur Publication:
+Aturan alur Content:
 
-- Label, status, dan waktu draf ditulis di badan kartu, bukan di atas gambar. Scrim di atas gambar membutuhkan warna gelap tetap, dan aturan token melarang warna mentah.
-- Setiap kartu dan baris status selalu berupa titik plus kata, bukan warna saja.
-- Lima kartu publikasi mengisi dua baris penuh sehingga setiap baris menutup ke tepi kontainer; kisi tidak memakai `grid-flow-dense`.
+- Tab `All` menampilkan strip draf di atas kisi terbit. Tab `Published` dan `Drafts` menampilkan satu kisi 4:5 yang sama, tanpa strip.
+- Paginasi delapan kartu per halaman dan tombol `Load more` hanya muncul bila ada sisa. Berpindah tab mengembalikan halaman ke yang pertama.
+- Kisi memakai satu bentuk baris datar untuk ketiga sumber tab, sehingga tab `Drafts` tidak memerlukan komponen kisi kedua.
+- Status dan waktu duduk di atas gambar sebagai chip dengan latar token terang, bukan scrim gelap. Aturan token melarang warna mentah, jadi scrim tetap tidak dipakai. Judul dan akun dibaca dari nama aksesibel kartu, bukan dari baris teks di bawah gambar.
+- Setiap kartu dan status selalu berupa titik plus kata, bukan warna saja. Kartu adalah satu tombol dengan nama aksesibel berisi judul, status, waktu, dan akun; meta akun muncul saat kursor atau fokus berada di kartu.
 - Satu konten hanya muncul satu kali. Bila satu konten punya beberapa percobaan publikasi, yang ditampilkan adalah percobaan `PUBLISHED`, bukan percobaan gagal yang lebih lama.
-- Rel gambar mini, panah, dan penghitung slide hanya muncul bila slide lebih dari satu. Rel berperan sebagai `tablist` dengan satu tab yang masuk urutan Tab.
-- Panel detail memakai `<details>` dengan tiga bagian: Caption, References, dan Details; hanya Caption yang terbuka awal. Tidak ada primitif baru.
-- Tidak ada kolom prompt di panel detail. Teks ditulis di wizard Create.
-- Lebar kolom media dibatasi agar gambar muat dalam satu layar; rasio aspek yang menentukan tingginya, jadi batasnya dipasang pada lebar, bukan tinggi.
-- Aksi di kaki panel mengikuti keadaan sebenarnya: `Edit draft` untuk draf, `Open in Instagram` untuk pos terbit yang punya tautan, dan teks redup `Link not available yet` selain itu. Draf baru tidak dibuka untuk pos yang sudah terbit.
-- Kedua bagian punya keadaan kosong sendiri; keadaan memuat dan galat belum bisa muncul tanpa backend.
+- Dialog detail menampilkan media pada rasio aspek konten, dengan panel samping `24rem` berisi judul, caption, hashtag, dan fakta Ratio, Updated, serta Versions. Tidak ada primitif baru; dialog memakai `Dialog` yang ada.
+- Chevron dan penghitung slide hanya muncul bila satu pos punya lebih dari satu slide. Tombol panah kiri dan kanan berpindah slide, dan penghitung mengumumkan posisi lewat `aria-live`.
+- Escape dan tombol tutup menutup dialog dan mengembalikan fokus ke kartu yang membukanya.
+- Tidak ada kolom prompt di dialog detail. Teks ditulis di wizard Create.
+- Tautan `Open in Instagram` hanya muncul bila pos terbit punya `publication_url`. Draf tidak menampilkan aksi apa pun.
+- Keadaan kosong ada untuk strip draf dan kisi. Keadaan memuat dan galat belum bisa muncul tanpa backend.
 
 ## 11. Status dan lencana
 
