@@ -2,7 +2,8 @@ import { SimediaPageHeader } from '@/components/simedia/SimediaUi'
 import ContentGrid from '@/components/simedia/content/ContentGrid'
 import DraftStrip from '@/components/simedia/content/DraftStrip'
 import AppLayout from '@/layouts/AppLayout'
-import { buildPublicationGrid } from '@/lib/content-grid'
+import { buildPublicationGrid, STATE_LABEL } from '@/lib/content-grid'
+import { relativeTime } from '@/lib/relative-time'
 import { MOCK_CONTENTS, MOCK_PUBLICATIONS } from '@/mock/content'
 import { MOCK_ACCOUNTS } from '@/mock/wizard'
 
@@ -22,8 +23,19 @@ const Publication = () => {
           title='Publication'
           description='Drafts waiting to go out, and the posts already live.'
         />
-        <DraftStrip contents={grid.drafts} />
-        <ContentGrid rows={grid.published} />
+        <DraftStrip contents={grid.drafts} onOpen={() => undefined} />
+        <ContentGrid
+          rows={grid.published.map((row) => ({
+            id: row.content.id,
+            title: row.content.title,
+            imageUrl: row.content.media_url ?? row.content.targets?.[0]?.preview_url ?? null,
+            stateLabel: STATE_LABEL[row.publication.state],
+            time: relativeTime(row.publication.updated_at ?? row.content.updated_at ?? ''),
+            meta: row.account?.handle ?? 'Unassigned'
+          }))}
+          visibleCount={grid.published.length}
+          onOpen={() => undefined}
+        />
       </div>
     </AppLayout>
   )

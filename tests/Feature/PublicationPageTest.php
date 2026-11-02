@@ -12,37 +12,32 @@ test('draft strip scrolls horizontally and has its own empty state', function ()
         ->and($file)->toContain('snap-start')
         ->and($file)->toContain('relativeTime')
         ->and($file)->toContain('SimediaEmptyState')
-        ->and($file)->toContain('aspect-[4/5]')
-        ->and($file)->toContain("from '@inertiajs/react'")
-        ->and($file)->toContain('/simedia/content/')
-        ->and($file)->toContain('ImageSquareIcon')
+        ->and($file)->toContain('w-[212px]')
+        ->and($file)->toContain('MediaTile')
+        ->and($file)->toContain('onOpen')
         ->and($file)->toContain('No drafts yet')
         ->and($file)->toContain("aria-labelledby='drafts-heading'")
-        ->and($file)->toContain('line-clamp-2');
+        ->and($file)->not->toContain("from '@inertiajs/react'");
 });
 
-test('publication bento spans only the newest tile and needs no dense flow', function () {
+test('the published grid is uniform and needs no dense flow', function () {
     $file = file_get_contents(resource_path('js/components/simedia/content/ContentGrid.tsx'));
 
     expect($file)->toContain('md:grid-cols-4')
         ->and($file)->toContain('grid-cols-2')
         ->and($file)->toContain('gap-3')
-        ->and($file)->toContain('md:col-span-2')
-        ->and($file)->toContain('md:row-span-2')
-        ->and(substr_count($file, 'row-span-2'))->toBe(1)
-        ->and($file)->toContain('index === 0')
-        ->and($file)->not->toContain('grid-flow-row-dense')
+        ->and($file)->toContain('MediaTile')
+        ->and($file)->toContain('GridRow')
+        ->and($file)->toContain('rows.slice(0, visibleCount)')
+        ->and($file)->toContain('visibleCount')
+        ->and($file)->not->toContain('row-span')
+        ->and($file)->not->toContain('col-span')
         ->and($file)->toContain('SimediaEmptyState')
-        ->and($file)->toContain('relativeTime')
         ->and($file)->toContain('Nothing published yet')
-        ->and($file)->toContain('Unassigned')
-        ->and($file)->toContain('aspect-square')
-        ->and($file)->toContain('aria-label')
-        ->and($file)->toContain('stateLabel')
-        ->and($file)->toContain('publishedAgo');
+        ->and($file)->toContain("aria-labelledby='published-heading'");
 });
 
-test('publication page shows the draft strip above the publication bento', function () {
+test('publication page shows the draft strip above the publication grid', function () {
     $page = file_get_contents(resource_path('js/pages/publication.tsx'));
 
     expect($page)->toContain('buildPublicationGrid(MOCK_CONTENTS, MOCK_PUBLICATIONS, MOCK_ACCOUNTS)')

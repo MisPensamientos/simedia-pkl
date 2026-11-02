@@ -1,0 +1,71 @@
+import { ImageSquareIcon } from '@phosphor-icons/react'
+
+import { cn } from '@/lib/utils'
+
+/**
+ * The picture is the card: no footer, no title line under the frame. The facts live in the corners
+ * and on a band over the picture.
+ *
+ * The reference darkens the picture with a black gradient; a fixed dark colour is forbidden by the
+ * token rules, so the chips are light token surfaces instead.
+ *
+ * shortcut: error state is unreachable without the API, add it with the fetch.
+ */
+export const MediaTile = ({
+  title,
+  imageUrl,
+  stateLabel,
+  time,
+  meta,
+  onOpen
+}: {
+  title: string
+  imageUrl: string | null
+  stateLabel: string
+  time: string
+  meta: string
+  onOpen: () => void
+}) => {
+  const published = stateLabel === 'Published'
+
+  return (
+    <button
+      type='button'
+      aria-haspopup='dialog'
+      aria-label={[title, stateLabel].filter(Boolean).join(', ')}
+      onClick={onOpen}
+      className='group bg-card ring-foreground/10 focus-visible:ring-ring relative isolate aspect-[4/5] w-full overflow-hidden rounded-xl text-left ring-1 focus-visible:ring-2 focus-visible:outline-none'
+    >
+      {imageUrl ? (
+        <img
+          src={imageUrl}
+          alt=''
+          loading='lazy'
+          decoding='async'
+          className='h-full w-full object-cover transition-transform duration-200 group-hover:scale-[1.02] motion-reduce:transform-none'
+        />
+      ) : (
+        <span className='bg-muted text-muted-foreground flex h-full w-full items-center justify-center'>
+          <ImageSquareIcon aria-hidden='true' className='size-6' />
+        </span>
+      )}
+
+      <span className='absolute inset-x-0 top-0 z-20 flex items-start justify-between gap-2 p-2'>
+        <span className='bg-background/90 inline-flex h-6 items-center gap-1.5 rounded-full px-2 text-xs shadow-sm'>
+          <span className={cn('size-1.5 rounded-full', published ? 'bg-brand' : 'bg-muted-foreground')} />
+          {stateLabel}
+        </span>
+
+        <span className='bg-background/90 text-muted-foreground rounded-full px-2 py-1 text-xs shadow-sm'>{time}</span>
+      </span>
+
+      <span className='pointer-events-none absolute inset-x-0 bottom-0 z-20 p-2'>
+        <span className='bg-background/90 text-foreground block truncate rounded-lg px-2 py-1.5 text-xs shadow-sm opacity-0 transition-opacity duration-150 group-hover:opacity-100 group-focus-visible:opacity-100 motion-reduce:transition-none pointer-coarse:opacity-100'>
+          {meta}
+        </span>
+      </span>
+    </button>
+  )
+}
+
+export default MediaTile
