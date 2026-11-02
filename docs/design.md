@@ -209,6 +209,16 @@ Aturan pola:
 - Hasil aksi memakai Sonner, bukan alert halaman.
 - Keadaan kosong menjelaskan sebab dan tindakan berikutnya.
 
+### Alur Dashboard
+
+Dashboard menjawab apa yang perlu diurus hari ini, bukan bagaimana performanya; views, suka, dan komentar tinggal di Analytics dan tidak diulang di sini.
+
+Strip perhatian hanya dirender bila ada publikasi yang publikasi perwakilannya `FAILED`. Hari tenang tidak menampilkan kartu "All clear", jadi baris KPI naik dan halaman lebih ringkas. Akun yang terputus tidak masuk strip; ia hanya terbaca di kartu Connected yang menampilkan rasio `3 of 5`. Strip tidak punya tautan, karena halaman Content belum punya filter status dan tautan seperti itu akan mendarat di kisi tanpa filter.
+
+Komposisi konten memakai donat monokrom dengan total di tengah dan legenda dua baris. Aktivitas publikasi memakai batang empat belas hari; hari tanpa terbit tetap memegang slotnya, dan hari yang punya kegagalan memakai `--destructive`. Keduanya menampilkan keadaan kosong, bukan grafik kosong.
+
+Baris daftar terbit terbaru adalah tombol yang membuka dialog detail pos yang sama dengan modul Content, tanpa angka metrik.
+
 ### Alur Accounts
 
 Tabel akun memuat tiga kolom saja: `Account`, `Location`, dan `Status`. Template dan platform pindah ke dialog detail, karena keduanya fakta yang dibaca setelah akun dipilih, bukan pembanding antar baris.
@@ -305,8 +315,8 @@ Aturan: selalu ada teks, warna bukan satu-satunya penanda, satu lencana satu sta
 
 | Grafik | Bentuk | Keterangan |
 | --- | --- | --- |
-| Komposisi konten | Donat dengan legenda dan total di tengah | Draft dan Published |
-| Aktivitas publikasi | Batang per hari selama empat belas hari | Waktu WITA |
+| Komposisi konten | Donat monokrom dengan legenda dan total di tengah | Draft dan Published |
+| Aktivitas publikasi | Batang per hari selama empat belas hari, WITA | Hari dengan kegagalan memakai `--destructive` |
 | Metrik Analytics | Dua area bertumpuk, gradien tinta ke transparan | Seri Likes memakai tinta penuh, Comments memakai tinta redup |
 | Views Analytics | Satu area, gradien tinta ke transparan | Kartu sendiri karena views jauh lebih besar dari likes dan komentar |
 | KPI Analytics | Angka besar dengan label dan satuan | Likes, Comments, Views, Total posts |

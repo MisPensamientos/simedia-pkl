@@ -83,3 +83,20 @@ test('the recent list opens the shared post detail', function () {
         ->and($file)->toContain('aria-label')
         ->and($file)->not->toContain('/api/v1');
 });
+
+test('the dashboard page composes every section from one snapshot', function () {
+    $page = file_get_contents(resource_path('js/pages/dashboard.tsx'));
+
+    expect($page)->toContain('DashboardAttentionStrip')
+        ->and($page)->toContain('DashboardKpiRow')
+        ->and($page)->toContain('ContentCompositionChart')
+        ->and($page)->toContain('PublishingActivityChart')
+        ->and($page)->toContain('RecentPublications')
+        ->and($page)->toContain('dashboardSnapshot')
+        ->and($page)->toContain('buildPublicationGrid')
+        ->and($page)->toContain('ContentDetailDialog')
+        ->and($page)->toContain('MOCK_ACCOUNT_ROWS')
+        ->and($page)->toContain('SAMPLE_LAST_DAY')
+        // Accounts are counted from the Accounts module's own rows, so the two pages agree.
+        ->and($page)->not->toContain('/api/v1');
+});

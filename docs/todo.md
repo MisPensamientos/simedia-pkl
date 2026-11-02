@@ -157,6 +157,18 @@ Setiap modul dinilai selesai hanya setelah: prototipe jadi, empat keadaan tampil
 | Metrik tidak tersedia ditandai, bukan nol | [ ] | PRD §11; data contoh memakai angka nyata, penandaan menunggu API |
 | Audit modul Analytics | [ ] | Menunggu Product Owner |
 
+### 4e. Progres Dashboard
+
+| Butir | Status | Bukti |
+| --- | --- | --- |
+| Satu snapshot untuk seluruh halaman | [x] | `lib/dashboard.ts`; `dashboardSnapshot` membaca grid yang sama dengan Content |
+| Strip perhatian hanya saat ada kegagalan | [x] | `DashboardAttentionStrip` mengembalikan `null` saat `count === 0`; terukur: tidak ada `role="alert"` di kedua lebar |
+| Empat KPI | [x] | Terukur: `3 of 5`, `12`, `0`, `0` |
+| Donut komposisi dengan total di tengah | [x] | Terukur: pusat `20`, legenda `Published 12`, `Draft 8` |
+| Bar aktivitas empat belas hari | [x] | Terukur: domain 19 Okt–1 Nov, pitch 37 px, dua hari kosong tetap memegang slot |
+| Daftar terbit terbaru membuka detail pos | [x] | Terukur: lima baris, dialog `Ratio`, `Updated`, `Versions` |
+| Audit modul Dashboard | [ ] | Menunggu Product Owner |
+
 ## 5. Modul backend
 
 | Modul | Status | Catatan |
@@ -260,6 +272,7 @@ Rencana kerja adalah catatan agen yang tidak masuk repo. Dokumen ini hanya menca
 | Perubahan belum di-commit pada repo sumber | Tidak dibawa sebagai status |
 | Tool metrik Analytics | Ketersediaan belum dibuktikan |
 | Metrik Analytics yang tidak tersedia | PRD §11 meminta penandaan, bukan angka nol; baru bisa dikerjakan saat API metrik ada |
+| Sampel tanpa kegagalan aktif | Strip perhatian dan batang `--destructive` tidak terlihat dengan data contoh, karena satu-satunya publikasi `FAILED` sudah diperbaiki terbit berikutnya. Perlu sampel `FAILED` baru, yang juga mengubah halaman Content |
 | Alat audit visual | Playwright sebagai devDependency; artefak `.impeccable` dan `.taste-skill` diabaikan git |
 | Middleware `auth` | Terpasang; sempat dilepas sementara untuk review UI lalu dikembalikan |
 | `.env` dan `.env.local` | Tidak boleh dibaca untuk dokumen, disalin, atau di-commit |
