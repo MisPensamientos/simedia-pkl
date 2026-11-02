@@ -19,6 +19,15 @@ test('publication step does not rebuild the source gallery and card stack', func
         ->and($file)->not->toContain('EmptyState');
 });
 
+test('the schedule fields collapse when the switch is off', function () {
+    $file = file_get_contents(resource_path('js/components/simedia/wizard/PublicationStep.tsx'));
+
+    // Conditional render, not CSS hiding: a closed switch must remove the fields entirely.
+    expect($file)->toContain('{schedule.enabled ? (')
+        ->and($file)->toContain("id='publication-schedule-fields'")
+        ->and($file)->toContain("aria-controls={schedule.enabled ? 'publication-schedule-fields' : undefined}");
+});
+
 test('publication step copy is english', function () {
     $file = file_get_contents(resource_path('js/components/simedia/wizard/PublicationStep.tsx'));
 

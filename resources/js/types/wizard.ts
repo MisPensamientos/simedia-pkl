@@ -13,6 +13,25 @@ export type WizardReference = { kind: 'news' | 'instagram'; id: string } | null
 
 export type WizardStep = 0 | 1 | 2
 
+/** Publication step choices: publish at a date and time, or save the post as a draft. */
+export type WizardSchedule = {
+  enabled: boolean
+
+  /** `yyyy-mm-dd` from the native date field, empty until the operator picks one. */
+  date: string
+
+  /** `HH:mm` from the native time field, empty until the operator picks one. */
+  time: string
+}
+
+/** What the last step asked for; the page logs it until a schedule endpoint exists. */
+export type WizardSubmission = {
+  action: 'draft' | 'schedule' | 'publish'
+
+  /** Local `yyyy-mm-ddTHH:mm`, set only for the schedule action. */
+  scheduledAt: string | null
+}
+
 export type MediaFit = 'contain' | 'cover'
 
 export type MediaFraming = {
@@ -84,6 +103,7 @@ export type WizardDraft = {
   caption: string
   hashtags: string
   imageStyle: string | null
+  schedule: WizardSchedule
 }
 
 export type WizardSavePayload = {

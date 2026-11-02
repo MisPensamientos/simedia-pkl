@@ -3,11 +3,15 @@ import { useState } from 'react'
 import { CaretLeftIcon, CaretRightIcon, CheckCircleIcon, CircleDashedIcon } from '@phosphor-icons/react'
 
 import TemplateSlide from '@/components/simedia/wizard/TemplateSlide'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
 import { Separator } from '@/components/ui/separator'
-import { carouselSlideCount, displayAccountHandle } from '@/lib/wizard'
+import { Switch } from '@/components/ui/switch'
+import { carouselSlideCount, displayAccountHandle, todayIsoDate } from '@/lib/wizard'
 import { cn } from '@/lib/utils'
 import type { InstagramAccount, NarviaTemplate } from '@/types/narvia-types'
-import type { WizardDraft } from '@/types/wizard'
+import type { WizardDraft, WizardSchedule } from '@/types/wizard'
 
 const slideLabel = (draft: WizardDraft, index: number, total: number): string => {
   if (draft.format === 'Single Image') {
@@ -44,12 +48,21 @@ export const PublicationStep = ({
   draft,
   template,
   news,
-  accounts
+  accounts,
+  schedule,
+  onScheduleChange,
+  publishDisabled = false,
+  onPublishNow
 }: {
   draft: WizardDraft
   template: NarviaTemplate | null
   news: { title: string; source: string } | null
   accounts: InstagramAccount[]
+  schedule: WizardSchedule
+  onScheduleChange: (schedule: WizardSchedule) => void
+  /** A schedule needs both a date and a time, which the top bar cannot see. */
+  publishDisabled?: boolean
+  onPublishNow: () => void
 }) => {
   const [activeSlide, setActiveSlide] = useState(0)
 
@@ -162,8 +175,65 @@ export const PublicationStep = ({
           </div>
         </div>
 
+        <Separator />
+
+        <div className='flex flex-col gap-3'>
+          <div className='flex items-center justify-between gap-3'>
+            <Label htmlFor='publication-schedule' className='text-sm font-medium'>
+              Schedule content
+            </Label>
+            <Switch
+              id='publication-schedule'
+              checked={schedule.enabled}
+              onCheckedChange={(enabled) => onScheduleChange({ ...schedule, enabled })}
+              aria-controls={schedule.enabled ? 'publication-schedule-fields' : undefined}
+            />
+          </div>
+
+          {schedule.enabled ? (
+            <div id='publication-schedule-fields' className='flex flex-col gap-3'>
+              <div className='flex flex-col gap-1.5'>
+                <Label htmlFor='publication-schedule-date' className='text-muted-foreground text-xs font-normal'>
+                  Date
+                </Label>
+                <Input
+                  id='publication-schedule-date'
+                  type='date'
+                  min={todayIsoDate()}
+                  value={schedule.date}
+                  onChange={(event) => onScheduleChange({ ...schedule, date: event.target.value })}
+                />
+              </div>
+
+              <div className='flex flex-col gap-1.5'>
+                <Label htmlFor='publication-schedule-time' className='text-muted-foreground text-xs font-normal'>
+                  Time
+                </Label>
+                <Input
+                  id='publication-schedule-time'
+                  type='time'
+                  value={schedule.time}
+                  onChange={(event) => onScheduleChange({ ...schedule, time: event.target.value })}
+                />
+              </div>
+
+              <Button
+                type='button'
+                variant='outline'
+                className='w-full'
+                disabled={publishDisabled}
+                onClick={onPublishNow}
+              >
+                Publish now
+              </Button>
+            </div>
+          ) : null}
+        </div>
+
         <p className='text-muted-foreground mt-auto text-xs'>
-          Saving keeps this post as a draft. It appears in your Content library once saved.
+          {schedule.enabled
+            ? 'Scheduling publishes this post at the date and time above. Save it as a draft first if the copy is not final.'
+            : 'Saving keeps this post as a draft. It appears in your Content library once saved.'}
         </p>
       </div>
     </div>

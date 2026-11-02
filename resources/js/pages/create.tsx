@@ -132,11 +132,12 @@ const CreatePage = () => {
             news={MOCK_NEWS}
             onClose={leave}
             onBack={() => setStage(reference ? 'pick' : 'mode')}
-            onSave={(draft) => {
+            onSave={(draft, submission) => {
               const payload = buildSavePayload(draft, null)
 
-              // Sample stage: the payload is the contract, not yet a request.
-              console.info('draft payload', payload)
+              // Sample stage: the payload is the contract, not yet a request. A schedule sets
+              // `scheduled_at` and skips draft; a publish now saves in the same visit.
+              console.info('draft payload', { ...payload, ...submission })
             }}
           />
         )}

@@ -280,3 +280,10 @@ export const buildSavePayload = (
 }
 
 export const aspectScaleFor = (aspect: WizardAspect): number => (aspect === '1/1' ? 0.85 : 1)
+
+/** Today as `yyyy-mm-dd` in the operator's own time zone; a schedule cannot start in the past. */
+export const todayIsoDate = (): string => {
+  const now = new Date()
+
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
+}

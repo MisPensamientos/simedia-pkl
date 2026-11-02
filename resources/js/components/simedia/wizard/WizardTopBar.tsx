@@ -64,7 +64,8 @@ export const WizardTopBar = ({
     {/* The right side keeps one width in every step, so the pipeline never shifts when the arrow
         becomes the save action. */}
     <div className='flex items-center justify-end gap-1'>
-      {nextLabel === 'Save draft' ? (
+      {/* A named action states its name; the generic Next stays an arrow. */}
+      {nextLabel !== 'Next' ? (
         <Button
           type='button'
           variant='ghost'

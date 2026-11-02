@@ -15,8 +15,36 @@ test('create wizard spells prev and next rather than using arrow labels', functi
 
     expect($topBar)->toContain("nextLabel = 'Next'")
         ->and($topBar)->toContain('Prev')
-        ->and($wizard)->toContain("step === 2 ? 'Save draft' : 'Next'")
+        ->and($wizard)->toContain("step !== 2 ? 'Next'")
         ->and($wizard)->not->toContain('Continue');
+});
+
+test('the schedule switch renames the top bar action and adds publish now', function () {
+    $wizard = file_get_contents(resource_path('js/components/simedia/wizard/CreateWizard.tsx'));
+    $publication = file_get_contents(resource_path('js/components/simedia/wizard/PublicationStep.tsx'));
+    $topBar = file_get_contents(resource_path('js/components/simedia/wizard/WizardTopBar.tsx'));
+
+    // The label is not enough: the top bar must render any named action as text, not only Save draft.
+    expect($wizard)->toContain("draft.schedule.enabled ? 'Schedule' : 'Save draft'")
+        ->and($wizard)->toContain("draft.schedule.enabled ? 'schedule' : 'draft'")
+        ->and($topBar)->toContain("nextLabel !== 'Next'")
+        ->and($topBar)->not->toContain("nextLabel === 'Save draft'")
+        ->and($publication)->toContain("htmlFor='publication-schedule'")
+        ->and($publication)->toContain('Schedule content')
+        ->and($publication)->toContain('Publish now')
+        ->and($publication)->toContain("type='date'")
+        ->and($publication)->toContain("type='time'")
+        ->and($publication)->toContain('min={todayIsoDate()}');
+});
+
+test('a schedule needs a date and a time before it can be saved', function () {
+    $wizard = file_get_contents(resource_path('js/components/simedia/wizard/CreateWizard.tsx'));
+    $rules = file_get_contents(resource_path('js/lib/wizard.ts'));
+
+    expect($wizard)->toContain('const scheduleReady = Boolean(draft.schedule.date && draft.schedule.time)')
+        ->and($wizard)->toContain("scheduledAt: action === 'schedule'")
+        ->and($wizard)->toContain('nextDisabled={saving || (step === 2 && draft.schedule.enabled && !scheduleReady)}')
+        ->and($rules)->toContain('export const todayIsoDate');
 });
 
 test('platform flyout opens on click and marks five platforms read only', function () {

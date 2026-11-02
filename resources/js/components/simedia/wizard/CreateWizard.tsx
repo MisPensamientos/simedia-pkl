@@ -19,7 +19,15 @@ import {
 import { DEFAULT_TEXT_STYLE } from '@/lib/text-style'
 import { cn } from '@/lib/utils'
 import type { InstagramAccount, NarviaTemplate } from '@/types/narvia-types'
-import type { MediaFraming, TextStyleKey, WizardAspect, WizardDraft, WizardMedia, WizardStep } from '@/types/wizard'
+import type {
+  MediaFraming,
+  TextStyleKey,
+  WizardAspect,
+  WizardDraft,
+  WizardMedia,
+  WizardStep,
+  WizardSubmission
+} from '@/types/wizard'
 
 /**
  * Width of each step.
@@ -53,7 +61,8 @@ const emptyDraft = (accountName: string): WizardDraft => ({
   opening: '',
   caption: '',
   hashtags: '',
-  imageStyle: null
+  imageStyle: null,
+  schedule: { enabled: false, date: '', time: '' }
 })
 
 export type CreateWizardProps = {
@@ -73,7 +82,8 @@ export type CreateWizardProps = {
 
   /** Leaves the wizard from the Media step, back to the screen that opened it. */
   onBack?: () => void
-  onSave?: (draft: WizardDraft) => Promise<void> | void
+  /** `submission.action` is what the last step asked for: a draft, a schedule, or an immediate publish. */
+  onSave?: (draft: WizardDraft, submission: WizardSubmission) => Promise<void> | void
 }
 
 /**
@@ -269,6 +279,27 @@ export const CreateWizard = ({ accounts, account, initialDraft, startAt, templat
     requestAnimationFrame(attempt)
   }
 
+  const scheduleReady = Boolean(draft.schedule.date && draft.schedule.time)
+
+  /** Saves the draft, then reports whether it was kept as a draft, scheduled, or published now. */
+  const submit = async (action: WizardSubmission['action']) => {
+    if (!onSave) {
+      return
+    }
+
+    setSaving(true)
+
+    try {
+      await onSave(draft, {
+        action,
+        scheduledAt: action === 'schedule' ? `${draft.schedule.date}T${draft.schedule.time}` : null
+      })
+      setDirty(false)
+    } finally {
+      setSaving(false)
+    }
+  }
+
   const goNext = async () => {
     if (!completed[step]) {
       setNoticeVisible(true)
@@ -284,18 +315,8 @@ export const CreateWizard = ({ accounts, account, initialDraft, startAt, templat
       return
     }
 
-    if (!onSave) {
-      return
-    }
-
-    setSaving(true)
-
-    try {
-      await onSave(draft)
-      setDirty(false)
-    } finally {
-      setSaving(false)
-    }
+    // The schedule switch decides what the top bar does: keep a draft, or set the publication time.
+    await submit(draft.schedule.enabled ? 'schedule' : 'draft')
   }
 
   const requestClose = () => {
@@ -329,7 +350,7 @@ export const CreateWizard = ({ accounts, account, initialDraft, startAt, templat
     onBack()
   }
 
-  const nextLabel = step === 2 ? 'Save draft' : 'Next'
+  const nextLabel = step !== 2 ? 'Next' : draft.schedule.enabled ? 'Schedule' : 'Save draft'
 
   return (
     <>
@@ -353,9 +374,9 @@ export const CreateWizard = ({ accounts, account, initialDraft, startAt, templat
           <WizardTopBar
             title='Create'
             onBack={step > 0 || onBack ? goBack : undefined}
-            onNext={step === 2 ? goNext : goNext}
+            onNext={goNext}
             nextLabel={nextLabel}
-            nextDisabled={step === 2 ? saving : false}
+            nextDisabled={saving || (step === 2 && draft.schedule.enabled && !scheduleReady)}
             nextLoading={saving}
             onClose={requestClose}
           >
@@ -398,6 +419,14 @@ export const CreateWizard = ({ accounts, account, initialDraft, startAt, templat
                 template={templates.find((template) => template.id === draft.templateId) ?? templates[0] ?? null}
                 news={news.find((item) => item.id === draft.newsId) ?? null}
                 accounts={accounts}
+                schedule={draft.schedule}
+                onScheduleChange={(schedule) => patch({ schedule })}
+                publishDisabled={!scheduleReady}
+                onPublishNow={() => {
+                  if (scheduleReady) {
+                    void submit('publish')
+                  }
+                }}
               />
             )}
           </div>

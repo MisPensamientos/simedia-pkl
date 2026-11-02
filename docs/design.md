@@ -235,6 +235,10 @@ Aturan alur Create:
 - Panah kiri di tahap Media meninggalkan wizard dan kembali ke tahap pembuka; bila draf sudah berubah, muncul dialog konfirmasi yang sama dengan tombol tutup.
 - `Next` di tahap Media tidak berjalan tanpa gambar; notice menyebut `Add a photo` dan kotak unggah mendapat fokus.
 - `Cover title`, `Opening text`, dan `Hashtags` wajib pada Single Image maupun Carousel, karena kanvas menggambar ketiganya di kedua format. Notice harus menyebut kolom yang kosong sebelum cabang format, bukan setelahnya.
+- Langkah Publication menutup kolom fakta dengan switch `Schedule content`. Saat tertutup hanya label dan switch yang tampil; saat terbuka muncul kolom `Date` dan `Time` lalu tombol `Publish now`. Kolomnya dirender bersyarat, bukan disembunyikan, sehingga tab tidak pernah berhenti di kolom yang tidak terlihat.
+- Switch itu juga mengganti aksi tombol di bilah atas: `Save draft` menjadi `Schedule`. Bilah atas merender aksi bernama apa pun sebagai teks, dan aksi generik `Next` tetap berupa panah. Keduanya memanggil `onSave` dengan `submission.action` berisi `draft`, `schedule`, atau `publish`.
+- `Schedule` dan `Publish now` mati sampai `Date` dan `Time` terisi, dan `Date` memakai `min` hari ini sehingga jadwal tidak bisa jatuh ke masa lalu. `Publish now` menyimpan draf sekaligus menandai terbit, jadi tidak perlu menekan `Schedule` lebih dulu.
+- Kolom fakta Publication bergulir dengan scrollbar tersembunyi; dengan jadwal terbuka isinya lebih tinggi dari panel, dan tombol `Publish now` serta catatan penutup tetap terjangkau lewat gulir.
 - Jumlah slide diisi di tahap pemilihan sumber, bukan di dalam wizard. Nilai di atas lima dikoreksi saat diketik, sehingga kolom tidak pernah menampilkan angka yang tidak bisa ditampung draf.
 - Baris Slides memakai lebar penuh konten dengan label di kiri dan input di tepi kanan, supaya tidak ada bidang kosong di samping input dan tepi kanannya sejajar baris sumber di bawahnya.
 - Strip kartu referensi memakai `scroll-pl-5`: dialog memfokuskan kartu pertama saat terbuka, dan tanpa scroll padding browser menggulirnya sehingga padding kiri strip habis.
