@@ -52,7 +52,7 @@ test('the switch primitive is built on base ui', function () {
 
     expect($switch)->toContain('SwitchPrimitive.Root')
         ->and($switch)->toContain('SwitchPrimitive.Thumb')
-        ->and($switch)->toContain("data-slot='switch'")
+        ->and($switch)->toContain('data-slot="switch"')
         ->and($switch)->not->toContain('#');
 });
 
