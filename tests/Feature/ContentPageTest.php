@@ -54,12 +54,22 @@ test('pagination appends within a tab and resets when the tab changes', function
 
 test('the header action publishes and both tab branches open the dialog', function () {
     $page = file_get_contents(resource_path('js/pages/content.tsx'));
+    $headerAction = strpos($page, 'actions={') === false ? '' : substr($page, strpos($page, 'actions={'));
 
     expect($page)->toContain('Publish')
+        ->and($headerAction)->toContain('Publish')
+        ->and($headerAction)->toContain("href='/simedia/content/create'")
         ->and($page)->not->toContain('Create content')
         ->and($page)->toContain('ContentDetailDialog')
         ->and($page)->toContain('findPublicationRow')
         ->and(substr_count($page, 'onOpen={setSelectedId}'))->toBe(3);
+});
+
+test('the bottom nav shows four primary destinations and holds the fifth in More', function () {
+    $file = file_get_contents(resource_path('js/components/layout/BottomNav.tsx'));
+
+    expect($file)->toContain('navItems.slice(0, 4)')
+        ->and($file)->toContain('navItems.slice(4)');
 });
 
 test('the tabs carry the counts', function () {

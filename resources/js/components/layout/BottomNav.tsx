@@ -20,14 +20,14 @@ const itemClass = (active: boolean): string =>
   )
 
 /**
- * Navigation below 768px: five destination slots, and the remaining destinations inside More.
+ * Navigation below 768px: four primary destinations, and the remaining destinations inside More.
  * Labels sit under the icons; the bar is hidden from 768px up via CSS.
  */
 const BottomNav = () => {
   const { url } = usePage()
   const pathname = url.split('?')[0]
-  const primaryItems = navItems.slice(0, 5)
-  const overflowItems = navItems.slice(5)
+  const primaryItems = navItems.slice(0, 4)
+  const overflowItems = navItems.slice(4)
   const overflowActive = overflowItems.some((item) => isItemActive(item, pathname))
 
   return (

@@ -34,9 +34,13 @@ const Content = () => {
   const [selectedId, setSelectedId] = useState<number | null>(null)
 
   const selected = selectedId === null ? null : findPublicationRow(grid, String(selectedId))
-  const account = selected?.publication
-    ? MOCK_ACCOUNTS.find((entry) => entry.id === selected.publication?.account_id) ?? null
-    : null
+  // A draft has no publication, so its account comes from the content's target; without the
+  // fallback the dialog header said "Unassigned" while the tile showed the handle.
+  const account =
+    (selected?.publication &&
+      MOCK_ACCOUNTS.find((entry) => entry.id === selected.publication?.account_id)) ||
+    MOCK_ACCOUNTS.find((entry) => entry.id === selected?.content.targets?.[0]?.account_id) ||
+    null
 
   const publishedRows: GridRow[] = grid.published.map((row) => ({
     id: row.content.id,

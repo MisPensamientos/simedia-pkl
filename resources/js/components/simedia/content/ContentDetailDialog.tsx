@@ -100,7 +100,7 @@ export const ContentDetailDialog = ({
       <DialogContent
         showCloseButton={false}
         style={dialogStyle}
-        className='max-md:top-0 max-md:left-0 max-md:h-dvh max-md:max-h-dvh max-md:w-full max-md:max-w-none max-md:translate-x-0 max-md:translate-y-0 max-md:items-start max-md:rounded-none gap-0 overflow-y-auto p-0 md:w-[var(--media-detail-width)] md:max-w-[calc(100vw-2rem)] md:overflow-hidden'
+        className='max-md:top-0 max-md:left-0 max-md:h-dvh max-md:max-h-dvh max-md:w-full max-md:max-w-none max-md:translate-x-0 max-md:translate-y-0 max-md:items-start max-md:rounded-none gap-0 overflow-y-auto p-0 sm:max-w-none md:w-[var(--media-detail-width)] md:max-w-[calc(100vw-2rem)] md:overflow-hidden'
       >
         <DialogClose
           render={
@@ -144,11 +144,11 @@ export const ContentDetailDialog = ({
                   aria-label='Previous slide'
                   disabled={index === 0}
                   onClick={() => setActive((value) => Math.max(0, value - 1))}
-                  className='absolute inset-y-0 left-0 z-20 flex w-16 items-center justify-start pl-3 focus-visible:outline-none disabled:cursor-default'
+                  className='group absolute inset-y-0 left-0 z-20 flex w-16 items-center justify-start pl-3 focus-visible:outline-none disabled:cursor-default'
                 >
                   <span
                     className={cn(
-                      'bg-background/80 flex size-11 items-center justify-center rounded-full shadow-sm backdrop-blur',
+                      'bg-background/80 flex size-11 items-center justify-center rounded-full shadow-sm backdrop-blur group-focus-visible:ring-2 group-focus-visible:ring-ring',
                       index === 0 && 'opacity-40'
                     )}
                   >
@@ -161,11 +161,11 @@ export const ContentDetailDialog = ({
                   aria-label='Next slide'
                   disabled={index === slides.length - 1}
                   onClick={() => setActive((value) => Math.min(slides.length - 1, value + 1))}
-                  className='absolute inset-y-0 right-0 z-20 flex w-16 items-center justify-end pr-3 focus-visible:outline-none disabled:cursor-default'
+                  className='group absolute inset-y-0 right-0 z-20 flex w-16 items-center justify-end pr-3 focus-visible:outline-none disabled:cursor-default'
                 >
                   <span
                     className={cn(
-                      'bg-background/80 flex size-11 items-center justify-center rounded-full shadow-sm backdrop-blur',
+                      'bg-background/80 flex size-11 items-center justify-center rounded-full shadow-sm backdrop-blur group-focus-visible:ring-2 group-focus-visible:ring-ring',
                       index === slides.length - 1 && 'opacity-40'
                     )}
                   >
