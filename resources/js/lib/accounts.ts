@@ -5,12 +5,8 @@
  * client. Remove the field and this mask when Instagram OAuth lands.
  */
 
-/** Half the characters stay readable, the rest become bullets. */
-export const maskSecret = (value: string): string => {
-  const visible = Math.floor(value.length / 2)
-
-  return value.slice(0, visible) + '•'.repeat(value.length - visible)
-}
+/** The whole value is hidden; one bullet per character, nothing readable. */
+export const maskSecret = (value: string): string => '•'.repeat(value.length)
 
 /** WITA date; a missing or malformed timestamp reads as an em dash, not "Invalid Date". */
 export const formatDate = (iso: string | null): string => {

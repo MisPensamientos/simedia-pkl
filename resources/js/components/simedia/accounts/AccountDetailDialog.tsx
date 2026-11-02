@@ -86,7 +86,7 @@ export const AccountDetailDialog = ({
             </p>
           </div>
 
-          <dl className='grid grid-cols-[8rem_minmax(0,1fr)] gap-x-3 gap-y-2 text-sm'>
+          <dl className='grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-2 text-sm'>
             <dt className='text-muted-foreground'>Username</dt>
             <dd className='break-all'>{account.username}</dd>
 

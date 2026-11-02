@@ -59,7 +59,7 @@ const Accounts = () => {
         ) : (
           <div className='border-border overflow-x-auto rounded-lg border'>
             <table className='w-full text-sm'>
-              <caption className='sr-only'>Connected accounts</caption>
+              <caption className='sr-only'>Accounts</caption>
               <thead className='bg-muted/50 text-muted-foreground text-left text-xs'>
                 <tr>
                   <th scope='col' className='hidden px-3 py-2 font-medium sm:table-cell'>ID</th>
@@ -99,7 +99,7 @@ const Accounts = () => {
                           ) : (
                             <span
                               aria-hidden='true'
-                              className='bg-muted text-muted-foreground flex size-8 shrink-0 items-center justify-center rounded-full text-[11px] font-bold'
+                              className='bg-muted text-muted-foreground flex size-8 shrink-0 items-center justify-center rounded-full text-xs font-bold'
                             >
                               {row.handle.slice(0, 1).toUpperCase()}
                             </span>

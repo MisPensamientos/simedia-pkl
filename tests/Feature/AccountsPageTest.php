@@ -5,13 +5,13 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 
 uses(RefreshDatabase::class);
 
-test('the helpers hide half the secret and never print an invalid date', function () {
+test('the helpers hide the whole secret and never print an invalid date', function () {
     $lib = file_get_contents(resource_path('js/lib/accounts.ts'));
 
     expect($lib)->toContain('maskSecret')
         ->and($lib)->toContain('•')
         ->and($lib)->toContain("'—'")
-        ->and($lib)->toContain('Math.floor')
+        ->and($lib)->toContain("'•'.repeat")
         ->and($lib)->toContain('Asia/Makassar')
         ->and($lib)->toContain('Number.isNaN');
 });
