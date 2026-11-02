@@ -4,6 +4,7 @@ import { ChartBarIcon } from '@phosphor-icons/react'
 
 import AnalyticsChart from '@/components/simedia/analytics/AnalyticsChart'
 import AnalyticsKpiRow from '@/components/simedia/analytics/AnalyticsKpiRow'
+import ContentDetailDialog from '@/components/simedia/content/ContentDetailDialog'
 import ContentGrid from '@/components/simedia/content/ContentGrid'
 import { SimediaEmptyState, SimediaPageHeader } from '@/components/simedia/SimediaUi'
 import {
@@ -14,7 +15,7 @@ import {
   SelectValue
 } from '@/components/ui/select'
 import { analyticsSummary, seriesForPeriod } from '@/lib/analytics'
-import { STATE_LABEL, buildPublicationGrid, type GridRow } from '@/lib/content-grid'
+import { STATE_LABEL, buildPublicationGrid, findPublicationRow, type GridRow } from '@/lib/content-grid'
 import { relativeTime } from '@/lib/relative-time'
 import { MOCK_METRICS, seriesForAccount } from '@/mock/analytics'
 import { MOCK_CONTENTS, MOCK_PUBLICATIONS } from '@/mock/content'
@@ -28,17 +29,19 @@ import type { AnalyticsPeriod } from '@/types/narvia-types'
  *
  * The account filter drives all three together — KPI, chart series, and grid — so the numbers on
  * screen always describe the same set of posts.
- *
- * shortcut: a tile opens nothing here; the post detail does not exist yet, and a stacked dialog is
- * forbidden by docs/design.md.
  */
 const Analytics = () => {
   const [period, setPeriod] = useState<AnalyticsPeriod>('3m')
   const [accountId, setAccountId] = useState('all')
+  const [selectedId, setSelectedId] = useState<number | null>(null)
 
   const grid = buildPublicationGrid(MOCK_CONTENTS, MOCK_PUBLICATIONS, MOCK_ACCOUNTS)
   const metricsById = new Map(MOCK_METRICS.map((row) => [row.content_id, row]))
   const rows = grid.published.filter((row) => accountId === 'all' || row.publication.account_id === accountId)
+
+  // The tile promises a dialog, so it opens the same detail the Content page opens rather than
+  // doing nothing; the account is always present because every row here has a publication.
+  const selected = selectedId === null ? null : findPublicationRow(grid, String(selectedId))
 
   const postRows: GridRow[] = rows.map((row) => ({
     id: row.content.id,
@@ -95,9 +98,20 @@ const Analytics = () => {
             rows={postRows}
             visibleCount={postRows.length}
             heading='Published posts'
-            onOpen={() => {}}
+            onOpen={setSelectedId}
           />
         )}
+
+        <ContentDetailDialog
+          content={selected?.content ?? null}
+          publication={selected?.publication ?? null}
+          account={
+            (selected?.publication &&
+              MOCK_ACCOUNTS.find((entry) => entry.id === selected.publication?.account_id)) ||
+            null
+          }
+          onOpenChange={(open) => !open && setSelectedId(null)}
+        />
       </div>
     </AppLayout>
   )

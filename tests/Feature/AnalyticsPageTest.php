@@ -105,3 +105,13 @@ test('the analytics page composes kpi, chart, account filter and the post grid',
         ->and($page)->toContain('SimediaEmptyState')
         ->and($page)->not->toContain('/api/v1');
 });
+
+test('an analytics tile opens the same post detail the content page opens', function () {
+    $page = file_get_contents(resource_path('js/pages/analytics.tsx'));
+
+    // The tile advertises a dialog, so it has to open one; a dead `onOpen` breaks that promise.
+    expect($page)->toContain('ContentDetailDialog')
+        ->and($page)->toContain('findPublicationRow')
+        ->and($page)->toContain('setSelectedId')
+        ->and($page)->not->toContain('onOpen={() => {}}');
+});
