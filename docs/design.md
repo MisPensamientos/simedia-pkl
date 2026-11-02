@@ -259,8 +259,8 @@ Aturan alur Content:
 - Tab `All` menampilkan strip draf di atas kisi terbit. Tab `Published` dan `Drafts` menampilkan satu kisi 4:5 yang sama, tanpa strip.
 - Paginasi delapan kartu per halaman dan tombol `Load more` hanya muncul bila ada sisa. Berpindah tab mengembalikan halaman ke yang pertama.
 - Kisi memakai satu bentuk baris datar untuk ketiga sumber tab, sehingga tab `Drafts` tidak memerlukan komponen kisi kedua.
-- Status dan waktu duduk di atas gambar sebagai chip dengan latar token terang, bukan scrim gelap. Aturan token melarang warna mentah, jadi scrim tetap tidak dipakai. Judul dan akun dibaca dari nama aksesibel kartu, bukan dari baris teks di bawah gambar.
-- Setiap kartu dan status selalu berupa titik plus kata, bukan warna saja. Kartu adalah satu tombol dengan nama aksesibel berisi judul, status, waktu, dan akun; meta akun muncul saat kursor atau fokus berada di kartu.
+- Status dan waktu duduk di atas gambar sebagai chip dengan latar token terang, bukan scrim gelap. Aturan token melarang warna mentah, jadi scrim tetap tidak dipakai.
+- Setiap kartu dan status selalu berupa titik plus kata, bukan warna saja. Kartu adalah satu tombol dengan nama aksesibel berisi judul, status, waktu, dan isi pita bawah. Pita itu berisi handle akun pada kisi terbit, judul pada draf, dan tampil saat kursor atau fokus berada di kartu, serta selalu tampil di perangkat sentuh.
 - Satu konten hanya muncul satu kali. Bila satu konten punya beberapa percobaan publikasi, yang ditampilkan adalah percobaan `PUBLISHED`, bukan percobaan gagal yang lebih lama.
 - Dialog detail menampilkan media pada rasio aspek konten, dengan panel samping `24rem` berisi judul, caption, hashtag, dan fakta Ratio, Updated, serta Versions. Tidak ada primitif baru; dialog memakai `Dialog` yang ada.
 - Chevron dan penghitung slide hanya muncul bila satu pos punya lebih dari satu slide. Tombol panah kiri dan kanan berpindah slide, dan penghitung mengumumkan posisi lewat `aria-live`.

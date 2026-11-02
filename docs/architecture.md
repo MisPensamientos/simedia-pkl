@@ -202,7 +202,7 @@ Tabel di atas memuat seluruh rute frontend yang direncanakan. Lima rute halaman 
 
 Rute `/simedia/content` menyusun `pages/content.tsx` dari `mock/content.ts`, yang berisi dua belas baris terbit dan delapan draf. `buildPublicationGrid` di `lib/content-grid.ts` memisahkan draf dari publikasi dan memilih satu percobaan per konten; `STATE_LABEL` memberi label status. Halaman memegang tab, jumlah baris yang terlihat (`PAGE_SIZE = 8`), dan id yang sedang dibuka di dialog. Tab `All` merender `DraftStrip` di atas `ContentGrid`; tab `Published` dan `Drafts` merender `ContentGrid` yang sama. `ContentDetailDialog` menampilkan detail dari baris yang dipilih.
 
-Tidak ada rute detail dan tidak ada rute API untuk Content. Detail konten adalah dialog di halaman yang sama, sehingga tidak ada `whereNumber('id')` dan tidak ada endpoint backend untuk detail.
+Tidak ada rute detail. Detail konten adalah dialog di halaman yang sama, sehingga tidak ada `whereNumber('id')`, dan halaman ini tidak memanggil endpoint backend apa pun. Endpoint `GET/PATCH/DELETE /contents/{id}` di §6 masih rencana.
 
 ### Alur Create di frontend
 

@@ -46,7 +46,7 @@ Keterangan status: `[x]` selesai dengan bukti, `[ ]` belum, `[ ] terhambat` menu
 | Ganti nama menjadi simedia pada kode | [x] | Rute `/simedia`, kelas `Simedia*`, folder `components/simedia` |
 | Terjemahkan teks shell ke bahasa Inggris | [x] | Commit `1e1e3d1` |
 | Sidebar lima tujuan | [x] | Commit `1e1e3d1`; entri Publication keluar di `14f76ae` |
-| Navigasi bawah lima slot dan menu More | [x] | Commit `1e1e3d1` |
+| Navigasi bawah empat tujuan dan menu More | [x] | Commit `1e1e3d1`; `BottomNav` memakai empat tujuan pertama lalu `More` berisi Analytics |
 | Palet perintah dengan lima tujuan | [x] | Commit `1e1e3d1`; entri Publication keluar di `14f76ae` |
 | Ikon dan label tetap saat rel membuka | [x] | Commit `047945c`, nol pergeseran terukur |
 | Tema terang dan gelap | [x] | `ThemeProvider` di `AppLayout`; pilihan pengguna disimpan |
@@ -105,15 +105,15 @@ Setiap modul dinilai selesai hanya setelah: prototipe jadi, empat keadaan tampil
 
 | Butir | Status | Bukti |
 | --- | --- | --- |
-| Helper waktu relatif dipakai bersama | [x] | Commit `c134471`; `lib/relative-time.ts`, dipakai `DraftStrip`, `ContentGrid`, dan dialog |
+| Helper waktu relatif dipakai bersama | [x] | Commit `c134471`; `lib/relative-time.ts`, diisi dari `pages/content.tsx` lalu dipakai `DraftStrip` dan dialog |
 | Model kisi tanpa duplikat per konten | [x] | Commit `cea54dc`; `buildPublicationGrid` dan `findPublicationRow` di `lib/content-grid.ts` |
-| Pemindahan model publikasi ke Content | [x] | Commit `f789219`; `mock/content.ts`, `lib/content-grid.ts`, `components/simedia/content/`; `ContentDetail.tsx` masih tertinggal di `publication/` |
+| Pemindahan model publikasi ke Content | [x] | Commit `f789219`; `mock/content.ts`, `lib/content-grid.ts`, `components/simedia/content/`; saat `f789219` masih tertinggal `ContentDetail.tsx` di `publication/`, dihapus `14f76ae` |
 | Data contoh tumbuh ke 12 terbit dan 8 draf | [x] | Commit `f789219`; cukup untuk membuat `Load more` benar-benar muncul |
 | Baris kisi datar `GridRow` dan `STATE_LABEL` | [x] | Commit `f789219`; tiga sumber tab memakai satu kisi |
-| Kartu 4:5 penuh `MediaTile` | [x] | Commit `ddfd16a`; gambar `object-cover`, status dan waktu di badan kartu |
+| Kartu 4:5 penuh `MediaTile` | [x] | Commit `ddfd16a`; gambar `object-cover`, status dan waktu sebagai chip di atas gambar |
 | Kisi `ContentGrid` dan `DraftStrip` ditulis ulang | [x] | Commit `ddfd16a`; keduanya memakai `MediaTile` yang sama |
 | Pita meta dua baris dan nama aksesibel kartu | [x] | Commit `c088232`, `2206cbe` |
-| Bento publikasi digantikan kisi 4:5 | [x] | Commit `ddfd16a`; `PublicationBento` tidak ada lagi |
+| Bento publikasi digantikan kisi 4:5 | [x] | Commit `ddfd16a`; `PublicationBento` (kini `ContentGrid` sejak `f789219`) tidak ada lagi |
 | Tab `All`, `Published`, dan `Drafts` | [x] | Commit `14f76ae`; `ContentTabs` dengan jumlah baris |
 | Paginasi delapan kartu dan `Load more` | [x] | Commit `14f76ae`; `PAGE_SIZE = 8`, kembali ke halaman pertama saat tab berganti |
 | Dialog detail konten | [x] | Commit `14f76ae`; `ContentDetailDialog`, panel `24rem`, chevron hanya untuk pos banyak slide |
@@ -124,7 +124,7 @@ Setiap modul dinilai selesai hanya setelah: prototipe jadi, empat keadaan tampil
 | Pencarian dan filter akun | [ ] | Tertunda; tab hanya membagi draf dan terbit |
 | Aksi publish, schedule, cancel, dan reconcile | [ ] | Tertunda; belum ada backend |
 | Keadaan memuat dan galat Content | [ ] | Tanpa backend tidak ada yang bisa memicunya |
-| Audit ukuran 375, 768, 1280, dan 1440 | [ ] | Belum diperiksa untuk pustaka Content |
+| Audit ukuran 375, 768, 1280, dan 1440 | [ ] | Diperiksa 390, 640, 700, 767, dan 1440; 375, 768, dan 1280 belum |
 | Audit modul Content | [ ] | Menunggu Product Owner |
 
 ## 5. Modul backend
@@ -160,21 +160,21 @@ Setiap modul dinilai selesai hanya setelah: prototipe jadi, empat keadaan tampil
 | Aksi publish, schedule, cancel, dan reconcile | Belum ada; dialog detail hanya menampilkan fakta konten dan tautan `Open in Instagram` bila ada |
 | Kolom prompt pada dialog detail | Sengaja tidak ada; teks ditulis di wizard Create |
 | Pindah `components/simedia/publication/` ke `components/simedia/content/` | Selesai; `f789219` memindahkan `ContentGrid` dan `DraftStrip`, `14f76ae` menghapus sisa `ContentDetail.tsx` dan direktorinya. `mock/content.ts` dan `lib/content-grid.ts` menggantikan berkas lama |
-| Jumlah rute pada `AGENTS.md` | `AGENTS.md` menyebut sembilan rute frontend. Rute halaman frontend yang direncanakan lalu terpasang ada lima (`home`, `content`, `content/create`, `accounts`, `analytics`); jumlah rute aplikasi seluruhnya juga sembilan, karena `php artisan route:list --except-vendor` menghitung `/`, `login` GET, `login` POST, dan `logout` POST. Angka di `AGENTS.md` kebetulan benar dengan alasan yang berbeda. `AGENTS.md` milik Product Owner dan tidak kami ubah |
+| Jumlah rute pada `AGENTS.md` | `AGENTS.md` menyebut sembilan rute frontend. Rute halaman frontend yang direncanakan lalu terpasang ada lima (`home`, `content`, `content/create`, `accounts`, `analytics`); jumlah rute aplikasi seluruhnya juga sembilan, karena `php artisan route:list --except-vendor` menghitung `/`, `login` GET, `login` POST, dan `logout` POST. Angka di `AGENTS.md` kebetulan benar dengan alasan yang berbeda. `AGENTS.md` milik Product Owner dan tidak diubah |
 
 ## 6. Integrasi
 
-| Butir | Status |
-| --- | --- |
-| Implementasi repository memakai API | [ ] |
-| Masuk dan sesi memakai API nyata | [ ] |
+| Butir | Status | Catatan |
+| --- | --- | --- |
+| Implementasi repository memakai API | [ ] | |
+| Masuk dan sesi memakai API nyata | [ ] | |
 | Content memakai API | [ ] | Termasuk baris publikasi dan status terbit |
-| Create memakai API | [ ] |
-| Accounts memakai API | [ ] |
-| Analytics memakai API | [ ] |
-| Dashboard memakai API | [ ] |
-| Alur ujung ke ujung lulus | [ ] |
-| Arsip repo sumber | [ ] |
+| Create memakai API | [ ] | |
+| Accounts memakai API | [ ] | |
+| Analytics memakai API | [ ] | |
+| Dashboard memakai API | [ ] | |
+| Alur ujung ke ujung lulus | [ ] | |
+| Arsip repo sumber | [ ] | |
 
 ## 7. Lingkungan
 
