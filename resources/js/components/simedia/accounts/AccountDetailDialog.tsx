@@ -1,5 +1,6 @@
 import { XIcon } from '@phosphor-icons/react'
 
+import AccountTemplateCarousel from '@/components/simedia/accounts/AccountTemplateCarousel'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -8,6 +9,7 @@ import {
   DialogDescription,
   DialogTitle
 } from '@/components/ui/dialog'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { platforms } from '@/configs/platforms'
 import { formatDate, maskSecret } from '@/lib/accounts'
 import { cn } from '@/lib/utils'
@@ -35,6 +37,7 @@ export const AccountDetailDialog = ({
 
   const platform = platforms.find((entry) => entry.value === account.platform)
   const PlatformIcon = platform?.icon
+  const template = templateFor(account)
 
   return (
     <Dialog open onOpenChange={onOpenChange}>
@@ -86,31 +89,50 @@ export const AccountDetailDialog = ({
             </p>
           </div>
 
-          <dl className='grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-2 text-sm'>
-            <dt className='text-muted-foreground'>Username</dt>
-            <dd className='break-all'>{account.username}</dd>
+          <Tabs defaultValue='info' className='gap-4'>
+            <TabsList variant='line'>
+              <TabsTrigger value='info'>{'Info'}</TabsTrigger>
+              <TabsTrigger value='template'>{'Template'}</TabsTrigger>
+            </TabsList>
 
-            <dt className='text-muted-foreground'>Password</dt>
-            <dd className='font-mono break-all'>{maskSecret(account.mockSecret)}</dd>
+            <TabsContent value='info'>
+              <dl className='grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-2 text-sm'>
+                <dt className='text-muted-foreground'>Username</dt>
+                <dd className='break-all'>{account.username}</dd>
 
-            <dt className='text-muted-foreground'>Location</dt>
-            <dd>{account.location}</dd>
+                <dt className='text-muted-foreground'>Password</dt>
+                <dd className='font-mono break-all'>{maskSecret(account.mockSecret)}</dd>
 
-            <dt className='text-muted-foreground'>Platform</dt>
-            <dd>{platform?.label ?? account.platform}</dd>
+                <dt className='text-muted-foreground'>Location</dt>
+                <dd>{account.location}</dd>
 
-            <dt className='text-muted-foreground'>Template</dt>
-            <dd>{templateFor(account).name}</dd>
+                <dt className='text-muted-foreground'>Platform</dt>
+                <dd>{platform?.label ?? account.platform}</dd>
 
-            <dt className='text-muted-foreground'>Status</dt>
-            <dd>{account.connected ? 'Connected' : 'Disconnected'}</dd>
+                <dt className='text-muted-foreground'>Template</dt>
+                <dd>{template.name}</dd>
 
-            <dt className='text-muted-foreground'>Connected at</dt>
-            <dd>{formatDate(account.connectedAt)}</dd>
+                <dt className='text-muted-foreground'>Status</dt>
+                <dd>{account.connected ? 'Connected' : 'Disconnected'}</dd>
 
-            <dt className='text-muted-foreground'>Last verified</dt>
-            <dd>{formatDate(account.lastVerifiedAt)}</dd>
-          </dl>
+                <dt className='text-muted-foreground'>Connected at</dt>
+                <dd>{formatDate(account.connectedAt)}</dd>
+
+                <dt className='text-muted-foreground'>Last verified</dt>
+                <dd>{formatDate(account.lastVerifiedAt)}</dd>
+              </dl>
+            </TabsContent>
+
+            <TabsContent value='template'>
+              <div className='flex flex-col gap-4'>
+                <div className='text-sm'>
+                  <p className='font-medium'>{template.name}</p>
+                  <p className='text-muted-foreground'>{template.description}</p>
+                </div>
+                <AccountTemplateCarousel template={template} handle={account.handle} />
+              </div>
+            </TabsContent>
+          </Tabs>
         </div>
 
         <DialogClose

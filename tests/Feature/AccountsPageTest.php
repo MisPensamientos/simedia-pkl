@@ -69,3 +69,27 @@ test('the detail dialog shows the account facts with a half hidden secret', func
         ->and($dialog)->toContain('sm:max-w-none')
         ->and($dialog)->toContain('dialog-account-detail');
 });
+
+test('the detail dialog has info and template tabs', function () {
+    $dialog = file_get_contents(resource_path('js/components/simedia/accounts/AccountDetailDialog.tsx'));
+
+    expect($dialog)->toContain('Tabs')
+        ->and($dialog)->toContain("'Info'")
+        ->and($dialog)->toContain("'Template'")
+        ->and($dialog)->toContain('AccountTemplateCarousel');
+});
+
+test('the template tab peeks three slides and moves them with arrow buttons', function () {
+    $carousel = file_get_contents(resource_path('js/components/simedia/accounts/AccountTemplateCarousel.tsx'));
+
+    expect($carousel)->toContain('TemplateSlide')
+        ->and($carousel)->toContain("role: 'cover'")
+        ->and($carousel)->toContain("role: 'content'")
+        ->and($carousel)->toContain("role: 'cta'")
+        ->and($carousel)->toContain("aria-label='Previous slide'")
+        ->and($carousel)->toContain("aria-label='Next slide'")
+        ->and($carousel)->toContain('disabled={active === 0}')
+        ->and($carousel)->toContain('disabled={active === SLIDES.length - 1}')
+        ->and($carousel)->toContain('aria-live')
+        ->and($carousel)->toContain('translateX');
+});
