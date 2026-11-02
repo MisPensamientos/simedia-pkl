@@ -74,8 +74,8 @@ test('the detail dialog has info and template tabs', function () {
     $dialog = file_get_contents(resource_path('js/components/simedia/accounts/AccountDetailDialog.tsx'));
 
     expect($dialog)->toContain('Tabs')
-        ->and($dialog)->toContain("'Info'")
-        ->and($dialog)->toContain("'Template'")
+        ->and($dialog)->toContain('>Info<')
+        ->and($dialog)->toContain('>Template<')
         ->and($dialog)->toContain('AccountTemplateCarousel');
 });
 
@@ -91,5 +91,13 @@ test('the template tab peeks three slides and moves them with arrow buttons', fu
         ->and($carousel)->toContain('disabled={active === 0}')
         ->and($carousel)->toContain('disabled={active === SLIDES.length - 1}')
         ->and($carousel)->toContain('aria-live')
-        ->and($carousel)->toContain('translateX');
+        ->and($carousel)->toContain('translateX')
+        ->and($carousel)->toContain('justify-center')
+        ->and($carousel)->toContain('overflow-hidden')
+        ->and($carousel)->toContain('1 - active')
+        ->and($carousel)->toContain('19rem')
+        ->and($carousel)->toContain('active + 1')
+        ->and($carousel)->toContain('Math.min')
+        ->and($carousel)->toContain('Math.max')
+        ->and($carousel)->toContain('max-w-[24rem]');
 });

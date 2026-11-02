@@ -36,7 +36,7 @@ export const AccountTemplateCarousel = ({
       role='group'
       aria-roledescription='carousel'
       aria-label='Template preview'
-      className='relative'
+      className='relative mx-auto w-full max-w-[24rem]'
     >
       <div className='overflow-hidden'>
         <div

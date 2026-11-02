@@ -46,8 +46,8 @@ export const AccountDetailDialog = ({
         className={dialogClassName}
         data-testid='dialog-account-detail'
       >
-        <div className='flex flex-col gap-4 px-5 pt-5 pb-3 pr-14'>
-          <div className='flex items-center gap-3'>
+        <div className='flex flex-col gap-4 px-5 pt-5 pb-3'>
+          <div className='flex items-center gap-3 pr-9'>
             {account.profilePictureUrl ? (
               <img
                 src={account.profilePictureUrl}
@@ -91,8 +91,8 @@ export const AccountDetailDialog = ({
 
           <Tabs defaultValue='info' className='gap-4'>
             <TabsList variant='line'>
-              <TabsTrigger value='info'>{'Info'}</TabsTrigger>
-              <TabsTrigger value='template'>{'Template'}</TabsTrigger>
+              <TabsTrigger value='info'>Info</TabsTrigger>
+              <TabsTrigger value='template'>Template</TabsTrigger>
             </TabsList>
 
             <TabsContent value='info'>
