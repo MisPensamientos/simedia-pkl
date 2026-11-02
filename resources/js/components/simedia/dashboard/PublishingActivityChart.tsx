@@ -1,4 +1,4 @@
-import { Bar, BarChart, CartesianGrid, Cell, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
+import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import type { TooltipContentProps } from 'recharts'
 
 import { Card, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
@@ -8,8 +8,9 @@ import { axisDate, formatCount } from '@/lib/analytics'
 /**
  * Publications per day over the fourteen-day window.
  *
- * A day with a failure keeps its published bar but turns destructive, so the strip's count has a
- * time and a place on the page.
+ * Failed publications get their own stacked bar rather than recolouring the published one:
+ * recharts draws nothing for a zero value, so a day whose only publications failed would be
+ * completely blank — on the one chart that shows when a failure happened.
  *
  * `TooltipContentProps` marks its payload props required because recharts injects them at render
  * time; the element is created without them, so the props are read as partial here.
@@ -77,14 +78,23 @@ export const PublishingActivityChart = ({
 
               <Tooltip content={<ActivityTooltip />} cursor={{ fill: 'var(--color-muted)' }} />
 
-              <Bar dataKey='published' name='Published' radius={[3, 3, 0, 0]} isAnimationActive={false}>
-                {activity.map((day) => (
-                  <Cell
-                    key={day.date}
-                    fill={day.failed > 0 ? 'var(--destructive)' : 'var(--color-foreground)'}
-                  />
-                ))}
-              </Bar>
+              <Bar
+                dataKey='published'
+                name='Published'
+                stackId='day'
+                fill='var(--color-foreground)'
+                radius={[3, 3, 0, 0]}
+                isAnimationActive={false}
+              />
+
+              <Bar
+                dataKey='failed'
+                name='Failed'
+                stackId='day'
+                fill='var(--destructive)'
+                radius={[3, 3, 0, 0]}
+                isAnimationActive={false}
+              />
             </BarChart>
           </ResponsiveContainer>
         </div>

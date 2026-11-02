@@ -69,6 +69,17 @@ test('the composition donut and the activity bars stay monochrome', function () 
         ->and($bars)->toContain('axisDate');
 });
 
+test('a day whose only publications failed still draws a bar', function () {
+    $file = file_get_contents(resource_path('js/components/simedia/dashboard/PublishingActivityChart.tsx'));
+
+    // Recharts draws nothing for a zero value, so colouring the published bar per cell leaves a
+    // failed-only day completely blank — on the one chart that shows when a failure happened.
+    // Failures therefore get their own stacked bar, which renders even when published is zero.
+    expect($file)->toContain("dataKey='failed'")
+        ->and($file)->toContain('stackId=')
+        ->and($file)->toContain("name='Failed'");
+});
+
 test('the recent list opens the shared post detail', function () {
     $file = file_get_contents(resource_path('js/components/simedia/dashboard/RecentPublications.tsx'));
 
