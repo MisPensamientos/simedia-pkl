@@ -82,27 +82,31 @@ test('the detail dialog has info and template tabs', function () {
         ->and($dialog)->toContain('AccountTemplateCarousel');
 });
 
-test('the template tab peeks three slides and moves them with arrow buttons', function () {
+test('the template tab shows a square preview with a thumbnail strip', function () {
     $carousel = file_get_contents(resource_path('js/components/simedia/accounts/AccountTemplateCarousel.tsx'));
 
     expect($carousel)->toContain('TemplateSlide')
         ->and($carousel)->toContain("role: 'cover'")
         ->and($carousel)->toContain("role: 'content'")
         ->and($carousel)->toContain("role: 'cta'")
+        ->and($carousel)->toContain("aspect='1/1'")
+        ->and($carousel)->toContain('aspect-square')
+        ->and($carousel)->toContain('w-56')
         ->and($carousel)->toContain("aria-label='Previous slide'")
         ->and($carousel)->toContain("aria-label='Next slide'")
         ->and($carousel)->toContain('disabled={active === 0}')
         ->and($carousel)->toContain('disabled={active === SLIDES.length - 1}')
-        ->and($carousel)->toContain('aria-live')
-        ->and($carousel)->toContain('translateX')
-        ->and($carousel)->toContain('flex w-full justify-center gap-4')
-        ->and($carousel)->toContain('overflow-hidden')
-        ->and($carousel)->toContain('1 - active')
-        ->and($carousel)->toContain("const STEP = '19rem'")
-        ->and($carousel)->toContain('active + 1')
         ->and($carousel)->toContain('Math.min')
         ->and($carousel)->toContain('Math.max')
-        ->and($carousel)->toContain('relative mx-auto w-full max-w-[24rem]');
+        ->and($carousel)->toContain('aria-current')
+        ->and($carousel)->toContain('sr-only')
+        ->and($carousel)->toContain('Cover')
+        ->and($carousel)->toContain('Content 1')
+        ->and($carousel)->toContain('CTA')
+        ->and($carousel)->toContain('aria-live')
+        ->and($carousel)->toContain('translateX')
+        ->and($carousel)->toContain('overflow-hidden')
+        ->and($carousel)->not->toContain('max-w-[24rem]');
 });
 
 test('the templates are named after their design, not their ratio', function () {
