@@ -1,4 +1,4 @@
-import { ChatCircleIcon, HeartIcon, ImageSquareIcon } from '@phosphor-icons/react'
+import { ChatCircleIcon, EyeIcon, HeartIcon, ImageSquareIcon } from '@phosphor-icons/react'
 
 import { formatCount } from '@/lib/analytics'
 import { cn } from '@/lib/utils'
@@ -30,7 +30,7 @@ export const MediaTile = ({
   stateLabel: string
   time: string
   meta: string
-  stats?: { likes: number; comments: number }
+  stats?: { likes: number; comments: number; views: number }
   onOpen: () => void
 }) => {
   const published = stateLabel === 'Published'
@@ -39,7 +39,7 @@ export const MediaTile = ({
     <button
       type='button'
       aria-haspopup='dialog'
-      aria-label={[title, stats ? '' : stateLabel, stats ? '' : time, stats ? '' : meta, stats ? `${stats.likes} likes, ${stats.comments} comments` : '']
+      aria-label={[title, stats ? '' : stateLabel, stats ? '' : time, stats ? '' : meta, stats ? `${stats.views} views, ${stats.likes} likes, ${stats.comments} comments` : '']
         .filter(Boolean)
         .join(', ')}
       onClick={onOpen}
@@ -75,6 +75,11 @@ export const MediaTile = ({
       {stats ? (
         <span className='pointer-events-none absolute inset-0 z-20 flex items-center justify-center p-2'>
           <span className='bg-background/90 text-foreground flex items-center gap-3 rounded-lg px-3 py-1.5 text-sm font-medium shadow-sm opacity-0 transition-opacity duration-150 group-hover:opacity-100 group-focus-visible:opacity-100 motion-reduce:transition-none pointer-coarse:opacity-100'>
+            <span className='flex items-center gap-1.5 tabular-nums'>
+              <EyeIcon aria-hidden='true' className='size-4' weight='fill' />
+              {formatCount(stats.views)}
+            </span>
+
             <span className='flex items-center gap-1.5 tabular-nums'>
               <HeartIcon aria-hidden='true' className='size-4' weight='fill' />
               {formatCount(stats.likes)}

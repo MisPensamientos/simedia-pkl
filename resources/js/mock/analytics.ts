@@ -35,11 +35,13 @@ const wave = (seed: number, index: number, floor: number, span: number): number 
         (0.6 + 0.4 * Math.sin((index + seed) / 1.7))
   )
 
+/** Views dwarf engagement: a post is seen by many more people than touch it. */
 const series = (seed: number, likeFloor: number, likeSpan: number): MetricPoint[] =>
   Array.from({ length: SAMPLE_DAYS }, (_, index) => ({
     date: dayAt(SAMPLE_DAYS - 1 - index),
     likes: wave(seed, index, likeFloor, likeSpan),
-    comments: wave(seed + 11, index, Math.round(likeFloor / 8), Math.round(likeSpan / 7))
+    comments: wave(seed + 11, index, Math.round(likeFloor / 8), Math.round(likeSpan / 7)),
+    views: wave(seed + 23, index, Math.round(likeFloor * 18), Math.round(likeSpan * 22))
   }))
 
 const perAccount: Record<string, MetricPoint[]> = {
@@ -53,7 +55,8 @@ const perAccount: Record<string, MetricPoint[]> = {
 const totals: MetricPoint[] = Array.from({ length: SAMPLE_DAYS }, (_, index) => ({
   date: dayAt(SAMPLE_DAYS - 1 - index),
   likes: MOCK_ACCOUNTS.reduce((sum, account) => sum + (perAccount[account.id]?.[index]?.likes ?? 0), 0),
-  comments: MOCK_ACCOUNTS.reduce((sum, account) => sum + (perAccount[account.id]?.[index]?.comments ?? 0), 0)
+  comments: MOCK_ACCOUNTS.reduce((sum, account) => sum + (perAccount[account.id]?.[index]?.comments ?? 0), 0),
+  views: MOCK_ACCOUNTS.reduce((sum, account) => sum + (perAccount[account.id]?.[index]?.views ?? 0), 0)
 }))
 
 export const MOCK_SERIES_BY_ACCOUNT: Record<string, MetricPoint[]> = {
@@ -75,5 +78,6 @@ export const MOCK_METRICS: PostMetric[] = buildPublicationGrid(
 ).published.map((row, index) => ({
   content_id: row.content.id,
   likes: wave(row.content.id * 7 + index, index, 80, 900),
-  comments: wave(row.content.id * 5 + index, index, 4, 60)
+  comments: wave(row.content.id * 5 + index, index, 4, 60),
+  views: wave(row.content.id * 13 + index, index, 1800, 14000)
 }))

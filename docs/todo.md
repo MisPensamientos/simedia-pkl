@@ -145,13 +145,14 @@ Setiap modul dinilai selesai hanya setelah: prototipe jadi, empat keadaan tampil
 
 | Butir | Status | Bukti |
 | --- | --- | --- |
-| Tiga KPI likes, komentar, dan total pos | [x] | `AnalyticsKpiRow`; baris flex, tiap kartu `flex-1` |
+| Empat KPI likes, komentar, views, dan total pos | [x] | `AnalyticsKpiRow`; baris flex, tiap kartu `flex-1` |
 | Grafik area dengan kontrol periode | [x] | `AnalyticsChart`; tiga rentang, `seriesForPeriod` memotong 90/30/7 hari |
+| Grafik Views di kartu terpisah | [x] | `AnalyticsViewsChart`; sumbu sendiri karena views satu orde lebih besar |
 | Grafik monokrom sesuai referensi | [x] | Seri Likes `--color-foreground`, Comments `--color-muted-foreground`, tanpa token chart |
 | Kontrol periode tetap saat rentang berganti | [x] | Judul kiri, kontrol kanan `sm:w-72`, segmen berbagi `flex-1`; diukur di 1280 dan 390 |
 | Pemilih akun menggerakkan KPI, grafik, dan kisi | [x] | `seriesForAccount` dan saringan `account_id` di halaman |
-| Kisi pos terbit dengan suka dan komentar saat hover | [x] | Angka di tengah gambar; pil status, waktu, dan handle dibuang khusus di Analytics |
-| Detail pos memuat likes dan komentar | [x] | `ContentDetailDialog` menerima `stats` opsional, halaman Content tidak mengirimnya |
+| Kisi pos terbit dengan views, suka, dan komentar saat hover | [x] | Angka di tengah gambar; pil status, waktu, dan handle dibuang khusus di Analytics |
+| Detail pos memuat views, likes, dan komentar | [x] | `ContentDetailDialog` menerima `stats` opsional, halaman Content tidak mengirimnya |
 | Grafik kosong saat tidak ada pos terbit | [x] | `SimediaEmptyState` menggantikan kisi, bukan grafik kosong |
 | Metrik tidak tersedia ditandai, bukan nol | [ ] | PRD §11; data contoh memakai angka nyata, penandaan menunggu API |
 | Audit modul Analytics | [ ] | Menunggu Product Owner |

@@ -209,6 +209,7 @@ export type MetricPoint = {
   date: string
   likes: number
   comments: number
+  views: number
 }
 
 /** Totals for one published post, keyed by the content id the grid already uses. */
@@ -216,4 +217,5 @@ export type PostMetric = {
   content_id: number
   likes: number
   comments: number
+  views: number
 }

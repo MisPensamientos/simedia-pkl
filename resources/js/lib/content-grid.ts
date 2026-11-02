@@ -27,7 +27,7 @@ export type GridRow = {
   meta: string
 
   /** Present only on the Analytics grid: the counts the tile reveals on hover. */
-  stats?: { likes: number; comments: number }
+  stats?: { likes: number; comments: number; views: number }
 }
 
 export const STATE_LABEL: Record<PublicationState, string> = {

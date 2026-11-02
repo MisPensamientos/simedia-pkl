@@ -2,7 +2,7 @@ import { Card, CardDescription, CardHeader } from '@/components/ui/card'
 import { formatCount } from '@/lib/analytics'
 
 /**
- * The three totals for whatever the page is currently filtered to.
+ * The four totals for whatever the page is currently filtered to.
  *
  * Same shape as the Accounts KPI row, because the two modules show the same kind of fact and a
  * reader should not have to learn a second card.
@@ -10,11 +10,12 @@ import { formatCount } from '@/lib/analytics'
 export const AnalyticsKpiRow = ({
   summary
 }: {
-  summary: { likes: number; comments: number; posts: number }
+  summary: { likes: number; comments: number; views: number; posts: number }
 }) => {
   const kpis = [
     { label: 'Likes', value: summary.likes },
     { label: 'Comments', value: summary.comments },
+    { label: 'Views', value: summary.views },
     { label: 'Total posts', value: summary.posts }
   ]
 

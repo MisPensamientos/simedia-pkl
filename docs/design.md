@@ -308,19 +308,22 @@ Aturan: selalu ada teks, warna bukan satu-satunya penanda, satu lencana satu sta
 | Komposisi konten | Donat dengan legenda dan total di tengah | Draft dan Published |
 | Aktivitas publikasi | Batang per hari selama empat belas hari | Waktu WITA |
 | Metrik Analytics | Dua area bertumpuk, gradien tinta ke transparan | Seri Likes memakai tinta penuh, Comments memakai tinta redup |
-| KPI Analytics | Angka besar dengan label dan satuan | Likes, Comments, Total posts |
+| Views Analytics | Satu area, gradien tinta ke transparan | Kartu sendiri karena views jauh lebih besar dari likes dan komentar |
+| KPI Analytics | Angka besar dengan label dan satuan | Likes, Comments, Views, Total posts |
 
 Aturan grafik: warna hanya dari token, bidang datar tanpa bayangan, kisi tipis memakai border, tooltip memuat nilai dan satuan, legenda hanya bila seri lebih dari satu, keadaan kosong menampilkan pesan bukan grafik kosong, dan setiap grafik punya judul dan ringkasan teks. Grafik Analytics sengaja monokrom atas permintaan Product Owner.
 
 ### Alur Analytics
 
-Kepala halaman memuat judul, deskripsi, dan satu pilihan akun. Tiga KPI, grafik, dan kisi post membaca pilihan akun yang sama, sehingga angka di layar selalu menggambarkan himpunan post yang sama.
+Kepala halaman memuat judul, deskripsi, dan satu pilihan akun. Empat KPI, dua grafik, dan kisi post membaca pilihan akun yang sama, sehingga angka di layar selalu menggambarkan himpunan post yang sama.
+
+Views punya kartu grafik sendiri, bukan seri ketiga di grafik likes dan komentar: views lebih besar satu orde, jadi bila berbagi sumbu, likes dan komentar akan menempel di garis nol. Kontrol periode tetap satu, di kartu likes dan komentar, supaya kedua kartu tidak bisa menampilkan rentang yang berbeda.
 
 Kartu grafik menaruh judul di kiri dan kontrol periode di kanan. Kontrol itu memakai lebar tetap `sm:w-72` dan setiap segmen berbagi tinggi yang sama, jadi tidak ada bagian yang bergeser ketika rentang berganti. Di bawah `sm` kontrol turun ke baris penuh di bawah judul. Grafiknya monokrom: seri Likes `--color-foreground`, Comments `--color-muted-foreground`, tanpa warna chart.
 
-Kartu Analytics sengaja berbeda dari kartu Content, karena pekerjaannya berbeda. Kartu Content menjawab "ini apa dan di mana": ada pil status, waktu, dan handle akun. Kartu Analytics menjawab "seberapa bagus hasilnya": pil status, pil waktu, dan handle dibuang, lalu suka dan komentar muncul di tengah gambar sebagai satu chip saat kartu disorot, dan tetap tampil di perangkat sentuh karena hover tidak ada.
+Kartu Analytics sengaja berbeda dari kartu Content, karena pekerjaannya berbeda. Kartu Content menjawab "ini apa dan di mana": ada pil status, waktu, dan handle akun. Kartu Analytics menjawab "seberapa bagus hasilnya": pil status, pil waktu, dan handle dibuang, lalu views, suka, dan komentar muncul di tengah gambar sebagai satu chip saat kartu disorot, dan tetap tampil di perangkat sentuh karena hover tidak ada.
 
-Menekan kartu membuka dialog detail yang sama dengan modul Content, ditambah blok likes dan komentar di bawah baris Ratio, Updated, dan Versions. Blok itu opsional: halaman Content tidak mengirim angka, jadi dialognya tetap seperti semula.
+Menekan kartu membuka dialog detail yang sama dengan modul Content, ditambah blok views, likes, dan komentar di bawah baris Ratio, Updated, dan Versions. Blok itu opsional: halaman Content tidak mengirim angka, jadi dialognya tetap seperti semula.
 
 ## 13. Kanvas template
 

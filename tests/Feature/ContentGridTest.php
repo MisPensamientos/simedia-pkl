@@ -45,6 +45,8 @@ test('an analytics tile centres the counts and drops the content chrome', functi
         ->and($file)->toContain('formatCount')
         ->and($file)->toContain('HeartIcon')
         ->and($file)->toContain('ChatCircleIcon')
+        ->and($file)->toContain('EyeIcon')
+        ->and($file)->toContain('stats.views')
         // The status pill, the time pill and the handle belong to the Content card; none of them
         // may render on a card that carries counts.
         ->and($file)->toContain('!stats &&')

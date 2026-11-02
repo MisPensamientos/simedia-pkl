@@ -4,6 +4,7 @@ import { ChartBarIcon } from '@phosphor-icons/react'
 
 import AnalyticsChart from '@/components/simedia/analytics/AnalyticsChart'
 import AnalyticsKpiRow from '@/components/simedia/analytics/AnalyticsKpiRow'
+import AnalyticsViewsChart from '@/components/simedia/analytics/AnalyticsViewsChart'
 import ContentDetailDialog from '@/components/simedia/content/ContentDetailDialog'
 import ContentGrid from '@/components/simedia/content/ContentGrid'
 import { SimediaEmptyState, SimediaPageHeader } from '@/components/simedia/SimediaUi'
@@ -54,7 +55,7 @@ const Analytics = () => {
     stats: metricsById.get(row.content.id)
   }))
 
-  const summary = analyticsSummary(postRows.map((row) => row.stats ?? { likes: 0, comments: 0 }))
+  const summary = analyticsSummary(postRows.map((row) => row.stats ?? { likes: 0, comments: 0, views: 0 }))
   const points = seriesForPeriod(seriesForAccount(accountId), period)
   const accounts = MOCK_ACCOUNTS.filter((account) => account.connected)
   const accountLabel = (id: string): string => accounts.find((account) => account.id === id)?.handle ?? 'All accounts'
@@ -87,6 +88,8 @@ const Analytics = () => {
         <AnalyticsKpiRow summary={summary} />
 
         <AnalyticsChart points={points} period={period} onPeriodChange={setPeriod} />
+
+        <AnalyticsViewsChart points={points} period={period} />
 
         {rows.length === 0 ? (
           <SimediaEmptyState

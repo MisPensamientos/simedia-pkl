@@ -34,7 +34,7 @@ export const ContentDetailDialog = ({
   content: Content | null
   publication: Publication | null
   account: InstagramAccount | null
-  stats?: { likes: number; comments: number }
+  stats?: { likes: number; comments: number; views: number }
   onOpenChange: (open: boolean) => void
 }) => {
   const [active, setActive] = useState(0)
@@ -260,8 +260,9 @@ export const ContentDetailDialog = ({
               </dl>
 
               {stats && (
-                <dl className='grid grid-cols-2 gap-2 border-t pt-4'>
+                <dl className='grid grid-cols-3 gap-2 border-t pt-4'>
                   {[
+                    { label: 'Views', value: stats.views },
                     { label: 'Likes', value: stats.likes },
                     { label: 'Comments', value: stats.comments }
                   ].map((metric) => (

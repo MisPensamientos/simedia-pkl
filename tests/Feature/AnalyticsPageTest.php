@@ -32,14 +32,18 @@ test('the sample analytics data is dated before the sample publications', functi
         ->and($mock)->not->toContain('new Date()')
         ->and($types)->toContain('export type AnalyticsPeriod')
         ->and($types)->toContain('export type MetricPoint')
-        ->and($types)->toContain('export type PostMetric');
+        ->and($types)->toContain('export type PostMetric')
+        // Views is the third series; every point and every post carries it.
+        ->and($types)->toContain('views: number')
+        ->and($mock)->toContain('views:');
 });
 
-test('the kpi row states likes, comments and posts in one flex row', function () {
+test('the kpi row states likes, comments, views and posts in one flex row', function () {
     $file = file_get_contents(resource_path('js/components/simedia/analytics/AnalyticsKpiRow.tsx'));
 
     expect($file)->toContain("label: 'Likes'")
         ->and($file)->toContain("label: 'Comments'")
+        ->and($file)->toContain("label: 'Views'")
         ->and($file)->toContain("label: 'Total posts'")
         ->and($file)->toContain('formatCount')
         ->and($file)->toContain('flex flex-col gap-3 sm:flex-row')
@@ -49,7 +53,7 @@ test('the kpi row states likes, comments and posts in one flex row', function ()
         ->and($file)->not->toContain('value &&');
 });
 
-test('the chart draws two monochrome token series with a period control', function () {
+test('the engagement chart draws likes and comments as monochrome token series', function () {
     $file = file_get_contents(resource_path('js/components/simedia/analytics/AnalyticsChart.tsx'));
 
     expect($file)->toContain("from 'recharts'")
@@ -75,6 +79,19 @@ test('the chart draws two monochrome token series with a period control', functi
         ->and($file)->toContain('min-w-[20rem]');
 });
 
+test('views has its own chart card, so the engagement chart stays readable', function () {
+    $file = file_get_contents(resource_path('js/components/simedia/analytics/AnalyticsViewsChart.tsx'));
+
+    expect($file)->toContain('AreaChart')
+        ->and($file)->toContain("dataKey='views'")
+        ->and($file)->toContain('var(--color-foreground)')
+        ->and($file)->not->toContain('var(--chart-')
+        ->and($file)->toContain("'Views'")
+        ->and($file)->toContain('Total for the ')
+        ->and($file)->toContain('axisDate')
+        ->and($file)->toContain('formatCount');
+});
+
 test('the chart card names its metric and points at the period', function () {
     $file = file_get_contents(resource_path('js/components/simedia/analytics/AnalyticsChart.tsx'));
 
@@ -93,6 +110,7 @@ test('the analytics page composes kpi, chart, account filter and the post grid',
 
     expect($page)->toContain('AnalyticsKpiRow')
         ->and($page)->toContain('AnalyticsChart')
+        ->and($page)->toContain('AnalyticsViewsChart')
         ->and($page)->toContain('ContentGrid')
         ->and($page)->toContain('seriesForPeriod')
         ->and($page)->toContain('analyticsSummary')
@@ -125,6 +143,7 @@ test('the post detail shows performance only when it is given', function () {
         ->and($file)->toContain('stats &&')
         ->and($file)->toContain("label: 'Likes'")
         ->and($file)->toContain("label: 'Comments'")
+        ->and($file)->toContain("label: 'Views'")
         ->and($file)->toContain('formatCount')
         ->and($file)->not->toContain('stats.likes &&');
 });

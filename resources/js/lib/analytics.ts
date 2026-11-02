@@ -19,10 +19,11 @@ export const seriesForPeriod = (points: MetricPoint[], period: AnalyticsPeriod):
   points.slice(-periodDays(period))
 
 export const analyticsSummary = (
-  rows: { likes: number; comments: number }[]
-): { likes: number; comments: number; posts: number } => ({
+  rows: { likes: number; comments: number; views: number }[]
+): { likes: number; comments: number; views: number; posts: number } => ({
   likes: rows.reduce((total, row) => total + row.likes, 0),
   comments: rows.reduce((total, row) => total + row.comments, 0),
+  views: rows.reduce((total, row) => total + row.views, 0),
   posts: rows.length
 })
 
