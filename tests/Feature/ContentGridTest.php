@@ -9,8 +9,12 @@ test('a tile is an edge to edge 4:5 picture with no card footer', function () {
         ->and($file)->toContain("aria-haspopup='dialog'")
         ->and($file)->toContain('onOpen')
         ->and($file)->toContain('ImageSquareIcon')
-        // The name still carries the four base facts; the stats are appended when present.
-        ->and($file)->toContain('title, stateLabel, time, meta')
+        // The name still carries the four base facts; they are conditional now because a tile with
+        // counts drops the content chrome and names its performance instead.
+        ->and($file)->toContain('title,')
+        ->and($file)->toContain('stateLabel,')
+        ->and($file)->toContain('time,')
+        ->and($file)->toContain('meta,')
         ->and($file)->not->toContain('border-t');
 });
 
@@ -28,16 +32,23 @@ test('the grid is uniform and has no bento spans', function () {
         ->and($file)->not->toContain('overflow-y-auto');
 });
 
-test('a tile can reveal like and comment counts on hover', function () {
+test('an analytics tile centres the counts and drops the content chrome', function () {
     $file = file_get_contents(resource_path('js/components/simedia/content/MediaTile.tsx'));
     $grid = file_get_contents(resource_path('js/components/simedia/content/ContentGrid.tsx'));
     $model = file_get_contents(resource_path('js/lib/content-grid.ts'));
 
     expect($file)->toContain('stats')
+        // Centred over the picture, not parked in a corner band.
+        ->and($file)->toContain('absolute inset-0')
+        ->and($file)->toContain('items-center justify-center')
         ->and($file)->toContain('group-hover:opacity-100')
         ->and($file)->toContain('formatCount')
         ->and($file)->toContain('HeartIcon')
         ->and($file)->toContain('ChatCircleIcon')
+        // The status pill, the time pill and the handle belong to the Content card; none of them
+        // may render on a card that carries counts.
+        ->and($file)->toContain('!stats &&')
+        ->and($file)->toContain('stats &&')
         // A zero count must still print, so no truthiness guard on the number.
         ->and($file)->not->toContain('stats.likes &&')
         ->and($file)->not->toContain('stats.comments &&')

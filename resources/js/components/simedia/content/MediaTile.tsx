@@ -10,8 +10,9 @@ import { cn } from '@/lib/utils'
  * The reference darkens the picture with a black gradient; a fixed dark colour is forbidden by the
  * token rules, so the chips are light token surfaces instead.
  *
- * `stats` is optional: the Content grid omits it, the Analytics grid supplies it, and the tile
- * reveals the two counts on hover without becoming a second card.
+ * `stats` is optional and changes the card's job. The Content card answers "what is this and where
+ * is it" — status, time, account. A tile carrying counts answers "how did it do", so the status
+ * pill, the time pill, and the handle are dropped and the counts take the centre of the picture.
  *
  * shortcut: error state is unreachable without the API, add it with the fetch.
  */
@@ -38,7 +39,7 @@ export const MediaTile = ({
     <button
       type='button'
       aria-haspopup='dialog'
-      aria-label={[title, stateLabel, time, meta, stats ? `${stats.likes} likes, ${stats.comments} comments` : '']
+      aria-label={[title, stats ? '' : stateLabel, stats ? '' : time, stats ? '' : meta, stats ? `${stats.likes} likes, ${stats.comments} comments` : '']
         .filter(Boolean)
         .join(', ')}
       onClick={onOpen}
@@ -58,36 +59,40 @@ export const MediaTile = ({
         </span>
       )}
 
-      <span className='absolute inset-x-0 top-0 z-20 flex items-start justify-between gap-2 p-2'>
-        <span className='bg-background/90 inline-flex h-6 items-center gap-1.5 rounded-full px-2 text-xs shadow-sm'>
-          <span className={cn('size-1.5 rounded-full', published ? 'bg-brand' : 'bg-muted-foreground')} />
-          {stateLabel}
+      {!stats && (
+        <span className='absolute inset-x-0 top-0 z-20 flex items-start justify-between gap-2 p-2'>
+          <span className='bg-background/90 inline-flex h-6 items-center gap-1.5 rounded-full px-2 text-xs shadow-sm'>
+            <span className={cn('size-1.5 rounded-full', published ? 'bg-brand' : 'bg-muted-foreground')} />
+            {stateLabel}
+          </span>
+
+          {time ? (
+            <span className='bg-background/90 text-muted-foreground rounded-full px-2 py-1 text-xs shadow-sm'>{time}</span>
+          ) : null}
         </span>
+      )}
 
-        {time ? (
-          <span className='bg-background/90 text-muted-foreground rounded-full px-2 py-1 text-xs shadow-sm'>{time}</span>
-        ) : null}
-      </span>
-
-      <span className='pointer-events-none absolute inset-x-0 bottom-0 z-20 flex flex-col items-start gap-1 p-2'>
-        {stats ? (
-          <span className='bg-background/90 text-foreground flex items-center gap-1.5 rounded-lg px-2 py-1 text-xs shadow-sm opacity-0 transition-opacity duration-150 group-hover:opacity-100 group-focus-visible:opacity-100 motion-reduce:transition-none pointer-coarse:opacity-100'>
-            <span className='flex items-center gap-1 tabular-nums'>
-              <HeartIcon aria-hidden='true' className='size-3.5' weight='fill' />
+      {stats ? (
+        <span className='pointer-events-none absolute inset-0 z-20 flex items-center justify-center p-2'>
+          <span className='bg-background/90 text-foreground flex items-center gap-3 rounded-lg px-3 py-1.5 text-sm font-medium shadow-sm opacity-0 transition-opacity duration-150 group-hover:opacity-100 group-focus-visible:opacity-100 motion-reduce:transition-none pointer-coarse:opacity-100'>
+            <span className='flex items-center gap-1.5 tabular-nums'>
+              <HeartIcon aria-hidden='true' className='size-4' weight='fill' />
               {formatCount(stats.likes)}
             </span>
 
-            <span className='flex items-center gap-1 tabular-nums'>
-              <ChatCircleIcon aria-hidden='true' className='size-3.5' weight='fill' />
+            <span className='flex items-center gap-1.5 tabular-nums'>
+              <ChatCircleIcon aria-hidden='true' className='size-4' weight='fill' />
               {formatCount(stats.comments)}
             </span>
           </span>
-        ) : null}
-
-        <span className='bg-background/90 text-foreground line-clamp-2 rounded-lg px-2 py-1.5 text-xs shadow-sm opacity-0 transition-opacity duration-150 group-hover:opacity-100 group-focus-visible:opacity-100 motion-reduce:transition-none pointer-coarse:opacity-100'>
-          {meta}
         </span>
-      </span>
+      ) : (
+        <span className='pointer-events-none absolute inset-x-0 bottom-0 z-20 flex flex-col items-start gap-1 p-2'>
+          <span className='bg-background/90 text-foreground line-clamp-2 rounded-lg px-2 py-1.5 text-xs shadow-sm opacity-0 transition-opacity duration-150 group-hover:opacity-100 group-focus-visible:opacity-100 motion-reduce:transition-none pointer-coarse:opacity-100'>
+            {meta}
+          </span>
+        </span>
+      )}
     </button>
   )
 }

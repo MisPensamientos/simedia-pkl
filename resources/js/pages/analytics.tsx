@@ -42,6 +42,7 @@ const Analytics = () => {
   // The tile promises a dialog, so it opens the same detail the Content page opens rather than
   // doing nothing; the account is always present because every row here has a publication.
   const selected = selectedId === null ? null : findPublicationRow(grid, String(selectedId))
+  const selectedMetrics = selectedId === null ? undefined : metricsById.get(selectedId)
 
   const postRows: GridRow[] = rows.map((row) => ({
     id: row.content.id,
@@ -110,6 +111,7 @@ const Analytics = () => {
               MOCK_ACCOUNTS.find((entry) => entry.id === selected.publication?.account_id)) ||
             null
           }
+          stats={selectedMetrics}
           onOpenChange={(open) => !open && setSelectedId(null)}
         />
       </div>

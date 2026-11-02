@@ -106,12 +106,25 @@ test('the analytics page composes kpi, chart, account filter and the post grid',
         ->and($page)->not->toContain('/api/v1');
 });
 
-test('an analytics tile opens the same post detail the content page opens', function () {
+test('an analytics tile opens the same post detail with its metrics', function () {
     $page = file_get_contents(resource_path('js/pages/analytics.tsx'));
 
     // The tile advertises a dialog, so it has to open one; a dead `onOpen` breaks that promise.
     expect($page)->toContain('ContentDetailDialog')
         ->and($page)->toContain('findPublicationRow')
         ->and($page)->toContain('setSelectedId')
-        ->and($page)->not->toContain('onOpen={() => {}}');
+        ->and($page)->not->toContain('onOpen={() => {}}')
+        // The detail is the publish detail, extended with the post's performance.
+        ->and($page)->toContain('stats={selectedMetrics}');
+});
+
+test('the post detail shows performance only when it is given', function () {
+    $file = file_get_contents(resource_path('js/components/simedia/content/ContentDetailDialog.tsx'));
+
+    expect($file)->toContain('stats?:')
+        ->and($file)->toContain('stats &&')
+        ->and($file)->toContain("label: 'Likes'")
+        ->and($file)->toContain("label: 'Comments'")
+        ->and($file)->toContain('formatCount')
+        ->and($file)->not->toContain('stats.likes &&');
 });

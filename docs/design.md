@@ -318,7 +318,9 @@ Kepala halaman memuat judul, deskripsi, dan satu pilihan akun. Tiga KPI, grafik,
 
 Kartu grafik menaruh judul di kiri dan kontrol periode di kanan. Kontrol itu memakai lebar tetap `sm:w-72` dan setiap segmen berbagi tinggi yang sama, jadi tidak ada bagian yang bergeser ketika rentang berganti. Di bawah `sm` kontrol turun ke baris penuh di bawah judul. Grafiknya monokrom: seri Likes `--color-foreground`, Comments `--color-muted-foreground`, tanpa warna chart.
 
-Kisi post di bawah grafik memakai `ContentGrid` yang sama dengan modul Content, dengan kartu 4:5. Angka suka dan komentar muncul saat kartu disorot; pada perangkat sentuh angka itu tampil tetap, karena hover tidak ada.
+Kartu Analytics sengaja berbeda dari kartu Content, karena pekerjaannya berbeda. Kartu Content menjawab "ini apa dan di mana": ada pil status, waktu, dan handle akun. Kartu Analytics menjawab "seberapa bagus hasilnya": pil status, pil waktu, dan handle dibuang, lalu suka dan komentar muncul di tengah gambar sebagai satu chip saat kartu disorot, dan tetap tampil di perangkat sentuh karena hover tidak ada.
+
+Menekan kartu membuka dialog detail yang sama dengan modul Content, ditambah blok likes dan komentar di bawah baris Ratio, Updated, dan Versions. Blok itu opsional: halaman Content tidak mengirim angka, jadi dialognya tetap seperti semula.
 
 ## 13. Kanvas template
 

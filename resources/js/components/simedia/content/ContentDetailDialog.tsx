@@ -5,6 +5,7 @@ import { ArrowLeftIcon, ArrowRightIcon, ImageSquareIcon, XIcon } from '@phosphor
 
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
+import { formatCount } from '@/lib/analytics'
 import { STATE_LABEL } from '@/lib/content-grid'
 import { relativeTime } from '@/lib/relative-time'
 import { cn } from '@/lib/utils'
@@ -18,17 +19,22 @@ import type { Content, InstagramAccount, Publication } from '@/types/narvia-type
  * and the media column takes what is left. The frame carries the content's own aspect ratio, so the
  * `object-cover` crop matches the frame exactly and loses nothing.
  *
+ * `stats` is optional: the Content page opens this dialog for its own sake, the Analytics page
+ * brings the post's performance, and only then does the dialog show it.
+ *
  * shortcut: error state is unreachable without the API, add it with the fetch.
  */
 export const ContentDetailDialog = ({
   content,
   publication,
   account,
+  stats,
   onOpenChange
 }: {
   content: Content | null
   publication: Publication | null
   account: InstagramAccount | null
+  stats?: { likes: number; comments: number }
   onOpenChange: (open: boolean) => void
 }) => {
   const [active, setActive] = useState(0)
@@ -252,6 +258,22 @@ export const ContentDetailDialog = ({
                 <dt className='text-muted-foreground'>Versions</dt>
                 <dd className='tabular-nums'>{content.versions?.length ?? 0}</dd>
               </dl>
+
+              {stats && (
+                <dl className='grid grid-cols-2 gap-2 border-t pt-4'>
+                  {[
+                    { label: 'Likes', value: stats.likes },
+                    { label: 'Comments', value: stats.comments }
+                  ].map((metric) => (
+                    <div key={metric.label} className='flex flex-col gap-1'>
+                      <dt className='text-muted-foreground text-xs'>{metric.label}</dt>
+                      <dd className='font-heading text-lg font-medium tabular-nums'>
+                        {formatCount(metric.value)}
+                      </dd>
+                    </div>
+                  ))}
+                </dl>
+              )}
 
               {!content.draft_ready && (
                 <p className='text-muted-foreground text-xs'>
