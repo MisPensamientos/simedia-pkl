@@ -21,3 +21,25 @@ test('the dashboard rules derive every number from the shared grid', function ()
         ->and($lib)->toContain('slice(0, RECENT_LIMIT)')
         ->and($lib)->not->toContain('/api/v1');
 });
+
+test('the attention strip hides itself and the kpi row states four totals', function () {
+    $strip = file_get_contents(resource_path('js/components/simedia/dashboard/DashboardAttentionStrip.tsx'));
+    $row = file_get_contents(resource_path('js/components/simedia/dashboard/DashboardKpiRow.tsx'));
+
+    // The Product Owner chose no "All clear" card: nothing is rendered when nothing is wrong.
+    expect($strip)->toContain('if (count === 0)')
+        ->and($strip)->toContain('return null')
+        ->and($strip)->toContain('Alert')
+        ->and($strip)->toContain("variant='destructive'")
+        ->and($strip)->toContain('publication')
+        ->and($strip)->not->toContain('All clear')
+        // Four cards, and the connected card shows the ratio, not a bare count.
+        ->and($row)->toContain("label: 'Connected'")
+        ->and($row)->toContain("label: 'Published'")
+        ->and($row)->toContain("label: 'In process'")
+        ->and($row)->toContain("label: 'Needs attention'")
+        ->and($row)->toContain('of ')
+        ->and($row)->toContain('flex flex-col gap-3 sm:flex-row')
+        ->and($row)->toContain("className='flex-1'")
+        ->and($row)->toContain("size='sm'");
+});
