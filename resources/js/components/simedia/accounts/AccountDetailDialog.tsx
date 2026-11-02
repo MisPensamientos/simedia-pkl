@@ -46,8 +46,8 @@ export const AccountDetailDialog = ({
         className={dialogClassName}
         data-testid='dialog-account-detail'
       >
-        <div className='flex flex-col gap-4 px-5 pt-5 pb-3'>
-          <div className='flex items-center gap-3 pr-9'>
+        <div className='flex min-w-0 flex-col gap-4 px-5 pt-5 pb-3'>
+          <div className='flex items-center gap-3 pr-12'>
             {account.profilePictureUrl ? (
               <img
                 src={account.profilePictureUrl}
