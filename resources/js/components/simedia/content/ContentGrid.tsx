@@ -2,20 +2,10 @@ import { Link } from '@inertiajs/react'
 import { ImageSquareIcon, PaperPlaneTiltIcon } from '@phosphor-icons/react'
 
 import { SimediaEmptyState } from '@/components/simedia/SimediaUi'
-import type { PublishedRow } from '@/lib/publication-grid'
+import { STATE_LABEL } from '@/lib/content-grid'
+import type { PublishedRow } from '@/lib/content-grid'
 import { relativeTime } from '@/lib/relative-time'
 import { cn } from '@/lib/utils'
-import type { PublicationState } from '@/types/narvia-types'
-
-/** The newest post is the one worth a bigger picture; the rest are single cells. */
-const STATE_LABEL: Record<PublicationState, string> = {
-  PUBLISHED: 'Published',
-  PENDING: 'Pending',
-  SUBMITTING: 'Sending',
-  FAILED: 'Failed',
-  UNKNOWN: 'Unknown',
-  CANCELLED: 'Cancelled'
-}
 
 /**
  * Geometry: every tile is `aspect-square` and nothing else imposes a height, so a single cell is
@@ -24,7 +14,7 @@ const STATE_LABEL: Record<PublicationState, string> = {
  *
  * shortcut: loading and error states are unreachable without the API, add them with the fetch.
  */
-export const PublicationBento = ({ rows }: { rows: PublishedRow[] }) => (
+export const ContentGrid = ({ rows }: { rows: PublishedRow[] }) => (
   <section className='flex flex-col gap-3' aria-labelledby='published-heading'>
     <div className='flex items-baseline justify-between gap-3'>
       <h2 id='published-heading' className='font-heading text-lg font-medium'>
@@ -99,4 +89,4 @@ export const PublicationBento = ({ rows }: { rows: PublishedRow[] }) => (
   </section>
 )
 
-export default PublicationBento
+export default ContentGrid

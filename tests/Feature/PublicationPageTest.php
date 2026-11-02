@@ -1,7 +1,7 @@
 <?php
 
 test('draft strip scrolls horizontally and has its own empty state', function () {
-    $file = file_get_contents(resource_path('js/components/simedia/publication/DraftStrip.tsx'));
+    $file = file_get_contents(resource_path('js/components/simedia/content/DraftStrip.tsx'));
 
     expect($file)->toContain('export const DraftStrip')
         ->and($file)->toContain('overflow-x-auto')
@@ -22,7 +22,7 @@ test('draft strip scrolls horizontally and has its own empty state', function ()
 });
 
 test('publication bento spans only the newest tile and needs no dense flow', function () {
-    $file = file_get_contents(resource_path('js/components/simedia/publication/PublicationBento.tsx'));
+    $file = file_get_contents(resource_path('js/components/simedia/content/ContentGrid.tsx'));
 
     expect($file)->toContain('md:grid-cols-4')
         ->and($file)->toContain('grid-cols-2')
@@ -50,6 +50,6 @@ test('publication page shows the draft strip above the publication bento', funct
         ->and($page)->toContain('Drafts waiting to go out, and the posts already live.')
         ->and($page)->not->toContain('/api/v1')
         ->and(strpos($page, '<DraftStrip'))->not->toBeFalse()
-        ->and(strpos($page, '<PublicationBento'))->not->toBeFalse()
-        ->and(strpos($page, '<DraftStrip'))->toBeLessThan(strpos($page, '<PublicationBento'));
+        ->and(strpos($page, '<ContentGrid'))->not->toBeFalse()
+        ->and(strpos($page, '<DraftStrip'))->toBeLessThan(strpos($page, '<ContentGrid'));
 });

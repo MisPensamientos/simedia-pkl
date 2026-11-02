@@ -1,7 +1,7 @@
 <?php
 
 test('sample rows reference only mock assets that exist', function () {
-    $mock = file_get_contents(resource_path('js/mock/publication.ts'));
+    $mock = file_get_contents(resource_path('js/mock/content.ts'));
 
     expect($mock)->toContain('export const MOCK_CONTENTS')
         ->and($mock)->toContain('export const MOCK_PUBLICATIONS')
@@ -19,14 +19,19 @@ test('sample rows reference only mock assets that exist', function () {
 });
 
 test('sample rows carry versions so every caption renders', function () {
-    $mock = file_get_contents(resource_path('js/mock/publication.ts'));
+    $mock = file_get_contents(resource_path('js/mock/content.ts'));
 
     // Content has no caption of its own; it lives on the selected version.
     expect($mock)->toContain('versions:')
         ->and($mock)->toContain('selected_version_id')
         ->and($mock)->toContain('caption:')
-        ->and(substr_count($mock, "status: 'Draft'"))->toBe(5)
-        ->and(substr_count($mock, "state: 'PUBLISHED'"))->toBe(5);
+        ->and(substr_count($mock, "status: 'Draft'"))->toBe(8)
+        ->and(substr_count($mock, "state: 'PUBLISHED'"))->toBe(12);
+});
+
+test('the old publication paths are gone', function () {
+    expect(resource_path('js/mock/publication.ts'))->not->toBeFile()
+        ->and(resource_path('js/lib/publication-grid.ts'))->not->toBeFile();
 });
 
 test('relative time lives in one helper and the picker imports it', function () {
@@ -42,11 +47,13 @@ test('relative time lives in one helper and the picker imports it', function () 
 });
 
 test('grid gives one row per content and prefers the published attempt', function () {
-    $lib = file_get_contents(resource_path('js/lib/publication-grid.ts'));
+    $lib = file_get_contents(resource_path('js/lib/content-grid.ts'));
 
     expect($lib)->toContain('export const buildPublicationGrid')
         ->and($lib)->toContain('export const findPublicationRow')
         ->and($lib)->toContain('export type PublishedRow')
+        ->and($lib)->toContain('export type GridRow')
+        ->and($lib)->toContain('export const STATE_LABEL')
         ->and($lib)->toContain("=== 'PUBLISHED'")
         ->and($lib)->toContain('localeCompare')
         ->and($lib)->toContain('content_id')

@@ -1,4 +1,9 @@
-import type { Content, InstagramAccount, Publication } from '@/types/narvia-types'
+import type {
+  Content,
+  InstagramAccount,
+  Publication,
+  PublicationState
+} from '@/types/narvia-types'
 
 /** One published row: the content, its representative publication, and that publication's account. */
 export type PublishedRow = {
@@ -10,6 +15,25 @@ export type PublishedRow = {
 export type PublicationGrid = {
   drafts: Content[]
   published: PublishedRow[]
+}
+
+/** Flat row for the shared grid: three tab sources, one grid. */
+export type GridRow = {
+  id: number
+  title: string
+  imageUrl: string | null
+  stateLabel: string
+  time: string
+  meta: string
+}
+
+export const STATE_LABEL: Record<PublicationState, string> = {
+  PUBLISHED: 'Published',
+  PENDING: 'Pending',
+  SUBMITTING: 'Sending',
+  FAILED: 'Failed',
+  UNKNOWN: 'Unknown',
+  CANCELLED: 'Cancelled'
 }
 
 /**

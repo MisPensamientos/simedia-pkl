@@ -1,9 +1,9 @@
 import { SimediaPageHeader } from '@/components/simedia/SimediaUi'
-import DraftStrip from '@/components/simedia/publication/DraftStrip'
-import PublicationBento from '@/components/simedia/publication/PublicationBento'
+import ContentGrid from '@/components/simedia/content/ContentGrid'
+import DraftStrip from '@/components/simedia/content/DraftStrip'
 import AppLayout from '@/layouts/AppLayout'
-import { buildPublicationGrid } from '@/lib/publication-grid'
-import { MOCK_CONTENTS, MOCK_PUBLICATIONS } from '@/mock/publication'
+import { buildPublicationGrid } from '@/lib/content-grid'
+import { MOCK_CONTENTS, MOCK_PUBLICATIONS } from '@/mock/content'
 import { MOCK_ACCOUNTS } from '@/mock/wizard'
 
 /**
@@ -23,7 +23,7 @@ const Publication = () => {
           description='Drafts waiting to go out, and the posts already live.'
         />
         <DraftStrip contents={grid.drafts} />
-        <PublicationBento rows={grid.published} />
+        <ContentGrid rows={grid.published} />
       </div>
     </AppLayout>
   )

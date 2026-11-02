@@ -7,8 +7,8 @@ import { SimediaEmptyState } from '@/components/simedia/SimediaUi'
 import ContentDetail from '@/components/simedia/publication/ContentDetail'
 import { Button } from '@/components/ui/button'
 import AppLayout from '@/layouts/AppLayout'
-import { buildPublicationGrid, findPublicationRow } from '@/lib/publication-grid'
-import { MOCK_CONTENTS, MOCK_PUBLICATIONS } from '@/mock/publication'
+import { buildPublicationGrid, findPublicationRow } from '@/lib/content-grid'
+import { MOCK_CONTENTS, MOCK_PUBLICATIONS } from '@/mock/content'
 import { MOCK_ACCOUNTS } from '@/mock/wizard'
 
 /**
