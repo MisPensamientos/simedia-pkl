@@ -1,5 +1,5 @@
 import type { Icon as PhosphorIcon } from '@phosphor-icons/react'
-import { ChartBarIcon, FilePlusIcon, FileTextIcon, HouseIcon, PaperPlaneTiltIcon, UsersThreeIcon } from '@phosphor-icons/react'
+import { ChartBarIcon, FilePlusIcon, FileTextIcon, HouseIcon, UsersThreeIcon } from '@phosphor-icons/react'
 
 export type NavItem = {
   icon: PhosphorIcon
@@ -11,7 +11,7 @@ export type NavItem = {
 }
 
 /**
- * The six destinations, in sidebar order. Sidebar, bottom navigation, and command palette all read
+ * The five destinations, in sidebar order. Sidebar, bottom navigation, and command palette all read
  * this list, so the three can never disagree.
  */
 export const navItems: NavItem[] = [
@@ -19,7 +19,6 @@ export const navItems: NavItem[] = [
   { icon: FileTextIcon, label: 'Content', href: '/simedia/content', activePath: '/simedia/content' },
   { icon: FilePlusIcon, label: 'Create', href: '/simedia/content/create' },
   { icon: UsersThreeIcon, label: 'Accounts', href: '/simedia/accounts' },
-  { icon: PaperPlaneTiltIcon, label: 'Publication', href: '/simedia/publication' },
   { icon: ChartBarIcon, label: 'Analytics', href: '/simedia/analytics' }
 ]
 

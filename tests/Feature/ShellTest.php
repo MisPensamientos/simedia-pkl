@@ -5,12 +5,14 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 
 uses(RefreshDatabase::class);
 
-test('nav config lists the six english destinations', function () {
+test('nav config lists the five english destinations', function () {
     $file = file_get_contents(resource_path('js/configs/navConfig.ts'));
 
-    foreach (['Dashboard', 'Content', 'Create', 'Accounts', 'Publication', 'Analytics'] as $label) {
+    foreach (['Dashboard', 'Content', 'Create', 'Accounts', 'Analytics'] as $label) {
         expect($file)->toContain("label: '{$label}'");
     }
+
+    expect($file)->not->toContain("label: 'Publication'");
 });
 
 test('nav config has no indonesian labels', function () {

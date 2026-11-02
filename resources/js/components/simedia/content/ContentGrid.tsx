@@ -8,21 +8,30 @@ import type { GridRow } from '@/lib/content-grid'
  * One uniform 4:5 grid for all three tab sources. No height and no `overflow-y`: the grid scrolls
  * with the page.
  *
+ * The heading and the empty copy are props because the Drafts tab renders this same grid; the
+ * defaults keep the Published tab's wording.
+ *
  * shortcut: loading and error states are unreachable without the API, add them with the fetch.
  */
 export const ContentGrid = ({
   rows,
   visibleCount,
-  onOpen
+  onOpen,
+  heading = 'Published',
+  emptyTitle = 'Nothing published yet',
+  emptyDescription = 'Publish a draft and it appears here, newest first.'
 }: {
   rows: GridRow[]
   visibleCount: number
   onOpen: (id: number) => void
+  heading?: string
+  emptyTitle?: string
+  emptyDescription?: string
 }) => (
   <section className='flex flex-col gap-3' aria-labelledby='published-heading'>
     <div className='flex items-baseline justify-between gap-3'>
       <h2 id='published-heading' className='font-heading text-lg font-medium'>
-        Published
+        {heading}
       </h2>
       <span className='text-muted-foreground text-sm tabular-nums'>{rows.length}</span>
     </div>
@@ -30,8 +39,8 @@ export const ContentGrid = ({
     {rows.length === 0 ? (
       <SimediaEmptyState
         icon={<PaperPlaneTiltIcon aria-hidden='true' className='size-5' />}
-        title='Nothing published yet'
-        description='Publish a draft and it appears here, newest first.'
+        title={emptyTitle}
+        description={emptyDescription}
       />
     ) : (
       <ul className='grid grid-cols-2 gap-3 md:grid-cols-4'>

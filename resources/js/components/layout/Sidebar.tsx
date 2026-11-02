@@ -47,7 +47,7 @@ const iconColumnClass = cn(
 /**
  * Label: anchored 8px after the icon column at a fixed left edge, revealed by animating
  * `max-width` so the clip edge travels with the rail instead of the text vanishing ahead of it.
- * The max-width is wide enough for the longest destination ("Publication") so the clip, not the
+ * The max-width is wide enough for the longest destination ("Dashboard") so the clip, not the
  * text, is what animates.
  */
 const labelClass = cn(

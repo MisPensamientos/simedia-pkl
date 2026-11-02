@@ -17,10 +17,6 @@ Route::middleware('auth')->prefix('simedia')->name('simedia.')->group(function (
     Route::get('/home', fn () => Inertia::render('dashboard'))->name('home');
     Route::get('/content', fn () => Inertia::render('content'))->name('content');
     Route::get('/content/create', fn () => Inertia::render('create'))->name('create');
-    Route::get('/content/{id}', fn (string $id) => Inertia::render('content-detail', ['id' => (int) $id]))
-        ->whereNumber('id')
-        ->name('content.show');
     Route::get('/accounts', fn () => Inertia::render('accounts'))->name('accounts');
-    Route::get('/publication', fn () => Inertia::render('publication'))->name('publication');
     Route::get('/analytics', fn () => Inertia::render('analytics'))->name('analytics');
 });

@@ -1,0 +1,43 @@
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
+
+export type ContentTab = 'all' | 'published' | 'drafts'
+
+/**
+ * Tabs, not three pages: the three lists differ only in which rows they show, and the counts are the
+ * one fact a reader wants before choosing. The page renders the bodies, because the tab also drives
+ * pagination and the dialog.
+ */
+export const ContentTabs = ({
+  value,
+  counts,
+  onChange
+}: {
+  value: ContentTab
+  counts: { published: number; drafts: number }
+  onChange: (tab: ContentTab) => void
+}) => {
+  const tabs: { value: ContentTab; label: string; count: number }[] = [
+    { value: 'all', label: 'All', count: counts.published + counts.drafts },
+    { value: 'published', label: 'Published', count: counts.published },
+    { value: 'drafts', label: 'Drafts', count: counts.drafts }
+  ]
+
+  return (
+    <Tabs
+      value={value}
+      // Base UI's value is `string | number | null`; the only values rendered here are ours.
+      onValueChange={(next) => onChange(next as ContentTab)}
+    >
+      <TabsList variant='line'>
+        {tabs.map((tab) => (
+          <TabsTrigger key={tab.value} value={tab.value}>
+            {tab.label}
+            <span className='text-muted-foreground ml-1 tabular-nums'>{tab.count}</span>
+          </TabsTrigger>
+        ))}
+      </TabsList>
+    </Tabs>
+  )
+}
+
+export default ContentTabs
