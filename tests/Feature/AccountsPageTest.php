@@ -1,5 +1,10 @@
 <?php
 
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+
+uses(RefreshDatabase::class);
+
 test('the helpers hide half the secret and never print an invalid date', function () {
     $lib = file_get_contents(resource_path('js/lib/accounts.ts'));
 
@@ -7,7 +12,8 @@ test('the helpers hide half the secret and never print an invalid date', functio
         ->and($lib)->toContain('•')
         ->and($lib)->toContain("'—'")
         ->and($lib)->toContain('Math.floor')
-        ->and($lib)->toContain('Asia/Makassar');
+        ->and($lib)->toContain('Asia/Makassar')
+        ->and($lib)->toContain('Number.isNaN');
 });
 
 test('the sample rows cover connected, disconnected and a non instagram platform', function () {
@@ -19,4 +25,47 @@ test('the sample rows cover connected, disconnected and a non instagram platform
         ->and(substr_count($mock, 'connected: false'))->toBe(2)
         ->and($mock)->toContain("platform: 'tiktok'")
         ->and($mock)->toContain('profilePictureUrl: null');
+});
+
+test('accounts page renders with three kpi cards in a flex row', function () {
+    $this->actingAs(User::factory()->create())
+        ->get('/simedia/accounts')
+        ->assertOk()
+        ->assertSee('data-page', false);
+
+    $page = file_get_contents(resource_path('js/pages/accounts.tsx'));
+
+    expect($page)->toContain("label: 'Total accounts'")
+        ->and($page)->toContain("label: 'Connected'")
+        ->and($page)->toContain("label: 'Disconnected'")
+        ->and($page)->toContain("className='flex flex-col gap-3 sm:flex-row'")
+        ->and($page)->toContain("className='flex-1'")
+        ->and($page)->toContain('MOCK_ACCOUNT_ROWS');
+});
+
+test('the accounts table lists every field and opens the detail from the arrow', function () {
+    $page = file_get_contents(resource_path('js/pages/accounts.tsx'));
+
+    expect($page)->toContain('<table')
+        ->and($page)->toContain('>ID<')
+        ->and($page)->toContain('>Location<')
+        ->and($page)->toContain('>Template<')
+        ->and($page)->toContain('>Platform<')
+        ->and($page)->toContain('ArrowRightIcon')
+        ->and($page)->toContain('AccountDetailDialog')
+        ->and($page)->toContain('bg-brand')
+        ->and($page)->toContain('bg-destructive')
+        ->and($page)->toContain('Read only')
+        ->and($page)->toContain('slice(0, 1).toUpperCase()');
+});
+
+test('the detail dialog shows the account facts with a half hidden secret', function () {
+    $dialog = file_get_contents(resource_path('js/components/simedia/accounts/AccountDetailDialog.tsx'));
+
+    expect($dialog)->toContain('maskSecret')
+        ->and($dialog)->toContain('formatDate')
+        ->and($dialog)->toContain('Connected at')
+        ->and($dialog)->toContain('Last verified')
+        ->and($dialog)->toContain('sm:max-w-none')
+        ->and($dialog)->toContain('dialog-account-detail');
 });

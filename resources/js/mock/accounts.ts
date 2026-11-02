@@ -2,8 +2,9 @@
  * Sample account rows for the Accounts page.
  *
  * Five fictional accounts: three connected Instagram accounts, one disconnected Instagram account
- * without an avatar, and one disconnected TikTok account. Handles intentionally mirror the wizard's
- * sample accounts, but these rows carry the connection fields the wizard's rows do not.
+ * without an avatar, and one disconnected TikTok account. Four handles mirror the wizard's sample
+ * accounts; `sample.daily` exists only here. These rows carry the connection fields the wizard's
+ * rows do not.
  *
  * shortcut: `mockSecret` is invented sample data; a real product never sends credentials to the
  * client. Remove the field when Instagram OAuth lands.

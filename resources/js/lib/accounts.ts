@@ -12,10 +12,19 @@ export const maskSecret = (value: string): string => {
   return value.slice(0, visible) + '•'.repeat(value.length - visible)
 }
 
-/** WITA date; a missing timestamp reads as an em dash, not "Invalid Date". */
-export const formatDate = (iso: string | null): string =>
-  iso
-    ? new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeZone: 'Asia/Makassar' }).format(
-        new Date(iso)
-      )
-    : '—'
+/** WITA date; a missing or malformed timestamp reads as an em dash, not "Invalid Date". */
+export const formatDate = (iso: string | null): string => {
+  if (!iso) {
+    return '—'
+  }
+
+  const date = new Date(iso)
+
+  if (Number.isNaN(date.getTime())) {
+    return '—'
+  }
+
+  return new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeZone: 'Asia/Makassar' }).format(
+    date
+  )
+}

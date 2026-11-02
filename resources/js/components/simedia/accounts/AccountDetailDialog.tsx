@@ -1,0 +1,127 @@
+import { XIcon } from '@phosphor-icons/react'
+
+import { Button } from '@/components/ui/button'
+import {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogTitle
+} from '@/components/ui/dialog'
+import { platforms } from '@/configs/platforms'
+import { formatDate, maskSecret } from '@/lib/accounts'
+import { cn } from '@/lib/utils'
+import { templateFor, type AccountRow } from '@/mock/accounts'
+
+/**
+ * Read-only facts for one account, opened from its table row.
+ *
+ * The width classes are copied from `ContentDetailDialog`: `sm:max-w-none` has to come along because
+ * the primitive's own `sm:max-w-md` would otherwise win between 640 and 767 px.
+ */
+const dialogClassName =
+  'max-md:top-0 max-md:left-0 max-md:h-dvh max-md:max-h-dvh max-md:w-full max-md:max-w-none max-md:translate-x-0 max-md:translate-y-0 max-md:items-start max-md:rounded-none gap-0 overflow-y-auto p-0 sm:max-w-none md:w-[56rem] md:max-w-[calc(100vw-2rem)]'
+
+export const AccountDetailDialog = ({
+  account,
+  onOpenChange
+}: {
+  account: AccountRow | null
+  onOpenChange: (open: boolean) => void
+}) => {
+  if (!account) {
+    return null
+  }
+
+  const platform = platforms.find((entry) => entry.value === account.platform)
+  const PlatformIcon = platform?.icon
+
+  return (
+    <Dialog open onOpenChange={onOpenChange}>
+      <DialogContent
+        showCloseButton={false}
+        className={dialogClassName}
+        data-testid='dialog-account-detail'
+      >
+        <div className='flex flex-col gap-4 px-5 pt-5 pb-3 pr-14'>
+          <div className='flex items-center gap-3'>
+            {account.profilePictureUrl ? (
+              <img
+                src={account.profilePictureUrl}
+                alt=''
+                width={40}
+                height={40}
+                className='size-10 shrink-0 rounded-full object-cover'
+              />
+            ) : (
+              <span
+                aria-hidden='true'
+                className='bg-muted text-muted-foreground flex size-10 shrink-0 items-center justify-center rounded-full text-sm font-bold'
+              >
+                {account.handle.slice(0, 1).toUpperCase()}
+              </span>
+            )}
+
+            <div className='flex min-w-0 flex-col'>
+              <DialogTitle className='truncate text-base leading-snug'>{account.handle}</DialogTitle>
+              <DialogDescription className='sr-only'>Details for {account.handle}.</DialogDescription>
+              {platform && (
+                <p className='text-muted-foreground flex items-center gap-1.5 text-xs'>
+                  {PlatformIcon && <PlatformIcon aria-hidden='true' className='size-3.5' />}
+                  {platform.label}
+                  {platform.readOnly && ' · Read only'}
+                </p>
+              )}
+            </div>
+
+            <p className='ml-auto flex shrink-0 items-center gap-1.5 text-xs'>
+              <span
+                aria-hidden='true'
+                className={cn(
+                  'size-1.5 rounded-full',
+                  account.connected ? 'bg-brand' : 'bg-destructive'
+                )}
+              />
+              {account.connected ? 'Connected' : 'Disconnected'}
+            </p>
+          </div>
+
+          <dl className='grid grid-cols-[8rem_minmax(0,1fr)] gap-x-3 gap-y-2 text-sm'>
+            <dt className='text-muted-foreground'>Username</dt>
+            <dd className='break-all'>{account.username}</dd>
+
+            <dt className='text-muted-foreground'>Password</dt>
+            <dd className='font-mono break-all'>{maskSecret(account.mockSecret)}</dd>
+
+            <dt className='text-muted-foreground'>Location</dt>
+            <dd>{account.location}</dd>
+
+            <dt className='text-muted-foreground'>Platform</dt>
+            <dd>{platform?.label ?? account.platform}</dd>
+
+            <dt className='text-muted-foreground'>Template</dt>
+            <dd>{templateFor(account).name}</dd>
+
+            <dt className='text-muted-foreground'>Status</dt>
+            <dd>{account.connected ? 'Connected' : 'Disconnected'}</dd>
+
+            <dt className='text-muted-foreground'>Connected at</dt>
+            <dd>{formatDate(account.connectedAt)}</dd>
+
+            <dt className='text-muted-foreground'>Last verified</dt>
+            <dd>{formatDate(account.lastVerifiedAt)}</dd>
+          </dl>
+        </div>
+
+        <DialogClose
+          render={<Button type='button' variant='ghost' size='icon-sm' className='absolute top-4 right-4' />}
+        >
+          <XIcon aria-hidden='true' />
+          <span className='sr-only'>Close</span>
+        </DialogClose>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+export default AccountDetailDialog
