@@ -29,6 +29,7 @@ const CreatePage = () => {
   const [kind, setKind] = useState<ReferenceKind>('news')
   const [reference, setReference] = useState<WizardReference>(null)
   const [slideCount, setSlideCount] = useState(1)
+  const [scope, setScope] = useState<'national' | 'local'>('national')
   const [generated, setGenerated] = useState<Partial<WizardDraft> | null>(null)
 
   const leave = () => {
@@ -66,6 +67,7 @@ const CreatePage = () => {
           <CreateModeDialog
             onSelect={(mode: CreateMode) => {
               setReference(null)
+              setScope('national')
               setGenerated(null)
               setStage(mode === 'ai' ? 'source' : 'wizard')
             }}
@@ -75,9 +77,10 @@ const CreatePage = () => {
 
         {stage === 'source' && (
           <CreateSourceDialog
-            onSelect={(selected, count) => {
+            onSelect={(selected, count, nextScope) => {
               setKind(selected)
               setSlideCount(count)
+              setScope(nextScope)
               setStage('pick')
             }}
             onBack={() => setStage('mode')}
@@ -88,6 +91,7 @@ const CreatePage = () => {
         {stage === 'pick' && (
           <CreatePickDialog
             kind={kind}
+            scope={scope}
             news={MOCK_NEWS}
             posts={MOCK_INSTAGRAM_POSTS}
             onConfirm={(selected) => {

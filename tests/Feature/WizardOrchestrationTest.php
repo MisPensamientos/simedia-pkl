@@ -151,6 +151,23 @@ test('create dialogs close only from their own controls', function () {
     }
 });
 
+test('the pick dialog filters articles by scope', function () {
+    $file = file_get_contents(resource_path('js/components/simedia/create/CreatePickDialog.tsx'));
+
+    expect($file)->toContain('scope')
+        ->and($file)->toContain('SimediaEmptyState')
+        ->and($file)->toContain('item.scope === scope');
+});
+
+test('the page consumes the scope the source dialog reports', function () {
+    $page = file_get_contents(resource_path('js/pages/create.tsx'));
+
+    // `setScope(nextScope)` names the third argument, so a callback that drops it fails here.
+    expect($page)->toContain('onSelect={(selected, count, nextScope)')
+        ->and($page)->toContain('setScope(nextScope)')
+        ->and($page)->toContain('scope={scope}');
+});
+
 test('reference cards keep one image ratio and one footer baseline', function () {
     $pick = file_get_contents(resource_path('js/components/simedia/create/CreatePickDialog.tsx'));
 

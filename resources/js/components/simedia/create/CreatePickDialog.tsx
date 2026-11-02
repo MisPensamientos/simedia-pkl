@@ -1,7 +1,8 @@
 import { useState } from 'react'
 
-import { CheckIcon, DotsThreeVerticalIcon } from '@phosphor-icons/react'
+import { CheckIcon, DotsThreeVerticalIcon, NewspaperIcon } from '@phosphor-icons/react'
 
+import { SimediaEmptyState } from '@/components/simedia/SimediaUi'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
 import { relativeTime } from '@/lib/relative-time'
@@ -48,6 +49,7 @@ const postItems = (posts: InstagramPost[]): PickItem[] =>
  */
 export const CreatePickDialog = ({
   kind,
+  scope,
   news,
   posts,
   onConfirm,
@@ -55,6 +57,7 @@ export const CreatePickDialog = ({
   onClose
 }: {
   kind: ReferenceKind
+  scope: 'national' | 'local'
   news: NewsItem[]
   posts: InstagramPost[]
   onConfirm: (reference: WizardReference) => void
@@ -62,8 +65,14 @@ export const CreatePickDialog = ({
   onClose: () => void
 }) => {
   const [selectedId, setSelectedId] = useState<string | null>(null)
-  const items = kind === 'news' ? newsItems(news) : postItems(posts)
+  // Only articles carry a scope; Instagram posts are never filtered.
+  const items = kind === 'news' ? newsItems(news.filter((item) => item.scope === scope)) : postItems(posts)
   const noun = kind === 'news' ? 'article' : 'post'
+  const emptyTitle = kind === 'news' ? `No ${scope} stories yet` : 'No Instagram posts yet'
+  const emptyDescription =
+    kind === 'news'
+      ? 'Choose the other scope in the previous step, or start from scratch.'
+      : 'Start from scratch to build this draft without a reference.'
 
   return (
     <Dialog open disablePointerDismissal onOpenChange={(open) => !open && onClose()}>
@@ -78,9 +87,13 @@ export const CreatePickDialog = ({
         </div>
 
         {items.length === 0 ? (
-          <p className='text-muted-foreground border-border border-t px-5 py-10 text-center text-sm'>
-            No {kind === 'news' ? 'articles' : 'Instagram posts'} yet.
-          </p>
+          <div className='border-border border-t'>
+            <SimediaEmptyState
+              icon={<NewspaperIcon aria-hidden='true' className='size-5' />}
+              title={emptyTitle}
+              description={emptyDescription}
+            />
+          </div>
         ) : (
           <ul
             // Scroll padding keeps the focus ring from eating the strip's left padding when Base UI
