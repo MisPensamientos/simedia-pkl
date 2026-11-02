@@ -34,3 +34,17 @@ test('the sample analytics data is dated before the sample publications', functi
         ->and($types)->toContain('export type MetricPoint')
         ->and($types)->toContain('export type PostMetric');
 });
+
+test('the kpi row states likes, comments and posts in one flex row', function () {
+    $file = file_get_contents(resource_path('js/components/simedia/analytics/AnalyticsKpiRow.tsx'));
+
+    expect($file)->toContain("label: 'Likes'")
+        ->and($file)->toContain("label: 'Comments'")
+        ->and($file)->toContain("label: 'Total posts'")
+        ->and($file)->toContain('formatCount')
+        ->and($file)->toContain('flex flex-col gap-3 sm:flex-row')
+        ->and($file)->toContain("className='flex-1'")
+        ->and($file)->toContain("size='sm'")
+        // The number must print for zero as well, so a truthiness guard around it is a bug.
+        ->and($file)->not->toContain('value &&');
+});
