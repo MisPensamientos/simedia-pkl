@@ -43,3 +43,28 @@ test('the attention strip hides itself and the kpi row states four totals', func
         ->and($row)->toContain("className='flex-1'")
         ->and($row)->toContain("size='sm'");
 });
+
+test('the composition donut and the activity bars stay monochrome', function () {
+    $donut = file_get_contents(resource_path('js/components/simedia/dashboard/ContentCompositionChart.tsx'));
+    $bars = file_get_contents(resource_path('js/components/simedia/dashboard/PublishingActivityChart.tsx'));
+
+    expect($donut)->toContain('PieChart')
+        ->and($donut)->toContain('Pie')
+        ->and($donut)->toContain('Cell')
+        ->and($donut)->toContain("label: 'Published'")
+        ->and($donut)->toContain("label: 'Draft'")
+        // Tokens only, and the same monochrome language as Analytics.
+        ->and($donut)->toContain('var(--color-foreground)')
+        ->and($donut)->toContain('var(--color-muted-foreground)')
+        ->and($donut)->not->toContain('var(--chart-')
+        ->and($donut)->toContain('breakdown.total')
+        // A legend is required here because there are two slices.
+        ->and($donut)->toContain('<ul')
+        ->and($bars)->toContain('BarChart')
+        ->and($bars)->toContain("dataKey='published'")
+        ->and($bars)->toContain('var(--color-foreground)')
+        ->and($bars)->not->toContain('var(--chart-')
+        // A day with a failure is marked with the destructive token, not a second colour series.
+        ->and($bars)->toContain('var(--destructive)')
+        ->and($bars)->toContain('axisDate');
+});
