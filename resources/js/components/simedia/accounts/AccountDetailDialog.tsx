@@ -24,6 +24,13 @@ import { templateFor, type AccountRow } from '@/mock/accounts'
 const dialogClassName =
   'max-md:top-0 max-md:left-0 max-md:h-dvh max-md:max-h-dvh max-md:w-full max-md:max-w-none max-md:translate-x-0 max-md:translate-y-0 max-md:items-start max-md:rounded-none gap-0 overflow-y-auto p-0 sm:max-w-none md:w-[56rem] md:max-w-[calc(100vw-2rem)]'
 
+/**
+ * Both tabs share this floor so switching between them does not resize the dialog: the template
+ * preview is taller than the fact list, and without it the dialog jumped 152 px. The value is the
+ * measured height of the preview (224 px frame + gap + thumbnail strip).
+ */
+const tabPanelClassName = 'min-h-[23rem]'
+
 export const AccountDetailDialog = ({
   account,
   onOpenChange
@@ -95,7 +102,7 @@ export const AccountDetailDialog = ({
               <TabsTrigger value='template'>Template</TabsTrigger>
             </TabsList>
 
-            <TabsContent value='info'>
+            <TabsContent value='info' className={tabPanelClassName}>
               <dl className='grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-2 text-sm'>
                 <dt className='text-muted-foreground'>Username</dt>
                 <dd className='break-all'>{account.username}</dd>
@@ -123,7 +130,7 @@ export const AccountDetailDialog = ({
               </dl>
             </TabsContent>
 
-            <TabsContent value='template'>
+            <TabsContent value='template' className={tabPanelClassName}>
               <div className='flex flex-col gap-4'>
                 <div className='text-sm'>
                   <p className='font-medium'>{template.name}</p>
