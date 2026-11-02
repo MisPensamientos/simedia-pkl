@@ -196,7 +196,7 @@ Aturan komponen:
 | Dashboard | Kepala halaman, kartu ringkasan, grafik komposisi konten, grafik aktivitas empat belas hari, daftar terbit terbaru | Membuka Create |
 | Content | Kepala halaman, tab All/Published/Drafts, strip draf atau kisi 4:5, paginasi | Membuka detail atau membuat konten |
 | Create | Kepala halaman, langkah wizard, panel isi, ringkasan | Menyimpan draft |
-| Accounts | Kepala halaman, daftar platform dan akun, status, alur menghubungkan | Menghubungkan akun |
+| Accounts | Kepala halaman, tiga KPI, tabel tiga kolom (Account, Location, Status), dialog detail Info dan Template | Membuka detail akun |
 | Analytics | Kepala halaman, ringkasan akun dan periode, daftar pos, detail pos | Memilih periode |
 
 Aturan pola:
@@ -208,6 +208,15 @@ Aturan pola:
 - Aksi merusak memakai dialog konfirmasi dan tombol destructive.
 - Hasil aksi memakai Sonner, bukan alert halaman.
 - Keadaan kosong menjelaskan sebab dan tindakan berikutnya.
+
+### Alur Accounts
+
+Tabel akun memuat tiga kolom saja: `Account`, `Location`, dan `Status`. Template dan platform pindah ke dialog detail, karena keduanya fakta yang dibaca setelah akun dipilih, bukan pembanding antar baris.
+
+- Baris adalah tombol pembuka dialog: `tabIndex={0}`, `aria-label="View {handle} details"`, dan Enter atau Space membukanya. Tidak ada tombol panah.
+- Tabel memakai `table-fixed`, sebab handle memakai `truncate`; tanpa itu lebar kolom mengikuti nama terpanjang. Kolom `Account` mengambil sisa lebar, `Location` `w-32`, dan `Status` `w-32` (`sm:w-36`) supaya kata `Disconnected` beserta padding-nya muat sampai lebar ponsel.
+- Sel memakai padding `px-3` (`sm:px-4`) di semua kolom, termasuk `Status`, sehingga teks status tidak pernah menempel garis tabel.
+- `Location` juga memakai `truncate`: nama lokasi panjang memotong dirinya sendiri, bukan mendorong kolom lain.
 
 ### Alur Create
 

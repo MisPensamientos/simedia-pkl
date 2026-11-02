@@ -43,14 +43,18 @@ test('accounts page renders with three kpi cards in a flex row', function () {
         ->and($page)->toContain('MOCK_ACCOUNT_ROWS');
 });
 
-test('the accounts table lists every field and opens the detail from the row', function () {
+test('the accounts table keeps account, location and status and opens the detail from the row', function () {
     $page = file_get_contents(resource_path('js/pages/accounts.tsx'));
 
     expect($page)->toContain('<table')
-        ->and($page)->toContain('>ID<')
+        ->and($page)->toContain('>Account<')
         ->and($page)->toContain('>Location<')
-        ->and($page)->toContain('>Template<')
-        ->and($page)->toContain('>Platform<')
+        ->and($page)->toContain('>Status<')
+        ->and($page)->not->toContain('>ID<')
+        ->and($page)->not->toContain('>Template<')
+        ->and($page)->not->toContain('>Platform<')
+        ->and($page)->not->toContain('Read only')
+        ->and($page)->not->toContain('templateFor')
         ->and($page)->toContain('tabIndex={0}')
         ->and($page)->toContain('aria-label={`View ${row.handle} details`}')
         ->and($page)->toContain("event.key === 'Enter'")
@@ -58,7 +62,6 @@ test('the accounts table lists every field and opens the detail from the row', f
         ->and($page)->toContain('AccountDetailDialog')
         ->and($page)->toContain('bg-brand')
         ->and($page)->toContain('bg-destructive')
-        ->and($page)->toContain('Read only')
         ->and($page)->toContain('slice(0, 1).toUpperCase()');
 });
 

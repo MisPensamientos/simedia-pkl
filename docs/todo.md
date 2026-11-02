@@ -135,6 +135,7 @@ Setiap modul dinilai selesai hanya setelah: prototipe jadi, empat keadaan tampil
 | --- | --- | --- |
 | Tiga KPI akun | [x] | Merge `feat/modul-accounts`; Total, Connected, Disconnected |
 | Tabel akun dengan baris sebagai pembuka | [x] | Merge `feat/modul-accounts`; `aria-label="View {handle} details"` |
+| Tabel diringkas jadi Account, Location, dan Status | [x] | Belum di-commit; template dan platform pindah ke dialog detail, `table-fixed` dengan padding status |
 | Dialog detail dengan tab Info dan Template | [x] | Merge `feat/modul-accounts`; tinggi panel sama di kedua tab |
 | Preview template 1:1 dengan strip thumbnail | [x] | Merge `feat/modul-accounts`; nama desain, bukan nama rasio |
 | Tab benar-benar bertumpuk di atas panel | [x] | Commit `ece27c1`; `data-horizontal` diganti `data-[orientation=horizontal]` dan dibawa ke `main` saat merge |
