@@ -113,7 +113,7 @@ test('source step caps the slide count at five', function () {
 
     expect($source)->toContain('source-slide-count')
         ->and($source)->toContain('clampSlideCount')
-        ->and($source)->toContain('onSelect(source.value, slideCount)')
+        ->and($source)->toContain('onSelect(selected, slideCount')
         ->and($source)->toContain('justify-between')
         ->and($source)->not->toContain('source-slide-count-hint')
         ->and($rules)->toContain('export const MAX_SLIDES = 5');
