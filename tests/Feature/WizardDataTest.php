@@ -38,9 +38,12 @@ test('mock wizard data uses english copy and local assets', function () {
 
 test('every news item declares a scope and both scopes have rows', function () {
     $mock = file_get_contents(resource_path('js/mock/wizard.ts'));
+    // Slice per array: the Instagram posts carry scopes too, so counting the whole file would
+    // let a missing news row hide behind a post.
+    $news = substr($mock, strpos($mock, 'MOCK_NEWS'), strpos($mock, 'MOCK_INSTAGRAM_POSTS') - strpos($mock, 'MOCK_NEWS'));
 
-    expect(substr_count($mock, "scope: 'national'"))->toBe(6)
-        ->and(substr_count($mock, "scope: 'local'"))->toBe(6);
+    expect(substr_count($news, "scope: 'national'"))->toBe(6)
+        ->and(substr_count($news, "scope: 'local'"))->toBe(6);
 
     $types = file_get_contents(resource_path('js/types/narvia-types.ts'));
 

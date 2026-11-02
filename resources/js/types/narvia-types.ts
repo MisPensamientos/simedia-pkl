@@ -160,6 +160,8 @@ export type InstagramPost = {
   hashtags: string[]
   publishedAt: string
   imageUrls: string[]
+  /** Which edition the post belongs to; the source picker filters on it. */
+  scope: 'national' | 'local'
 }
 
 export type TemplateLayout = 'narvia-default'

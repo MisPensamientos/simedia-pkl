@@ -65,14 +65,14 @@ export const CreatePickDialog = ({
   onClose: () => void
 }) => {
   const [selectedId, setSelectedId] = useState<string | null>(null)
-  // Only articles carry a scope; Instagram posts are never filtered.
-  const items = kind === 'news' ? newsItems(news.filter((item) => item.scope === scope)) : postItems(posts)
-  const noun = kind === 'news' ? 'article' : 'post'
-  const emptyTitle = kind === 'news' ? `No ${scope} stories yet` : 'No Instagram posts yet'
-  const emptyDescription =
+  // Both kinds carry a scope now, so the list is always narrowed to the one chosen above.
+  const items =
     kind === 'news'
-      ? 'Choose the other scope in the previous step, or start from scratch.'
-      : 'Start from scratch to build this draft without a reference.'
+      ? newsItems(news.filter((item) => item.scope === scope))
+      : postItems(posts.filter((item) => item.scope === scope))
+  const noun = kind === 'news' ? 'article' : 'post'
+  const emptyTitle = kind === 'news' ? `No ${scope} stories yet` : `No ${scope} posts yet`
+  const emptyDescription = 'Choose the other scope in the previous step, or start from scratch.'
 
   return (
     <Dialog open disablePointerDismissal onOpenChange={(open) => !open && onClose()}>

@@ -32,9 +32,9 @@ const SCOPE_LABELS = { national: 'Nasional', local: 'Lokal' } as const
 /**
  * Source picker, shown after the mode step when the draft is generated.
  *
- * A row only selects its source: the panel underneath holds the slide count and, for an article,
- * whether the story is national or local. Next advances once a source is chosen and the count is
- * valid, so both sources can be compared before committing.
+ * A row only selects its source: the panel underneath holds the slide count and whether the
+ * reference is national or local. Next advances once a source is chosen and the count is valid,
+ * so both sources can be compared before committing.
  *
  * Typing past five is corrected as it is typed rather than rejected after the fact, so the field
  * can never show a count the draft cannot hold.
@@ -107,27 +107,26 @@ export const CreateSourceDialog = ({
                     aria-labelledby={rowId}
                     className='border-border bg-muted/40 flex flex-col gap-3 border-t px-5 py-3'
                   >
-                    {/* The row spans the content width so the input ends on the same right edge as
-                        the rows above; a narrow field in a narrow row would leave a band of empty
-                        space beside it. */}
-                    <div className='flex w-full items-center justify-between gap-4'>
-                      <Label htmlFor='source-slide-count' className='text-sm font-medium'>
-                        Slides
-                      </Label>
-                      <Input
-                        id='source-slide-count'
-                        type='number'
-                        inputMode='numeric'
-                        min={1}
-                        max={MAX_SLIDES}
-                        step={1}
-                        value={slides}
-                        onChange={(event) => setSlides(clampSlideCount(event.target.value))}
-                        className='h-9 w-16 text-center'
-                      />
-                    </div>
+                    {/* The count and the scope share one row so the panel costs a single line;
+                        `flex-wrap` keeps them from overflowing once the dialog is phone-width. */}
+                    <div className='flex w-full flex-wrap items-center justify-between gap-x-4 gap-y-2'>
+                      <div className='flex items-center gap-2'>
+                        <Label htmlFor='source-slide-count' className='text-sm font-medium'>
+                          Slides
+                        </Label>
+                        <Input
+                          id='source-slide-count'
+                          type='number'
+                          inputMode='numeric'
+                          min={1}
+                          max={MAX_SLIDES}
+                          step={1}
+                          value={slides}
+                          onChange={(event) => setSlides(clampSlideCount(event.target.value))}
+                          className='h-9 w-16 text-center'
+                        />
+                      </div>
 
-                    {source.value === 'news' && (
                       <div className='flex items-center gap-2 text-sm'>
                         <span className={isLocal ? 'text-muted-foreground' : 'text-foreground'}>
                           {SCOPE_LABELS.national}
@@ -141,7 +140,7 @@ export const CreateSourceDialog = ({
                           {SCOPE_LABELS.local}
                         </span>
                       </div>
-                    )}
+                    </div>
                   </div>
                 )}
               </li>
@@ -159,10 +158,7 @@ export const CreateSourceDialog = ({
             size='sm'
             className='h-8 px-2 text-sm'
             disabled={!canNext}
-            onClick={() =>
-              selected &&
-              onSelect(selected, slideCount, selected === 'instagram' ? 'national' : scope)
-            }
+            onClick={() => selected && onSelect(selected, slideCount, scope)}
           >
             Next
           </Button>

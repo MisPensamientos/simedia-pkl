@@ -154,7 +154,8 @@ export const MOCK_INSTAGRAM_POSTS: InstagramPost[] = [
     caption: 'Five districts now have a bus route of their own. Swipe for the full list.',
     hashtags: ['#transit', '#city'],
     publishedAt: '2026-10-29T04:00:00Z',
-    imageUrls: ['/mock/ai-1.svg', '/mock/ai-2.svg', '/mock/ai-3.svg']
+    imageUrls: ['/mock/ai-1.svg', '/mock/ai-2.svg', '/mock/ai-3.svg'],
+    scope: 'national'
   },
   {
     id: 'post-2',
@@ -166,7 +167,8 @@ export const MOCK_INSTAGRAM_POSTS: InstagramPost[] = [
     caption: 'A morning at the harbour market, in eight frames.',
     hashtags: ['#harbour', '#market'],
     publishedAt: '2026-10-28T01:30:00Z',
-    imageUrls: ['/mock/ai-2.svg']
+    imageUrls: ['/mock/ai-2.svg'],
+    scope: 'local'
   },
   {
     id: 'post-3',
@@ -178,7 +180,8 @@ export const MOCK_INSTAGRAM_POSTS: InstagramPost[] = [
     caption: 'What the tide leaves behind. Swipe to the end for the clean-up schedule.',
     hashtags: ['#coast', '#tide'],
     publishedAt: '2026-10-27T02:15:00Z',
-    imageUrls: ['/mock/ai-3.svg', '/mock/ai-1.svg', '/mock/ai-2.svg', '/mock/ai-3.svg']
+    imageUrls: ['/mock/ai-3.svg', '/mock/ai-1.svg', '/mock/ai-2.svg', '/mock/ai-3.svg'],
+    scope: 'local'
   },
   {
     id: 'post-4',
@@ -190,7 +193,8 @@ export const MOCK_INSTAGRAM_POSTS: InstagramPost[] = [
     caption: 'One pan, three dinners, one shopping list.',
     hashtags: ['#recipe', '#weeknight'],
     publishedAt: '2026-10-26T09:00:00Z',
-    imageUrls: ['/mock/ai-1.svg']
+    imageUrls: ['/mock/ai-1.svg'],
+    scope: 'national'
   },
   {
     id: 'post-5',
@@ -202,7 +206,8 @@ export const MOCK_INSTAGRAM_POSTS: InstagramPost[] = [
     caption: 'Five slides on a neighbourhood waste bank that grew this term.',
     hashtags: ['#waste', '#community'],
     publishedAt: '2026-10-25T06:45:00Z',
-    imageUrls: ['/mock/ai-2.svg', '/mock/ai-3.svg', '/mock/ai-1.svg', '/mock/ai-2.svg', '/mock/ai-3.svg']
+    imageUrls: ['/mock/ai-2.svg', '/mock/ai-3.svg', '/mock/ai-1.svg', '/mock/ai-2.svg', '/mock/ai-3.svg'],
+    scope: 'local'
   }
 ]
 
