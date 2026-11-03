@@ -1,8 +1,7 @@
 import { useState } from 'react'
 
-import { router } from '@inertiajs/react'
+import { router, usePage } from '@inertiajs/react'
 import { FileTextIcon, TrashIcon } from '@phosphor-icons/react'
-import { toast } from 'sonner'
 
 import ContentDetailDialog from '@/components/simedia/content/ContentDetailDialog'
 import ContentFilters, { DEFAULT_FILTERS, TIME_RANGES, type ContentFiltersState } from '@/components/simedia/content/ContentFilters'
@@ -18,11 +17,17 @@ import { activityWindow, witaDate } from '@/lib/dashboard'
 import { relativeTime } from '@/lib/relative-time'
 import { draftFromContent } from '@/lib/wizard'
 import { SAMPLE_LAST_DAY } from '@/mock/analytics'
-import { MOCK_ACCOUNTS } from '@/mock/wizard'
-import { MOCK_ACCOUNT_ROWS } from '@/mock/accounts'
-import { MOCK_CONTENTS, MOCK_PUBLICATIONS } from '@/mock/content'
+import type { Platform } from '@/configs/platforms'
+import type { Content, InstagramAccount, Publication } from '@/types/narvia-types'
 
 const PAGE_SIZE = 8
+
+/** The three collections the page composes its grid from, sent with the page. */
+type ContentPageProps = {
+  contents: Content[]
+  publications: Publication[]
+  accounts: InstagramAccount[]
+}
 
 /** A missing timestamp must read as nothing, not as "NaN days ago". */
 const ago = (iso: string | null | undefined): string => (iso ? relativeTime(iso) : '')
@@ -31,28 +36,21 @@ const ago = (iso: string | null | undefined): string => (iso ? relativeTime(iso)
  * One Content page with three tabs, because the three lists are the same grid over different rows:
  * `All` adds the draft strip above the published grid, and `Published`/`Drafts` are that grid alone.
  *
- * The sample rows are the only data source until the API exists; the tab and the page count live
- * here because both the grid and the dialog read them. A draft can be edited or deleted from its
- * card; both actions are local to this visit until there is an endpoint.
+ * The three collections arrive as props from the server; the page composes them into the same grid
+ * it always has. The tab and the page count live here because both the grid and the dialog read
+ * them. Deleting and publishing post to the API and then re-render from the reloaded props.
  *
- * shortcut: deletion and the edit hand-off live in memory and sessionStorage, replace both with
- * requests when the API lands.
+ * shortcut: the edit hand-off still stashes the draft in sessionStorage and opens the wizard.
  */
 const Content = () => {
-  const [removed, setRemoved] = useState<number[]>([])
+  const { contents, publications, accounts } = usePage<ContentPageProps>().props
   const [pendingDelete, setPendingDelete] = useState<GridRow | null>(null)
   const [bulkDelete, setBulkDelete] = useState(false)
   const [filters, setFilters] = useState<ContentFiltersState>(DEFAULT_FILTERS)
   const [selecting, setSelecting] = useState(false)
   const [selectedIds, setSelectedIds] = useState<number[]>([])
 
-  // Sample stage: a deletion lasts for this visit, because there is no endpoint to call yet. The
-  // `shortcut:` on the page records that; every other rule counts the drafts that remain.
-  const grid = buildPublicationGrid(
-    MOCK_CONTENTS.filter((content) => !removed.includes(content.id)),
-    MOCK_PUBLICATIONS,
-    MOCK_ACCOUNTS
-  )
+  const grid = buildPublicationGrid(contents, publications, accounts)
   const [tab, setTab] = useState<ContentTab>('all')
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE)
   const [selectedId, setSelectedId] = useState<number | null>(null)
@@ -62,8 +60,8 @@ const Content = () => {
   // fallback the dialog header said "Unassigned" while the tile showed the handle.
   const account =
     (selected?.publication &&
-      MOCK_ACCOUNTS.find((entry) => entry.id === selected.publication?.account_id)) ||
-    MOCK_ACCOUNTS.find((entry) => entry.id === selected?.content.targets?.[0]?.account_id) ||
+      accounts.find((entry) => entry.id === selected.publication?.account_id)) ||
+    accounts.find((entry) => entry.id === selected?.content.targets?.[0]?.account_id) ||
     null
 
   /** Editing re-opens the create wizard with this draft already filled in. */
@@ -79,8 +77,8 @@ const Content = () => {
       JSON.stringify(
         draftFromContent(
           draft,
-          MOCK_ACCOUNTS.find((entry) => entry.id === draft.targets?.[0]?.account_id)?.handle ??
-            MOCK_ACCOUNTS[0]?.handle ??
+          accounts.find((entry) => entry.id === draft.targets?.[0]?.account_id)?.handle ??
+            accounts[0]?.handle ??
             ''
         )
       )
@@ -109,7 +107,7 @@ const Content = () => {
     platform: 'instagram',
     slideCount: slideUrls(content).length,
     meta:
-      MOCK_ACCOUNTS.find((entry) => entry.id === content.targets?.[0]?.account_id)?.handle ??
+      accounts.find((entry) => entry.id === content.targets?.[0]?.account_id)?.handle ??
       'Unassigned'
   }))
 
@@ -125,7 +123,7 @@ const Content = () => {
     }
 
     if (filters.platform !== 'all') {
-      const platform = MOCK_ACCOUNT_ROWS.find((row) => row.handle === accountHandle)?.platform
+      const platform = accounts.find((entry) => entry.handle === accountHandle)?.platform
 
       if ((platform ?? 'instagram') !== filters.platform) {
         return false
@@ -141,7 +139,7 @@ const Content = () => {
 
   const visibleDrafts = grid.drafts.filter((content) =>
     matches(
-      MOCK_ACCOUNTS.find((entry) => entry.id === content.targets?.[0]?.account_id)?.handle ?? null,
+      accounts.find((entry) => entry.id === content.targets?.[0]?.account_id)?.handle ?? null,
       content.updated_at
     )
   )
@@ -150,7 +148,7 @@ const Content = () => {
 
     return entry
       ? matches(
-          MOCK_ACCOUNTS.find(
+          accounts.find(
             (account) => account.id === (entry.publication.account_id ?? entry.content.targets?.[0]?.account_id)
           )?.handle ?? null,
           entry.publication.updated_at ?? entry.content.updated_at
@@ -211,25 +209,33 @@ const Content = () => {
     setSelectedIds([])
   }
 
-  /** Confirms one deletion or a bulk one; both land in the same local removal list. */
+  /**
+   * Confirms one deletion or a bulk one. Both post the ids and let the reloaded props drop the
+   * rows, so the list can never disagree with what the server kept.
+   */
   const confirmDelete = () => {
-    if (pendingDelete) {
-      setRemoved((current) => [...current, pendingDelete.id])
-      setPendingDelete(null)
-      setSelectedId(null)
+    const ids = pendingDelete ? [pendingDelete.id] : selectedDrafts
 
-      return
-    }
+    setPendingDelete(null)
 
-    setRemoved((current) => [...current, ...selectedDrafts])
-    setSelectedIds([])
-    setSelecting(false)
-    setBulkDelete(false)
+    router.delete('/api/v1/contents/bulk', {
+      data: { ids },
+      preserveScroll: true,
+      onSuccess: () => {
+        setSelectedId(null)
+        setSelectedIds([])
+        setSelecting(false)
+        setBulkDelete(false)
+      }
+    })
   }
 
   const publishSelected = () => {
-    toast.success(`${selectedDrafts.length} draft${selectedDrafts.length === 1 ? '' : 's'} sent`)
-    leaveSelecting()
+    router.post(
+      '/api/v1/contents/publish',
+      { ids: selectedDrafts },
+      { preserveScroll: true, onSuccess: () => leaveSelecting() }
+    )
   }
 
   const isEmpty = grid.drafts.length === 0 && grid.published.length === 0
@@ -254,7 +260,11 @@ const Content = () => {
           <>
             <ContentFilters
               value={filters}
-              accounts={MOCK_ACCOUNT_ROWS}
+              accounts={accounts.map((account) => ({
+                id: account.id,
+                handle: account.handle,
+                platform: account.platform as Platform['value']
+              }))}
               active={filterActive}
               onChange={changeFilters}
               onClear={() => changeFilters(DEFAULT_FILTERS)}

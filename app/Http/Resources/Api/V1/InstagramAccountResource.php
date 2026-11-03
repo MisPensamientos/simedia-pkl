@@ -22,9 +22,12 @@ class InstagramAccountResource extends JsonResource
         return [
             'id' => (string) $this->id,
             'owner_id' => (string) $this->user_id,
-            'handle' => $this->displayHandle(),
+            // Bare, without `@`: the tile meta and the account filter compare this string, and the
+            // accounts table renders the same form.
+            'handle' => ltrim($this->displayHandle(), '@'),
             'username' => $this->username,
             'location' => $this->location,
+            'platform' => $this->platform,
             'profile_picture_url' => $this->profile_picture_url,
             'ig_user_id' => $this->ig_user_id,
             'connected' => $this->isConnected(),

@@ -26,8 +26,11 @@ test('the all tab shows the draft strip above the published grid', function () {
         ->and($page)->toContain('ContentGrid')
         ->and($page)->toContain('ContentTabs')
         ->and($page)->toContain('buildPublicationGrid')
-        ->and($page)->toContain('MOCK_CONTENTS')
-        ->and($page)->not->toContain('/api/v1')
+        // The three collections arrive with the page; deleting and publishing post back.
+        ->and($page)->toContain('usePage<ContentPageProps>')
+        ->and($page)->toContain("'/api/v1/contents/bulk'")
+        ->and($page)->toContain("'/api/v1/contents/publish'")
+        ->and($page)->not->toContain('MOCK_CONTENTS')
         ->and(strpos($page, '<DraftStrip'))->not->toBeFalse()
         ->and(strpos($page, '<ContentGrid'))->not->toBeFalse()
         ->and(strpos($page, '<DraftStrip'))->toBeLessThan(strpos($page, '<ContentGrid'));
@@ -70,11 +73,14 @@ test('the header carries no publish action and both tab branches open the dialog
         ->and(substr_count($page, 'onOpen={setSelectedId}'))->toBe(3);
 });
 
-test('the bottom nav shows four primary destinations and holds the fifth in More', function () {
+test('the bottom nav carries every destination and no overflow menu', function () {
     $file = file_get_contents(resource_path('js/components/layout/BottomNav.tsx'));
 
-    expect($file)->toContain('navItems.slice(0, 4)')
-        ->and($file)->toContain('navItems.slice(4)');
+    // All four fit on a phone, so the More menu only added a second tap to Analytics.
+    expect($file)->toContain('bottomNavItems.map')
+        ->and($file)->not->toContain('slice(')
+        ->and($file)->not->toContain('DropdownMenu')
+        ->and($file)->not->toContain("'More'");
 });
 
 test('the tabs carry the counts', function () {
@@ -142,14 +148,14 @@ test('selecting offers only the drafts tab', function () {
         ->and($page)->toContain("selecting ? 'drafts' : tab");
 });
 
-test('the account filter matches on the handle both sample sources share', function () {
+test('the account filter matches on the handle both collections share', function () {
     $page = file_get_contents(resource_path('js/pages/content.tsx'));
     $filters = file_get_contents(resource_path('js/components/simedia/content/ContentFilters.tsx'));
 
-    // The two sample modules key accounts differently (`account-sample-1` beside a numeric row id);
-    // the handle is the one value they agree on, so matching on it is what makes the filter bite.
-    expect($page)->toContain('row.handle === accountHandle')
-        ->and($page)->toContain('(account) => account.id ===')
+    // Contents and accounts now come from one source, so the handle is the single value both the
+    // grid and the filter compare — there is no second id space left to disagree with.
+    expect($page)->toContain('entry.handle === accountHandle')
+        ->and($page)->toContain('handle: account.handle')
         ->and($filters)->toContain('account.handle === handle')
         ->and($filters)->toContain('value={account.handle}');
 });

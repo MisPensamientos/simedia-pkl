@@ -64,6 +64,9 @@ export type InstagramAccount = {
 
   /** Account location, shown as a small label in the account picker. */
   location?: string | null
+
+  /** The destination platform; the Content filter narrows by it. */
+  platform?: string
   profile_picture_url: string | null
   ig_user_id: string | null
   connected: boolean
@@ -171,7 +174,6 @@ export type NarviaTemplate = {
   name: string
   description: string
   contentType: 'Single Image' | 'Carousel'
-  aspect: '4/5' | '1/1'
   layout: TemplateLayout
   accent: string
 }

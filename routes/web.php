@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Simedia\AccountsController;
+use App\Http\Controllers\Simedia\ContentController;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
 
@@ -16,7 +17,7 @@ Route::post('/logout', [LoginController::class, 'destroy'])->name('logout')->mid
 
 Route::middleware('auth')->prefix('simedia')->name('simedia.')->group(function (): void {
     Route::get('/home', fn () => Inertia::render('dashboard'))->name('home');
-    Route::get('/content', fn () => Inertia::render('content'))->name('content');
+    Route::get('/content', [ContentController::class, 'index'])->name('content');
     Route::get('/content/create', fn () => Inertia::render('create'))->name('create');
     Route::get('/accounts', [AccountsController::class, 'index'])->name('accounts');
     Route::get('/analytics', fn () => Inertia::render('analytics'))->name('analytics');
