@@ -1,3 +1,5 @@
+import type { CSSProperties } from 'react'
+
 import { XIcon } from '@phosphor-icons/react'
 
 import AccountTemplateCarousel from '@/components/simedia/accounts/AccountTemplateCarousel'
@@ -9,7 +11,6 @@ import {
   DialogDescription,
   DialogTitle
 } from '@/components/ui/dialog'
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { platforms } from '@/configs/platforms'
 import { formatDate, maskSecret } from '@/lib/accounts'
 import { cn } from '@/lib/utils'
@@ -18,18 +19,16 @@ import { templateFor, type AccountRow } from '@/mock/accounts'
 /**
  * Read-only facts for one account, opened from its table row.
  *
+ * One picture beside one column of facts, the same shape as `ContentDetailDialog`: the template is
+ * what the account will publish with, so it belongs next to the facts rather than behind a second
+ * click. Splitting them across two panes put the preview and the facts in each other's way, and only
+ * one of them could be read at a time.
+ *
  * The width classes are copied from `ContentDetailDialog`: `sm:max-w-none` has to come along because
  * the primitive's own `sm:max-w-md` would otherwise win between 640 and 767 px.
  */
 const dialogClassName =
-  'max-md:top-0 max-md:left-0 max-md:h-dvh max-md:max-h-dvh max-md:w-full max-md:max-w-none max-md:translate-x-0 max-md:translate-y-0 max-md:items-start max-md:rounded-none gap-0 overflow-y-auto p-0 sm:max-w-none md:w-[56rem] md:max-w-[calc(100vw-2rem)]'
-
-/**
- * Both tabs share this floor so switching between them does not resize the dialog: the template
- * preview is taller than the fact list, and without it the dialog jumped on every switch. The value
- * is the measured height of the preview: 352px frame + gap + the dots row.
- */
-const tabPanelClassName = 'min-h-[26rem]'
+  'max-md:top-0 max-md:left-0 max-md:h-dvh max-md:max-h-dvh max-md:w-full max-md:max-w-none max-md:translate-x-0 max-md:translate-y-0 max-md:items-start max-md:rounded-none gap-0 overflow-y-auto p-0 sm:max-w-none md:w-[var(--account-detail-width)] md:max-w-[calc(100vw-2rem)] md:overflow-hidden'
 
 export const AccountDetailDialog = ({
   account,
@@ -46,85 +45,106 @@ export const AccountDetailDialog = ({
   }
 
   const platform = platforms.find((entry) => entry.value === account.platform)
-  const PlatformIcon = platform?.icon
   const template = templateFor(account)
+  const square = template.aspect === '1/1'
+
+  // Same arithmetic as the content dialog: the preview gets the height it can have, and the panel
+  // keeps its 24rem beside it.
+  const mediaHeight = square
+    ? 'min(720px, calc(100dvh - 3rem), calc(100vw - 2rem - 24rem))'
+    : 'min(720px, calc(100dvh - 3rem), calc((100vw - 2rem - 24rem) * 1.25))'
+
+  const mediaWidth = square
+    ? 'calc(var(--account-detail-height) + 24rem)'
+    : 'calc(var(--account-detail-height) * 0.8 + 24rem)'
+
+  const dialogStyle = {
+    '--account-detail-height': mediaHeight,
+    '--account-detail-width': mediaWidth
+  } as CSSProperties
 
   return (
     <Dialog open onOpenChange={onOpenChange}>
       <DialogContent
         showCloseButton={false}
+        style={dialogStyle}
         className={dialogClassName}
         data-testid='dialog-account-detail'
       >
-        <div className='flex min-w-0 flex-col gap-4 px-5 pt-5 pb-3'>
-          <div className='flex items-center gap-3 pr-12'>
-            {account.profilePictureUrl ? (
-              <img
-                src={account.profilePictureUrl}
-                alt=''
-                width={40}
-                height={40}
-                decoding='async'
-                className='size-10 shrink-0 rounded-full object-cover'
-              />
-            ) : (
-              <span
-                aria-hidden='true'
-                className='bg-muted text-muted-foreground flex size-10 shrink-0 items-center justify-center rounded-full text-sm font-bold'
-              >
-                {account.handle.slice(0, 1).toUpperCase()}
-              </span>
-            )}
+        <DialogClose
+          render={
+            <Button
+              type='button'
+              size='icon-sm'
+              variant='secondary'
+              className='bg-background/90 hover:bg-background absolute top-3 right-3 z-30 shadow-sm backdrop-blur'
+            />
+          }
+        >
+          <XIcon aria-hidden='true' />
+          <span className='sr-only'>Close</span>
+        </DialogClose>
 
-            <div className='flex min-w-0 flex-col'>
-              <DialogTitle className='truncate text-base leading-snug'>{account.handle}</DialogTitle>
-              <DialogDescription className='sr-only'>Details for {account.handle}.</DialogDescription>
-              {platform && (
-                <p className='text-muted-foreground flex items-center gap-1.5 text-xs'>
-                  {PlatformIcon && <PlatformIcon aria-hidden='true' className='size-3.5' />}
-                  {platform.label}
-                  {platform.readOnly && ' · Read only'}
-                </p>
+        <div className='grid min-h-0 max-md:h-auto max-md:self-start md:h-[var(--account-detail-height)] md:grid-cols-[minmax(0,1fr)_24rem] md:overflow-hidden'>
+          <AccountTemplateCarousel template={template} handle={account.handle} />
+
+          <div className='bg-popover flex min-h-0 w-full flex-col md:w-[24rem]'>
+            <div className='flex items-center gap-3 border-b px-4 py-3 pr-14'>
+              {account.profilePictureUrl ? (
+                <img
+                  src={account.profilePictureUrl}
+                  alt=''
+                  width={32}
+                  height={32}
+                  decoding='async'
+                  className='size-8 shrink-0 rounded-full object-cover'
+                />
+              ) : (
+                <span
+                  aria-hidden='true'
+                  className='bg-muted text-muted-foreground flex size-8 shrink-0 items-center justify-center rounded-full text-xs font-bold'
+                >
+                  {account.handle.slice(0, 1).toUpperCase()}
+                </span>
               )}
+
+              <div className='flex min-w-0 flex-1 flex-col'>
+                <DialogTitle className='truncate text-sm font-semibold'>{account.handle}</DialogTitle>
+                <DialogDescription className='sr-only'>
+                  Details for {account.handle}.
+                </DialogDescription>
+                <p className='text-muted-foreground truncate text-xs'>{account.location}</p>
+              </div>
+
+              <p className='flex shrink-0 items-center gap-1.5 text-xs'>
+                <span
+                  aria-hidden='true'
+                  className={cn(
+                    'size-1.5 rounded-full',
+                    account.connected ? 'bg-brand' : 'bg-destructive'
+                  )}
+                />
+                {account.connected ? 'Connected' : 'Disconnected'}
+              </p>
             </div>
 
-            <p className='ml-auto flex shrink-0 items-center gap-1.5 text-xs'>
-              <span
-                aria-hidden='true'
-                className={cn(
-                  'size-1.5 rounded-full',
-                  account.connected ? 'bg-brand' : 'bg-destructive'
-                )}
-              />
-              {account.connected ? 'Connected' : 'Disconnected'}
-            </p>
-          </div>
+            <div className='flex flex-col gap-4 px-4 py-4 md:min-h-0 md:flex-1 md:overflow-y-auto'>
+              <div className='text-sm'>
+                <p className='font-medium'>{template.name}</p>
+                <p className='text-muted-foreground text-xs leading-relaxed'>
+                  {template.description}
+                </p>
+              </div>
 
-          <Tabs defaultValue='info' className='gap-4'>
-            <TabsList variant='line' className='h-auto min-h-14 w-full p-1'>
-              <TabsTrigger value='info' className='min-h-11'>Info</TabsTrigger>
-              <TabsTrigger value='template' className='min-h-11'>Template</TabsTrigger>
-            </TabsList>
-
-            <TabsContent value='info' className={tabPanelClassName}>
-              <dl className='grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-2 text-sm'>
+              <dl className='grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1.5 text-xs'>
                 <dt className='text-muted-foreground'>Username</dt>
                 <dd className='break-all'>{account.username}</dd>
 
                 <dt className='text-muted-foreground'>Password</dt>
                 <dd className='font-mono break-all'>{maskSecret(account.mockSecret)}</dd>
 
-                <dt className='text-muted-foreground'>Location</dt>
-                <dd>{account.location}</dd>
-
                 <dt className='text-muted-foreground'>Platform</dt>
                 <dd>{platform?.label ?? account.platform}</dd>
-
-                <dt className='text-muted-foreground'>Template</dt>
-                <dd>{template.name}</dd>
-
-                <dt className='text-muted-foreground'>Status</dt>
-                <dd>{account.connected ? 'Connected' : 'Disconnected'}</dd>
 
                 <dt className='text-muted-foreground'>Connected at</dt>
                 <dd>{formatDate(account.connectedAt)}</dd>
@@ -132,51 +152,30 @@ export const AccountDetailDialog = ({
                 <dt className='text-muted-foreground'>Last verified</dt>
                 <dd>{formatDate(account.lastVerifiedAt)}</dd>
               </dl>
+            </div>
 
-              {/* The status sits in this tab, so the action that changes it belongs beside the
-                  facts rather than hidden behind a menu. */}
-              {onToggleConnection ? (
-                <div className='mt-4 border-t pt-4'>
-                  {account.connected ? (
-                    <Button
-                      type='button'
-                      variant='outline'
-                      onClick={() => onToggleConnection(account.id)}
-                      className='text-destructive hover:text-destructive w-full'
-                    >
-                      Disconnect
-                    </Button>
-                  ) : (
-                    <Button
-                      type='button'
-                      onClick={() => onToggleConnection(account.id)}
-                      className='w-full'
-                    >
-                      Connect again
-                    </Button>
-                  )}
-                </div>
-              ) : null}
-            </TabsContent>
-
-            <TabsContent value='template' className={tabPanelClassName}>
-              <div className='flex flex-col gap-4'>
-                <div className='text-sm'>
-                  <p className='font-medium'>{template.name}</p>
-                  <p className='text-muted-foreground'>{template.description}</p>
-                </div>
-                <AccountTemplateCarousel template={template} handle={account.handle} />
+            {/* The status is in the header, so the action that changes it sits in the footer of the
+                same panel — never behind a menu. */}
+            {onToggleConnection ? (
+              <div className='border-t px-4 py-3'>
+                {account.connected ? (
+                  <Button
+                    type='button'
+                    variant='outline'
+                    onClick={() => onToggleConnection(account.id)}
+                    className='text-destructive hover:text-destructive w-full'
+                  >
+                    Disconnect
+                  </Button>
+                ) : (
+                  <Button type='button' onClick={() => onToggleConnection(account.id)} className='w-full'>
+                    Connect again
+                  </Button>
+                )}
               </div>
-            </TabsContent>
-          </Tabs>
+            ) : null}
+          </div>
         </div>
-
-        <DialogClose
-          render={<Button type='button' variant='ghost' size='icon-sm' className='absolute top-4 right-4' />}
-        >
-          <XIcon aria-hidden='true' />
-          <span className='sr-only'>Close</span>
-        </DialogClose>
       </DialogContent>
     </Dialog>
   )

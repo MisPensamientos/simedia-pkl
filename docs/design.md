@@ -230,6 +230,8 @@ Tabel akun memuat tiga kolom saja: `Account`, `Location`, dan `Status`. Template
 - `Location` juga memakai `truncate`: nama lokasi panjang memotong dirinya sendiri, bukan mendorong kolom lain.
 - Tab Template menampilkan satu preview `aspect-square` selebar `22rem`, bukan strip thumbnail. Thumbnail memakan tinggi dan mengulang apa yang sudah ditunjukkan preview. Di bawah bingkai ada deretan titik dan teks `Slide n of m` untuk pembaca layar; roda dan usap juga berpindah slide.
 - Tab Info punya satu tombol koneksi di bawah daftar fakta: `Disconnect` berteks destruktif saat akun tersambung, `Connect again` saat terputus. Status disimpan sebagai override lokal di halaman, sehingga KPI Connected, titik status, dan label di dialog membaca nilai yang sama dan tidak mungkin berselisih.
+- Dialog detail akun memakai bentuk yang sama dengan dialog detail konten: preview template mengisi kolom kiri, fakta mengisi panel `24rem` di kanan. Tidak ada tab lagi, karena memisahkan preview dan fakta membuat keduanya tidak bisa dibaca bersamaan. Di layar ponsel keduanya menumpuk: preview dulu, lalu fakta.
+- Bingkai preview mengikuti rasio template itu sendiri (`4/5` atau `1/1`), sehingga potongan gambarnya sama dengan hasil terbit. Dots duduk di tengah bawah, di posisi yang sama dengan dialog detail konten, supaya posisi slide selalu dibaca di tempat yang sama di seluruh aplikasi.
 
 ### Alur Create
 

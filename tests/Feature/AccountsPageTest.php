@@ -76,16 +76,21 @@ test('the detail dialog shows the account facts with a half hidden secret', func
         ->and($dialog)->toContain('dialog-account-detail');
 });
 
-test('the detail dialog has info and template tabs', function () {
+test('the detail dialog reads as one picture beside one column of facts, with no tabs', function () {
     $dialog = file_get_contents(resource_path('js/components/simedia/accounts/AccountDetailDialog.tsx'));
 
-    expect($dialog)->toContain('Tabs')
-        ->and($dialog)->toContain('>Info<')
-        ->and($dialog)->toContain('>Template<')
-        ->and($dialog)->toContain('AccountTemplateCarousel');
+    // Tabs forced the reader to choose between the template and the facts; the content dialog's
+    // two-column shape shows both at once, so the account dialog now matches it.
+    expect($dialog)->toContain('AccountTemplateCarousel')
+        ->and($dialog)->toContain('md:grid-cols-[minmax(0,1fr)_24rem]')
+        ->and($dialog)->toContain('--account-detail-height')
+        ->and($dialog)->not->toContain('Tabs')
+        ->and($dialog)->not->toContain('>Info<')
+        ->and($dialog)->not->toContain('>Template<')
+        ->and($dialog)->not->toContain('tabPanelClassName');
 });
 
-test('the template tab shows one large preview with dots', function () {
+test('the template preview fills the left column with dots and arrows', function () {
     $carousel = file_get_contents(resource_path('js/components/simedia/accounts/AccountTemplateCarousel.tsx'));
 
     // The thumbnail strip repeated what the preview already showed and cost 96px of height. One
@@ -94,9 +99,7 @@ test('the template tab shows one large preview with dots', function () {
         ->and($carousel)->toContain("role: 'cover'")
         ->and($carousel)->toContain("role: 'content'")
         ->and($carousel)->toContain("role: 'cta'")
-        ->and($carousel)->toContain("aspect='1/1'")
-        ->and($carousel)->toContain('aspect-square')
-        ->and($carousel)->toContain('w-[22rem]')
+        ->and($carousel)->toContain('SlideTrack')
         ->and($carousel)->toContain('SlideDots')
         ->and($carousel)->toContain('useSlideSwipe')
         ->and($carousel)->toContain("aria-label='Previous slide'")
@@ -104,15 +107,12 @@ test('the template tab shows one large preview with dots', function () {
         ->and($carousel)->toContain('disabled={active === 0}')
         ->and($carousel)->toContain('disabled={active === SLIDES.length - 1}')
         ->and($carousel)->toContain('aria-live')
-        ->and($carousel)->toContain('translateX')
         ->and($carousel)->toContain('overflow-hidden')
         ->and($carousel)->not->toContain('w-14')
         ->and($carousel)->not->toContain('aria-current')
-        ->and($carousel)->not->toContain('max-w-[24rem]');
-
-    // The panel floor follows the taller preview instead of leaving the old gap behind.
-    $dialog = file_get_contents(resource_path('js/components/simedia/accounts/AccountDetailDialog.tsx'));
-    expect($dialog)->toContain('min-h-[26rem]');
+        ->and($carousel)->not->toContain('w-[22rem]')
+        // The frame follows the template's own ratio, so the preview crops like the output.
+        ->and($carousel)->toContain('template.aspect');
 });
 
 test('the info tab can disconnect and connect the account again', function () {
