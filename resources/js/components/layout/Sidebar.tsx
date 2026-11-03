@@ -85,25 +85,12 @@ const SidebarNav = ({ pathname }: { pathname: string }) => (
             className='h-11! group-data-[collapsible=icon]:w-full! group-data-[collapsible=icon]:gap-0! gap-2! overflow-visible! bg-transparent! p-2!'
             render={<Link href={themeConfig.homePageUrl} aria-label={`${themeConfig.appName} home`} />}
           >
-            {/* Two marks stacked in one slot: the glyph while the rail rests, the full lockup once
-                it widens. They cross-fade on the rail's own 200ms ease, so the swap reads as one
-                motion rather than a swap. */}
-            {/* One mark in the rail, sized to sit level with the nav icons. */}
-            <span className={iconColumnClass} aria-hidden='true'>
-              <img
-                src='/mock/Logo 1.png'
-                alt=''
-                width={32}
-                height={32}
-                className='dark:block hidden size-8 shrink-0 object-contain'
-              />
-              <img
-                src='/mock/Logo 1-light.png'
-                alt=''
-                width={32}
-                height={32}
-                className='dark:hidden block size-8 shrink-0 object-contain'
-              />
+            {/* The wordmark replaces the old image lockup. It uses the same label reveal as the nav
+                items, so the collapsed rail clips it to nothing and the hover-widened rail slides
+                it back in on the same 200ms curve. There is no glyph: the Product Owner asked for
+                the label alone. */}
+            <span className={cn(labelClass, 'font-heading text-xl font-bold tracking-tight')}>
+              SIMEDIA
             </span>
           </SidebarMenuButton>
         </SidebarMenuItem>

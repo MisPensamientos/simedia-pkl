@@ -61,23 +61,11 @@ const Login = ({ status }: { status?: string | null }) => {
   return (
     <main className='bg-muted/40 flex min-h-svh flex-col items-center justify-center px-4 py-10'>
       <div className='flex w-full max-w-[25rem] flex-col gap-8'>
-        {/* The lockup carries the product name; each theme gets the variant that reads on it. */}
-        <div className='flex justify-center'>
-          <img
-            src='/mock/Logo 2.png'
-            alt='simedia'
-            width={226}
-            height={56}
-            className='hidden h-14 w-auto object-contain dark:block'
-          />
-          <img
-            src='/mock/Logo 2-light.png'
-            alt='simedia'
-            width={226}
-            height={56}
-            className='block h-14 w-auto object-contain dark:hidden'
-          />
-        </div>
+        {/* The wordmark carries the product name. It is a wordmark, not a picture, so it is set
+            in the heading face at bold weight and needs no per-theme image variant. */}
+        <p className='font-heading text-center text-4xl leading-none font-bold tracking-tight'>
+          SIMEDIA
+        </p>
 
         <Card className='gap-0'>
           <CardHeader className='gap-1.5 pb-4'>
