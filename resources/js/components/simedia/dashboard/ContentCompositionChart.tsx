@@ -36,7 +36,11 @@ export const ContentCompositionChart = ({
       ) : (
         <div className='flex flex-col items-center gap-3 px-2 sm:flex-row sm:justify-center sm:gap-6'>
           <div className='relative size-40 shrink-0'>
-            <ResponsiveContainer width='100%' height='100%'>
+            <ResponsiveContainer
+            width='100%'
+            height='100%'
+            initialDimension={{ width: 320, height: 160 }}
+          >
               <PieChart>
                 <Pie
                   data={slices}

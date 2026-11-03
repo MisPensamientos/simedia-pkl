@@ -122,6 +122,7 @@ export const CreatePickDialog = ({
                         <img
                           src={item.imageUrl}
                           alt=''
+                          decoding='async'
                           className='aspect-[4/3] w-full object-cover transition-opacity group-hover:opacity-95'
                         />
                       ) : (

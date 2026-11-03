@@ -61,6 +61,7 @@ export const AccountDetailDialog = ({
                 alt=''
                 width={40}
                 height={40}
+                decoding='async'
                 className='size-10 shrink-0 rounded-full object-cover'
               />
             ) : (

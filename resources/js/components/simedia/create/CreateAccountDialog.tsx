@@ -71,6 +71,7 @@ export const CreateAccountDialog = ({
                         alt=''
                         width={32}
                         height={32}
+                        decoding='async'
                         className='size-8 shrink-0 rounded-full object-cover'
                       />
                     ) : (

@@ -55,7 +55,11 @@ export const PublishingActivityChart = ({
 
       {peaked ? (
         <div className='h-56 w-full px-2'>
-          <ResponsiveContainer width='100%' height='100%'>
+          <ResponsiveContainer
+            width='100%'
+            height='100%'
+            initialDimension={{ width: 320, height: 160 }}
+          >
             <BarChart data={activity} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
               <CartesianGrid stroke='var(--color-border)' strokeDasharray='3 3' vertical={false} />
 

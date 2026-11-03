@@ -139,6 +139,7 @@ export const ContentDetailDialog = ({
               <img
                 src={current}
                 alt={many ? `${content.title}, slide ${index + 1}` : content.title}
+                decoding='async'
                 className='h-full w-full object-cover'
               />
             ) : (
@@ -201,6 +202,9 @@ export const ContentDetailDialog = ({
                 <img
                   src={account.profile_picture_url}
                   alt=''
+                  width={32}
+                  height={32}
+                  decoding='async'
                   className='size-8 shrink-0 rounded-full object-cover'
                 />
               ) : (

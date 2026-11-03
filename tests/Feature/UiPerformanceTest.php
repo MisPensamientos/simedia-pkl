@@ -1,0 +1,37 @@
+<?php
+
+test('list and dialog images decode off the main path', function () {
+    $files = [
+        'js/components/simedia/content/ContentDetailDialog.tsx',
+        'js/components/simedia/accounts/AccountDetailDialog.tsx',
+        'js/components/simedia/create/CreateAccountDialog.tsx',
+        'js/components/simedia/create/CreatePickDialog.tsx',
+        'js/pages/accounts.tsx',
+    ];
+
+    foreach ($files as $file) {
+        $source = file_get_contents(resource_path($file));
+
+        // Every picture is above or beside text on a page that already has its layout; decoding
+        // them asynchronously keeps the main thread free while the list paints.
+        expect($source)->toContain("decoding='async'");
+    }
+});
+
+test('the charts never mount into a zero sized container', function () {
+    $charts = [
+        'js/components/simedia/analytics/AnalyticsChart.tsx',
+        'js/components/simedia/analytics/AnalyticsViewsChart.tsx',
+        'js/components/simedia/dashboard/ContentCompositionChart.tsx',
+        'js/components/simedia/dashboard/PublishingActivityChart.tsx',
+    ];
+
+    foreach ($charts as $chart) {
+        $source = file_get_contents(resource_path($chart));
+
+        // Recharts' default initialDimension is {-1,-1}, so its own render path warns
+        // "width(-1) and height(-1)" once per chart on every load. An explicit starting size
+        // silences it without delaying the render.
+        expect($source)->toContain('initialDimension={{ width: 320, height: 160 }}');
+    }
+});
