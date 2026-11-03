@@ -90,9 +90,16 @@ export const AnalyticsChart = ({
           onValueChange={(next) => onPeriodChange(next as AnalyticsPeriod)}
           className='w-full sm:w-72'
         >
-          <TabsList aria-label='Chart period' className='w-full'>
+          {/* The primitive pins the list to 36px, which puts its triggers at 29px — under the
+              44px touch target this page's primary control needs on a phone. The list is given
+              the taller height here rather than globally, so other tab strips keep their size. */}
+          <TabsList aria-label='Chart period' className='h-auto w-full min-h-14 p-1'>
             {PERIODS.map((entry) => (
-              <TabsTrigger key={entry.value} value={entry.value} className='text-xs'>
+              <TabsTrigger
+                key={entry.value}
+                value={entry.value}
+                className='h-auto min-h-11 flex-1 truncate px-1 text-xs'
+              >
                 {entry.label}
               </TabsTrigger>
             ))}

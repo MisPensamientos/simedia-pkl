@@ -102,7 +102,11 @@ test('the chart card names its metric and points at the period', function () {
         ->and($file)->not->toContain('CardAction')
         // A fixed control width keeps the segments still when the active range changes; the
         // primitive gives every trigger `flex-1`, so each segment is the same size.
-        ->and($file)->toContain('w-full sm:w-72');
+        ->and($file)->toContain('w-full sm:w-72')
+        // The period control is the page's primary action on a phone; its segments must clear the
+        // 44px touch target the primitive's default height cannot reach.
+        ->and($file)->toContain('min-h-14')
+        ->and($file)->toContain('min-h-11');
 });
 
 test('the analytics page composes kpi, chart, account filter and the post grid', function () {
