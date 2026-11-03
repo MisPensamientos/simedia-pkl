@@ -100,7 +100,7 @@ test('create page runs account, mode, then the reference pickers before the wiza
     $pick = file_get_contents(resource_path('js/components/simedia/create/CreatePickDialog.tsx'));
     $mock = file_get_contents(resource_path('js/mock/wizard.ts'));
 
-    expect($file)->toContain("useState<Stage>('account')")
+    expect($file)->toContain("useState<Stage>(initialDraft ? 'wizard' : 'account')")
         ->and($file)->toContain("setStage(mode === 'ai' ? 'source' : 'wizard')")
         ->and($file)->toContain('draftSeedForReference')
         ->and($source)->toContain('w-[510px]!')
@@ -144,7 +144,8 @@ test('generated draft runs a process dialog and lands on media', function () {
 
     expect($page)->toContain('ai-process')
         ->and($page)->toContain('aiSeedForReference')
-        ->and($page)->toContain('startAt={generated ? 0 : undefined}')
+        // A generated draft opens on Media (`0`); an edited draft opens on Detail (`1`).
+        ->and($page)->toContain('startAt={generated ? (initialDraft ? 1 : 0) : undefined}')
         ->and($process)->toContain('w-[770px]!')
         ->and($process)->toContain('motion-reduce:animate-none')
         ->and($process)->not->toContain('bg-gradient')

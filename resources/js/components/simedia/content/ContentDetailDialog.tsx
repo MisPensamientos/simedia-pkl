@@ -5,8 +5,11 @@ import { ArrowLeftIcon, ArrowRightIcon, ImageSquareIcon, XIcon } from '@phosphor
 
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
+import SlideDots from '@/components/simedia/SlideDots'
+import SlideTrack from '@/components/simedia/SlideTrack'
+import { useSlideSwipe } from '@/hooks/use-slide-swipe'
 import { formatCount } from '@/lib/analytics'
-import { STATE_LABEL } from '@/lib/content-grid'
+import { STATE_LABEL, slideUrls } from '@/lib/content-grid'
 import { relativeTime } from '@/lib/relative-time'
 import { cn } from '@/lib/utils'
 import type { Content, InstagramAccount, Publication } from '@/types/narvia-types'
@@ -39,12 +42,11 @@ export const ContentDetailDialog = ({
 }) => {
   const [active, setActive] = useState(0)
 
-  const targetSlides = content?.targets?.[0]?.media_urls ?? []
-  const slides = targetSlides.length > 0 ? targetSlides : content?.media_url ? [content.media_url] : []
+  const slides = content ? slideUrls(content) : []
   const many = slides.length > 1
   // Inertia keeps this component mounted across ids, so a stale index must never outrun the new slides.
   const index = Math.min(active, Math.max(slides.length - 1, 0))
-  const current = slides[index] ?? null
+  const swipe = useSlideSwipe({ count: slides.length, index, onChange: setActive })
 
   useEffect(() => {
     setActive(0)
@@ -129,23 +131,35 @@ export const ContentDetailDialog = ({
 
         <div className='grid min-h-0 max-md:h-auto max-md:self-start md:h-[var(--media-detail-height)] md:grid-cols-[minmax(0,1fr)_24rem] md:overflow-hidden'>
           <div
+            ref={swipe.viewportRef}
             role={many ? 'group' : undefined}
             aria-roledescription={many ? 'carousel' : undefined}
             aria-label={many ? content.title : undefined}
-            className='bg-muted relative flex w-full items-center justify-center overflow-hidden md:h-full'
+            onTouchStart={swipe.onTouchStart}
+            onTouchEnd={swipe.onTouchEnd}
+            className='bg-muted relative w-full overflow-hidden md:h-full'
             style={{ aspectRatio: content.aspect.replace('/', ' / ') }}
           >
-            {current ? (
-              <img
-                src={current}
-                alt={many ? `${content.title}, slide ${index + 1}` : content.title}
-                decoding='async'
-                className='h-full w-full object-cover'
-              />
+            {slides.length > 0 ? (
+              // The track, not a single image: the next slide slides in from the edge, and the
+              // motion is what says there is more to see.
+              <SlideTrack index={index}>
+                {slides.map((slide, slideIndex) => (
+                  <img
+                    key={`${slide}-${slideIndex}`}
+                    src={slide}
+                    alt={many ? `${content.title}, slide ${slideIndex + 1}` : content.title}
+                    decoding='async'
+                    className='h-full w-full object-cover'
+                  />
+                ))}
+              </SlideTrack>
             ) : (
-              <div className='text-muted-foreground flex flex-col items-center gap-2'>
-                <ImageSquareIcon aria-hidden='true' className='size-8' />
-                <span className='text-xs'>No media</span>
+              <div className='text-muted-foreground flex h-full w-full items-center justify-center'>
+                <div className='flex flex-col items-center gap-2'>
+                  <ImageSquareIcon aria-hidden='true' className='size-8' />
+                  <span className='text-xs'>No media</span>
+                </div>
               </div>
             )}
 
@@ -188,9 +202,12 @@ export const ContentDetailDialog = ({
                 <div
                   aria-live='polite'
                   aria-atomic='true'
-                  className='absolute bottom-3 left-1/2 -translate-x-1/2 rounded-full bg-background/80 px-2.5 py-1 text-xs font-medium tabular-nums backdrop-blur'
+                  className='bg-foreground/60 text-background absolute bottom-3 left-1/2 flex -translate-x-1/2 items-center rounded-full px-2.5 py-2 backdrop-blur'
                 >
-                  {index + 1} / {slides.length}
+                  <span className='sr-only'>
+                    Slide {index + 1} of {slides.length}
+                  </span>
+                  <SlideDots count={slides.length} index={index} className='px-0.5' />
                 </div>
               </>
             )}
@@ -218,20 +235,24 @@ export const ContentDetailDialog = ({
 
               <div className='flex min-w-0 flex-1 flex-col'>
                 <p className='truncate text-sm font-semibold'>{handle}</p>
-                <p className='text-muted-foreground truncate text-xs'>
-                  {content.content_type} · {publication?.mode ?? 'Draft'}
-                </p>
+                {account?.location ? (
+                  <p className='text-muted-foreground truncate text-xs'>{account.location}</p>
+                ) : null}
               </div>
 
-              <p className='flex items-center gap-1.5 text-xs'>
-                <span
-                  className={cn(
-                    'size-1.5 rounded-full',
-                    publication?.state === 'PUBLISHED' ? 'bg-brand' : 'bg-muted-foreground'
-                  )}
-                />
-                {stateLabel}
-              </p>
+              {/* Analytics lists published posts only, so the badge would repeat "Published" on
+                  every card there; the Content page still needs it to tell a draft from a post. */}
+              {!stats && (
+                <p className='flex items-center gap-1.5 text-xs'>
+                  <span
+                    className={cn(
+                      'size-1.5 rounded-full',
+                      publication?.state === 'PUBLISHED' ? 'bg-brand' : 'bg-muted-foreground'
+                    )}
+                  />
+                  {stateLabel}
+                </p>
+              )}
             </div>
 
             <div className='flex flex-col gap-4 px-4 py-4 md:min-h-0 md:flex-1 md:overflow-y-auto'>
@@ -259,8 +280,8 @@ export const ContentDetailDialog = ({
                   {content.updated_at ? relativeTime(content.updated_at) : 'Unknown'}
                 </dd>
 
-                <dt className='text-muted-foreground'>Versions</dt>
-                <dd className='tabular-nums'>{content.versions?.length ?? 0}</dd>
+                <dt className='text-muted-foreground'>Slides</dt>
+                <dd className='tabular-nums'>{slides.length}</dd>
               </dl>
 
               {stats && (

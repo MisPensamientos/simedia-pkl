@@ -112,13 +112,26 @@ Setiap modul dinilai selesai hanya setelah: prototipe jadi, empat keadaan tampil
 | Pemindahan model publikasi ke Content | [x] | Commit `f789219`; `mock/content.ts`, `lib/content-grid.ts`, `components/simedia/content/`; saat `f789219` masih tertinggal `ContentDetail.tsx` di `publication/`, dihapus `14f76ae` |
 | Data contoh tumbuh ke 12 terbit dan 8 draf | [x] | Commit `f789219`; cukup untuk membuat `Load more` benar-benar muncul |
 | Baris kisi datar `GridRow` dan `STATE_LABEL` | [x] | Commit `f789219`; tiga sumber tab memakai satu kisi |
-| Kartu 4:5 penuh `MediaTile` | [x] | Commit `ddfd16a`; gambar `object-cover`, status dan waktu sebagai chip di atas gambar |
+| Kartu 4:5 penuh `MediaTile` | [x] | Commit `ddfd16a`; gambar `object-cover`, status sebagai chip di atas gambar, scrim token saat hover |
+| Badge waktu dihapus dari kartu | [x] | Waktu hanya berulang di dialog detail; nama aksesibel kartu tetap menyebutnya |
+| Chip tengah ikon platform dan handle akun | [x] | `GridRow.platform`; `platforms` dari `configs/platforms`; strip draf tidak mengirim platform sehingga hanya judul yang tampil |
+| Aksi edit dan hapus pada kartu draf | [x] | Dua tombol bulat 40 px menggantikan chip tengah saat hover; `PencilSimpleIcon` dan `TrashIcon`; terukur kelompok tombol tepat di tengah (dx 0, dy 0) |
+| Hapus draf lewat dialog konfirmasi | [x] | `Delete this draft?` dengan `Keep draft` dan `Delete draft`; terukur 8 → 7 kartu setelah konfirmasi |
+| Edit draf membuka wizard terisi | [x] | `draftFromContent` di `lib/wizard.ts`, `?draft=<id>`, wizard langsung di tahap Detail; terukur judul `Five bus routes, one map` terisi |
+| Edit dan hapus bertahan setelah API | [ ] | Sekarang hanya untuk kunjungan halaman: `removed` dan `sessionStorage`, tanpa endpoint |
+| Badge carousel di kartu terbit dan draf | [x] | `CardsIcon` pojok kanan atas, `slideCount` dari `slideUrls`; terukur 24 px, opasitas 1 tanpa hover |
+| Slide bergeser di atas track beranimasi | [x] | `SlideTrack`; `translateX(-index * 100%)`, transisi 300ms, slide berikutnya masuk dari tepi |
+| Penghitung `1 / 3` diganti titik | [x] | `SlideDots` di dialog dan wizard; titik 8 px, aktif penuh, lainnya 60 persen; teks `Slide n of m` tetap untuk pembaca layar |
+| Geser slide dengan scroll mendatar dan usap | [x] | `useSlideSwipe`; satu flick = satu slide, wheel mendatar tidak menggeser halaman, dan gestur bekerja sejak buka pertama |
+| Tabs primitif di seluruh sistem | [x] | Content, Accounts, Analytics, dan wizard Detail; tidak ada lagi `role='tab'` buatan sendiri |
 | Kisi `ContentGrid` dan `DraftStrip` ditulis ulang | [x] | Commit `ddfd16a`; keduanya memakai `MediaTile` yang sama |
 | Pita meta dua baris dan nama aksesibel kartu | [x] | Commit `c088232`, `2206cbe` |
 | Bento publikasi digantikan kisi 4:5 | [x] | Commit `ddfd16a`; `PublicationBento` (kini `ContentGrid` sejak `f789219`) tidak ada lagi |
-| Tab `All`, `Published`, dan `Drafts` | [x] | Commit `14f76ae`; `ContentTabs` dengan jumlah baris |
+| Tab `All`, `Published`, dan `Drafts` | [x] | Commit `14f76ae`; `ContentTabs` dengan jumlah baris; trigger 47 px |
+| Tab wizard Detail memakai primitif `Tabs` | [x] | Tombol dengan `role='tab'` diganti `TabsList`/`TabsTrigger`/`TabsContent`; trigger 47 px |
 | Paginasi delapan kartu dan `Load more` | [x] | Commit `14f76ae`; `PAGE_SIZE = 8`, kembali ke halaman pertama saat tab berganti |
 | Dialog detail konten | [x] | Commit `14f76ae`; `ContentDetailDialog`, panel `24rem`, chevron hanya untuk pos banyak slide |
+| Kepala dialog menyebut lokasi akun | [x] | Menggantikan baris `Single Image · Manual`; fakta ketiga menjadi `Slides` |
 | Halaman dan rute Publication dihapus | [x] | Commit `14f76ae`; `pages/publication.tsx`, `/simedia/publication`, dan entri navigasinya keluar |
 | Halaman dan rute detail konten dihapus | [x] | Commit `14f76ae`; `pages/content-detail.tsx` dan `/simedia/content/{id}` keluar, begitu juga sisa direktori `publication/` |
 | Cincin fokus chevron dialog dan akun draf | [x] | Commit `917a5d9`; chevron memakai `group-focus-visible`, draf mengambil akun dari target konten |
@@ -152,7 +165,9 @@ Setiap modul dinilai selesai hanya setelah: prototipe jadi, empat keadaan tampil
 | Kontrol periode tetap saat rentang berganti | [x] | Judul kiri, kontrol kanan `sm:w-72`, segmen berbagi `flex-1`; diukur di 1280 dan 390 |
 | Pemilih akun menggerakkan KPI, grafik, dan kisi | [x] | `seriesForAccount` dan saringan `account_id` di halaman |
 | Kisi pos terbit dengan views, suka, dan komentar saat hover | [x] | Angka di tengah gambar; pil status, waktu, dan handle dibuang khusus di Analytics |
+| Scrim gelap saat hover dan chip ikon platform + akun | [x] | Token `--scrim`; terukur opasitas scrim 1 saat hover/fokus, 0 di sentuh; ikon 16 px, chip 153 px di kartu 279 px |
 | Detail pos memuat views, likes, dan komentar | [x] | `ContentDetailDialog` menerima `stats` opsional, halaman Content tidak mengirimnya |
+| Detail Analytics tanpa badge status dan tanpa riwayat versi | [x] | Badge hanya saat `!stats`; baris `Versions` diganti `Slides` di ketiga halaman |
 | Grafik kosong saat tidak ada pos terbit | [x] | `SimediaEmptyState` menggantikan kisi, bukan grafik kosong |
 | Metrik tidak tersedia ditandai, bukan nol | [ ] | PRD §11; data contoh memakai angka nyata, penandaan menunggu API |
 | Audit modul Analytics | [ ] | Menunggu Product Owner |

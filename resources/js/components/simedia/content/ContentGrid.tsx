@@ -17,6 +17,8 @@ export const ContentGrid = ({
   rows,
   visibleCount,
   onOpen,
+  onEdit,
+  onDelete,
   heading = 'Published',
   emptyTitle = 'Nothing published yet',
   emptyDescription = 'Publish a draft and it appears here, newest first.'
@@ -24,6 +26,9 @@ export const ContentGrid = ({
   rows: GridRow[]
   visibleCount: number
   onOpen: (id: number) => void
+  /** Drafts only; the Published grid leaves them undefined. */
+  onEdit?: (id: number) => void
+  onDelete?: (id: number) => void
   heading?: string
   emptyTitle?: string
   emptyDescription?: string
@@ -56,8 +61,12 @@ export const ContentGrid = ({
                 stateLabel={row.stateLabel}
                 time={row.time}
                 meta={row.meta}
+                platform={row.platform}
+                slideCount={row.slideCount}
                 stats={row.stats}
                 onOpen={() => onOpen(row.id)}
+                onEdit={onEdit ? () => onEdit(row.id) : undefined}
+                onDelete={onDelete ? () => onDelete(row.id) : undefined}
               />
             </li>
           ))}

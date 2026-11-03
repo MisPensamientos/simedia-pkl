@@ -3,11 +3,14 @@ import { useState } from 'react'
 import { CaretLeftIcon, CaretRightIcon, CheckCircleIcon, CircleDashedIcon } from '@phosphor-icons/react'
 
 import TemplateSlide from '@/components/simedia/wizard/TemplateSlide'
+import SlideDots from '@/components/simedia/SlideDots'
+import SlideTrack from '@/components/simedia/SlideTrack'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Separator } from '@/components/ui/separator'
 import { Switch } from '@/components/ui/switch'
+import { useSlideSwipe } from '@/hooks/use-slide-swipe'
 import { carouselSlideCount, displayAccountHandle, todayIsoDate } from '@/lib/wizard'
 import { cn } from '@/lib/utils'
 import type { InstagramAccount, NarviaTemplate } from '@/types/narvia-types'
@@ -71,10 +74,7 @@ export const PublicationStep = ({
     : (accounts.find((account) => account.connected)?.handle ?? '')
   const total = carouselSlideCount(draft)
   const safeIndex = Math.min(activeSlide, total - 1)
-  const slide = draft.slides[safeIndex] ?? null
-  const media = draft.media[safeIndex] ?? null
-  const isCover = safeIndex === 0
-  const isClosing = draft.format === 'Carousel' && safeIndex === total - 1
+  const swipe = useSlideSwipe({ count: total, index: safeIndex, onChange: setActiveSlide })
   const connected = accounts.some((account) => account.connected)
 
   if (!accountLabel) {
@@ -93,19 +93,38 @@ export const PublicationStep = ({
 
   return (
     <div className='flex h-full min-h-0 flex-col gap-3 md:flex-row md:gap-4'>
-      <div className='bg-background relative flex min-h-0 shrink-0 basis-[60%] items-center justify-center overflow-hidden md:h-full md:flex-1 md:basis-auto md:w-[452px] md:flex-none'>
-        <TemplateSlide
-          aspect={draft.aspect}
-          accent={template?.accent ?? 'var(--template-accent)'}
-          imageUrl={media?.url ?? null}
-          framing={media?.framing ?? slide?.framing ?? { fit: 'cover', x: 50, y: 50, zoom: 1 }}
-          category={draft.category || 'NEWS'}
-          headline={isCover || isClosing ? draft.headline : (slide?.headline ?? '')}
-          opening={isCover ? draft.opening : (slide?.body ?? '')}
-          handle={accountLabel}
-          textStyle={draft.textStyle}
-          role={isClosing ? 'cta' : isCover ? (draft.format === 'Carousel' ? 'cover' : 'single') : 'content'}
-        />
+      <div
+        ref={swipe.viewportRef}
+        className='bg-background relative flex min-h-0 shrink-0 basis-[60%] items-center justify-center overflow-hidden md:h-full md:flex-1 md:basis-auto md:w-[452px] md:flex-none'
+        onTouchStart={swipe.onTouchStart}
+        onTouchEnd={swipe.onTouchEnd}
+      >
+        <SlideTrack index={safeIndex}>
+          {Array.from({ length: total }, (_, slideIndex) => {
+            const cover = slideIndex === 0
+            const closing = draft.format === 'Carousel' && slideIndex === total - 1
+            const row = draft.slides[slideIndex] ?? null
+
+            return (
+              <TemplateSlide
+                key={draft.slides[slideIndex]?.id ?? slideIndex}
+                aspect={draft.aspect}
+                accent={template?.accent ?? 'var(--template-accent)'}
+                imageUrl={draft.media[slideIndex]?.url ?? null}
+                framing={
+                  draft.media[slideIndex]?.framing ??
+                  row?.framing ?? { fit: 'cover', x: 50, y: 50, zoom: 1 }
+                }
+                category={draft.category || 'NEWS'}
+                headline={cover || closing ? draft.headline : (row?.headline ?? '')}
+                opening={cover ? draft.opening : (row?.body ?? '')}
+                handle={accountLabel}
+                textStyle={draft.textStyle}
+                role={closing ? 'cta' : cover ? (draft.format === 'Carousel' ? 'cover' : 'single') : 'content'}
+              />
+            )
+          })}
+        </SlideTrack>
 
         {total > 1 && (
           <>
@@ -129,8 +148,15 @@ export const PublicationStep = ({
               <CaretRightIcon aria-hidden='true' className='size-4' />
             </button>
 
-            <span className='bg-foreground/60 text-background absolute bottom-2 left-1/2 z-20 -translate-x-1/2 rounded-full px-2 py-0.5 font-mono text-[11px] tabular-nums'>
-              {safeIndex + 1} / {total}
+            <span
+              aria-live='polite'
+              aria-atomic='true'
+              className='bg-foreground/60 text-background absolute bottom-2 left-1/2 z-20 flex -translate-x-1/2 items-center rounded-full px-2 py-1.5'
+            >
+              <span className='sr-only'>
+                Slide {safeIndex + 1} of {total}
+              </span>
+              <SlideDots count={total} index={safeIndex} className='px-0.5' />
             </span>
           </>
         )}

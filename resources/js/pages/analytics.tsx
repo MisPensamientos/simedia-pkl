@@ -17,7 +17,7 @@ import {
   SelectValue
 } from '@/components/ui/select'
 import { periodDays, seriesForPeriod, summaryForPeriod } from '@/lib/analytics'
-import { STATE_LABEL, buildPublicationGrid, findPublicationRow, type GridRow } from '@/lib/content-grid'
+import { STATE_LABEL, buildPublicationGrid, findPublicationRow, slideUrls, type GridRow } from '@/lib/content-grid'
 import { activityWindow, witaDate } from '@/lib/dashboard'
 import { relativeTime } from '@/lib/relative-time'
 import { MOCK_METRICS, SAMPLE_LAST_DAY, seriesForAccount } from '@/mock/analytics'
@@ -65,6 +65,8 @@ const Analytics = () => {
     stateLabel: STATE_LABEL[row.publication.state],
     time: row.publication.updated_at ? relativeTime(row.publication.updated_at) : '',
     meta: row.account?.handle ?? '',
+    platform: 'instagram',
+    slideCount: slideUrls(row.content).length,
     stats: metricsById.get(row.content.id)
   }))
 

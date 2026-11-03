@@ -28,9 +28,9 @@ export const ContentTabs = ({
       // Base UI's value is `string | number | null`; the only values rendered here are ours.
       onValueChange={(next) => onChange(next as ContentTab)}
     >
-      <TabsList variant='line'>
+      <TabsList variant='line' className='h-auto min-h-14 p-1'>
         {tabs.map((tab) => (
-          <TabsTrigger key={tab.value} value={tab.value}>
+          <TabsTrigger key={tab.value} value={tab.value} className='min-h-11'>
             {tab.label}
             <span className='text-muted-foreground ml-1 tabular-nums'>{tab.count}</span>
           </TabsTrigger>

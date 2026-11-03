@@ -26,7 +26,10 @@ test('carousel controls appear only with more than one slide', function () {
         ->and($file)->toContain('{many && (')
         ->and($file)->toContain('aria-live')
         ->and($file)->toContain('ArrowLeftIcon')
-        ->and($file)->toContain('ArrowRightIcon');
+        ->and($file)->toContain('ArrowRightIcon')
+        // The dots replace the "1 / 3" counter; the position is read out instead of printed.
+        ->and($file)->toContain('SlideDots')
+        ->and($file)->not->toContain('{index + 1} / {slides.length}');
 });
 
 test('the panel shows the caption, hashtags and the three facts', function () {
@@ -36,6 +39,26 @@ test('the panel shows the caption, hashtags and the three facts', function () {
         ->and($file)->toContain('hashtags')
         ->and($file)->toContain('Ratio')
         ->and($file)->toContain('Updated')
-        ->and($file)->toContain('Versions')
+        // The card detail counts slides, not stored versions: slides is what the carousel shows.
+        ->and($file)->toContain('Slides')
+        ->and($file)->not->toContain('Versions')
         ->and($file)->toContain('relativeTime');
+});
+
+test('the header names the account location rather than the content type and mode', function () {
+    $file = file_get_contents(resource_path('js/components/simedia/content/ContentDetailDialog.tsx'));
+
+    // "Single Image · Manual" restated the wizard's choices; the location is the fact a reader
+    // needs to know which outlet this post belongs to.
+    expect($file)->toContain('account?.location')
+        ->and($file)->not->toContain('content.content_type')
+        ->and($file)->not->toContain('publication?.mode');
+});
+
+test('the analytics detail drops the published badge', function () {
+    $file = file_get_contents(resource_path('js/components/simedia/content/ContentDetailDialog.tsx'));
+
+    // Analytics lists published posts only, so the badge would say "Published" on every card.
+    expect($file)->toContain('{!stats && (')
+        ->and($file)->toContain('stateLabel');
 });

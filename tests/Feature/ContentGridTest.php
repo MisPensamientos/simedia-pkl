@@ -58,6 +58,149 @@ test('an analytics tile centres the counts and drops the content chrome', functi
         ->and($model)->toContain('stats?:');
 });
 
+test('a content tile darkens on hover and centres the platform and account', function () {
+    $file = file_get_contents(resource_path('js/components/simedia/content/MediaTile.tsx'));
+    $model = file_get_contents(resource_path('js/lib/content-grid.ts'));
+    $grid = file_get_contents(resource_path('js/components/simedia/content/ContentGrid.tsx'));
+
+    // The picture darkens under a token scrim (raw colours are forbidden), and the one fact the
+    // Content tile still needs — which account this went to — sits in the middle of it. The time
+    // badge is gone: it repeated what the detail dialog already says.
+    expect($file)->toContain('bg-scrim')
+        ->and(substr_count($file, 'bg-scrim'))->toBe(1)
+        ->and($file)->toContain('group-hover:opacity-100')
+        ->and($file)->toContain('group-focus-visible:opacity-100')
+        // Never permanent on a touch device, where there is no hover to leave.
+        ->and($file)->not->toContain('pointer-coarse:opacity-100 bg-scrim')
+        ->and($file)->toContain('platforms')
+        ->and($file)->toContain('PlatformIcon')
+        ->and($file)->toContain('truncate')
+        // The time pill must not come back through some other branch.
+        ->and($file)->not->toContain('{time}</span>')
+        ->and($model)->toContain("platform?: Platform['value']")
+        ->and($grid)->toContain('row.platform');
+});
+
+test('a carousel card is marked even before it is hovered', function () {
+    $file = file_get_contents(resource_path('js/components/simedia/content/MediaTile.tsx'));
+    $model = file_get_contents(resource_path('js/lib/content-grid.ts'));
+    $page = file_get_contents(resource_path('js/pages/content.tsx'));
+
+    // A badge, not the hover chip: how many slides a post has is a fact about the post, and a
+    // reader should not have to hover every card to find it.
+    expect($file)->toContain('CardsIcon')
+        ->and($file)->toContain('isCarousel')
+        ->and($file)->toContain('slideCount')
+        ->and($file)->toContain('absolute top-2 right-2 z-20')
+        // No `opacity-0` on this badge: unlike the hover chip, it is visible at rest.
+        ->and($file)->toContain(
+            'bg-background/90 text-foreground absolute top-2 right-2 z-20 flex size-6 items-center justify-center rounded-md shadow-sm'
+        )
+        ->and($model)->toContain('slideCount?:')
+        // One definition feeds both the badge and the dialog, so they cannot disagree.
+        ->and($model)->toContain('export const slideUrls')
+        ->and($page)->toContain('slideUrls');
+});
+
+test('slide position is drawn as dots and can be swiped', function () {
+    $file = file_get_contents(resource_path('js/components/simedia/content/ContentDetailDialog.tsx'));
+    $dots = file_get_contents(resource_path('js/components/simedia/SlideDots.tsx'));
+    $swipe = file_get_contents(resource_path('js/hooks/use-slide-swipe.ts'));
+
+    // The counter said "1 / 6"; the dots say where in the row the reader is at a glance.
+    expect($file)->toContain('SlideDots')
+        ->and($file)->not->toContain('{index + 1} / {slides.length}')
+        ->and($file)->toContain('sr-only')
+        ->and($file)->toContain('aria-live')
+        ->and($swipe)->toContain('useSlideSwipe')
+        // The wheel listener is native: React's is passive, so preventDefault there cannot stop
+        // the page scrolling sideways under the canvas.
+        ->and($swipe)->toContain('addEventListener')
+        ->and($swipe)->toContain('passive: false')
+        ->and($swipe)->toContain('event.preventDefault()')
+        ->and($swipe)->toContain('viewportRef')
+        ->and($swipe)->toContain('onTouchStart')
+        ->and($swipe)->toContain('onTouchEnd')
+        ->and($file)->toContain('swipe.viewportRef')
+        ->and($dots)->toContain('aria-hidden');
+});
+
+test('a slide arrives from the edge on a moving track', function () {
+    $track = file_get_contents(resource_path('js/components/simedia/SlideTrack.tsx'));
+    $file = file_get_contents(resource_path('js/components/simedia/content/ContentDetailDialog.tsx'));
+
+    // Replacing one image with another in place reads as a jump cut; a track that moves says
+    // which way the reader went.
+    expect($track)->toContain('translateX(-${index * 100}%)')
+        ->and($track)->toContain('transition-transform')
+        ->and($track)->toContain('duration-300')
+        ->and($track)->toContain('shrink-0')
+        ->and($file)->toContain('SlideTrack')
+        ->and($file)->not->toContain('src={current}');
+});
+
+test('the wizard canvas drops the counter for dots and the same swipe', function () {
+    $detail = file_get_contents(resource_path('js/components/simedia/wizard/DetailStep.tsx'));
+    $publication = file_get_contents(resource_path('js/components/simedia/wizard/PublicationStep.tsx'));
+
+    foreach ([$detail, $publication] as $file) {
+        expect($file)->toContain('SlideDots')
+            ->and($file)->not->toContain('{safeIndex + 1} / {total}')
+            ->and($file)->toContain('useSlideSwipe')
+            ->and($file)->toContain('sr-only');
+    }
+});
+
+test('wizard detail tabs come from the tabs primitive, not buttons', function () {
+    $file = file_get_contents(resource_path('js/components/simedia/wizard/DetailStep.tsx'));
+
+    // Role and state used to be hand-rolled on top of Button; the primitive owns both.
+    expect($file)->toContain('TabsList')
+        ->and($file)->toContain('TabsTrigger')
+        ->and($file)->toContain('TabsContent')
+        ->and($file)->not->toContain("role='tab'")
+        ->and($file)->not->toContain('role="tab"');
+});
+
+test('a draft card puts edit and delete in the centre on hover', function () {
+    $tile = file_get_contents(resource_path('js/components/simedia/content/MediaTile.tsx'));
+    $grid = file_get_contents(resource_path('js/components/simedia/content/ContentGrid.tsx'));
+    $strip = file_get_contents(resource_path('js/components/simedia/content/DraftStrip.tsx'));
+    $page = file_get_contents(resource_path('js/pages/content.tsx'));
+
+    // The title is already the card's accessible name, so the hover reveal carries the two actions
+    // a draft still needs instead of repeating it.
+    expect($tile)->toContain('PencilSimpleIcon')
+        ->and($tile)->toContain('TrashIcon')
+        ->and($tile)->toContain('onEdit')
+        ->and($tile)->toContain('onDelete')
+        ->and($tile)->toContain('hasActions')
+        ->and($tile)->toContain('pointer-coarse:opacity-100')
+        // A button inside a button is invalid, so the actions sit outside the card button.
+        ->and($tile)->toContain('</button>')
+        ->and($tile)->toContain('aria-label={`Edit ${title}`}')
+        ->and($tile)->toContain('aria-label={`Delete ${title}`}')
+        ->and($grid)->toContain('onEdit')
+        ->and($strip)->toContain('onEdit')
+        ->and($page)->toContain('draftFromContent')
+        ->and($page)->toContain('Delete this draft?');
+});
+
+test('editing a draft reopens the wizard with that draft already filled in', function () {
+    $page = file_get_contents(resource_path('js/pages/content.tsx'));
+    $create = file_get_contents(resource_path('js/pages/create.tsx'));
+    $lib = file_get_contents(resource_path('js/lib/wizard.ts'));
+
+    // The row the operator pressed becomes the wizard's starting state, so an edit corrects the
+    // post instead of retyping it.
+    expect($lib)->toContain('export const draftFromContent')
+        ->and($lib)->toContain('slideUrls')
+        ->and($lib)->toContain('selected_version_id')
+        ->and($page)->toContain('/simedia/content/create?draft=')
+        ->and($create)->toContain("get('draft')")
+        ->and($create)->toContain("initialDraft ? 'wizard' : 'account'");
+});
+
 test('the draft strip scrolls horizontally', function () {
     $file = file_get_contents(resource_path('js/components/simedia/content/DraftStrip.tsx'));
 

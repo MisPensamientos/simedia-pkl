@@ -1,18 +1,29 @@
-import { ChatCircleIcon, EyeIcon, HeartIcon, ImageSquareIcon } from '@phosphor-icons/react'
+import {
+  CardsIcon,
+  ChatCircleIcon,
+  EyeIcon,
+  HeartIcon,
+  ImageSquareIcon,
+  PencilSimpleIcon,
+  TrashIcon
+} from '@phosphor-icons/react'
 
+import { Button } from '@/components/ui/button'
+import { platforms, type Platform } from '@/configs/platforms'
 import { formatCount } from '@/lib/analytics'
 import { cn } from '@/lib/utils'
 
 /**
- * The picture is the card: no footer, no title line under the frame. The facts live in the corners
- * and on a band over the picture.
+ * The picture is the card: no footer, no title line under the frame. The facts live in one chip and
+ * a hover scrim.
  *
- * The reference darkens the picture with a black gradient; a fixed dark colour is forbidden by the
- * token rules, so the chips are light token surfaces instead.
+ * The scrim is a dark token surface over the picture, shown on hover and keyboard focus — the
+ * reference's black gradient, expressed as a token because raw colours are forbidden. It is never
+ * permanent on a touch device: there is no hover there, and a darkened picture is a worse picture.
  *
  * `stats` is optional and changes the card's job. The Content card answers "what is this and where
- * is it" — status, time, account. A tile carrying counts answers "how did it do", so the status
- * pill, the time pill, and the handle are dropped and the counts take the centre of the picture.
+ * is it" — status and account. A tile carrying counts answers "how did it do", so the status pill is
+ * dropped and the counts take the centre of the picture.
  *
  * shortcut: error state is unreachable without the API, add it with the fetch.
  */
@@ -22,29 +33,53 @@ export const MediaTile = ({
   stateLabel,
   time,
   meta,
+  platform,
+  slideCount,
   stats,
-  onOpen
+  onOpen,
+  onEdit,
+  onDelete
 }: {
   title: string
   imageUrl: string | null
   stateLabel: string
   time: string
   meta: string
+  /** Only the grid sends one: on the draft strip `meta` is the draft's title, not an account. */
+  platform?: Platform['value']
+  /** Slides in the post; a badge marks the card as a carousel when there is more than one. */
+  slideCount?: number
   stats?: { likes: number; comments: number; views: number }
   onOpen: () => void
+  /** Drafts only: opened beside the picture so the card itself still opens the detail. */
+  onEdit?: () => void
+  onDelete?: () => void
 }) => {
   const published = stateLabel === 'Published'
+  const PlatformIcon = platforms.find((entry) => entry.value === platform)?.icon
+  const isCarousel = (slideCount ?? 0) > 1
+  const hasActions = Boolean(onEdit || onDelete)
 
   return (
-    <button
-      type='button'
-      aria-haspopup='dialog'
-      aria-label={[title, stats ? '' : stateLabel, stats ? '' : time, stats ? '' : meta, stats ? `${stats.views} views, ${stats.likes} likes, ${stats.comments} comments` : '']
-        .filter(Boolean)
-        .join(', ')}
-      onClick={onOpen}
-      className='group block bg-card ring-foreground/10 focus-visible:ring-ring relative isolate aspect-[4/5] w-full overflow-hidden rounded-xl text-left ring-1 focus-visible:ring-2 focus-visible:outline-none'
-    >
+    // The actions cannot live inside the card: the card is already a button, and a button inside a
+    // button is invalid. They sit beside it, sharing the hover state through the outer group.
+    <div className='group relative aspect-[4/5] w-full'>
+      <button
+        type='button'
+        aria-haspopup='dialog'
+        aria-label={[
+          title,
+          stats ? '' : stateLabel,
+          stats ? '' : time,
+          stats ? '' : meta,
+          isCarousel ? `${slideCount} slides` : '',
+          stats ? `${stats.views} views, ${stats.likes} likes, ${stats.comments} comments` : ''
+        ]
+          .filter(Boolean)
+          .join(', ')}
+        onClick={onOpen}
+        className='bg-card ring-foreground/10 focus-visible:ring-ring relative isolate block h-full w-full overflow-hidden rounded-xl text-left ring-1 focus-visible:ring-2 focus-visible:outline-none'
+      >
       {imageUrl ? (
         <img
           src={imageUrl}
@@ -59,18 +94,27 @@ export const MediaTile = ({
         </span>
       )}
 
+      <span
+        aria-hidden='true'
+        className='bg-scrim pointer-events-none absolute inset-0 z-10 opacity-0 transition-opacity duration-150 group-hover:opacity-100 group-focus-visible:opacity-100 motion-reduce:transition-none'
+      />
+
       {!stats && (
         <span className='absolute inset-x-0 top-0 z-20 flex items-start justify-between gap-2 p-2'>
           <span className='bg-background/90 inline-flex h-6 items-center gap-1.5 rounded-full px-2 text-xs shadow-sm'>
             <span className={cn('size-1.5 rounded-full', published ? 'bg-brand' : 'bg-muted-foreground')} />
             {stateLabel}
           </span>
-
-          {time ? (
-            <span className='bg-background/90 text-muted-foreground rounded-full px-2 py-1 text-xs shadow-sm'>{time}</span>
-          ) : null}
         </span>
       )}
+
+      {/* A carousel is marked on the picture itself, always visible: the count is a fact about the
+          post, not something a reader should have to hover to discover. */}
+      {isCarousel ? (
+        <span className='bg-background/90 text-foreground absolute top-2 right-2 z-20 flex size-6 items-center justify-center rounded-md shadow-sm'>
+          <CardsIcon aria-hidden='true' className='size-3.5' weight='fill' />
+        </span>
+      ) : null}
 
       {stats ? (
         <span className='pointer-events-none absolute inset-0 z-20 flex items-center justify-center p-2'>
@@ -95,13 +139,50 @@ export const MediaTile = ({
           </span>
         </span>
       ) : (
-        <span className='pointer-events-none absolute inset-x-0 bottom-0 z-20 flex flex-col items-start gap-1 p-2'>
-          <span className='bg-background/90 text-foreground line-clamp-2 rounded-lg px-2 py-1.5 text-xs shadow-sm opacity-0 transition-opacity duration-150 group-hover:opacity-100 group-focus-visible:opacity-100 motion-reduce:transition-none pointer-coarse:opacity-100'>
-            {meta}
+        !hasActions && (
+          <span className='pointer-events-none absolute inset-0 z-20 flex items-center justify-center p-2'>
+            <span className='bg-background/90 text-foreground flex max-w-full items-center gap-1.5 rounded-lg px-2 py-1.5 text-xs font-medium shadow-sm opacity-0 transition-opacity duration-150 group-hover:opacity-100 group-focus-visible:opacity-100 motion-reduce:transition-none pointer-coarse:opacity-100 sm:gap-2 sm:px-3'>
+              {PlatformIcon ? <PlatformIcon aria-hidden='true' className='size-4 shrink-0' /> : null}
+              <span className='truncate'>{meta}</span>
+            </span>
           </span>
-        </span>
+        )
       )}
-    </button>
+      </button>
+
+      {/* A draft's two next moves take the centre on hover, in place of the title: the title is
+          already the card's accessible name, and repeating it would crowd the buttons out. They sit
+          outside the card button because a button inside a button is not valid HTML. */}
+      {hasActions ? (
+        <span className='pointer-events-none absolute inset-0 z-30 flex items-center justify-center gap-2 opacity-0 transition-opacity duration-150 group-hover:opacity-100 group-focus-within:opacity-100 motion-reduce:transition-none pointer-coarse:opacity-100'>
+          {onEdit ? (
+            <Button
+              type='button'
+              variant='secondary'
+              size='icon-lg'
+              aria-label={`Edit ${title}`}
+              onClick={onEdit}
+              className='pointer-events-auto rounded-full shadow-sm'
+            >
+              <PencilSimpleIcon aria-hidden='true' className='size-4' />
+            </Button>
+          ) : null}
+
+          {onDelete ? (
+            <Button
+              type='button'
+              variant='secondary'
+              size='icon-lg'
+              aria-label={`Delete ${title}`}
+              onClick={onDelete}
+              className='text-destructive hover:text-destructive pointer-events-auto rounded-full shadow-sm'
+            >
+              <TrashIcon aria-hidden='true' className='size-4' />
+            </Button>
+          ) : null}
+        </span>
+      ) : null}
+    </div>
   )
 }
 

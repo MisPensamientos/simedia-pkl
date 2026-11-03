@@ -1,3 +1,4 @@
+import type { Platform } from '@/configs/platforms'
 import type {
   Content,
   InstagramAccount,
@@ -26,6 +27,12 @@ export type GridRow = {
   time: string
   meta: string
 
+  /** The platform whose icon the tile shows beside `meta`; omitted where `meta` is not an account. */
+  platform?: Platform['value']
+
+  /** Slides in the post, so the card can mark a carousel without opening it. */
+  slideCount?: number
+
   /** Present only on the Analytics grid: the counts the tile reveals on hover. */
   stats?: { likes: number; comments: number; views: number }
 }
@@ -37,6 +44,16 @@ export const STATE_LABEL: Record<PublicationState, string> = {
   FAILED: 'Failed',
   UNKNOWN: 'Unknown',
   CANCELLED: 'Cancelled'
+}
+
+/**
+ * The pictures the carousel shows: the target's media list when it has one, otherwise the single
+ * cover. One definition, because the badge on the card and the slides in the dialog must agree.
+ */
+export const slideUrls = (content: Content): string[] => {
+  const targetSlides = content.targets?.[0]?.media_urls ?? []
+
+  return targetSlides.length > 0 ? targetSlides : content.media_url ? [content.media_url] : []
 }
 
 /**

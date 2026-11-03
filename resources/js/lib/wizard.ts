@@ -15,7 +15,8 @@ import type {
   WizardSlide,
   WizardStep
 } from '@/types/wizard'
-import type { InstagramPost, NewsItem } from '@/types/narvia-types'
+import type { Content, InstagramPost, NewsItem } from '@/types/narvia-types'
+import { slideUrls } from '@/lib/content-grid'
 import { normalizeTextStyle } from '@/lib/text-style'
 
 export const WIZARD_STEPS = ['Media', 'Detail', 'Publication'] as const
@@ -239,6 +240,46 @@ export const draftSeedForReference = (
   }
 
   return {}
+}
+
+/**
+ * The wizard draft for a content row already saved on the Content page.
+ *
+ * Editing starts from what the row already holds — media, framing, slide copy, caption — instead of
+ * from a blank draft, so the operator is correcting the post rather than retyping it. The caption
+ * lives on the content's selected version, which is the one the detail dialog shows.
+ */
+export const draftFromContent = (content: Content, accountHandle: string): Partial<WizardDraft> => {
+  const media: WizardDraft['media'] = slideUrls(content).map((url, index) => ({
+    id: `content-${content.id}-media-${index}`,
+    name: `slide-${index + 1}`,
+    size: 0,
+    mime: 'image/svg+xml',
+    url,
+    source: content.news_source ? 'news' : 'upload',
+    framing: DEFAULT_FRAMING
+  }))
+  const version =
+    content.versions?.find((entry) => entry.id === content.selected_version_id) ?? content.versions?.[0]
+  const total = Math.max(1, media.length)
+  const format = content.content_type === 'Carousel' ? 'Carousel' : 'Single Image'
+
+  return {
+    sourceMode: content.news_source ? 'news' : 'manual',
+    newsId: null,
+    accountName: accountHandle,
+    title: content.title,
+    headline: version?.headline?.trim() || content.title,
+    opening: '',
+    caption: version?.caption ?? '',
+    hashtags: version?.hashtags?.join(' ') ?? '',
+    format,
+    aspect: content.aspect,
+    slideCount: total,
+    media,
+    slides: slidesFor(total, [], carouselSlideCount({ format, slideCount: total, media })),
+    templateId: content.targets?.[0]?.template_id ?? null
+  }
 }
 
 export const textStyleForPayload = (style: TextStyle): TextStyle => normalizeTextStyle(style)

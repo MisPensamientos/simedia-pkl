@@ -50,6 +50,7 @@ Nilai diambil dari `resources/css/app.css` dan dinyatakan dalam format oklch.
 | border | 0.922 0 0 | putih 10 persen |
 | input | 0.922 0 0 | putih 15 persen |
 | ring | 0.708 0 0 | 0.556 0 0 |
+| scrim | hitam 55 persen | hitam 55 persen |
 | sidebar | sama dengan background | sama dengan background |
 
 Token grafik `chart-1` sampai `chart-5` punya nilai terpisah untuk terang dan gelap.
@@ -275,18 +276,25 @@ Content menggabungkan draf dan pos terbit dalam satu halaman. Tidak ada halaman 
 | Strip draf | Hanya di tab `All`; satu baris bergulir horizontal, kartu 212px, `snap-x snap-mandatory`, scrollbar tersembunyi |
 | Kisi | Kartu 4:5 penuh dengan gambar `object-cover`; dua kolom di layar kecil, empat kolom mulai `md` |
 | Paginasi | Delapan kartu per halaman; tombol `Load more` hanya muncul bila masih ada sisa baris |
-| Dialog detail | Media pada rasio aslinya, panel samping `24rem` berisi judul, caption, hashtag, dan fakta Ratio, Updated, Versions |
+| Dialog detail | Media pada rasio aslinya, panel samping `24rem` berisi judul, caption, hashtag, dan fakta Ratio, Updated, Slides |
 
 Aturan alur Content:
 
 - Tab `All` menampilkan strip draf di atas kisi terbit. Tab `Published` dan `Drafts` menampilkan satu kisi 4:5 yang sama, tanpa strip.
 - Paginasi delapan kartu per halaman dan tombol `Load more` hanya muncul bila ada sisa. Berpindah tab mengembalikan halaman ke yang pertama.
 - Kisi memakai satu bentuk baris datar untuk ketiga sumber tab, sehingga tab `Drafts` tidak memerlukan komponen kisi kedua.
-- Status dan waktu duduk di atas gambar sebagai chip dengan latar token terang, bukan scrim gelap. Aturan token melarang warna mentah, jadi scrim tetap tidak dipakai.
-- Setiap kartu dan status selalu berupa titik plus kata, bukan warna saja. Kartu adalah satu tombol dengan nama aksesibel berisi judul, status, waktu, dan isi pita bawah. Pita itu berisi handle akun pada kisi terbit, judul pada draf, dan tampil saat kursor atau fokus berada di kartu, serta selalu tampil di perangkat sentuh.
+- Pos dengan lebih dari satu slide ditandai ikon `Cards` di pojok kanan atas kartu, selalu terlihat dan tanpa hover. Badge ini juga muncul di strip draf, karena jumlah slide adalah fakta tentang pos, bukan sesuatu yang perlu dicari dengan menyorot kartu.
+- Status duduk di atas gambar sebagai chip dengan latar token terang. Badge waktu tidak dipakai lagi: waktu relatif hanya berulang di dialog detail.
+- Saat kursor atau fokus berada di kartu, gambar diredupkan oleh scrim token `--scrim` (hitam 55 persen, bukan warna mentah). Scrim tidak pernah menyala permanen di perangkat sentuh, karena di sana tidak ada hover untuk meninggalkannya.
+- Setiap kartu dan status selalu berupa titik plus kata, bukan warna saja. Kartu adalah satu tombol dengan nama aksesibel berisi judul, status, waktu, dan isi chip tengah. Chip itu berisi ikon platform dan handle akun pada kisi, judul pada draf (tanpa ikon, karena di strip `meta` bukan akun), dan tampil saat kursor atau fokus berada di kartu, serta selalu tampil di perangkat sentuh.
+- Kartu draf menukar chip tengahnya dengan dua tombol bulat 40 piksel saat disorot: `Edit` lalu `Delete`. Judul tidak diulang di tengah karena judul sudah menjadi nama aksesibel kartu. Kedua tombol berada di luar tombol kartu, karena tombol di dalam tombol bukan HTML yang sah. Tombol hapus membuka dialog konfirmasi dan baru menghapus setelah dikonfirmasi; pada tahap contoh, penghapusan berlaku untuk kunjungan halaman ini saja.
+- `Edit` membuka wizard Create dengan draf terisi: media, framing, judul, caption, dan hashtag diambil dari baris yang ditekan lewat `draftFromContent`, halaman Create membaca `?draft=<id>` dan langsung membuka wizard pada tahap Detail tanpa dialog akun atau mode.
 - Satu konten hanya muncul satu kali. Bila satu konten punya beberapa percobaan publikasi, yang ditampilkan adalah percobaan `PUBLISHED`, bukan percobaan gagal yang lebih lama.
-- Dialog detail menampilkan media pada rasio aspek konten, dengan panel samping `24rem` berisi judul, caption, hashtag, dan fakta Ratio, Updated, serta Versions. Tidak ada primitif baru; dialog memakai `Dialog` yang ada.
-- Chevron dan penghitung slide hanya muncul bila satu pos punya lebih dari satu slide. Tombol panah kiri dan kanan berpindah slide, dan penghitung mengumumkan posisi lewat `aria-live`.
+- Dialog detail menampilkan media pada rasio aspek konten, dengan panel samping `24rem` berisi judul, caption, hashtag, dan fakta Ratio, Updated, serta Slides. Kepala panel menyebut handle dan lokasi akun, bukan jenis konten dan mode draf. Badge status disembunyikan pada dialog Analytics, karena di sana semua pos sudah terbit. Tidak ada primitif baru; dialog memakai `Dialog` yang ada.
+- Chevron dan penghitung slide hanya muncul bila satu pos punya lebih dari satu slide. Posisi slide tidak lagi ditulis sebagai `1 / 3`; sebagai gantinya deretan titik, dengan posisi aktif penuh dan sisanya 60 persen. Teks `Slide n of m` tetap ada untuk pembaca layar lewat `aria-live`. Geser mendatar di trackpad dan usap di layar sentuh memindahkan slide, begitu pula tombol panah kiri dan kanan.
+- Slide bergerak di atas satu track yang bergeser: slide berikutnya masuk dari tepi, bukan menimpa gambar sebelumnya di tempat. Transisi 300ms dan ikut mati oleh aturan `prefers-reduced-motion`.
+- Satu gesture trackpad memindahkan tepat satu slide. Event inersia sesudahnya tetap memperbarui cap waktu, jadi tidak dihitung sebagai gesture baru; jeda 170ms tanpa event barulah memulai gesture berikutnya.
+- Gestur mendatar di atas kanvas milik carousel dan tidak boleh menggeser halaman. Listener wheel dipasang native dengan `passive: false` lewat callback ref, bukan `onWheel` React yang passive, sehingga `preventDefault` benar-benar berlaku sejak kartu pertama kali dibuka. Gestur vertikal tetap menggulir seperti biasa.
 - Escape dan tombol tutup menutup dialog dan mengembalikan fokus ke kartu yang membukanya.
 - Tidak ada kolom prompt di dialog detail. Teks ditulis di wizard Create.
 - Tautan `Open in Instagram` hanya muncul bila pos terbit punya `publication_url`. Draf tidak menampilkan aksi apa pun.
@@ -331,9 +339,13 @@ Views punya kartu grafik sendiri, bukan seri ketiga di grafik likes dan komentar
 
 Kartu grafik menaruh judul di kiri dan kontrol periode di kanan. Kontrol itu memakai lebar tetap `sm:w-72` dan setiap segmen berbagi tinggi yang sama, jadi tidak ada bagian yang bergeser ketika rentang berganti. Di bawah `sm` kontrol turun ke baris penuh di bawah judul. Grafiknya monokrom: seri Likes `--color-foreground`, Comments `--color-muted-foreground`, tanpa warna chart.
 
-Kartu Analytics sengaja berbeda dari kartu Content, karena pekerjaannya berbeda. Kartu Content menjawab "ini apa dan di mana": ada pil status, waktu, dan handle akun. Kartu Analytics menjawab "seberapa bagus hasilnya": pil status, pil waktu, dan handle dibuang, lalu views, suka, dan komentar muncul di tengah gambar sebagai satu chip saat kartu disorot, dan tetap tampil di perangkat sentuh karena hover tidak ada.
+### Tab
 
-Menekan kartu membuka dialog detail yang sama dengan modul Content, ditambah blok views, likes, dan komentar di bawah baris Ratio, Updated, dan Versions. Blok itu opsional: halaman Content tidak mengirim angka, jadi dialognya tetap seperti semula.
+Setiap tab di sistem memakai `Tabs`, `TabsList`, `TabsTrigger`, dan `TabsContent` dari `resources/js/components/ui/tabs.tsx`, bukan `Button` dengan `role='tab'` buatan sendiri. Varian `line` dipakai untuk tab halaman dan dialog; `TabsList` memakai `min-h-14` dengan `p-1` sehingga setiap `TabsTrigger` setinggi 44 piksel, target sentuh minimum. Daftar yang ada: tab Content (`All`, `Published`, `Drafts`), tab detail Accounts (`Info`, `Template`), kontrol periode Analytics, dan tab Detail di wizard (`Text`, `Caption`).
+
+Kartu Analytics sengaja berbeda dari kartu Content, karena pekerjaannya berbeda. Kartu Content menjawab "ini apa dan di mana": pil status dan chip ikon platform plus handle akun di tengah gambar. Kartu Analytics menjawab "seberapa bagus hasilnya": pil status dibuang, lalu views, suka, dan komentar muncul di tengah gambar sebagai satu chip saat kartu disorot, dan tetap tampil di perangkat sentuh karena hover tidak ada. Keduanya memakai scrim gelap yang sama saat disorot.
+
+Menekan kartu membuka dialog detail yang sama dengan modul Content, ditambah blok views, likes, dan komentar di bawah baris Ratio, Updated, dan Slides. Blok itu opsional: halaman Content tidak mengirim angka, jadi dialognya tetap seperti semula. Badge status juga hanya muncul saat angka tidak dikirim, karena kisi Analytics hanya memuat pos terbit.
 
 ## 13. Kanvas template
 

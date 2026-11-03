@@ -2,9 +2,12 @@ import { CaretLeftIcon, CaretRightIcon, CircleDashedIcon, ImageSquareIcon, Warni
 
 import TemplateSlide, { type TemplateRole } from '@/components/simedia/wizard/TemplateSlide'
 import TextField from '@/components/simedia/wizard/TextField'
+import SlideDots from '@/components/simedia/SlideDots'
+import SlideTrack from '@/components/simedia/SlideTrack'
 import { Alert, AlertDescription } from '@/components/ui/alert'
-import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { useSlideSwipe } from '@/hooks/use-slide-swipe'
 import { carouselSlideCount, displayAccountHandle } from '@/lib/wizard'
 import { cn } from '@/lib/utils'
 import type { NarviaTemplate } from '@/types/narvia-types'
@@ -74,17 +77,10 @@ export const DetailStep = ({
   const isInvalid = (fieldId: string) => invalidFields.includes(fieldId)
   const total = carouselSlideCount(draft)
   const safeIndex = Math.min(activeSlide, total - 1)
+  const swipe = useSlideSwipe({ count: total, index: safeIndex, onChange: onActiveSlide })
   const slide = draft.slides[safeIndex] ?? null
-  const media = draft.media[safeIndex] ?? null
   const isCoverSlide = safeIndex === 0
   const isCtaSlide = draft.format === 'Carousel' && safeIndex === total - 1
-  const slideRole: TemplateRole = isCtaSlide
-    ? 'cta'
-    : isCoverSlide
-      ? draft.format === 'Carousel'
-        ? 'cover'
-        : 'single'
-      : 'content'
   const overflow = estimateOverflow(draft.headline, draft.opening, draft.aspect)
 
   if (!draft.slides.length) {
@@ -95,19 +91,45 @@ export const DetailStep = ({
 
   return (
     <div className='flex h-full min-h-0 flex-col gap-3 md:flex-row md:gap-4'>
-      <div className='bg-background relative flex min-h-0 shrink-0 basis-[60%] items-center justify-center overflow-hidden md:h-full md:flex-1 md:basis-auto md:w-[452px] md:flex-none'>
-        <TemplateSlide
-          aspect={draft.aspect}
-          accent={template?.accent ?? 'var(--template-accent)'}
-          imageUrl={media?.url ?? null}
-          framing={media?.framing ?? slide?.framing ?? { fit: 'cover', x: 50, y: 50, zoom: 1 }}
-          category={draft.category || 'NEWS'}
-          headline={isCoverSlide ? draft.headline : (slide?.headline ?? '')}
-          opening={isCoverSlide ? draft.opening : (slide?.body ?? '')}
-          handle={displayAccountHandle(draft.accountName)}
-          textStyle={draft.textStyle}
-          role={slideRole}
-        />
+      <div
+        ref={swipe.viewportRef}
+        className='bg-background relative flex min-h-0 shrink-0 basis-[60%] items-center justify-center overflow-hidden md:h-full md:flex-1 md:basis-auto md:w-[452px] md:flex-none'
+        onTouchStart={swipe.onTouchStart}
+        onTouchEnd={swipe.onTouchEnd}
+      >
+        <SlideTrack index={safeIndex}>
+          {Array.from({ length: total }, (_, slideIndex) => {
+            const isCover = slideIndex === 0
+            const isCta = draft.format === 'Carousel' && slideIndex === total - 1
+            const row = draft.slides[slideIndex] ?? null
+            const role: TemplateRole = isCta
+              ? 'cta'
+              : isCover
+                ? draft.format === 'Carousel'
+                  ? 'cover'
+                  : 'single'
+                : 'content'
+
+            return (
+              <TemplateSlide
+                key={draft.slides[slideIndex]?.id ?? slideIndex}
+                aspect={draft.aspect}
+                accent={template?.accent ?? 'var(--template-accent)'}
+                imageUrl={draft.media[slideIndex]?.url ?? null}
+                framing={
+                  draft.media[slideIndex]?.framing ??
+                  row?.framing ?? { fit: 'cover', x: 50, y: 50, zoom: 1 }
+                }
+                category={draft.category || 'NEWS'}
+                headline={isCover ? draft.headline : (row?.headline ?? '')}
+                opening={isCover ? draft.opening : (row?.body ?? '')}
+                handle={displayAccountHandle(draft.accountName)}
+                textStyle={draft.textStyle}
+                role={role}
+              />
+            )
+          })}
+        </SlideTrack>
 
         {total > 1 && (
           <>
@@ -131,30 +153,33 @@ export const DetailStep = ({
               <CaretRightIcon aria-hidden='true' className='size-4' />
             </button>
 
-            <span className='bg-foreground/60 text-background absolute bottom-2 left-1/2 z-20 -translate-x-1/2 rounded-full px-2 py-0.5 font-mono text-[11px] tabular-nums'>
-              {safeIndex + 1} / {total}
+            <span
+              aria-live='polite'
+              aria-atomic='true'
+              className='bg-foreground/60 text-background absolute bottom-2 left-1/2 z-20 flex -translate-x-1/2 items-center rounded-full px-2 py-1.5'
+            >
+              <span className='sr-only'>
+                Slide {safeIndex + 1} of {total}
+              </span>
+              <SlideDots count={total} index={safeIndex} className='px-0.5' />
             </span>
           </>
         )}
       </div>
 
-      <div className='flex min-h-0 w-full min-w-0 flex-1 flex-col gap-2 overflow-hidden md:flex-none md:w-[274px]'>
-        <div className='flex shrink-0 gap-1' role='tablist' aria-label='Detail sections'>
+      <Tabs
+        value={tab}
+        // Base UI's value is `string | number | null`; the only values rendered here are ours.
+        onValueChange={(next) => setTab(next as DetailTabKey)}
+        className='flex min-h-0 w-full min-w-0 flex-1 flex-col gap-2 overflow-hidden md:flex-none md:w-[274px]'
+      >
+        <TabsList variant='line' aria-label='Detail sections' className='h-auto min-h-14 w-full shrink-0 p-1'>
           {DETAIL_TABS.map((item) => (
-            <Button
-              key={item.id}
-              type='button'
-              role='tab'
-              aria-selected={tab === item.id}
-              variant={tab === item.id ? 'secondary' : 'ghost'}
-              size='sm'
-              className='h-8 rounded-md px-3 text-xs'
-              onClick={() => setTab(item.id)}
-            >
+            <TabsTrigger key={item.id} value={item.id} className='min-h-11 text-xs'>
               {item.label}
-            </Button>
+            </TabsTrigger>
           ))}
-        </div>
+        </TabsList>
 
         <div className='no-scrollbar min-h-0 flex-1 overflow-y-auto'>
           {overflow && (
@@ -167,7 +192,7 @@ export const DetailStep = ({
             </Alert>
           )}
 
-          {tab === 'text' ? (
+          <TabsContent value='text'>
             <div className='flex flex-col gap-4'>
               {isCoverSlide ? (
                 <>
@@ -260,7 +285,9 @@ export const DetailStep = ({
                 </>
               )}
             </div>
-          ) : (
+          </TabsContent>
+
+          <TabsContent value='caption'>
             <div className='flex flex-col gap-4'>
               <TextField
                 fieldKey='slide_body'
@@ -295,9 +322,9 @@ export const DetailStep = ({
                 Sizes apply to every slide in this content.
               </p>
             </div>
-          )}
+          </TabsContent>
         </div>
-      </div>
+      </Tabs>
     </div>
   )
 }

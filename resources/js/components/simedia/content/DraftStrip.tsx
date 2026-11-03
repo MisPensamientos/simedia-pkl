@@ -4,6 +4,7 @@ import { PaperPlaneTiltIcon } from '@phosphor-icons/react'
 
 import MediaTile from '@/components/simedia/content/MediaTile'
 import { SimediaEmptyState } from '@/components/simedia/SimediaUi'
+import { slideUrls } from '@/lib/content-grid'
 import { cn } from '@/lib/utils'
 import type { Content } from '@/types/narvia-types'
 import { relativeTime } from '@/lib/relative-time'
@@ -20,7 +21,17 @@ import { relativeTime } from '@/lib/relative-time'
  *
  * shortcut: loading and error states are unreachable without the API, add them with the fetch.
  */
-export const DraftStrip = ({ contents, onOpen }: { contents: Content[]; onOpen: (id: number) => void }) => {
+export const DraftStrip = ({
+  contents,
+  onOpen,
+  onEdit,
+  onDelete
+}: {
+  contents: Content[]
+  onOpen: (id: number) => void
+  onEdit?: (id: number) => void
+  onDelete?: (id: number) => void
+}) => {
   const [hasMore, setHasMore] = useState(true)
   const listRef = useRef<HTMLUListElement>(null)
 
@@ -66,7 +77,10 @@ export const DraftStrip = ({ contents, onOpen }: { contents: Content[]; onOpen: 
                 stateLabel='Draft'
                 time={content.updated_at ? relativeTime(content.updated_at) : ''}
                 meta={content.title}
+                slideCount={slideUrls(content).length}
                 onOpen={() => onOpen(content.id)}
+                onEdit={onEdit ? () => onEdit(content.id) : undefined}
+                onDelete={onDelete ? () => onDelete(content.id) : undefined}
               />
             </li>
           ))}

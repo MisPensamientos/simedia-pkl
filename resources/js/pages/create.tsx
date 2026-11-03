@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 
 import { Link } from '@inertiajs/react'
 import { ArrowLeftIcon } from '@phosphor-icons/react'
@@ -24,13 +24,36 @@ type Stage = 'account' | 'mode' | 'source' | 'pick' | 'ai-process' | 'wizard'
  * opens the wizard on Media. A manual draft goes straight to the wizard.
  */
 const CreatePage = () => {
-  const [stage, setStage] = useState<Stage>('account')
-  const [account, setAccount] = useState<InstagramAccount | null>(null)
+  // Editing an existing draft: the Content page stashed it under this id and sent the operator here
+  // with `?draft=<id>`. Read once, so a later visit that only changes state does not re-seed.
+  const editId = useMemo(() => new URLSearchParams(window.location.search).get('draft'), [])
+  const [initialDraft] = useState<Partial<WizardDraft> | null>(() => {
+    if (!editId) {
+      return null
+    }
+
+    try {
+      const raw = sessionStorage.getItem(`simedia:edit-draft:${editId}`)
+
+      return raw ? (JSON.parse(raw) as Partial<WizardDraft>) : null
+    } catch {
+      return null
+    }
+  })
+
+  const [stage, setStage] = useState<Stage>(initialDraft ? 'wizard' : 'account')
+  const [account, setAccount] = useState<InstagramAccount | null>(() => {
+    if (!initialDraft) {
+      return null
+    }
+
+    return MOCK_ACCOUNTS.find((entry) => entry.handle === initialDraft.accountName) ?? MOCK_ACCOUNTS[0] ?? null
+  })
   const [kind, setKind] = useState<ReferenceKind>('news')
   const [reference, setReference] = useState<WizardReference>(null)
   const [slideCount, setSlideCount] = useState(1)
   const [scope, setScope] = useState<'national' | 'local'>('national')
-  const [generated, setGenerated] = useState<Partial<WizardDraft> | null>(null)
+  const [generated, setGenerated] = useState<Partial<WizardDraft> | null>(initialDraft)
 
   const leave = () => {
     window.history.back()
@@ -127,7 +150,9 @@ const CreatePage = () => {
             accounts={MOCK_ACCOUNTS}
             account={account}
             initialDraft={generated ?? draftSeedForReference(reference, MOCK_NEWS, MOCK_INSTAGRAM_POSTS)}
-            startAt={generated ? 0 : undefined}
+            // An edited draft already has its pictures, so it opens on Detail and can step back to
+            // Media; a fresh draft starts wherever its seed puts it.
+            startAt={generated ? (initialDraft ? 1 : 0) : undefined}
             templates={MOCK_TEMPLATES}
             news={MOCK_NEWS}
             onClose={leave}

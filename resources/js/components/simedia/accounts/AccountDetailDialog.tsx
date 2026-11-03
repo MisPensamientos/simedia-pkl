@@ -98,9 +98,9 @@ export const AccountDetailDialog = ({
           </div>
 
           <Tabs defaultValue='info' className='gap-4'>
-            <TabsList variant='line'>
-              <TabsTrigger value='info'>Info</TabsTrigger>
-              <TabsTrigger value='template'>Template</TabsTrigger>
+            <TabsList variant='line' className='h-auto min-h-14 w-full p-1'>
+              <TabsTrigger value='info' className='min-h-11'>Info</TabsTrigger>
+              <TabsTrigger value='template' className='min-h-11'>Template</TabsTrigger>
             </TabsList>
 
             <TabsContent value='info' className={tabPanelClassName}>
