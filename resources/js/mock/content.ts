@@ -59,7 +59,7 @@ const content = (
   targets: [
     {
       account_id: accountFor(id),
-      template_id: contentType === 'Carousel' ? 'simedia-carousel-45' : 'simedia-single-45',
+      template_id: contentType === 'Carousel' ? 'simedia-carousel-newsroom' : 'simedia-single-portal',
       media_urls: images,
       preview_url: images[0] ?? null
     }

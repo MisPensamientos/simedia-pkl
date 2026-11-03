@@ -1,5 +1,7 @@
 'use client'
 
+import { useState } from 'react'
+
 import { Link } from '@inertiajs/react'
 import {
   Sidebar,
@@ -13,7 +15,7 @@ import {
 } from '@/components/ui/sidebar'
 import themeConfig from '@/configs/themeConfig'
 import PlatformFlyout from '@/components/simedia/PlatformFlyout'
-import { isItemActive, navItems } from '@/configs/navConfig'
+import { createIconWeight, isItemActive, navItems } from '@/configs/navConfig'
 import { cn } from '@/lib/utils'
 
 /**
@@ -29,11 +31,13 @@ import { cn } from '@/lib/utils'
 const menuButtonClass = cn(
   'group-data-[collapsible=icon]:size-14!',
   'group-data-[collapsible=icon]:group-hover/sidenav:w-full!',
+  'group-data-[collapsible=icon]:group-data-[create-open]/sidenav:w-full!',
   // The row's width follows the rail. The explicit transition only exists so the row and the label
   // start and finish on the same 200ms curve; the rail itself drives the layout.
   'group-data-[collapsible=icon]:transition-[width]! group-data-[collapsible=icon]:duration-200! group-data-[collapsible=icon]:ease-linear!',
   'gap-2!',
   'group-data-[collapsible=icon]:group-hover/sidenav:p-2!',
+  'group-data-[collapsible=icon]:group-data-[create-open]/sidenav:p-2!',
   'data-active:bg-transparent! data-active:text-sidebar-foreground!',
   '[&_svg]:size-5!'
 )
@@ -55,6 +59,7 @@ const labelClass = cn(
   'group-data-[collapsible=icon]:max-w-0!',
   'group-data-[collapsible=icon]:overflow-hidden!',
   'group-data-[collapsible=icon]:group-hover/sidenav:max-w-48!',
+  'group-data-[collapsible=icon]:group-data-[create-open]/sidenav:max-w-48!',
   'transition-[max-width] duration-200 ease-linear'
 )
 
@@ -62,87 +67,113 @@ const labelClass = cn(
  * Desktop icon rail. It sits below the sticky header, blends into the page at rest, and widens on
  * hover as its own layer — the content column never shifts because the rail is `fixed` and the
  * primitive reserves a gap at the icon width.
+ *
+ * The rail also widens while the Create menu is open, and stays that way: the platform list is
+ * rendered inside the rail, so the rail is where it belongs and the labels beside it are the
+ * context for the choice. Hover alone would collapse the rail the moment the pointer moved onto
+ * the panel.
  */
-const SidebarNav = ({ pathname }: { pathname: string }) => (
-  <Sidebar
-    collapsible='icon'
-    variant='sidebar'
-    className={cn(
-      'group/sidenav top-[3.3125rem]! bottom-auto! h-[calc(100svh-3.3125rem)]!',
-      'group-data-[side=left]:border-r-0',
-      'group-data-[collapsible=icon]:hover:w-(--sidebar-width)!',
-      'group-data-[collapsible=icon]:hover:shadow-xl',
-      '[&_[data-slot=sidebar-inner]]:group-data-[collapsible=icon]:group-hover/sidenav:bg-card',
-      '[&_[data-slot=sidebar-inner]]:transition-colors'
-    )}
-  >
-    <SidebarHeader className='px-2 pt-4 pb-3'>
-      <SidebarMenu>
-        <SidebarMenuItem>
-          {/* `w-full!` is scoped to the collapsed state because the primitive pins that state to
-              `size-8!`, which would otherwise keep the brand label at zero width on hover. */}
-          <SidebarMenuButton
-            className='h-11! group-data-[collapsible=icon]:w-full! group-data-[collapsible=icon]:gap-0! gap-2! overflow-visible! bg-transparent! p-2!'
-            render={<Link href={themeConfig.homePageUrl} aria-label={`${themeConfig.appName} home`} />}
-          >
-            {/* The wordmark replaces the old image lockup. It uses the same label reveal as the nav
-                items, so the collapsed rail clips it to nothing and the hover-widened rail slides
-                it back in on the same 200ms curve. There is no glyph: the Product Owner asked for
-                the label alone. */}
-            <span className={cn(labelClass, 'font-heading text-xl font-bold tracking-tight')}>
-              SIMEDIA
-            </span>
-          </SidebarMenuButton>
-        </SidebarMenuItem>
-      </SidebarMenu>
-    </SidebarHeader>
+const SidebarNav = ({ pathname }: { pathname: string }) => {
+  const [createOpen, setCreateOpen] = useState(false)
+  const [rail, setRail] = useState<HTMLDivElement | null>(null)
 
-    <SidebarContent className='group-data-[collapsible=icon]:pt-2'>
-      <SidebarGroup>
-        <SidebarGroupContent>
-          <SidebarMenu>
-            {navItems.map((item) => {
-              const active = isItemActive(item, pathname)
+  return (
+    <Sidebar
+      collapsible='icon'
+      variant='sidebar'
+      ref={setRail}
+      data-create-open={createOpen ? '' : undefined}
+      className={cn(
+        'group/sidenav top-[3.3125rem]! bottom-auto! h-[calc(100svh-3.3125rem)]!',
+        'group-data-[side=left]:border-r-0',
+        'group-data-[collapsible=icon]:hover:w-(--sidebar-width)!',
+        'group-data-[collapsible=icon]:hover:shadow-xl',
+        '[&_[data-slot=sidebar-inner]]:group-data-[collapsible=icon]:group-hover/sidenav:bg-card',
+        '[&_[data-slot=sidebar-inner]]:transition-colors',
+        // Held open while the Create menu is up, on the same width and curve as the hover state.
+        createOpen && 'group-data-[collapsible=icon]:w-(--sidebar-width)!',
+        createOpen && 'shadow-xl',
+        createOpen && '[&_[data-slot=sidebar-inner]]:bg-card'
+      )}
+    >
+      <SidebarHeader className='px-2 pt-4 pb-3'>
+        <SidebarMenu>
+          <SidebarMenuItem>
+            {/* `w-full!` is scoped to the collapsed state because the primitive pins that state to
+                `size-8!`, which would otherwise keep the brand label at zero width on hover. */}
+            <SidebarMenuButton
+              className='h-11! group-data-[collapsible=icon]:w-full! group-data-[collapsible=icon]:gap-0! gap-2! overflow-visible! bg-transparent! p-2!'
+              render={<Link href={themeConfig.homePageUrl} aria-label={`${themeConfig.appName} home`} />}
+            >
+              {/* The wordmark replaces the old image lockup. It uses the same label reveal as the nav
+                  items, so the collapsed rail clips it to nothing and the hover-widened rail slides
+                  it back in on the same 200ms curve. There is no glyph: the Product Owner asked for
+                  the label alone. */}
+              <span className={cn(labelClass, 'font-heading text-xl font-bold tracking-tight')}>
+                SIMEDIA
+              </span>
+            </SidebarMenuButton>
+          </SidebarMenuItem>
+        </SidebarMenu>
+      </SidebarHeader>
 
-              // Create opens the platform fly-out rather than navigating; the page exists for
-              // direct links and back navigation, not as the click target.
-              if (item.href === '/simedia/content/create') {
+      <SidebarContent className='group-data-[collapsible=icon]:pt-2'>
+        <SidebarGroup>
+          <SidebarGroupContent>
+            <SidebarMenu>
+              {navItems.map((item) => {
+                const active = isItemActive(item, pathname)
+
+                // Create opens the platform fly-out rather than navigating; the page exists for
+                // direct links and back navigation, not as the click target.
+                if (item.href === '/simedia/content/create') {
+                  return (
+                    <SidebarMenuItem key={item.href}>
+                      <PlatformFlyout
+                        open={createOpen}
+                        onOpenChange={setCreateOpen}
+                        container={rail}
+                        trigger={
+                          <SidebarMenuButton
+                            className={menuButtonClass}
+                            // The Create page renders outside this shell, so the menu being open is
+                            // the only moment the rail can show Create as engaged; the bold stroke
+                            // follows it.
+                            isActive={active || createOpen}
+                            aria-label='Create content'
+                          />
+                        }
+                      >
+                        <span className={iconColumnClass} aria-hidden='true'>
+                          <item.icon size={20} weight={createIconWeight(active || createOpen)} />
+                        </span>
+                        <span className={labelClass}>{item.label}</span>
+                      </PlatformFlyout>
+                    </SidebarMenuItem>
+                  )
+                }
+
                 return (
                   <SidebarMenuItem key={item.href}>
-                    <PlatformFlyout
-                      trigger={
-                        <SidebarMenuButton className={menuButtonClass} isActive={active} aria-label='Create content' />
-                      }
+                    <SidebarMenuButton
+                      className={menuButtonClass}
+                      render={<Link href={item.href} aria-current={active ? 'page' : undefined} />}
+                      isActive={active}
                     >
                       <span className={iconColumnClass} aria-hidden='true'>
                         <item.icon size={20} weight={active ? 'fill' : 'regular'} />
                       </span>
                       <span className={labelClass}>{item.label}</span>
-                    </PlatformFlyout>
+                    </SidebarMenuButton>
                   </SidebarMenuItem>
                 )
-              }
-
-              return (
-                <SidebarMenuItem key={item.href}>
-                  <SidebarMenuButton
-                    className={menuButtonClass}
-                    render={<Link href={item.href} aria-current={active ? 'page' : undefined} />}
-                    isActive={active}
-                  >
-                    <span className={iconColumnClass} aria-hidden='true'>
-                      <item.icon size={20} weight={active ? 'fill' : 'regular'} />
-                    </span>
-                    <span className={labelClass}>{item.label}</span>
-                  </SidebarMenuButton>
-                </SidebarMenuItem>
-              )
-            })}
-          </SidebarMenu>
-        </SidebarGroupContent>
-      </SidebarGroup>
-    </SidebarContent>
-  </Sidebar>
-)
+              })}
+            </SidebarMenu>
+          </SidebarGroupContent>
+        </SidebarGroup>
+      </SidebarContent>
+    </Sidebar>
+  )
+}
 
 export default SidebarNav

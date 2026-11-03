@@ -10,6 +10,7 @@ import { useSlideSwipe } from '@/hooks/use-slide-swipe'
 import { DEFAULT_TEXT_STYLE } from '@/lib/text-style'
 import { DEFAULT_FRAMING, displayAccountHandle } from '@/lib/wizard'
 import type { NarviaTemplate } from '@/types/narvia-types'
+import type { WizardAspect } from '@/types/wizard'
 
 const SLIDES = [
   { role: 'cover', label: 'Cover', headline: 'A sample headline for the cover slide', opening: 'The opening line that sets up the story.' },
@@ -17,15 +18,19 @@ const SLIDES = [
   { role: 'cta', label: 'CTA', headline: 'Follow', opening: 'Follow for more stories like this.' }
 ] as const
 
+/** The default output ratio, shared by every account preview regardless of template. */
+const PREVIEW_ASPECT: WizardAspect = '4/5'
+
 /**
  * Preview of the chosen template as three slides: cover, content, cta.
  *
  * The frame is the left column of the detail dialog, not a fixed square floating in a panel: the
  * picture is what the account publishes with, so it takes the room the dialog has and the facts sit
- * beside it. The media keeps the template's own aspect ratio, so the crop matches the output.
+ * beside it.
  *
- * One preview, not a preview plus a thumbnail strip: the strip repeated the same three pictures at
- * 56px and cost 96px of height, and a picture you cannot read is not a preview.
+ * Every account previews at the default 4:5. A template is a design system, not a ratio — the same
+ * arrangement renders at any ratio the draft asks for — so the preview shows the one shape every
+ * account is measured against, and changing the template never changes the frame.
  */
 export const AccountTemplateCarousel = ({
   template,
@@ -46,13 +51,13 @@ export const AccountTemplateCarousel = ({
       onTouchStart={swipe.onTouchStart}
       onTouchEnd={swipe.onTouchEnd}
       className='bg-muted relative h-full w-full overflow-hidden'
-      style={{ aspectRatio: template.aspect.replace('/', ' / ') }}
+      style={{ aspectRatio: PREVIEW_ASPECT.replace('/', ' / ') }}
     >
       <SlideTrack index={active}>
         {SLIDES.map((slide) => (
           <TemplateSlide
             key={slide.role}
-            aspect={template.aspect}
+            aspect={PREVIEW_ASPECT}
             accent={template.accent}
             imageUrl='/mock/news-1-a.svg'
             framing={DEFAULT_FRAMING}

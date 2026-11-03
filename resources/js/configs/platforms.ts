@@ -4,12 +4,11 @@ import {
   InstagramLogoIcon,
   ThreadsLogoIcon,
   TiktokLogoIcon,
-  XLogoIcon,
-  YoutubeLogoIcon
+  XLogoIcon
 } from '@phosphor-icons/react'
 
 export type Platform = {
-  value: 'instagram' | 'tiktok' | 'x' | 'threads' | 'facebook' | 'youtube'
+  value: 'instagram' | 'tiktok' | 'x' | 'threads' | 'facebook'
   label: string
   icon: PhosphorIcon
   readOnly: boolean
@@ -24,6 +23,5 @@ export const platforms: Platform[] = [
   { value: 'tiktok', label: 'TikTok', icon: TiktokLogoIcon, readOnly: true },
   { value: 'x', label: 'X', icon: XLogoIcon, readOnly: true },
   { value: 'threads', label: 'Threads', icon: ThreadsLogoIcon, readOnly: true },
-  { value: 'facebook', label: 'Facebook', icon: FacebookLogoIcon, readOnly: true },
-  { value: 'youtube', label: 'YouTube', icon: YoutubeLogoIcon, readOnly: true }
+  { value: 'facebook', label: 'Facebook', icon: FacebookLogoIcon, readOnly: true }
 ]

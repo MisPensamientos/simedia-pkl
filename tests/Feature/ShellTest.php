@@ -23,14 +23,33 @@ test('nav config has no indonesian labels', function () {
     }
 });
 
-test('platform config marks five read only platforms', function () {
+test('platform config marks four read only platforms', function () {
     $file = file_get_contents(resource_path('js/configs/platforms.ts'));
 
-    foreach (['Instagram', 'TikTok', 'X', 'Threads', 'Facebook', 'YouTube'] as $label) {
+    // YouTube was dropped: nothing on this stage can connect or publish to it, so listing it only
+    // offered a dead option in every platform menu.
+    foreach (['Instagram', 'TikTok', 'X', 'Threads', 'Facebook'] as $label) {
         expect($file)->toContain("label: '{$label}'");
     }
 
-    expect(substr_count($file, 'readOnly: true'))->toBe(5);
+    expect($file)->not->toContain('YouTube')
+        ->and(substr_count($file, 'readOnly: true'))->toBe(4);
+});
+
+test('nav config puts create in the header on mobile', function () {
+    $nav = file_get_contents(resource_path('js/configs/navConfig.ts'));
+    $bottomNav = file_get_contents(resource_path('js/components/layout/BottomNav.tsx'));
+    $header = file_get_contents(resource_path('js/components/layout/Header.tsx'));
+
+    // On a phone the bottom bar holds four destinations; Create moved up into the header.
+    expect($nav)->toContain('export const bottomNavItems')
+        ->and($nav)->toContain("item.href !== '/simedia/content/create'")
+        ->and($nav)->toContain('PlusIcon')
+        ->and($nav)->toContain('export const createIconWeight')
+        ->and($bottomNav)->toContain('bottomNavItems')
+        ->and($bottomNav)->not->toContain("'/simedia/content/create'")
+        ->and($header)->toContain('PlatformFlyout')
+        ->and($header)->toContain('md:hidden');
 });
 
 test('shell renders for a signed in user', function () {

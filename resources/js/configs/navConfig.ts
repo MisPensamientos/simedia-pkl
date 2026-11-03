@@ -1,5 +1,5 @@
 import type { Icon as PhosphorIcon } from '@phosphor-icons/react'
-import { ChartBarIcon, FilePlusIcon, FileTextIcon, HouseIcon, UsersThreeIcon } from '@phosphor-icons/react'
+import { ChartBarIcon, HouseIcon, PlusIcon, FileTextIcon, UsersThreeIcon } from '@phosphor-icons/react'
 
 export type NavItem = {
   icon: PhosphorIcon
@@ -17,10 +17,23 @@ export type NavItem = {
 export const navItems: NavItem[] = [
   { icon: HouseIcon, label: 'Dashboard', href: '/simedia/home' },
   { icon: FileTextIcon, label: 'Content', href: '/simedia/content', activePath: '/simedia/content' },
-  { icon: FilePlusIcon, label: 'Create', href: '/simedia/content/create' },
+  { icon: PlusIcon, label: 'Create', href: '/simedia/content/create' },
   { icon: UsersThreeIcon, label: 'Accounts', href: '/simedia/accounts' },
   { icon: ChartBarIcon, label: 'Analytics', href: '/simedia/analytics' }
 ]
+
+/**
+ * On a phone Create lives in the header, so the bottom bar holds the other four. Both bars read
+ * this list rather than slicing `navItems`, so removing a destination from one never silently
+ * moves it into the other.
+ */
+export const bottomNavItems: NavItem[] = navItems.filter((item) => item.href !== '/simedia/content/create')
+
+/**
+ * Create draws a `+`, a stroke glyph with nothing to fill: the filled weight other destinations use
+ * for "active" changes nothing on it, so its weight is what carries the state.
+ */
+export const createIconWeight = (active: boolean): 'bold' | 'regular' => (active ? 'bold' : 'regular')
 
 /**
  * Exact routes win over prefixes; otherwise the longest matching prefix marks the item active.

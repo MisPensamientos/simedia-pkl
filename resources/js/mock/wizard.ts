@@ -211,22 +211,25 @@ export const MOCK_INSTAGRAM_POSTS: InstagramPost[] = [
   }
 ]
 
+/**
+ * Templates are design systems, not ratios: the same arrangement renders at 4:5 or 1:1, so the
+ * ratio is chosen on the draft and never baked into the template. Ids therefore name the design
+ * alone.
+ */
 export const MOCK_TEMPLATES: NarviaTemplate[] = [
   {
-    id: 'simedia-single-45',
+    id: 'simedia-single-portal',
     name: 'Media Portal Clean',
     description: 'Full-bleed photo with a news label, a large headline, and an action footer.',
     contentType: 'Single Image',
-    aspect: '4/5',
     layout: 'narvia-default',
     accent: 'oklch(0.61 0.134 161)'
   },
   {
-    id: 'simedia-single-11',
+    id: 'simedia-single-halftone',
     name: 'Economy Halftone',
-    description: 'The same arrangement with a shorter photo area.',
+    description: 'A tighter copy block over the photo, for stories that lead with the picture.',
     contentType: 'Single Image',
-    aspect: '1/1',
     layout: 'narvia-default',
     accent: 'oklch(0.6 0.118 184.704)'
   },
@@ -235,34 +238,30 @@ export const MOCK_TEMPLATES: NarviaTemplate[] = [
     name: 'Quiet Editorial',
     description: 'A neutral accent for stories that need a quieter tone.',
     contentType: 'Single Image',
-    aspect: '4/5',
     layout: 'narvia-default',
     accent: 'oklch(0.398 0.07 227.392)'
   },
   {
-    id: 'simedia-carousel-45',
+    id: 'simedia-carousel-newsroom',
     name: 'Newsroom Carousel',
     description: 'Cover, three to five content slides, and a consistent closing slide.',
     contentType: 'Carousel',
-    aspect: '4/5',
     layout: 'narvia-default',
     accent: 'oklch(0.61 0.134 161)'
   },
   {
-    id: 'simedia-carousel-11',
+    id: 'simedia-carousel-broadcast',
     name: 'Warm Broadcast',
-    description: 'The square variant for a 1/1 feed.',
+    description: 'A warm accent with the footer reversed, so the handle carries the frame.',
     contentType: 'Carousel',
-    aspect: '1/1',
     layout: 'narvia-default',
     accent: 'oklch(0.828 0.189 84.429)'
   },
   {
-    id: 'simedia-carousel-mono',
+    id: 'simedia-carousel-evening',
     name: 'Evening Feature',
     description: 'Neutral accent with emphasis on the copy.',
     contentType: 'Carousel',
-    aspect: '4/5',
     layout: 'narvia-default',
     accent: 'oklch(0.627 0.265 303.9)'
   }

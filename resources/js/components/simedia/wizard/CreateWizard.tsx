@@ -49,7 +49,9 @@ const emptyDraft = (accountName: string): WizardDraft => ({
   title: '',
   category: '',
   format: 'Single Image',
-  aspect: '1/1',
+  // 4:5 is the default output ratio; the operator can still switch to 1:1 on the crop step, and
+  // the template renders at whichever is chosen.
+  aspect: '4/5',
   slideCount: 1,
   media: [],
   slides: slidesFor(1, []),

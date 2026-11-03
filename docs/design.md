@@ -131,15 +131,21 @@ Jarak antar bagian harus lebih besar daripada jarak di dalam bagian. Skala Tailw
 | Keadaan diam | Rel ikon yang menyatu dengan latar halaman |
 | Saat kursor masuk | Rel melebar sebagai lapisan di atas konten, dengan latar dan bayangan sendiri |
 | Penanda aktif | Ikon tujuan aktif memakai berat fill; latar baris tidak diwarnai |
+| Ikon Create | Tanda `+`, jadi penanda aktifnya berat `bold`; `+` tidak punya bentuk fill. Halaman Create dirender di luar shell, jadi berat `bold` menyala selama menu platform terbuka |
 | Konten | Tidak boleh bergeser saat sidebar melebar |
-| Navigasi bawah | Di bawah 768 piksel; empat tujuan pertama plus menu More yang memuat Analytics |
+| Menu Create | Menempel di dalam rail: rail melebar dan tetap melebar selama menu terbuka, lalu kembali ke ikon saat menu ditutup |
+| Klik di luar | Menutup menu Create dan mengembalikan rail ke ikon dalam satu klik; tidak ada lapisan penutup yang menutupi rail |
+| Navigasi bawah | Di bawah 768 piksel; empat tujuan tanpa Create, tanpa menu More |
+| Create di ponsel | Tombol `+` di ujung kiri header, karena bottom nav hanya memuat empat tujuan |
 | Palet perintah | Hanya memuat tujuan yang ada |
 | Rute aktif | Rute persis menang atas awalan; wizard tetap menandai Content |
 | Remah roti | Tidak dipakai |
 | Tombol tema | Di header; pilihan diingat dan diterapkan sebelum tampilan pertama |
 | Judul halaman | Lewat `SimediaPageHeader` berisi judul, deskripsi, dan aksi |
 
-Urutan tujuan: Dashboard, Content, Create, Accounts, Analytics. Create tetap menjadi tujuan di sidebar dan membuka menu platform.
+Urutan tujuan: Dashboard, Content, Create, Accounts, Analytics. Create tetap menjadi tujuan di sidebar dan membuka menu platform. Di ponsel, Create pindah ke ujung kiri header dan bottom nav memuat empat tujuan sisanya.
+
+Menu platform dirender di dalam rail, bukan sebagai kartu mengambang: panelnya turun tepat di bawah baris Create, rata kiri dengan baris itu, dan label tujuan ikut terbuka selama menu aktif karena daftar platform adalah konteks untuk memilih. Popover Base UI tetap memakai `Portal`, tetapi `container` diarahkan ke rail itu sendiri sehingga panel masuk ke dalam sidebar. Karena `open` dimiliki sidebar, klik di luar yang ditangani popover sekaligus mengembalikan rail ke ikon — itu sebabnya tidak ada overlay: overlay yang cukup lebar untuk menangkap semua klik di luar akan menutupi rail dan memblokir tujuannya.
 
 ## 7. Daftar platform
 
@@ -150,7 +156,6 @@ Urutan tujuan: Dashboard, Content, Create, Accounts, Analytics. Create tetap men
 | X | Ikon dan label Read only | Tidak |
 | Threads | Ikon dan label Read only | Tidak |
 | Facebook | Ikon dan label Read only | Tidak |
-| YouTube | Ikon dan label Read only | Tidak |
 
 Satu daftar konfigurasi menjadi sumber label, ikon, dan status platform. Label Read only harus berupa teks, bukan hanya warna.
 
@@ -231,7 +236,7 @@ Tabel akun memuat tiga kolom saja: `Account`, `Location`, dan `Status`. Template
 - Tab Template menampilkan satu preview `aspect-square` selebar `22rem`, bukan strip thumbnail. Thumbnail memakan tinggi dan mengulang apa yang sudah ditunjukkan preview. Di bawah bingkai ada deretan titik dan teks `Slide n of m` untuk pembaca layar; roda dan usap juga berpindah slide.
 - Tab Info punya satu tombol koneksi di bawah daftar fakta: `Disconnect` berteks destruktif saat akun tersambung, `Connect again` saat terputus. Status disimpan sebagai override lokal di halaman, sehingga KPI Connected, titik status, dan label di dialog membaca nilai yang sama dan tidak mungkin berselisih.
 - Dialog detail akun memakai bentuk yang sama dengan dialog detail konten: preview template mengisi kolom kiri, fakta mengisi panel `24rem` di kanan. Tidak ada tab lagi, karena memisahkan preview dan fakta membuat keduanya tidak bisa dibaca bersamaan. Di layar ponsel keduanya menumpuk: preview dulu, lalu fakta.
-- Bingkai preview mengikuti rasio template itu sendiri (`4/5` atau `1/1`), sehingga potongan gambarnya sama dengan hasil terbit. Dots duduk di tengah bawah, di posisi yang sama dengan dialog detail konten, supaya posisi slide selalu dibaca di tempat yang sama di seluruh aplikasi.
+- Bingkai preview selalu `4/5`: template adalah sistem desain, bukan rasio, sehingga template yang sama digambar pada rasio apa pun yang dipilih draf. Karena itu mengubah template tidak pernah mengubah bentuk bingkai, dan semua akun dibaca pada satu bentuk yang sama. Dots duduk di tengah bawah, di posisi yang sama dengan dialog detail konten, supaya posisi slide selalu dibaca di tempat yang sama di seluruh aplikasi.
 
 ### Alur Create
 
@@ -367,7 +372,7 @@ Menekan kartu membuka dialog detail yang sama dengan modul Content, ditambah blo
 | Aturan | Ketentuan |
 | --- | --- |
 | Lebar | 1080 piksel tetap |
-| Rasio | 4:5 dan 1:1; rasio 1:1 memakai faktor 0.85 |
+| Rasio | Draf yang memilih, bukan template: `4/5` adalah bawaan, `1/1` tetap tersedia dan memakai faktor 0.85. Satu template menggambar rasio apa pun |
 | Huruf | Archivo |
 | Skala teks | 85 sampai 120 persen per kolom |
 | Kolom | Judul cover, teks pembuka, judul poin, penjelasan, CTA |
