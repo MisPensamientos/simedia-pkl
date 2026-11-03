@@ -1,22 +1,16 @@
 /**
- * Rules for the Analytics module: period slicing, totals, and the shapes the chart and the tiles
+ * Rules for the Analytics module: window slicing, totals, and the shapes the chart and the tiles
  * read. Nothing here touches React, so every rule can be read and tested on its own.
+ *
+ * The window is counted in days rather than named periods: the page's filter row offers the same
+ * ranges as Content, and both pages then mean the same thing by "last 7 days".
  */
 
-import type { AnalyticsPeriod, MetricPoint } from '@/types/narvia-types'
-
-export const PERIODS: { value: AnalyticsPeriod; label: string }[] = [
-  { value: '3m', label: 'Last 3 months' },
-  { value: '30d', label: 'Last 30 days' },
-  { value: '7d', label: 'Last 7 days' }
-]
-
-export const periodDays = (period: AnalyticsPeriod): number =>
-  period === '7d' ? 7 : period === '30d' ? 30 : 90
+import type { MetricPoint } from '@/types/narvia-types'
 
 /** The last N days of a series; the sample rows are stored oldest first. */
-export const seriesForPeriod = (points: MetricPoint[], period: AnalyticsPeriod): MetricPoint[] =>
-  points.slice(-periodDays(period))
+export const seriesForDays = (points: MetricPoint[], days: number): MetricPoint[] =>
+  points.slice(-days)
 
 export const analyticsSummary = (
   rows: { likes: number; comments: number; views: number }[]

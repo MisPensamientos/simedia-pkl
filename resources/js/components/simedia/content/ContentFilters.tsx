@@ -1,4 +1,4 @@
-import { platforms } from '@/configs/platforms'
+import { platforms, type Platform } from '@/configs/platforms'
 import {
   Select,
   SelectContent,
@@ -6,7 +6,6 @@ import {
   SelectTrigger,
   SelectValue
 } from '@/components/ui/select'
-import type { AccountRow } from '@/mock/accounts'
 
 /** `all` means "do not narrow on this axis"; every other value is a real id or label. */
 export type ContentFiltersState = {
@@ -25,7 +24,10 @@ export const TIME_RANGES: { value: string; label: string; days: number | null }[
 ]
 
 /**
- * One row of three filters over the Content lists: which account, which platform, how far back.
+ * One row of three filters over the lists: which account, which platform, how far back.
+ *
+ * Shared by Content and Analytics, so a "last 7 days" means the same window on both pages instead of
+ * two controls that look alike and disagree.
  *
  * Three controls rather than one dropdown: each axis narrows independently, and the current state
  * must be readable without opening anything. A filter that is on is visible as a value, so a
@@ -34,6 +36,9 @@ export const TIME_RANGES: { value: string; label: string; days: number | null }[
  * Platforms are limited to those the accounts actually use — offering Instagram, Threads, and
  * YouTube to a workspace with only an Instagram row would be four dead options.
  */
+/** The least both sample account lists share; `platform` is optional so a list without one works. */
+export type FilterAccount = { id: string | number; handle: string; platform?: Platform['value'] }
+
 export const ContentFilters = ({
   value,
   accounts,
@@ -43,7 +48,7 @@ export const ContentFilters = ({
   trailing
 }: {
   value: ContentFiltersState
-  accounts: AccountRow[]
+  accounts: FilterAccount[]
   /** True when any axis is narrowed; only then does `Clear` appear. */
   active: boolean
   onChange: (next: ContentFiltersState) => void

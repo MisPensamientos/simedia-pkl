@@ -11,9 +11,8 @@ import type { TooltipContentProps } from 'recharts'
 
 import { Card, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
-import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import { PERIODS, axisDate, formatCount, tooltipDate } from '@/lib/analytics'
-import type { AnalyticsPeriod, MetricPoint } from '@/types/narvia-types'
+import { axisDate, formatCount, tooltipDate } from '@/lib/analytics'
+import type { MetricPoint } from '@/types/narvia-types'
 
 const seriesLabel = (value: string): string => (value === 'likes' ? 'Likes' : 'Comments')
 
@@ -58,56 +57,30 @@ const ChartTooltip = ({ active, payload, label }: Partial<TooltipContentProps<nu
 }
 
 /**
- * Likes and comments over the chosen period.
+ * Likes and comments over the chosen window.
  *
  * Two filled areas rather than bare lines, matching the reference the Product Owner supplied. The
  * legend is left off because the card title names both metrics and the tooltip labels every row;
  * `docs/design.md` asks for a legend only when those cues are missing.
+ *
+ * No period control here: the page's filter row owns the window for both charts at once, and a
+ * second control inside a card would let the two disagree about which range they plot.
  */
 export const AnalyticsChart = ({
   points,
-  period,
-  onPeriodChange,
+  rangeLabel,
   loading = false
 }: {
   points: MetricPoint[]
-  period: AnalyticsPeriod
-  onPeriodChange: (period: AnalyticsPeriod) => void
+  /** The window both charts and the KPI row are showing, e.g. `the last 30 days`. */
+  rangeLabel: string
   loading?: boolean
 }) => {
-  const periodLabel = PERIODS.find((entry) => entry.value === period)?.label ?? ''
-
   return (
     <Card className='gap-4'>
-      {/* Title flush left, period control pinned top-right as in the reference. The control has a
-          fixed width and every segment shares it, so nothing moves when the active range changes;
-          below `sm` it drops to the full row under the title. */}
-      <CardHeader className='flex flex-wrap items-start justify-between gap-3'>
-        <div className='flex min-w-0 flex-col gap-1'>
-          <CardTitle>{'Likes and comments'}</CardTitle>
-          <CardDescription>{`Total for the ${periodLabel.toLowerCase()}`}</CardDescription>
-        </div>
-
-        <Tabs
-          value={period}
-          onValueChange={(next) => onPeriodChange(next as AnalyticsPeriod)}
-          className='w-full sm:w-72'
-        >
-          {/* The primitive pins the list to 36px, which puts its triggers at 29px — under the
-              44px touch target this page's primary control needs on a phone. The list is given
-              the taller height here rather than globally, so other tab strips keep their size. */}
-          <TabsList aria-label='Chart period' className='h-auto w-full min-h-14 p-1'>
-            {PERIODS.map((entry) => (
-              <TabsTrigger
-                key={entry.value}
-                value={entry.value}
-                className='h-auto min-h-11 flex-1 truncate px-1 text-xs'
-              >
-                {entry.label}
-              </TabsTrigger>
-            ))}
-          </TabsList>
-        </Tabs>
+      <CardHeader>
+        <CardTitle>{'Likes and comments'}</CardTitle>
+        <CardDescription>{`Total for ${rangeLabel}`}</CardDescription>
       </CardHeader>
 
       <div className='h-64 w-full px-2 md:h-72'>

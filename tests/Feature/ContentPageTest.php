@@ -55,16 +55,18 @@ test('pagination appends within a tab and resets when the tab changes', function
         ->and($page)->toContain('visibleCount < visibleRows.length');
 });
 
-test('the header action publishes and both tab branches open the dialog', function () {
+test('the header carries no publish action and both tab branches open the dialog', function () {
     $page = file_get_contents(resource_path('js/pages/content.tsx'));
-    $headerAction = strpos($page, 'actions={') === false ? '' : substr($page, strpos($page, 'actions={'));
+    $header = strpos($page, 'actions={') === false ? '' : substr($page, strpos($page, 'actions={'));
 
-    expect($page)->toContain('Publish')
-        ->and($headerAction)->toContain('Publish')
-        ->and($headerAction)->toContain("href='/simedia/content/create'")
-        ->and($page)->not->toContain('Create content')
+    // Publishing starts from Create, reached from the sidebar; a second shortcut in this header
+    // only competed with the filters and the Select control that now sit under it.
+    expect($header)->not->toContain('Publish')
+        ->and($page)->not->toContain('/simedia/content/create\' />}')
         ->and($page)->toContain('ContentDetailDialog')
         ->and($page)->toContain('findPublicationRow')
+        // Draft editing still hands off to the wizard through its own route.
+        ->and($page)->toContain('router.visit(`/simedia/content/create?draft=${id}`)')
         ->and(substr_count($page, 'onOpen={setSelectedId}'))->toBe(3);
 });
 

@@ -195,10 +195,10 @@ Aturan komponen:
 | Halaman | Susunan | Aksi utama |
 | --- | --- | --- |
 | Dashboard | Kepala halaman, kartu ringkasan, grafik komposisi konten, grafik aktivitas empat belas hari, daftar terbit terbaru | Membuka Create |
-| Content | Kepala halaman, tab All/Published/Drafts, strip draf atau kisi 4:5, paginasi | Membuka detail atau membuat konten |
+| Content | Kepala halaman, baris filter, tab All/Published/Drafts, strip draf atau kisi 4:5, paginasi | Membuka detail; publikasi dimulai dari Create |
 | Create | Kepala halaman, langkah wizard, panel isi, ringkasan | Menyimpan draft |
-| Accounts | Kepala halaman, tiga KPI, tabel tiga kolom (Account, Location, Status), dialog detail Info dan Template | Membuka detail akun |
-| Analytics | Kepala halaman, ringkasan akun dan periode, daftar pos, detail pos | Memilih periode |
+| Accounts | Kepala halaman, tiga KPI, tabel tiga kolom (Account, Location, Status), dialog detail dua kolom | Membuka detail akun |
+| Analytics | Kepala halaman, baris filter yang sama dengan Content, empat KPI, dua grafik, kisi pos, detail pos | Menyaring akun, platform, dan rentang |
 
 Aturan pola:
 
@@ -348,15 +348,15 @@ Aturan grafik: warna hanya dari token, bidang datar tanpa bayangan, kisi tipis m
 
 ### Alur Analytics
 
-Kepala halaman memuat judul, deskripsi, dan satu pilihan akun. Empat KPI, dua grafik, dan kisi post membaca pilihan akun yang sama, sehingga angka di layar selalu menggambarkan himpunan post yang sama.
+Kepala halaman memuat judul dan deskripsi. Di bawahnya satu baris filter yang sama dengan halaman Content — akun, platform, dan rentang waktu — lalu empat KPI, dua grafik, dan kisi post. Semuanya membaca filter yang sama, sehingga angka di layar selalu menggambarkan himpunan post yang sama.
 
-Views punya kartu grafik sendiri, bukan seri ketiga di grafik likes dan komentar: views lebih besar satu orde, jadi bila berbagi sumbu, likes dan komentar akan menempel di garis nol. Kontrol periode tetap satu, di kartu likes dan komentar, supaya kedua kartu tidak bisa menampilkan rentang yang berbeda.
+Views punya kartu grafik sendiri, bukan seri ketiga di grafik likes dan komentar: views lebih besar satu orde, jadi bila berbagi sumbu, likes dan komentar akan menempel di garis nol.
 
-Kartu grafik menaruh judul di kiri dan kontrol periode di kanan. Kontrol itu memakai lebar tetap `sm:w-72` dan setiap segmen berbagi tinggi yang sama, jadi tidak ada bagian yang bergeser ketika rentang berganti. Di bawah `sm` kontrol turun ke baris penuh di bawah judul. Grafiknya monokrom: seri Likes `--color-foreground`, Comments `--color-muted-foreground`, tanpa warna chart.
+Grafik tidak lagi punya kontrol periode sendiri. Rentang waktu dimiliki baris filter, jadi kedua kartu tidak mungkin menampilkan rentang yang berbeda, dan "7 hari" berarti jendela yang sama seperti di halaman Content. Kartu hanya menulis rentangnya di deskripsi. Karena grafik selalu memplot sejumlah hari tetap, `All time` menggambar 90 hari terakhir dan kartunya menulis demikian — bukan "all time", yang akan menjanjikan lebih dari yang digambar. Grafiknya monokrom: seri Likes `--color-foreground`, Comments `--color-muted-foreground`, tanpa warna chart.
 
 ### Tab
 
-Setiap tab di sistem memakai `Tabs`, `TabsList`, `TabsTrigger`, dan `TabsContent` dari `resources/js/components/ui/tabs.tsx`, bukan `Button` dengan `role='tab'` buatan sendiri. Varian `line` dipakai untuk tab halaman dan dialog; `TabsList` memakai `min-h-14` dengan `p-1` sehingga setiap `TabsTrigger` setinggi 44 piksel, target sentuh minimum. Daftar yang ada: tab Content (`All`, `Published`, `Drafts`), tab detail Accounts (`Info`, `Template`), kontrol periode Analytics, dan tab Detail di wizard (`Text`, `Caption`).
+Setiap tab di sistem memakai `Tabs`, `TabsList`, `TabsTrigger`, dan `TabsContent` dari `resources/js/components/ui/tabs.tsx`, bukan `Button` dengan `role='tab'` buatan sendiri. Varian `line` dipakai untuk tab halaman dan dialog; `TabsList` memakai `min-h-14` dengan `p-1` sehingga setiap `TabsTrigger` setinggi 44 piksel, target sentuh minimum. Daftar yang ada: tab Content (`All`, `Published`, `Drafts`) dan tab Detail di wizard (`Text`, `Caption`). Kontrol periode Analytics sudah tidak ada, dan tab `Info`/`Template` di detail Accounts sudah digantikan dua kolom.
 
 Kartu Analytics sengaja berbeda dari kartu Content, karena pekerjaannya berbeda. Kartu Content menjawab "ini apa dan di mana": pil status dan chip ikon platform plus handle akun di tengah gambar. Kartu Analytics menjawab "seberapa bagus hasilnya": pil status dibuang, lalu views, suka, dan komentar muncul di tengah gambar sebagai satu chip saat kartu disorot, dan tetap tampil di perangkat sentuh karena hover tidak ada. Keduanya memakai scrim gelap yang sama saat disorot.
 

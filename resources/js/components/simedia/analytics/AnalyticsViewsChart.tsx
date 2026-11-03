@@ -3,8 +3,8 @@ import type { TooltipContentProps } from 'recharts'
 
 import { Card, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
-import { PERIODS, axisDate, formatCount, tooltipDate } from '@/lib/analytics'
-import type { AnalyticsPeriod, MetricPoint } from '@/types/narvia-types'
+import { axisDate, formatCount, tooltipDate } from '@/lib/analytics'
+import type { MetricPoint } from '@/types/narvia-types'
 
 /**
  * Views on its own chart rather than a third series on the engagement chart: views are an order of
@@ -38,27 +38,26 @@ const ViewsTooltip = ({ active, payload, label }: Partial<TooltipContentProps<nu
 }
 
 /**
- * Views over the chosen period, in the same monochrome language as the engagement chart.
+ * Views over the chosen window, in the same monochrome language as the engagement chart.
  *
- * The period control stays in the engagement card: both charts read the same state, and a second
- * control would let the two cards disagree about which range they are showing.
+ * Its range label comes from the page, not from a control of its own: both charts read the same
+ * filter row, and a second control would let the two cards disagree about which range they show.
  */
 export const AnalyticsViewsChart = ({
   points,
-  period,
+  rangeLabel,
   loading = false
 }: {
   points: MetricPoint[]
-  period: AnalyticsPeriod
+  /** The window both charts and the KPI row are showing, e.g. `the last 30 days`. */
+  rangeLabel: string
   loading?: boolean
 }) => {
-  const periodLabel = PERIODS.find((entry) => entry.value === period)?.label ?? ''
-
   return (
     <Card className='gap-4'>
       <CardHeader>
         <CardTitle>{'Views'}</CardTitle>
-        <CardDescription>{`Total for the ${periodLabel.toLowerCase()}`}</CardDescription>
+        <CardDescription>{`Total for ${rangeLabel}`}</CardDescription>
       </CardHeader>
 
       <div className='h-48 w-full px-2'>

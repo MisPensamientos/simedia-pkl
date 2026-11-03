@@ -1,21 +1,20 @@
 <?php
 
-test('the analytics rules slice a period and format counts', function () {
+test('the analytics rules slice a window and format counts', function () {
     $lib = file_get_contents(resource_path('js/lib/analytics.ts'));
 
-    expect($lib)->toContain('export const PERIODS')
-        ->and($lib)->toContain("label: 'Last 3 months'")
-        ->and($lib)->toContain("label: 'Last 30 days'")
-        ->and($lib)->toContain("label: 'Last 7 days'")
-        ->and($lib)->toContain('export const periodDays')
-        ->and($lib)->toContain('90')
-        ->and($lib)->toContain('export const seriesForPeriod')
+    expect($lib)->toContain('export const seriesForDays')
         ->and($lib)->toContain('slice(-')
         ->and($lib)->toContain('export const analyticsSummary')
         ->and($lib)->toContain('export const formatCount')
         ->and($lib)->toContain("Intl.NumberFormat('en-US')")
         ->and($lib)->toContain('export const axisDate')
-        ->and($lib)->toContain('export const tooltipDate');
+        ->and($lib)->toContain('export const tooltipDate')
+        // The named periods are gone: the page's filter row owns the window now, and a second
+        // vocabulary for the same thing is how two pages end up disagreeing about "last 7 days".
+        ->and($lib)->not->toContain('PERIODS')
+        ->and($lib)->not->toContain('periodDays')
+        ->and($lib)->not->toContain('seriesForPeriod');
 });
 
 test('the sample analytics data is dated before the sample publications', function () {
@@ -30,9 +29,10 @@ test('the sample analytics data is dated before the sample publications', functi
         // every screenshot and assertion drift overnight.
         ->and($mock)->toContain("SAMPLE_LAST_DAY = '2026-11-01'")
         ->and($mock)->not->toContain('new Date()')
-        ->and($types)->toContain('export type AnalyticsPeriod')
         ->and($types)->toContain('export type MetricPoint')
         ->and($types)->toContain('export type PostMetric')
+        // The named period type went with the in-card period control.
+        ->and($types)->not->toContain('export type AnalyticsPeriod')
         // Views is the third series; every point and every post carries it.
         ->and($types)->toContain('views: number')
         ->and($mock)->toContain('views:');
@@ -68,9 +68,11 @@ test('the engagement chart draws likes and comments as monochrome token series',
         ->and($file)->not->toContain('var(--chart-')
         ->and($file)->not->toContain('stroke=\'#')
         ->and($file)->not->toContain('stopColor=\'#')
-        ->and($file)->toContain('PERIODS')
-        ->and($file)->toContain('onPeriodChange')
-        ->and($file)->toContain('TabsList')
+        // The period control moved out of the card into the page's filter row.
+        ->and($file)->not->toContain('PERIODS')
+        ->and($file)->not->toContain('onPeriodChange')
+        ->and($file)->not->toContain('TabsList')
+        ->and($file)->toContain('rangeLabel')
         ->and($file)->toContain('axisDate')
         ->and($file)->toContain('tooltipDate')
         // Both rows stay in the tooltip even when one series is zero.
@@ -87,75 +89,85 @@ test('views has its own chart card, so the engagement chart stays readable', fun
         ->and($file)->toContain('var(--color-foreground)')
         ->and($file)->not->toContain('var(--chart-')
         ->and($file)->toContain("'Views'")
-        ->and($file)->toContain('Total for the ')
+        // The label now comes from the page, so the card itself no longer names a fixed period.
+        ->and($file)->toContain('rangeLabel')
+        ->and($file)->toContain('Total for ')
         ->and($file)->toContain('axisDate')
         ->and($file)->toContain('formatCount');
 });
 
-test('the chart card names its metric and points at the period', function () {
+test('the chart card names its metric and the window it plots', function () {
     $file = file_get_contents(resource_path('js/components/simedia/analytics/AnalyticsChart.tsx'));
 
     expect($file)->toContain("'Likes and comments'")
-        ->and($file)->toContain('Total for the ')
-        // Title flush left, period control pinned top-right as in the reference.
-        ->and($file)->toContain('flex flex-wrap items-start justify-between gap-3')
-        ->and($file)->not->toContain('CardAction')
-        // A fixed control width keeps the segments still when the active range changes; the
-        // primitive gives every trigger `flex-1`, so each segment is the same size.
-        ->and($file)->toContain('w-full sm:w-72')
-        // The period control is the page's primary action on a phone; its segments must clear the
-        // 44px touch target the primitive's default height cannot reach.
-        ->and($file)->toContain('min-h-14')
-        ->and($file)->toContain('min-h-11');
+        ->and($file)->toContain('Total for ')
+        // No control inside the card: the page's filter row owns the window for both charts, so a
+        // second control could not disagree with it.
+        ->and($file)->not->toContain('Tabs')
+        ->and($file)->not->toContain('CardAction');
 });
 
-test('the analytics page composes kpi, chart, account filter and the post grid', function () {
+test('the analytics page composes kpi, charts, one filter row and the post grid', function () {
     $page = file_get_contents(resource_path('js/pages/analytics.tsx'));
 
     expect($page)->toContain('AnalyticsKpiRow')
         ->and($page)->toContain('AnalyticsChart')
         ->and($page)->toContain('AnalyticsViewsChart')
         ->and($page)->toContain('ContentGrid')
-        ->and($page)->toContain('seriesForPeriod')
+        ->and($page)->toContain('seriesForDays')
         ->and($page)->toContain('summaryForPeriod')
-        ->and($page)->toContain("useState<AnalyticsPeriod>('3m')")
-        ->and($page)->toContain("'all'")
-        ->and($page)->toContain('Select')
-        ->and($page)->toContain("'All accounts'")
+        // The same three controls the Content page uses, so both pages mean the same thing by a
+        // range, an account, and a platform.
+        ->and($page)->toContain('ContentFilters')
+        ->and($page)->toContain('DEFAULT_FILTERS')
+        ->and($page)->toContain('TIME_RANGES')
+        ->and($page)->toContain('useState<ContentFiltersState>(DEFAULT_FILTERS)')
+        ->and($page)->not->toContain('useState<AnalyticsPeriod>')
+        ->and($page)->not->toContain('Clear account filter')
+        // The `All accounts` option lives in the shared filter row now, so the page only points at it.
+        ->and($page)->toContain('ContentFilters')
         // The grid must be fed only posts whose account matches the filter.
         ->and($page)->toContain('MOCK_METRICS')
         ->and($page)->toContain('SimediaEmptyState')
         ->and($page)->not->toContain('/api/v1');
 });
 
-test('the kpi totals follow the chosen period', function () {
+test('the kpi totals follow the chosen window', function () {
     $page = file_get_contents(resource_path('js/pages/analytics.tsx'));
     $lib = file_get_contents(resource_path('js/lib/analytics.ts'));
     $row = file_get_contents(resource_path('js/components/simedia/analytics/AnalyticsKpiRow.tsx'));
 
     expect($lib)->toContain('export const summaryForPeriod')
         ->and($page)->toContain('summaryForPeriod')
-        ->and($page)->toContain('periodDays')
+        ->and($page)->toContain('activityWindow')
+        // The window comes from the filter row's range, not from a named period.
+        ->and($page)->toContain('TIME_RANGES')
         ->and($page)->not->toContain('summary = analyticsSummary')
         // The all-time label is gone together with the all-time numbers.
         ->and($row)->not->toContain('All time');
 });
 
-test('the post grid shows only posts from the chosen period', function () {
+test('the post grid shows only posts from the chosen window', function () {
     $page = file_get_contents(resource_path('js/pages/analytics.tsx'));
 
-    // A KPI that counts posts in the period must not sit above a grid counting every post ever.
+    // A KPI that counts posts in the window must not sit above a grid counting every post ever.
     expect($page)->toContain('activityWindow')
         ->and($page)->toContain('witaDate')
         ->and($page)->toContain('No posts in this period');
 });
 
-test('the account filter can be cleared and says when it is active', function () {
+test('analytics filters by account, platform and range in one row', function () {
     $page = file_get_contents(resource_path('js/pages/analytics.tsx'));
+    $filters = file_get_contents(resource_path('js/components/simedia/content/ContentFilters.tsx'));
 
-    // A filter with no way back leaves a scoped number looking like a total.
-    expect($page)->toContain('Clear account filter')
-        ->and($page)->toContain("accountId !== 'all'");
+    expect($page)->toContain('<ContentFilters')
+        ->and($page)->toContain('setFilters(DEFAULT_FILTERS)')
+        ->and($page)->toContain('filterActive')
+        // Filtering by platform needs the handle-to-platform map the accounts module keeps.
+        ->and($page)->toContain('MOCK_ACCOUNT_ROWS')
+        ->and($filters)->toContain('All platforms')
+        ->and($filters)->toContain('All time')
+        ->and($filters)->toContain('Clear');
 });
 
 test('an analytics tile opens the same post detail with its metrics', function () {

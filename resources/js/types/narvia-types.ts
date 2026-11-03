@@ -202,8 +202,6 @@ export type ImageGenerationBatch = {
   error?: string
 }
 
-export type AnalyticsPeriod = '3m' | '30d' | '7d'
-
 /** One day of the chart series; `date` is `yyyy-mm-dd` so string sorting is chronological. */
 export type MetricPoint = {
   date: string

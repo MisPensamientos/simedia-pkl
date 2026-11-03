@@ -1,6 +1,6 @@
 import { useState } from 'react'
 
-import { Link, router } from '@inertiajs/react'
+import { router } from '@inertiajs/react'
 import { FileTextIcon, TrashIcon } from '@phosphor-icons/react'
 import { toast } from 'sonner'
 
@@ -240,7 +240,6 @@ const Content = () => {
         <SimediaPageHeader
           title='Content'
           description='Every draft you are working on and every post already live.'
-          actions={<Button render={<Link href='/simedia/content/create' />}>Publish</Button>}
         />
 
         {isEmpty ? (

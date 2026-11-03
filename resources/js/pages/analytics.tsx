@@ -6,52 +6,73 @@ import AnalyticsChart from '@/components/simedia/analytics/AnalyticsChart'
 import AnalyticsKpiRow from '@/components/simedia/analytics/AnalyticsKpiRow'
 import AnalyticsViewsChart from '@/components/simedia/analytics/AnalyticsViewsChart'
 import ContentDetailDialog from '@/components/simedia/content/ContentDetailDialog'
+import ContentFilters, {
+  DEFAULT_FILTERS,
+  TIME_RANGES,
+  type ContentFiltersState
+} from '@/components/simedia/content/ContentFilters'
 import ContentGrid from '@/components/simedia/content/ContentGrid'
 import { SimediaEmptyState, SimediaPageHeader } from '@/components/simedia/SimediaUi'
-import { Button } from '@/components/ui/button'
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue
-} from '@/components/ui/select'
-import { periodDays, seriesForPeriod, summaryForPeriod } from '@/lib/analytics'
-import { STATE_LABEL, buildPublicationGrid, findPublicationRow, slideUrls, type GridRow } from '@/lib/content-grid'
 import { activityWindow, witaDate } from '@/lib/dashboard'
+import { seriesForDays, summaryForPeriod } from '@/lib/analytics'
+import { STATE_LABEL, buildPublicationGrid, findPublicationRow, slideUrls, type GridRow } from '@/lib/content-grid'
 import { relativeTime } from '@/lib/relative-time'
+import { MOCK_ACCOUNT_ROWS } from '@/mock/accounts'
 import { MOCK_METRICS, SAMPLE_LAST_DAY, seriesForAccount } from '@/mock/analytics'
 import { MOCK_CONTENTS, MOCK_PUBLICATIONS } from '@/mock/content'
 import { MOCK_ACCOUNTS } from '@/mock/wizard'
 import AppLayout from '@/layouts/AppLayout'
-import type { AnalyticsPeriod } from '@/types/narvia-types'
+import type { Platform } from '@/configs/platforms'
 
 /**
- * How the published posts performed: totals, a chart over the chosen period, and the posts
+ * How the published posts performed: totals, two charts over the chosen window, and the posts
  * themselves.
  *
- * The account filter drives all three together — KPI, chart series, and grid — so the numbers on
- * screen always describe the same set of posts.
+ * One filter row drives all of them — KPI, chart series, and grid — so the numbers on screen always
+ * describe the same set of posts. The same three controls the Content page uses, because "last 7
+ * days" and an account have to mean the same thing on both pages.
  */
 const Analytics = () => {
-  const [period, setPeriod] = useState<AnalyticsPeriod>('3m')
-  const [accountId, setAccountId] = useState('all')
+  const [filters, setFilters] = useState<ContentFiltersState>(DEFAULT_FILTERS)
   const [selectedId, setSelectedId] = useState<number | null>(null)
 
   const grid = buildPublicationGrid(MOCK_CONTENTS, MOCK_PUBLICATIONS, MOCK_ACCOUNTS)
   const metricsById = new Map(MOCK_METRICS.map((row) => [row.content_id, row]))
 
-  // One period drives every number on the page: the KPI totals, both charts, and the grid. The
-  // window is the same one the charts slice, so a KPI total can never describe a different set of
-  // posts from the cards underneath it.
-  const dates = activityWindow(SAMPLE_LAST_DAY, periodDays(period))
+  const days = TIME_RANGES.find((range) => range.value === filters.days)?.days ?? null
+  // The charts always have a window: they plot a fixed number of days, so "all time" would either
+  // draw a year or draw nothing. With no range chosen they fall back to the longest range on offer.
+  const chartDays = days ?? 90
+  const dates = activityWindow(SAMPLE_LAST_DAY, chartDays)
   const inRange = new Set(dates)
 
-  const rows = grid.published.filter(
-    (row) =>
-      (accountId === 'all' || row.publication.account_id === accountId) &&
-      (row.publication.updated_at === null || inRange.has(witaDate(row.publication.updated_at)))
-  )
+  // The filter row stores the handle — the one value the two sample account lists share — so every
+  // comparison here is by handle, never by an id from only one of them.
+  const selectedHandle = filters.accountId === 'all' ? null : filters.accountId
+  const selectedPlatform =
+    filters.platform === 'all'
+      ? null
+      : (MOCK_ACCOUNT_ROWS.find((row) => row.handle === selectedHandle)?.platform ?? 'instagram')
+
+  const accountHandle = (accountId: string | null): string | null =>
+    MOCK_ACCOUNTS.find((account) => account.id === accountId)?.handle ?? null
+  const handlePlatform = (handle: string | null): Platform['value'] =>
+    MOCK_ACCOUNT_ROWS.find((row) => row.handle === handle)?.platform ?? 'instagram'
+
+  const rows = grid.published.filter((row) => {
+    const handle = accountHandle(row.publication.account_id)
+
+    if (selectedHandle !== null && handle !== selectedHandle) {
+      return false
+    }
+
+    if (selectedPlatform !== null && handlePlatform(handle) !== selectedPlatform) {
+      return false
+    }
+
+    // A publication without a date cannot be shown to fall inside a window.
+    return row.publication.updated_at !== null && inRange.has(witaDate(row.publication.updated_at))
+  })
 
   // The tile promises a dialog, so it opens the same detail the Content page opens rather than
   // doing nothing; the account is always present because every row here has a publication.
@@ -77,55 +98,47 @@ const Analytics = () => {
     })),
     dates
   )
-  const points = seriesForPeriod(seriesForAccount(accountId), period)
-  const accounts = MOCK_ACCOUNTS.filter((account) => account.connected)
-  const accountLabel = (id: string): string => accounts.find((account) => account.id === id)?.handle ?? 'All accounts'
+
+  // The series is the whole account history, sliced to the window's length. A platform filter does
+  // not change the line: the sample accounts only publish on Instagram, so the platform narrows the
+  // lists and leaves the chart on the account it already had.
+  const points = seriesForDays(
+    seriesForAccount(
+      selectedHandle === null
+        ? 'all'
+        : (MOCK_ACCOUNTS.find((account) => account.handle === selectedHandle)?.id ?? 'all')
+    ),
+    chartDays
+  )
+  // The charts plot a fixed number of days, so "all time" would either draw a year or draw nothing;
+  // the card says "the last 90 days" rather than "all time" because that is what it is drawing.
+  const rangeLabel = `the last ${chartDays} days`
+
+  const accounts = MOCK_ACCOUNT_ROWS.filter((account) => account.platform === 'instagram')
+  const filterActive =
+    filters.accountId !== 'all' || filters.platform !== 'all' || filters.days !== 'all'
 
   return (
     <AppLayout>
       <div className='flex flex-col gap-6'>
         <SimediaPageHeader
           title='Analytics'
-          description='How your published Instagram posts performed over a chosen period.'
-          actions={
-            <div className='flex items-center gap-2'>
-              <Select value={accountId} onValueChange={(next) => setAccountId(next ?? 'all')}>
-                <SelectTrigger size='sm' className='w-48' aria-label='Account'>
-                  <SelectValue>{(value: string) => accountLabel(value)}</SelectValue>
-                </SelectTrigger>
+          description='How your published posts performed over a chosen period.'
+        />
 
-                <SelectContent>
-                  <SelectItem value='all'>{'All accounts'}</SelectItem>
-
-                  {accounts.map((account) => (
-                    <SelectItem key={account.id} value={account.id}>
-                      {account.handle}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-
-              {/* A filter with no way back leaves a scoped number looking like a total. */}
-              {accountId !== 'all' && (
-                <Button
-                  type='button'
-                  variant='ghost'
-                  size='sm'
-                  onClick={() => setAccountId('all')}
-                  aria-label='Clear account filter'
-                >
-                  Clear
-                </Button>
-              )}
-            </div>
-          }
+        <ContentFilters
+          value={filters}
+          accounts={accounts}
+          active={filterActive}
+          onChange={setFilters}
+          onClear={() => setFilters(DEFAULT_FILTERS)}
         />
 
         <AnalyticsKpiRow summary={summary} />
 
-        <AnalyticsChart points={points} period={period} onPeriodChange={setPeriod} />
+        <AnalyticsChart points={points} rangeLabel={rangeLabel} />
 
-        <AnalyticsViewsChart points={points} period={period} />
+        <AnalyticsViewsChart points={points} rangeLabel={rangeLabel} />
 
         {rows.length === 0 ? (
           <SimediaEmptyState
