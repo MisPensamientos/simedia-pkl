@@ -2,7 +2,9 @@
 
 namespace App\Models;
 
+use Database\Factories\ContentTargetFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
@@ -10,6 +12,9 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 #[Fillable(['content_id', 'instagram_account_id', 'template_id', 'media_urls', 'preview_url'])]
 class ContentTarget extends Model
 {
+    /** @use HasFactory<ContentTargetFactory> */
+    use HasFactory;
+
     protected function casts(): array
     {
         return [
