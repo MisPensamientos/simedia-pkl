@@ -64,34 +64,65 @@ test('a schedule needs a date and a time before it can be saved', function () {
         ->and($rules)->toContain('export const todayIsoDate');
 });
 
-test('platform flyout opens on click and marks five platforms read only', function () {
+test('platform flyout opens on click and marks four platforms read only', function () {
     $file = file_get_contents(resource_path('js/components/simedia/PlatformFlyout.tsx'));
     $platforms = file_get_contents(resource_path('js/configs/platforms.ts'));
 
-    expect($file)->toContain('Popover')
+    expect($file)->toContain('PopoverPrimitive')
         ->and($file)->toContain("router.visit('/simedia/content/create')")
         ->and($file)->toContain('Read only')
-        ->and($file)->toContain("side = 'right'")
-        ->and(substr_count($platforms, 'readOnly: true'))->toBe(5);
+        ->and($file)->toContain("side = 'bottom'")
+        // YouTube was dropped, so four read-only platforms remain beside Instagram.
+        ->and(substr_count($platforms, 'readOnly: true'))->toBe(4);
 });
 
-test('sidebar and bottom nav open the flyout instead of linking to create', function () {
+test('the sidebar and the header open the platform flyout', function () {
     $sidebar = file_get_contents(resource_path('js/components/layout/Sidebar.tsx'));
+    $header = file_get_contents(resource_path('js/components/layout/Header.tsx'));
     $bottomNav = file_get_contents(resource_path('js/components/layout/BottomNav.tsx'));
 
     expect($sidebar)->toContain('PlatformFlyout')
         ->and($sidebar)->toContain("item.href === '/simedia/content/create'")
-        ->and($bottomNav)->toContain('PlatformFlyout')
-        ->and($bottomNav)->toContain("side='top'");
+        ->and($header)->toContain('PlatformFlyout')
+        // The phone reaches Create from the header now, so the bottom bar is only destinations.
+        ->and($bottomNav)->not->toContain('PlatformFlyout');
 });
 
-test('create page exists and uses sample data', function () {
+test('the create flyout sits inside the rail instead of floating over the page', function () {
+    $flyout = file_get_contents(resource_path('js/components/simedia/PlatformFlyout.tsx'));
+    $sidebar = file_get_contents(resource_path('js/components/layout/Sidebar.tsx'));
+
+    // Base UI requires a Portal, so the panel stays in the sidebar by portalling *into the rail*
+    // rather than into `document.body`.
+    expect($flyout)->toContain('PopoverPrimitive.Portal')
+        ->and($flyout)->toContain('PopoverPrimitive.Positioner')
+        ->and($flyout)->toContain('PopoverPrimitive.Popup')
+        ->and($flyout)->toContain("side = 'bottom'")
+        ->and($flyout)->toContain('container')
+        // The rail hands itself to the popover, so the panel mounts inside the sidebar.
+        ->and($sidebar)->toContain('container={rail}')
+        ->and($sidebar)->toContain('ref={setRail}')
+        // The popover's own outside-press dismiss is what closes the rail, so no overlay is added:
+        // an overlay would sit over the rail and block its destinations.
+        ->and($flyout)->not->toContain('create-flyout-scrim')
+        ->and($flyout)->toContain('Read only')
+        ->and($flyout)->toContain("router.visit('/simedia/content/create')")
+        // The Create page renders outside this shell, so an open menu is the only state in which
+        // the rail can show Create engaged; the stroke follows it.
+        ->and($sidebar)->toContain('createIconWeight(active || createOpen)')
+        ->and($sidebar)->toContain('isActive={active || createOpen}');
+});
+
+test('create page saves through the api with the server accounts', function () {
     $file = file_get_contents(resource_path('js/pages/create.tsx'));
 
     expect($file)->toContain('CreateWizard')
-        ->and($file)->toContain('MOCK_ACCOUNTS')
         ->and($file)->toContain('buildSavePayload')
-        ->and($file)->not->toContain('/api/v1');
+        ->and($file)->toContain('usePage<{ accounts: InstagramAccount[] }>')
+        ->and($file)->toContain("router.post(\n                '/api/v1/contents'")
+        ->and($file)->toContain('targets: account')
+        ->and($file)->not->toContain('MOCK_ACCOUNTS')
+        ->and($file)->not->toContain('/api/v1/contents/generate');
 });
 
 test('create page runs account, mode, then the reference pickers before the wizard', function () {

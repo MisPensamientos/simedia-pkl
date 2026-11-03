@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Api\V1\ContentController;
 use App\Http\Controllers\Api\V1\InstagramAccountController;
 use Illuminate\Support\Facades\Route;
 
@@ -13,4 +14,12 @@ use Illuminate\Support\Facades\Route;
 Route::middleware(['web', 'auth'])->prefix('v1')->name('api.v1.')->group(function (): void {
     Route::post('/instagram-accounts/{instagramAccount}/connection', [InstagramAccountController::class, 'connection'])
         ->name('instagram-accounts.connection');
+
+    Route::post('/contents', [ContentController::class, 'store'])->name('contents.store');
+    // Registered before `/contents/{content}`, otherwise the literals "publish" and "bulk" are
+    // bound as ids.
+    Route::post('/contents/publish', [ContentController::class, 'publish'])->name('contents.publish');
+    Route::delete('/contents/bulk', [ContentController::class, 'destroyMany'])->name('contents.destroy-many');
+    Route::get('/contents/{content}', [ContentController::class, 'show'])->name('contents.show');
+    Route::delete('/contents/{content}', [ContentController::class, 'destroy'])->name('contents.destroy');
 });

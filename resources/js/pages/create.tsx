@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 
-import { Link } from '@inertiajs/react'
+import { Link, router, usePage } from '@inertiajs/react'
 import { ArrowLeftIcon } from '@phosphor-icons/react'
 
 import CreateAccountDialog from '@/components/simedia/create/CreateAccountDialog'
@@ -10,7 +10,7 @@ import CreatePickDialog from '@/components/simedia/create/CreatePickDialog'
 import CreateSourceDialog, { type ReferenceKind } from '@/components/simedia/create/CreateSourceDialog'
 import CreateWizard from '@/components/simedia/wizard/CreateWizard'
 import { buildSavePayload, draftSeedForReference } from '@/lib/wizard'
-import { MOCK_ACCOUNTS, MOCK_INSTAGRAM_POSTS, MOCK_NEWS, MOCK_TEMPLATES, aiSeedForReference } from '@/mock/wizard'
+import { MOCK_INSTAGRAM_POSTS, MOCK_NEWS, MOCK_TEMPLATES, aiSeedForReference } from '@/mock/wizard'
 import type { InstagramAccount } from '@/types/narvia-types'
 import type { WizardDraft, WizardReference } from '@/types/wizard'
 
@@ -24,6 +24,7 @@ type Stage = 'account' | 'mode' | 'source' | 'pick' | 'ai-process' | 'wizard'
  * opens the wizard on Media. A manual draft goes straight to the wizard.
  */
 const CreatePage = () => {
+  const { accounts } = usePage<{ accounts: InstagramAccount[] }>().props
   // Editing an existing draft: the Content page stashed it under this id and sent the operator here
   // with `?draft=<id>`. Read once, so a later visit that only changes state does not re-seed.
   const editId = useMemo(() => new URLSearchParams(window.location.search).get('draft'), [])
@@ -47,7 +48,7 @@ const CreatePage = () => {
       return null
     }
 
-    return MOCK_ACCOUNTS.find((entry) => entry.handle === initialDraft.accountName) ?? MOCK_ACCOUNTS[0] ?? null
+    return accounts.find((entry) => entry.handle === initialDraft.accountName) ?? accounts[0] ?? null
   })
   const [kind, setKind] = useState<ReferenceKind>('news')
   const [reference, setReference] = useState<WizardReference>(null)
@@ -76,7 +77,7 @@ const CreatePage = () => {
       <div className='flex flex-1 items-start justify-center'>
         {stage === 'account' && (
           <CreateAccountDialog
-            accounts={MOCK_ACCOUNTS}
+            accounts={accounts}
             onBack={leave}
             onClose={leave}
             onConfirm={(selected) => {
@@ -147,7 +148,7 @@ const CreatePage = () => {
 
         {stage === 'wizard' && (
           <CreateWizard
-            accounts={MOCK_ACCOUNTS}
+            accounts={accounts}
             account={account}
             initialDraft={generated ?? draftSeedForReference(reference, MOCK_NEWS, MOCK_INSTAGRAM_POSTS)}
             // An edited draft already has its pictures, so it opens on Detail and can step back to
@@ -157,12 +158,22 @@ const CreatePage = () => {
             news={MOCK_NEWS}
             onClose={leave}
             onBack={() => setStage(reference ? 'pick' : 'mode')}
-            onSave={(draft, submission) => {
+            onSave={(draft) => {
               const payload = buildSavePayload(draft, null)
 
-              // Sample stage: the payload is the contract, not yet a request. A schedule sets
-              // `scheduled_at` and skips draft; a publish now saves in the same visit.
-              console.info('draft payload', { ...payload, ...submission })
+              // The wizard knows which account it publishes to; the payload builder does not carry
+              // targets, so the destination is attached here. Scheduling is not wired yet, so the
+              // action is recorded as a draft regardless of which button was pressed.
+              router.post(
+                '/api/v1/contents',
+                {
+                  ...payload,
+                  targets: account
+                    ? [{ account_id: Number(account.id), template_id: draft.templateId }]
+                    : []
+                },
+                { onSuccess: leave }
+              )
             }}
           />
         )}

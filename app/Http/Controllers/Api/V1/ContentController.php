@@ -4,21 +4,109 @@ namespace App\Http\Controllers\Api\V1;
 
 use App\Enums\ContentStatus;
 use App\Enums\PublicationState;
+use App\Enums\VersionSource;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Api\V1\StoreContentRequest;
 use App\Http\Resources\Api\V1\ContentResource;
 use App\Models\Content;
 use App\Models\Schedule;
+use App\Services\Content\ContentDraftReadiness;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Content mutations from the Content page.
  *
  * Reads do not live here: the page receives them as props. Only the actions a reader can take —
- * delete a draft, publish selected drafts — arrive as requests.
+ * save a draft, delete a draft, queue selected drafts — arrive as requests.
  */
 class ContentController extends Controller
 {
+    public function __construct(private readonly ContentDraftReadiness $draftReadiness) {}
+
+    /**
+     * Save the wizard's draft with its first text version and its targets.
+     *
+     * Ownership and status are set here, never taken from the payload. The first version is always
+     * the operator's, because an AI version is created later from a content that already exists.
+     */
+    public function store(StoreContentRequest $request): JsonResponse
+    {
+        $validated = $request->validated();
+
+        $content = DB::transaction(function () use ($request, $validated): Content {
+            // Ownership is server-owned and therefore not fillable; it is set here, never from input.
+            $content = new Content;
+            $content->forceFill([
+                'user_id' => $request->user()->id,
+                'title' => $validated['title'],
+                'content_type' => $validated['content_type'],
+                'aspect' => $validated['aspect'] ?? '4/5',
+                'status' => ContentStatus::Draft,
+                'media_url' => $validated['media_url'] ?? null,
+                'news_source' => $validated['news_source'] ?? null,
+                'news_url' => $validated['news_url'] ?? null,
+                'text_style' => $validated['text_style'] ?? null,
+                'image_style' => $validated['image_style'] ?? null,
+            ])->save();
+
+            $version = $content->versions()->create($this->versionPayload($validated));
+
+            foreach ($validated['targets'] ?? [] as $target) {
+                $content->targets()->create([
+                    'instagram_account_id' => $target['account_id'],
+                    'template_id' => $target['template_id'] ?? null,
+                    'media_urls' => $target['media_urls'] ?? null,
+                ]);
+            }
+
+            // The selected version is server-owned: it points at the version just created.
+            $content->forceFill(['selected_version_id' => $version->id])->save();
+
+            return $content;
+        });
+
+        if (($validated['draft_ready'] ?? false) === true) {
+            $content->load(['selectedVersion']);
+            $this->draftReadiness->assertReady($content);
+            $content->forceFill(['draft_ready_at' => now()])->save();
+        }
+
+        return response()->json([
+            'data' => ContentResource::make($content->load(['versions', 'targets']))->resolve(),
+        ], 201);
+    }
+
+    /**
+     * Build the first version from the payload.
+     *
+     * A key that is absent means the element is not managed; a key that is present — including an
+     * empty string — is an explicit statement about its value.
+     *
+     * @param  array<string, mixed>  $validated
+     * @return array<string, mixed>
+     */
+    protected function versionPayload(array $validated): array
+    {
+        $payload = [
+            'label' => 'Versi User #1',
+            'source' => VersionSource::User,
+            'headline' => $validated['headline'],
+            'caption' => $validated['caption'],
+            'hashtags' => $validated['hashtags'],
+            'user_edited' => true,
+        ];
+
+        foreach (['supporting_text', 'cover_category', 'cover_handle', 'slide_headlines', 'slide_bodies', 'slide_media_urls', 'slide_framings'] as $element) {
+            if (array_key_exists($element, $validated)) {
+                $payload[$element] = $validated[$element];
+            }
+        }
+
+        return $payload;
+    }
+
     /**
      * Delete several drafts in one request.
      *

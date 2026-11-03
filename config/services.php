@@ -28,6 +28,28 @@ return [
         'region' => env('AWS_DEFAULT_REGION', 'us-east-1'),
     ],
 
+    'image_generation' => [
+        // Cloudflare Workers AI is the only image provider; there is no fallback to configure.
+        'enabled' => (bool) env('IMAGE_GENERATION_ENABLED', true),
+        'rate_limit_per_minute' => (int) env('IMAGE_GENERATION_RATE_LIMIT', 2),
+        'cloudflare' => [
+            'account_id' => env('CLOUDFLARE_ACCOUNT_ID'),
+            'api_token' => env('CLOUDFLARE_AI_API_TOKEN'),
+            'model' => env('CLOUDFLARE_IMAGE_MODEL', '@cf/black-forest-labs/flux-1-schnell'),
+            'steps' => (int) env('CLOUDFLARE_IMAGE_STEPS', 4),
+            'timeout' => (int) env('CLOUDFLARE_IMAGE_TIMEOUT', 60),
+            'connect_timeout' => (int) env('CLOUDFLARE_IMAGE_CONNECT_TIMEOUT', 10),
+            'max_bytes' => (int) env('CLOUDFLARE_IMAGE_MAX_BYTES', 12_582_912),
+        ],
+    ],
+
+    'river' => [
+        // Text generation. Credentials come from env and are never written to a log or a response.
+        'api_key' => env('RIVER_API_KEY'),
+        'base_url' => env('RIVER_BASE_URL', 'https://river.ai/v1'),
+        'model' => env('RIVER_MODEL'),
+    ],
+
     'slack' => [
         'notifications' => [
             'bot_user_oauth_token' => env('SLACK_BOT_USER_OAUTH_TOKEN'),
