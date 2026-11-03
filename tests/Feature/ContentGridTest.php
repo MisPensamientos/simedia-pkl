@@ -69,3 +69,17 @@ test('the draft strip scrolls horizontally', function () {
         ->and($file)->toContain('onOpen')
         ->and($file)->not->toContain("from '@inertiajs/react'");
 });
+
+test('the draft strip shows that it continues past its right edge', function () {
+    $file = file_get_contents(resource_path('js/components/simedia/content/DraftStrip.tsx'));
+    $css = file_get_contents(resource_path('css/app.css'));
+
+    // The scrollbar is deliberately hidden, so without an edge cue the strip looks complete at
+    // the first card and the rest is never discovered. The mask follows the scroll position so
+    // the fade disappears once the last card is reached.
+    expect($css)->toContain('@utility edge-fade')
+        ->and($file)->toContain('edge-fade')
+        ->and($file)->toContain('onScroll')
+        ->and($file)->toContain('scrollLeft')
+        ->and($file)->toContain('scrollWidth');
+});

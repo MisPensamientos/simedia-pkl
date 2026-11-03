@@ -184,3 +184,24 @@
         display: none;
     }
 }
+
+/**
+ * A horizontal strip with its scrollbar hidden needs another cue that content continues. The mask
+ * fades the right edge only while the strip has somewhere to scroll, so a strip scrolled to its
+ * end looks finished rather than permanently cut off.
+ */
+@utility edge-fade {
+    --edge-fade-size: 2rem;
+
+    mask-image: linear-gradient(to right, #000 calc(100% - var(--edge-fade-size)), transparent);
+    -webkit-mask-image: linear-gradient(
+        to right,
+        #000 calc(100% - var(--edge-fade-size)),
+        transparent
+    );
+}
+
+@utility edge-fade-none {
+    mask-image: none;
+    -webkit-mask-image: none;
+}
