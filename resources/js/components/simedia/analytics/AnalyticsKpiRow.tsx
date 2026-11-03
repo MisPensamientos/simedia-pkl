@@ -2,11 +2,10 @@ import { Card, CardDescription, CardHeader } from '@/components/ui/card'
 import { formatCount } from '@/lib/analytics'
 
 /**
- * The four totals for the posts currently in scope, across all time.
+ * The four totals for the posts in scope, over the period the charts are showing.
  *
- * Deliberately not labelled with the chart's period: the charts slice 90/30/7 days, while these
- * sum every published post. Sharing the period label would claim the totals cover that range,
- * which they never did.
+ * The numbers follow the period control, so a reader no longer has to reconcile a total that
+ * claims a range it does not cover.
  *
  * Same shape as the Accounts KPI row, because the two modules show the same kind of fact and a
  * reader should not have to learn a second card.
@@ -30,7 +29,6 @@ export const AnalyticsKpiRow = ({
           <CardHeader>
             <CardDescription>{kpi.label}</CardDescription>
             <p className='font-mono text-2xl tabular-nums'>{formatCount(kpi.value)}</p>
-            <CardDescription>{'All time'}</CardDescription>
           </CardHeader>
         </Card>
       ))}

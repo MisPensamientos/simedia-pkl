@@ -113,7 +113,7 @@ test('the analytics page composes kpi, chart, account filter and the post grid',
         ->and($page)->toContain('AnalyticsViewsChart')
         ->and($page)->toContain('ContentGrid')
         ->and($page)->toContain('seriesForPeriod')
-        ->and($page)->toContain('analyticsSummary')
+        ->and($page)->toContain('summaryForPeriod')
         ->and($page)->toContain("useState<AnalyticsPeriod>('3m')")
         ->and($page)->toContain("'all'")
         ->and($page)->toContain('Select')
@@ -124,13 +124,26 @@ test('the analytics page composes kpi, chart, account filter and the post grid',
         ->and($page)->not->toContain('/api/v1');
 });
 
-test('the kpi row says all time, because its numbers do not follow the period', function () {
+test('the kpi totals follow the chosen period', function () {
+    $page = file_get_contents(resource_path('js/pages/analytics.tsx'));
+    $lib = file_get_contents(resource_path('js/lib/analytics.ts'));
     $row = file_get_contents(resource_path('js/components/simedia/analytics/AnalyticsKpiRow.tsx'));
 
-    // The charts slice 90/30/7 days; the KPIs sum every published post. Sharing a period label
-    // would claim the KPI total covers the chart's range, which it never did.
-    expect($row)->toContain("'All time'")
-        ->and($row)->not->toContain('Total for the');
+    expect($lib)->toContain('export const summaryForPeriod')
+        ->and($page)->toContain('summaryForPeriod')
+        ->and($page)->toContain('periodDays')
+        ->and($page)->not->toContain('summary = analyticsSummary')
+        // The all-time label is gone together with the all-time numbers.
+        ->and($row)->not->toContain('All time');
+});
+
+test('the post grid shows only posts from the chosen period', function () {
+    $page = file_get_contents(resource_path('js/pages/analytics.tsx'));
+
+    // A KPI that counts posts in the period must not sit above a grid counting every post ever.
+    expect($page)->toContain('activityWindow')
+        ->and($page)->toContain('witaDate')
+        ->and($page)->toContain('No posts in this period');
 });
 
 test('the account filter can be cleared and says when it is active', function () {

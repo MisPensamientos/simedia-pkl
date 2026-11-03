@@ -16,10 +16,11 @@ import {
   SelectTrigger,
   SelectValue
 } from '@/components/ui/select'
-import { analyticsSummary, seriesForPeriod } from '@/lib/analytics'
+import { periodDays, seriesForPeriod, summaryForPeriod } from '@/lib/analytics'
 import { STATE_LABEL, buildPublicationGrid, findPublicationRow, type GridRow } from '@/lib/content-grid'
+import { activityWindow, witaDate } from '@/lib/dashboard'
 import { relativeTime } from '@/lib/relative-time'
-import { MOCK_METRICS, seriesForAccount } from '@/mock/analytics'
+import { MOCK_METRICS, SAMPLE_LAST_DAY, seriesForAccount } from '@/mock/analytics'
 import { MOCK_CONTENTS, MOCK_PUBLICATIONS } from '@/mock/content'
 import { MOCK_ACCOUNTS } from '@/mock/wizard'
 import AppLayout from '@/layouts/AppLayout'
@@ -39,7 +40,18 @@ const Analytics = () => {
 
   const grid = buildPublicationGrid(MOCK_CONTENTS, MOCK_PUBLICATIONS, MOCK_ACCOUNTS)
   const metricsById = new Map(MOCK_METRICS.map((row) => [row.content_id, row]))
-  const rows = grid.published.filter((row) => accountId === 'all' || row.publication.account_id === accountId)
+
+  // One period drives every number on the page: the KPI totals, both charts, and the grid. The
+  // window is the same one the charts slice, so a KPI total can never describe a different set of
+  // posts from the cards underneath it.
+  const dates = activityWindow(SAMPLE_LAST_DAY, periodDays(period))
+  const inRange = new Set(dates)
+
+  const rows = grid.published.filter(
+    (row) =>
+      (accountId === 'all' || row.publication.account_id === accountId) &&
+      (row.publication.updated_at === null || inRange.has(witaDate(row.publication.updated_at)))
+  )
 
   // The tile promises a dialog, so it opens the same detail the Content page opens rather than
   // doing nothing; the account is always present because every row here has a publication.
@@ -56,7 +68,13 @@ const Analytics = () => {
     stats: metricsById.get(row.content.id)
   }))
 
-  const summary = analyticsSummary(postRows.map((row) => row.stats ?? { likes: 0, comments: 0, views: 0 }))
+  const summary = summaryForPeriod(
+    rows.map((row) => ({
+      ...(metricsById.get(row.content.id) ?? { likes: 0, comments: 0, views: 0 }),
+      date: row.publication.updated_at ? witaDate(row.publication.updated_at) : ''
+    })),
+    dates
+  )
   const points = seriesForPeriod(seriesForAccount(accountId), period)
   const accounts = MOCK_ACCOUNTS.filter((account) => account.connected)
   const accountLabel = (id: string): string => accounts.find((account) => account.id === id)?.handle ?? 'All accounts'
@@ -110,8 +128,8 @@ const Analytics = () => {
         {rows.length === 0 ? (
           <SimediaEmptyState
             icon={<ChartBarIcon aria-hidden='true' className='size-5' />}
-            title='No published posts yet'
-            description='Publish a post from a connected account and its metrics appear here.'
+            title='No posts in this period'
+            description='Nothing was published in this range. Pick a longer period or another account.'
           />
         ) : (
           <ContentGrid
