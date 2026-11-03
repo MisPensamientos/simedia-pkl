@@ -14,7 +14,6 @@ import { Button } from '@/components/ui/button'
 import AppLayout from '@/layouts/AppLayout'
 import { buildPublicationGrid, findPublicationRow } from '@/lib/content-grid'
 import { dashboardSnapshot } from '@/lib/dashboard'
-import { SAMPLE_LAST_DAY } from '@/mock/analytics'
 import type { AccountRow } from '@/lib/accounts'
 import type { Content, InstagramAccount, Publication } from '@/types/narvia-types'
 
@@ -24,6 +23,7 @@ type DashboardPageProps = {
   publications: Publication[]
   accounts: InstagramAccount[]
   accountRows: AccountRow[]
+  lastDay: string
 }
 
 /**
@@ -36,7 +36,7 @@ type DashboardPageProps = {
  * shortcut: loading and error states are unreachable without the API, add them with the fetch.
  */
 const Dashboard = () => {
-  const { contents, publications, accounts: serverAccounts, accountRows } = usePage<DashboardPageProps>().props
+  const { contents, publications, accounts: serverAccounts, accountRows, lastDay } = usePage<DashboardPageProps>().props
   const [selectedId, setSelectedId] = useState<number | null>(null)
 
   const grid = buildPublicationGrid(contents, publications, serverAccounts)
@@ -44,7 +44,7 @@ const Dashboard = () => {
     total: accountRows.length,
     connected: accountRows.filter((row) => row.connected).length
   }
-  const snapshot = dashboardSnapshot(grid, accounts, SAMPLE_LAST_DAY)
+  const snapshot = dashboardSnapshot(grid, accounts, lastDay)
 
   const selected = selectedId === null ? null : findPublicationRow(grid, String(selectedId))
   const selectedAccount =

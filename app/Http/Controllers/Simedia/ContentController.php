@@ -53,6 +53,9 @@ class ContentController extends Controller
             'contents' => ContentResource::collection($contents)->resolve(),
             'publications' => PublicationResource::collection($publications)->resolve(),
             'accounts' => InstagramAccountResource::collection($accounts)->resolve(),
+            // The page's date windows anchor to the server's "today" in WITA, so a range means the
+            // same thing here as on Analytics.
+            'lastDay' => now('Asia/Makassar')->toDateString(),
         ]);
     }
 }

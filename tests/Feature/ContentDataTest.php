@@ -1,15 +1,23 @@
 <?php
 
-test('sample rows reference only mock assets that exist', function () {
-    $mock = file_get_contents(resource_path('js/mock/content.ts'));
+use App\Models\Content;
+use App\Models\Schedule;
+use Database\Seeders\DemoAccountsSeeder;
+use Database\Seeders\DemoContentSeeder;
+use Database\Seeders\DemoUserSeeder;
+use Illuminate\Foundation\Testing\RefreshDatabase;
 
-    expect($mock)->toContain('export const MOCK_CONTENTS')
-        ->and($mock)->toContain('export const MOCK_PUBLICATIONS')
-        ->and($mock)->toContain('MOCK_ACCOUNTS')
-        ->and($mock)->not->toContain('/api/v1')
-        ->and($mock)->not->toContain('https://');
+uses(RefreshDatabase::class);
 
-    preg_match_all("#'(/mock/[a-z0-9-]+\\.svg)'#", $mock, $matches);
+test('the demo seed uses only sample assets that exist', function () {
+    $seeder = file_get_contents(database_path('seeders/DemoContentSeeder.php'));
+
+    // The sample rows live in the seeder now, so their assets have to exist on disk just the same.
+    expect($seeder)->toContain('forceFill')
+        ->and($seeder)->not->toContain('/api/v1')
+        ->and($seeder)->not->toContain('https://');
+
+    preg_match_all("#'(/mock/[a-z0-9-]+\\.svg)'#", $seeder, $matches);
 
     expect($matches[1])->not->toBeEmpty();
 
@@ -18,15 +26,17 @@ test('sample rows reference only mock assets that exist', function () {
     }
 });
 
-test('sample rows carry versions so every caption renders', function () {
-    $mock = file_get_contents(resource_path('js/mock/content.ts'));
+test('the demo seed carries a version for every caption and both statuses', function () {
+    $this->seed([DemoUserSeeder::class, DemoAccountsSeeder::class, DemoContentSeeder::class]);
 
-    // Content has no caption of its own; it lives on the selected version.
-    expect($mock)->toContain('versions:')
-        ->and($mock)->toContain('selected_version_id')
-        ->and($mock)->toContain('caption:')
-        ->and(substr_count($mock, "status: 'Draft'"))->toBe(8)
-        ->and(substr_count($mock, "state: 'PUBLISHED'"))->toBe(12);
+    // Content has no caption of its own; it lives on the selected version, and every row needs one.
+    expect(Content::query()->count())->toBe(20)
+        ->and(Content::query()->whereDoesntHave('versions')->count())->toBe(0)
+        ->and(Content::query()->whereNull('selected_version_id')->count())->toBe(0)
+        // The Content page's tabs, strip, and pagination were designed around these counts.
+        ->and(Content::query()->where('status', 'Published')->count())->toBe(12)
+        ->and(Content::query()->where('status', 'Draft')->count())->toBe(8)
+        ->and(Schedule::query()->where('state', 'PUBLISHED')->count())->toBe(12);
 });
 
 test('the old publication paths are gone', function () {

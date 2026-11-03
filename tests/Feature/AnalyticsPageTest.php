@@ -17,25 +17,15 @@ test('the analytics rules slice a window and format counts', function () {
         ->and($lib)->not->toContain('seriesForPeriod');
 });
 
-test('the sample analytics data is dated before the sample publications', function () {
-    $mock = file_get_contents(resource_path('js/mock/analytics.ts'));
+test('the analytics types carry the metric point the server sends', function () {
     $types = file_get_contents(resource_path('js/types/narvia-types.ts'));
 
-    expect($mock)->toContain('MOCK_METRICS')
-        ->and($mock)->toContain('MOCK_SERIES_BY_ACCOUNT')
-        ->and($mock)->toContain('seriesForAccount')
-        ->and($mock)->toContain("'all'")
-        // A fixed last day keeps the axis and the tests stable; a moving date would make
-        // every screenshot and assertion drift overnight.
-        ->and($mock)->toContain("SAMPLE_LAST_DAY = '2026-11-01'")
-        ->and($mock)->not->toContain('new Date()')
-        ->and($types)->toContain('export type MetricPoint')
+    expect($types)->toContain('export type MetricPoint')
         ->and($types)->toContain('export type PostMetric')
         // The named period type went with the in-card period control.
         ->and($types)->not->toContain('export type AnalyticsPeriod')
         // Views is the third series; every point and every post carries it.
-        ->and($types)->toContain('views: number')
-        ->and($mock)->toContain('views:');
+        ->and($types)->toContain('views: number');
 });
 
 test('the kpi row states likes, comments, views and posts in one flex row', function () {

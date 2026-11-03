@@ -110,5 +110,6 @@ test('the dashboard page composes every section from one snapshot', function () 
         // agree; all four collections now arrive as props.
         ->and($page)->toContain('accountRows')
         ->and($page)->toContain('usePage<DashboardPageProps>')
-        ->and($page)->toContain('SAMPLE_LAST_DAY');
+        // "Today" comes from the server in WITA, the same value Analytics anchors to.
+        ->and($page)->toContain('lastDay');
 });

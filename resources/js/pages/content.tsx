@@ -16,7 +16,6 @@ import { buildPublicationGrid, findPublicationRow, STATE_LABEL, slideUrls, type 
 import { activityWindow, witaDate } from '@/lib/dashboard'
 import { relativeTime } from '@/lib/relative-time'
 import { draftFromContent } from '@/lib/wizard'
-import { SAMPLE_LAST_DAY } from '@/mock/analytics'
 import type { Platform } from '@/configs/platforms'
 import type { Content, InstagramAccount, Publication } from '@/types/narvia-types'
 
@@ -27,6 +26,7 @@ type ContentPageProps = {
   contents: Content[]
   publications: Publication[]
   accounts: InstagramAccount[]
+  lastDay: string
 }
 
 /** A missing timestamp must read as nothing, not as "NaN days ago". */
@@ -43,7 +43,7 @@ const ago = (iso: string | null | undefined): string => (iso ? relativeTime(iso)
  * shortcut: the edit hand-off still stashes the draft in sessionStorage and opens the wizard.
  */
 const Content = () => {
-  const { contents, publications, accounts } = usePage<ContentPageProps>().props
+  const { contents, publications, accounts, lastDay } = usePage<ContentPageProps>().props
   const [pendingDelete, setPendingDelete] = useState<GridRow | null>(null)
   const [bulkDelete, setBulkDelete] = useState(false)
   const [filters, setFilters] = useState<ContentFiltersState>(DEFAULT_FILTERS)
@@ -115,7 +115,7 @@ const Content = () => {
   // card can never disagree about whether they match.
   const windowDates =
     TIME_RANGES.find((range) => range.value === filters.days)?.days ?? null
-  const inWindow = windowDates === null ? null : new Set(activityWindow(SAMPLE_LAST_DAY, windowDates))
+  const inWindow = windowDates === null ? null : new Set(activityWindow(lastDay, windowDates))
 
   const matches = (accountHandle: string | null, updatedAt: string | null): boolean => {
     if (filters.accountId !== 'all' && accountHandle !== filters.accountId) {

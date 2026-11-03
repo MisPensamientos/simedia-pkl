@@ -1,6 +1,9 @@
 <?php
 
+use App\Models\InstagramAccount;
 use App\Models\User;
+use Database\Seeders\DemoAccountsSeeder;
+use Database\Seeders\DemoUserSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 
 uses(RefreshDatabase::class);
@@ -16,15 +19,15 @@ test('the helpers hide the whole secret and never print an invalid date', functi
         ->and($lib)->toContain('Number.isNaN');
 });
 
-test('the sample rows cover connected, disconnected and a non instagram platform', function () {
-    $mock = file_get_contents(resource_path('js/mock/accounts.ts'));
+test('the demo seed covers connected, disconnected and a non instagram platform', function () {
+    $this->seed([DemoUserSeeder::class, DemoAccountsSeeder::class]);
 
-    expect($mock)->toContain('MOCK_ACCOUNT_ROWS')
-        ->and($mock)->toContain('templateFor')
-        ->and(substr_count($mock, 'connected: true'))->toBe(3)
-        ->and(substr_count($mock, 'connected: false'))->toBe(2)
-        ->and($mock)->toContain("platform: 'tiktok'")
-        ->and($mock)->toContain('profilePictureUrl: null');
+    // The five states used to live in `mock/accounts.ts`; they are rows now, seeded once.
+    expect(InstagramAccount::query()->count())->toBe(5)
+        ->and(InstagramAccount::query()->where('status', 'connected')->count())->toBe(3)
+        ->and(InstagramAccount::query()->where('status', 'disconnected')->count())->toBe(2)
+        ->and(InstagramAccount::query()->where('platform', 'tiktok')->count())->toBe(1)
+        ->and(InstagramAccount::query()->whereNull('profile_picture_url')->count())->toBe(1);
 });
 
 test('accounts page renders with three kpi cards in a flex row', function () {

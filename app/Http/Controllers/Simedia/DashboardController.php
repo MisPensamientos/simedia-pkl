@@ -53,6 +53,8 @@ class DashboardController extends Controller
             'publications' => PublicationResource::collection($publications)->resolve(),
             'accounts' => InstagramAccountResource::collection($accounts)->resolve(),
             'accountRows' => AccountRowResource::collection($accounts)->resolve(),
+            // The activity bar plots the last two weeks up to the server's "today" in WITA.
+            'lastDay' => now('Asia/Makassar')->toDateString(),
         ]);
     }
 }
