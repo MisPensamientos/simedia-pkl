@@ -76,7 +76,9 @@
     --secondary: oklch(0.97 0 0);
     --secondary-foreground: oklch(0.205 0 0);
     --muted: oklch(0.97 0 0);
-    --muted-foreground: oklch(0.556 0 0);
+    /* 0.53 rather than 0.556: at the old value the 12px metadata sat at 4.50:1 against `card`,
+       which is AA by a rounding error. This keeps the same token and the same hue, with margin. */
+    --muted-foreground: oklch(0.53 0 0);
     --accent: oklch(0.97 0 0);
     --accent-foreground: oklch(0.205 0 0);
     --destructive: oklch(0.577 0.245 27.325);
