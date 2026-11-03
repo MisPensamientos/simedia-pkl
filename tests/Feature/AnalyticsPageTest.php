@@ -124,6 +124,23 @@ test('the analytics page composes kpi, chart, account filter and the post grid',
         ->and($page)->not->toContain('/api/v1');
 });
 
+test('the kpi row says all time, because its numbers do not follow the period', function () {
+    $row = file_get_contents(resource_path('js/components/simedia/analytics/AnalyticsKpiRow.tsx'));
+
+    // The charts slice 90/30/7 days; the KPIs sum every published post. Sharing a period label
+    // would claim the KPI total covers the chart's range, which it never did.
+    expect($row)->toContain("'All time'")
+        ->and($row)->not->toContain('Total for the');
+});
+
+test('the account filter can be cleared and says when it is active', function () {
+    $page = file_get_contents(resource_path('js/pages/analytics.tsx'));
+
+    // A filter with no way back leaves a scoped number looking like a total.
+    expect($page)->toContain('Clear account filter')
+        ->and($page)->toContain("accountId !== 'all'");
+});
+
 test('an analytics tile opens the same post detail with its metrics', function () {
     $page = file_get_contents(resource_path('js/pages/analytics.tsx'));
 

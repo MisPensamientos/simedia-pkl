@@ -8,6 +8,7 @@ import AnalyticsViewsChart from '@/components/simedia/analytics/AnalyticsViewsCh
 import ContentDetailDialog from '@/components/simedia/content/ContentDetailDialog'
 import ContentGrid from '@/components/simedia/content/ContentGrid'
 import { SimediaEmptyState, SimediaPageHeader } from '@/components/simedia/SimediaUi'
+import { Button } from '@/components/ui/button'
 import {
   Select,
   SelectContent,
@@ -67,21 +68,36 @@ const Analytics = () => {
           title='Analytics'
           description='How your published Instagram posts performed over a chosen period.'
           actions={
-            <Select value={accountId} onValueChange={(next) => setAccountId(next ?? 'all')}>
-              <SelectTrigger size='sm' className='w-48' aria-label='Account'>
-                <SelectValue>{(value: string) => accountLabel(value)}</SelectValue>
-              </SelectTrigger>
+            <div className='flex items-center gap-2'>
+              <Select value={accountId} onValueChange={(next) => setAccountId(next ?? 'all')}>
+                <SelectTrigger size='sm' className='w-48' aria-label='Account'>
+                  <SelectValue>{(value: string) => accountLabel(value)}</SelectValue>
+                </SelectTrigger>
 
-              <SelectContent>
-                <SelectItem value='all'>{'All accounts'}</SelectItem>
+                <SelectContent>
+                  <SelectItem value='all'>{'All accounts'}</SelectItem>
 
-                {accounts.map((account) => (
-                  <SelectItem key={account.id} value={account.id}>
-                    {account.handle}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+                  {accounts.map((account) => (
+                    <SelectItem key={account.id} value={account.id}>
+                      {account.handle}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+
+              {/* A filter with no way back leaves a scoped number looking like a total. */}
+              {accountId !== 'all' && (
+                <Button
+                  type='button'
+                  variant='ghost'
+                  size='sm'
+                  onClick={() => setAccountId('all')}
+                  aria-label='Clear account filter'
+                >
+                  Clear
+                </Button>
+              )}
+            </div>
           }
         />
 
