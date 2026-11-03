@@ -1,6 +1,7 @@
 import { useState } from 'react'
 
 import { ChartBarIcon } from '@phosphor-icons/react'
+import { usePage } from '@inertiajs/react'
 
 import AnalyticsChart from '@/components/simedia/analytics/AnalyticsChart'
 import AnalyticsKpiRow from '@/components/simedia/analytics/AnalyticsKpiRow'
@@ -17,12 +18,21 @@ import { activityWindow, witaDate } from '@/lib/dashboard'
 import { seriesForDays, summaryForPeriod } from '@/lib/analytics'
 import { STATE_LABEL, buildPublicationGrid, findPublicationRow, slideUrls, type GridRow } from '@/lib/content-grid'
 import { relativeTime } from '@/lib/relative-time'
-import { MOCK_ACCOUNT_ROWS } from '@/mock/accounts'
-import { MOCK_METRICS, SAMPLE_LAST_DAY, seriesForAccount } from '@/mock/analytics'
-import { MOCK_CONTENTS, MOCK_PUBLICATIONS } from '@/mock/content'
-import { MOCK_ACCOUNTS } from '@/mock/wizard'
 import AppLayout from '@/layouts/AppLayout'
 import type { Platform } from '@/configs/platforms'
+import type { AccountRow } from '@/lib/accounts'
+import type { Content, InstagramAccount, MetricPoint, PostMetric, Publication } from '@/types/narvia-types'
+
+/** Everything the page plots, sent with the page. */
+type AnalyticsPageProps = {
+  contents: Content[]
+  publications: Publication[]
+  accounts: InstagramAccount[]
+  accountRows: AccountRow[]
+  metrics: PostMetric[]
+  series: Record<string, MetricPoint[]>
+  lastDay: string
+}
 
 /**
  * How the published posts performed: totals, two charts over the chosen window, and the posts
@@ -33,31 +43,32 @@ import type { Platform } from '@/configs/platforms'
  * days" and an account have to mean the same thing on both pages.
  */
 const Analytics = () => {
+  const { contents, publications, accounts: serverAccounts, accountRows, metrics, series, lastDay } =
+    usePage<AnalyticsPageProps>().props
   const [filters, setFilters] = useState<ContentFiltersState>(DEFAULT_FILTERS)
   const [selectedId, setSelectedId] = useState<number | null>(null)
 
-  const grid = buildPublicationGrid(MOCK_CONTENTS, MOCK_PUBLICATIONS, MOCK_ACCOUNTS)
-  const metricsById = new Map(MOCK_METRICS.map((row) => [row.content_id, row]))
+  const grid = buildPublicationGrid(contents, publications, serverAccounts)
+  const metricsById = new Map(metrics.map((row) => [row.content_id, row]))
 
   const days = TIME_RANGES.find((range) => range.value === filters.days)?.days ?? null
   // The charts always have a window: they plot a fixed number of days, so "all time" would either
   // draw a year or draw nothing. With no range chosen they fall back to the longest range on offer.
   const chartDays = days ?? 90
-  const dates = activityWindow(SAMPLE_LAST_DAY, chartDays)
+  const dates = activityWindow(lastDay, chartDays)
   const inRange = new Set(dates)
 
-  // The filter row stores the handle — the one value the two sample account lists share — so every
-  // comparison here is by handle, never by an id from only one of them.
+  // Every comparison here is by handle, the one value both the row list and the account list share.
   const selectedHandle = filters.accountId === 'all' ? null : filters.accountId
   const selectedPlatform =
     filters.platform === 'all'
       ? null
-      : (MOCK_ACCOUNT_ROWS.find((row) => row.handle === selectedHandle)?.platform ?? 'instagram')
+      : (accountRows.find((row) => row.handle === selectedHandle)?.platform ?? 'instagram')
 
   const accountHandle = (accountId: string | null): string | null =>
-    MOCK_ACCOUNTS.find((account) => account.id === accountId)?.handle ?? null
+    serverAccounts.find((account) => account.id === accountId)?.handle ?? null
   const handlePlatform = (handle: string | null): Platform['value'] =>
-    MOCK_ACCOUNT_ROWS.find((row) => row.handle === handle)?.platform ?? 'instagram'
+    accountRows.find((row) => row.handle === handle)?.platform ?? 'instagram'
 
   const rows = grid.published.filter((row) => {
     const handle = accountHandle(row.publication.account_id)
@@ -103,18 +114,18 @@ const Analytics = () => {
   // not change the line: the sample accounts only publish on Instagram, so the platform narrows the
   // lists and leaves the chart on the account it already had.
   const points = seriesForDays(
-    seriesForAccount(
+    series[
       selectedHandle === null
         ? 'all'
-        : (MOCK_ACCOUNTS.find((account) => account.handle === selectedHandle)?.id ?? 'all')
-    ),
+        : (serverAccounts.find((account) => account.handle === selectedHandle)?.id ?? 'all')
+    ] ?? [],
     chartDays
   )
   // The charts plot a fixed number of days, so "all time" would either draw a year or draw nothing;
   // the card says "the last 90 days" rather than "all time" because that is what it is drawing.
   const rangeLabel = `the last ${chartDays} days`
 
-  const accounts = MOCK_ACCOUNT_ROWS.filter((account) => account.platform === 'instagram')
+  const accounts = accountRows.filter((account) => account.platform === 'instagram')
   const filterActive =
     filters.accountId !== 'all' || filters.platform !== 'all' || filters.days !== 'all'
 
@@ -160,7 +171,7 @@ const Analytics = () => {
           publication={selected?.publication ?? null}
           account={
             (selected?.publication &&
-              MOCK_ACCOUNTS.find((entry) => entry.id === selected.publication?.account_id)) ||
+              serverAccounts.find((entry) => entry.id === selected.publication?.account_id)) ||
             null
           }
           stats={selectedMetrics}

@@ -127,9 +127,9 @@ test('the analytics page composes kpi, charts, one filter row and the post grid'
         // The `All accounts` option lives in the shared filter row now, so the page only points at it.
         ->and($page)->toContain('ContentFilters')
         // The grid must be fed only posts whose account matches the filter.
-        ->and($page)->toContain('MOCK_METRICS')
-        ->and($page)->toContain('SimediaEmptyState')
-        ->and($page)->not->toContain('/api/v1');
+        ->and($page)->toContain('metricsById')
+        ->and($page)->toContain('usePage<AnalyticsPageProps>')
+        ->and($page)->toContain('SimediaEmptyState');
 });
 
 test('the kpi totals follow the chosen window', function () {
@@ -163,8 +163,8 @@ test('analytics filters by account, platform and range in one row', function () 
     expect($page)->toContain('<ContentFilters')
         ->and($page)->toContain('setFilters(DEFAULT_FILTERS)')
         ->and($page)->toContain('filterActive')
-        // Filtering by platform needs the handle-to-platform map the accounts module keeps.
-        ->and($page)->toContain('MOCK_ACCOUNT_ROWS')
+        // Filtering by platform needs the handle-to-platform map the account rows carry.
+        ->and($page)->toContain('accountRows')
         ->and($filters)->toContain('All platforms')
         ->and($filters)->toContain('All time')
         ->and($filters)->toContain('Clear');

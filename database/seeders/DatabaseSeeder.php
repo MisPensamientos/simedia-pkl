@@ -18,6 +18,7 @@ class DatabaseSeeder extends Seeder
             DemoUserSeeder::class,
             DemoAccountsSeeder::class,
             DemoContentSeeder::class,
+            DemoMetricsSeeder::class,
         ]);
     }
 }
