@@ -5,62 +5,31 @@ import type { TouchEvent } from 'react'
 const SWIPE_DISTANCE = 40
 
 /**
- * How long the wheel must go quiet before a new flick starts a new sweep.
+ * A trackpad streams its events about every 16ms. A pause this long ends the flick.
  *
- * A trackpad flick keeps emitting inertial events after the fingers stop. Those events belong to
- * the flick that has already started sweeping; only a real gap begins another one.
+ * This is what makes a second flick work immediately: the decision is taken from the stream itself,
+ * not from a timer that would have to expire first.
  */
-const WHEEL_GESTURE_GAP_MS = 170
+const STREAM_GAP_MS = 45
 
 /**
- * The pause between two steps of one sweep.
+ * A push this strong out of a decayed tail starts a new flick, even mid-inertia.
  *
- * Longer than the 300ms slide transition in `SlideTrack`, so each slide lands and rests before the
- * next one leaves. A shorter pause would stack the transitions and read as one blurred jump.
+ * Inertia decays, so two flicks in quick succession never overlap in shape: the first one's events
+ * are already small by the time the second one begins with a large one.
  */
-const STEP_PAUSE_MS = 380
+const PUSH_MIN = 40
 
-/**
- * A flick moves one step at a time until the end of the carousel, pausing on each slide.
- *
- * One flick used to move exactly one slide, which left the reader flicking repeatedly to reach the
- * end. A sweep covers the rest of the row, but slowly: every step waits out the transition, so the
- * journey is legible instead of a jump cut. Any pointer press stops the sweep where it is, so the
- * reader is never carried past the slide they stopped to look at.
- */
-const sweep = ({
-  total,
-  from,
-  direction,
-  change,
-  timer
-}: {
-  total: number
-  from: number
-  direction: -1 | 1
-  change: (index: number) => void
-  timer: { current: ReturnType<typeof setTimeout> | null }
-}): void => {
-  const next = from + direction
-
-  if (next < 0 || next > total - 1) {
-    return
-  }
-
-  change(next)
-
-  if (next === 0 || next === total - 1) {
-    return
-  }
-
-  timer.current = setTimeout(
-    () => sweep({ total, from: next, direction, change, timer }),
-    STEP_PAUSE_MS
-  )
-}
+/** Magnitude at or below this is the tail end of a flick's inertia, not a fresh push. */
+const TAIL_MAX = 12
 
 /**
  * Moves a carousel on a horizontal trackpad flick or a touch swipe.
+ *
+ * One flick is one slide: the inertia that follows it is the same flick, so it must not walk the
+ * carousel to the end. What separates one flick from two is the shape of the wheel stream — a gap,
+ * or a large push out of a tail that had gone quiet — rather than a cooldown. A cooldown would have
+ * to be waited out, and a reader flicking at their own pace must never be told to wait.
  *
  * The wheel listener is attached natively rather than through `onWheel`: React registers wheel
  * handlers as passive, so `preventDefault` there is ignored and the page scrolls sideways behind
@@ -86,69 +55,53 @@ export const useSlideSwipe = ({
   const latest = useRef({ count, index, onChange })
   latest.current = { count, index, onChange }
 
-  const lastWheel = useRef(0)
+  const lastAt = useRef(0)
+  const lastMagnitude = useRef(0)
   const start = useRef<{ x: number; y: number } | null>(null)
   const detach = useRef<(() => void) | null>(null)
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
 
-  const stop = useCallback(() => {
-    if (timer.current !== null) {
-      clearTimeout(timer.current)
-      timer.current = null
+  const viewportRef = useCallback((element: HTMLDivElement | null) => {
+    detach.current?.()
+    detach.current = null
+
+    if (!element) {
+      return
     }
-  }, [])
 
-  const viewportRef = useCallback(
-    (element: HTMLDivElement | null) => {
-      detach.current?.()
-      detach.current = null
+    const onWheel = (event: WheelEvent): void => {
+      const { count: total, index: current, onChange: change } = latest.current
 
-      if (!element) {
+      if (Math.abs(event.deltaX) <= Math.abs(event.deltaY)) {
         return
       }
 
-      const onWheel = (event: WheelEvent): void => {
-        const { count: total, index: current, onChange: change } = latest.current
+      event.preventDefault()
 
-        if (Math.abs(event.deltaX) <= Math.abs(event.deltaY)) {
-          return
-        }
-
-        event.preventDefault()
-
-        if (total < 2) {
-          return
-        }
-
-        const now = Date.now()
-        const isNewGesture = now - lastWheel.current > WHEEL_GESTURE_GAP_MS
-        lastWheel.current = now
-
-        // The rest of this flick belongs to the sweep it already started.
-        if (!isNewGesture) {
-          return
-        }
-
-        stop()
-        sweep({ total, from: current, direction: event.deltaX > 0 ? 1 : -1, change, timer })
+      if (total < 2) {
+        return
       }
 
-      // A click, tap, or keypress means the reader wants to stay on this slide.
-      element.addEventListener('wheel', onWheel, { passive: false })
-      element.addEventListener('pointerdown', stop)
+      const now = Date.now()
+      const magnitude = Math.abs(event.deltaX)
+      const isNewFlick =
+        now - lastAt.current > STREAM_GAP_MS ||
+        (lastMagnitude.current <= TAIL_MAX && magnitude >= PUSH_MIN)
 
-      detach.current = () => {
-        element.removeEventListener('wheel', onWheel)
-        element.removeEventListener('pointerdown', stop)
-        stop()
+      lastAt.current = now
+      lastMagnitude.current = magnitude
+
+      // Every later event of this flick belongs to the slide it already moved.
+      if (isNewFlick) {
+        change(Math.min(total - 1, Math.max(0, current + (event.deltaX > 0 ? 1 : -1))))
       }
-    },
-    [stop]
-  )
+    }
+
+    element.addEventListener('wheel', onWheel, { passive: false })
+
+    detach.current = () => element.removeEventListener('wheel', onWheel)
+  }, [])
 
   const onTouchStart = (event: TouchEvent<HTMLElement>): void => {
-    stop()
-
     const touch = event.touches[0]
     start.current = touch ? { x: touch.clientX, y: touch.clientY } : null
   }
@@ -166,7 +119,7 @@ export const useSlideSwipe = ({
     const dy = touch.clientY - origin.y
 
     if (Math.abs(dx) > SWIPE_DISTANCE && Math.abs(dx) > Math.abs(dy)) {
-      sweep({ total: count, from: index, direction: dx < 0 ? 1 : -1, change: onChange, timer })
+      onChange(Math.min(count - 1, Math.max(0, index + (dx < 0 ? 1 : -1))))
     }
   }
 

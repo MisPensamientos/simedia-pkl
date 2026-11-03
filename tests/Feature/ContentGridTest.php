@@ -102,18 +102,22 @@ test('a carousel card is marked even before it is hovered', function () {
         ->and($page)->toContain('slideUrls');
 });
 
-test('one flick sweeps through the remaining slides with a pause between steps', function () {
+test('one flick moves one slide and the next flick is accepted at once', function () {
     $swipe = file_get_contents(resource_path('js/hooks/use-slide-swipe.ts'));
 
-    // A flick carries to the far end of the carousel, but each slide lands before the next one
-    // starts moving: the pause must outlast the 300ms slide transition, or the sweep reads as a
-    // jump cut. A pointer press stops the sweep, so the reader is never carried somewhere they
-    // did not ask to go.
-    expect($swipe)->toContain('STEP_PAUSE_MS')
-        ->and($swipe)->toContain('setTimeout')
-        ->and($swipe)->toContain('clearTimeout')
-        ->and($swipe)->toContain('stop')
-        ->and($swipe)->toContain('pointerdown');
+    // A flick is one step; the inertia that follows it is not a second one. What separates the two
+    // is the shape of the wheel stream — a pause, or a push out of a decayed tail — rather than a
+    // timer that swallows the next flick. No timer, no sweep, no cooldown to wait out.
+    expect($swipe)->toContain('STREAM_GAP_MS')
+        ->and($swipe)->toContain('PUSH_MIN')
+        ->and($swipe)->toContain('TAIL_MAX')
+        ->and($swipe)->toContain('lastMagnitude')
+        ->and($swipe)->not->toContain('STEP_PAUSE_MS')
+        ->and($swipe)->not->toContain('setTimeout')
+        ->and($swipe)->not->toContain('clearTimeout')
+        ->and($swipe)->not->toContain('WHEEL_GESTURE_GAP_MS')
+        // Touch moves one slide per swipe, not a sweep.
+        ->and($swipe)->toContain('onChange(Math.min(count - 1');
 });
 
 test('slide position is drawn as dots and can be swiped', function () {

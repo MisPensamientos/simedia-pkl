@@ -122,7 +122,7 @@ Setiap modul dinilai selesai hanya setelah: prototipe jadi, empat keadaan tampil
 | Badge carousel di kartu terbit dan draf | [x] | `CardsIcon` pojok kanan atas, `slideCount` dari `slideUrls`; terukur 24 px, opasitas 1 tanpa hover |
 | Slide bergeser di atas track beranimasi | [x] | `SlideTrack`; `translateX(-index * 100%)`, transisi 300ms, slide berikutnya masuk dari tepi |
 | Penghitung `1 / 3` diganti titik | [x] | `SlideDots` di dialog dan wizard; titik 8 px, aktif penuh, lainnya 60 persen; teks `Slide n of m` tetap untuk pembaca layar |
-| Geser slide dengan scroll mendatar dan usap | [x] | `useSlideSwipe`; satu flick menyapu seluruh sisa carousel dengan jeda 380ms per langkah (terukur 392ms), klik menghentikan sapuan, wheel mendatar tidak menggeser halaman, dan gestur bekerja sejak buka pertama |
+| Geser slide dengan scroll mendatar dan usap | [x] | `useSlideSwipe`; satu flick = satu slide, flick berikutnya langsung diterima (dorongan dari ekor: 4ms, setelah jeda 80ms: satu event), tanpa timer cooldown; wheel mendatar tidak menggeser halaman |
 | Tabs primitif di seluruh sistem | [x] | Content, Accounts, Analytics, dan wizard Detail; tidak ada lagi `role='tab'` buatan sendiri |
 | Kisi `ContentGrid` dan `DraftStrip` ditulis ulang | [x] | Commit `ddfd16a`; keduanya memakai `MediaTile` yang sama |
 | Pita meta dua baris dan nama aksesibel kartu | [x] | Commit `c088232`, `2206cbe` |
