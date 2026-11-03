@@ -1,0 +1,46 @@
+<?php
+
+namespace App\Http\Resources\Api\V1;
+
+use App\Models\InstagramAccount;
+use Illuminate\Http\Request;
+use Illuminate\Http\Resources\Json\JsonResource;
+
+/**
+ * The account shape the rest of the app reads: publication grids, the dashboard, and the content
+ * filter all key off this one.
+ *
+ * @mixin InstagramAccount
+ */
+class InstagramAccountResource extends JsonResource
+{
+    /**
+     * @return array<string, mixed>
+     */
+    public function toArray(Request $request): array
+    {
+        return [
+            'id' => (string) $this->id,
+            'owner_id' => (string) $this->user_id,
+            'handle' => $this->displayHandle(),
+            'username' => $this->username,
+            'location' => $this->location,
+            'profile_picture_url' => $this->profile_picture_url,
+            'ig_user_id' => $this->ig_user_id,
+            'connected' => $this->isConnected(),
+            'status' => $this->status,
+            'external_status' => $this->external_status,
+            'connected_at' => $this->connected_at?->toIso8601String(),
+            'last_verified_at' => $this->last_verified_at?->toIso8601String(),
+            'last_error' => $this->last_error,
+            'capabilities' => [
+                'authorization' => true,
+                'publication' => $this->isConnected(),
+                'reconciliation' => $this->isConnected(),
+                // No Instagram insights endpoint is wired yet; claiming otherwise would make the
+                // Analytics page offer a number the backend cannot produce.
+                'analytics' => false,
+            ],
+        ];
+    }
+}

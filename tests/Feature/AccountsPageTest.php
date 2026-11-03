@@ -40,7 +40,8 @@ test('accounts page renders with three kpi cards in a flex row', function () {
         ->and($page)->toContain("label: 'Disconnected'")
         ->and($page)->toContain("className='flex flex-col gap-3 sm:flex-row'")
         ->and($page)->toContain("className='flex-1'")
-        ->and($page)->toContain('MOCK_ACCOUNT_ROWS');
+        // Rows arrive with the page now; the sample module no longer supplies them.
+        ->and($page)->toContain('usePage<AccountsPageProps>');
 });
 
 test('the accounts table keeps account, location and status and opens the detail from the row', function () {
@@ -111,19 +112,39 @@ test('the template preview fills the left column with dots and arrows', function
         ->and($carousel)->not->toContain('w-14')
         ->and($carousel)->not->toContain('aria-current')
         ->and($carousel)->not->toContain('w-[22rem]')
-        // The frame follows the template's own ratio, so the preview crops like the output.
-        ->and($carousel)->toContain('template.aspect');
+        // Every account previews at the default 4:5; the template is a design, not a ratio, so it
+        // never changes the frame.
+        ->and($carousel)->toContain('PREVIEW_ASPECT')
+        ->and($carousel)->toContain("const PREVIEW_ASPECT: WizardAspect = '4/5'")
+        ->and($carousel)->toContain('aspect={PREVIEW_ASPECT}')
+        ->and($carousel)->not->toContain('template.aspect');
+});
+
+test('templates carry no ratio, so every template renders at every ratio', function () {
+    $mock = file_get_contents(resource_path('js/mock/wizard.ts'));
+    $types = file_get_contents(resource_path('js/types/narvia-types.ts'));
+    $dialog = file_get_contents(resource_path('js/components/simedia/accounts/AccountDetailDialog.tsx'));
+
+    // A template is a design system: the draft owns the ratio and the same template draws whatever
+    // shape it is given. Baking a ratio into the template was what grouped them by shape.
+    expect(substr_count($mock, 'aspect:'))->toBe(0)
+        ->and($types)->not->toContain("aspect: '4/5' | '1/1'")
+        ->and($dialog)->not->toContain('template.aspect')
+        // The default preview ratio is the wizard's default too.
+        ->and(file_get_contents(resource_path('js/components/simedia/wizard/CreateWizard.tsx')))
+        ->toContain("aspect: '4/5'");
 });
 
 test('the info tab can disconnect and connect the account again', function () {
     $dialog = file_get_contents(resource_path('js/components/simedia/accounts/AccountDetailDialog.tsx'));
     $page = file_get_contents(resource_path('js/pages/accounts.tsx'));
 
-    // The status is shown in this tab, so the action that changes it belongs here too.
+    // The status is shown in this tab, so the action that changes it belongs here too. The page
+    // posts the flip and lets the reloaded props carry the new value, so there is one stored truth.
     expect($dialog)->toContain('onToggleConnection')
         ->and($dialog)->toContain('Disconnect')
         ->and($dialog)->toContain('Connect again')
-        ->and($page)->toContain('connectionOverrides')
+        ->and($page)->toContain('/api/v1/instagram-accounts/')
         ->and($page)->toContain('onToggleConnection');
 });
 

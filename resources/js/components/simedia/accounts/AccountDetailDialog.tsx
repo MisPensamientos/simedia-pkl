@@ -12,9 +12,10 @@ import {
   DialogTitle
 } from '@/components/ui/dialog'
 import { platforms } from '@/configs/platforms'
-import { formatDate, maskSecret } from '@/lib/accounts'
+import { formatDate, maskSecret, templateFor } from '@/lib/accounts'
+import type { AccountRow } from '@/lib/accounts'
+import { MOCK_TEMPLATES } from '@/mock/wizard'
 import { cn } from '@/lib/utils'
-import { templateFor, type AccountRow } from '@/mock/accounts'
 
 /**
  * Read-only facts for one account, opened from its table row.
@@ -45,18 +46,13 @@ export const AccountDetailDialog = ({
   }
 
   const platform = platforms.find((entry) => entry.value === account.platform)
-  const template = templateFor(account)
-  const square = template.aspect === '1/1'
+  const template = templateFor(account, MOCK_TEMPLATES)
 
-  // Same arithmetic as the content dialog: the preview gets the height it can have, and the panel
+  // One shape for every account: the preview is always the default 4:5, so the dialog's height and
+  // width never change with the template. The preview gets the height it can have, and the panel
   // keeps its 24rem beside it.
-  const mediaHeight = square
-    ? 'min(720px, calc(100dvh - 3rem), calc(100vw - 2rem - 24rem))'
-    : 'min(720px, calc(100dvh - 3rem), calc((100vw - 2rem - 24rem) * 1.25))'
-
-  const mediaWidth = square
-    ? 'calc(var(--account-detail-height) + 24rem)'
-    : 'calc(var(--account-detail-height) * 0.8 + 24rem)'
+  const mediaHeight = 'min(720px, calc(100dvh - 3rem), calc((100vw - 2rem - 24rem) * 1.25))'
+  const mediaWidth = 'calc(var(--account-detail-height) * 0.8 + 24rem)'
 
   const dialogStyle = {
     '--account-detail-height': mediaHeight,

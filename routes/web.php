@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Auth\LoginController;
+use App\Http\Controllers\Simedia\AccountsController;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
 
@@ -17,6 +18,6 @@ Route::middleware('auth')->prefix('simedia')->name('simedia.')->group(function (
     Route::get('/home', fn () => Inertia::render('dashboard'))->name('home');
     Route::get('/content', fn () => Inertia::render('content'))->name('content');
     Route::get('/content/create', fn () => Inertia::render('create'))->name('create');
-    Route::get('/accounts', fn () => Inertia::render('accounts'))->name('accounts');
+    Route::get('/accounts', [AccountsController::class, 'index'])->name('accounts');
     Route::get('/analytics', fn () => Inertia::render('analytics'))->name('analytics');
 });

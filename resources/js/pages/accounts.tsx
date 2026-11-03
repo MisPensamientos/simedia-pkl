@@ -1,14 +1,19 @@
 import { useState } from 'react'
 
 import { UsersThreeIcon } from '@phosphor-icons/react'
+import { router, usePage } from '@inertiajs/react'
 
 import { AccountDetailDialog } from '@/components/simedia/accounts/AccountDetailDialog'
 import { SimediaEmptyState, SimediaPageHeader } from '@/components/simedia/SimediaUi'
 import { Button } from '@/components/ui/button'
 import { Card, CardDescription, CardHeader } from '@/components/ui/card'
 import AppLayout from '@/layouts/AppLayout'
+import { type AccountRow } from '@/lib/accounts'
 import { cn } from '@/lib/utils'
-import { MOCK_ACCOUNT_ROWS, type AccountRow } from '@/mock/accounts'
+
+type AccountsPageProps = {
+  accounts: AccountRow[]
+}
 
 /**
  * Every account this workspace can publish from, with its location and connection state.
@@ -16,27 +21,20 @@ import { MOCK_ACCOUNT_ROWS, type AccountRow } from '@/mock/accounts'
  * The table keeps only what is needed to choose a row: the template and platform facts live in the
  * detail dialog the row opens.
  *
- * Connect and disconnect flip one local override map. The table, the three KPIs, and the dialog all
- * read the same map, so the Connected count can never disagree with the rows under it.
+ * The connection toggle posts to the server and then reloads the page's props, so the table, the
+ * three KPIs, and the dialog always read the same stored value.
  *
- * shortcut: loading and error states are unreachable without the API, add them with the fetch.
- * shortcut: the connection override lives for this visit only, replace it with a request when the
- * reconnect endpoint exists.
+ * shortcut: loading and error states are unreachable while the props arrive with the page.
  */
 const Accounts = () => {
+  const { accounts } = usePage<AccountsPageProps>().props
   const [selectedId, setSelectedId] = useState<number | null>(null)
-  const [connectionOverrides, setConnectionOverrides] = useState<Record<number, boolean>>({})
 
-  const isConnected = (row: AccountRow): boolean => connectionOverrides[row.id] ?? row.connected
-  const rows = MOCK_ACCOUNT_ROWS.map((row) => ({ ...row, connected: isConnected(row) }))
+  const rows = accounts
   const selected = rows.find((row) => row.id === selectedId) ?? null
 
   const toggleConnection = (id: number) => {
-    setConnectionOverrides((current) => {
-      const row = MOCK_ACCOUNT_ROWS.find((entry) => entry.id === id)
-
-      return row ? { ...current, [id]: !(current[id] ?? row.connected) } : current
-    })
+    router.post(`/api/v1/instagram-accounts/${id}/connection`, {}, { preserveScroll: true })
   }
 
   const connected = rows.filter((row) => row.connected).length
