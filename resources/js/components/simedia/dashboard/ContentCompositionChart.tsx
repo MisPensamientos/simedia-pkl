@@ -2,6 +2,7 @@ import { Cell, Pie, PieChart, ResponsiveContainer } from 'recharts'
 
 import { SimediaEmptyState } from '@/components/simedia/SimediaUi'
 import { Card, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Skeleton } from '@/components/ui/skeleton'
 import { formatCount } from '@/lib/analytics'
 
 /**
@@ -12,9 +13,11 @@ import { formatCount } from '@/lib/analytics'
  * (`docs/design.md` §12).
  */
 export const ContentCompositionChart = ({
-  breakdown
+  breakdown,
+  loading = false
 }: {
   breakdown: { draft: number; published: number; total: number }
+  loading?: boolean
 }) => {
   const slices = [
     { label: 'Published', value: breakdown.published, fill: 'var(--color-foreground)' },
@@ -28,7 +31,9 @@ export const ContentCompositionChart = ({
         <CardDescription>Draft and published, all time</CardDescription>
       </CardHeader>
 
-      {breakdown.total === 0 ? (
+      {loading ? (
+        <Skeleton className='mx-2 h-40 w-40 rounded-full' />
+      ) : breakdown.total === 0 ? (
         <SimediaEmptyState
           title='No content yet'
           description='Create a draft and the split between draft and published appears here.'

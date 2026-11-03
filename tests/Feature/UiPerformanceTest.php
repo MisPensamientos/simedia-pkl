@@ -35,3 +35,20 @@ test('the charts never mount into a zero sized container', function () {
         expect($source)->toContain('initialDimension={{ width: 320, height: 160 }}');
     }
 });
+
+test('the charts reserve their space while the data is still loading', function () {
+    $charts = [
+        'js/components/simedia/analytics/AnalyticsChart.tsx',
+        'js/components/simedia/analytics/AnalyticsViewsChart.tsx',
+        'js/components/simedia/dashboard/ContentCompositionChart.tsx',
+        'js/components/simedia/dashboard/PublishingActivityChart.tsx',
+    ];
+
+    foreach ($charts as $chart) {
+        $source = file_get_contents(resource_path($chart));
+
+        // A chart whose data has not arrived must show a skeleton of its own height, never a
+        // collapsed box that snaps open when the response lands.
+        expect($source)->toContain('Skeleton');
+    }
+});

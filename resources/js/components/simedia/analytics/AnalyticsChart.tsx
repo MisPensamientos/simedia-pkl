@@ -10,6 +10,7 @@ import {
 import type { TooltipContentProps } from 'recharts'
 
 import { Card, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Skeleton } from '@/components/ui/skeleton'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { PERIODS, axisDate, formatCount, tooltipDate } from '@/lib/analytics'
 import type { AnalyticsPeriod, MetricPoint } from '@/types/narvia-types'
@@ -66,11 +67,13 @@ const ChartTooltip = ({ active, payload, label }: Partial<TooltipContentProps<nu
 export const AnalyticsChart = ({
   points,
   period,
-  onPeriodChange
+  onPeriodChange,
+  loading = false
 }: {
   points: MetricPoint[]
   period: AnalyticsPeriod
   onPeriodChange: (period: AnalyticsPeriod) => void
+  loading?: boolean
 }) => {
   const periodLabel = PERIODS.find((entry) => entry.value === period)?.label ?? ''
 
@@ -108,7 +111,10 @@ export const AnalyticsChart = ({
       </CardHeader>
 
       <div className='h-64 w-full px-2 md:h-72'>
-        <ResponsiveContainer
+        {loading ? (
+          <Skeleton className='h-full w-full' />
+        ) : (
+          <ResponsiveContainer
             width='100%'
             height='100%'
             initialDimension={{ width: 320, height: 160 }}
@@ -165,7 +171,8 @@ export const AnalyticsChart = ({
               dot={false}
             />
           </AreaChart>
-        </ResponsiveContainer>
+          </ResponsiveContainer>
+        )}
       </div>
     </Card>
   )

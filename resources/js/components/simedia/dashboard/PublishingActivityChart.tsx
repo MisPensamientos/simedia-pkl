@@ -2,6 +2,7 @@ import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxi
 import type { TooltipContentProps } from 'recharts'
 
 import { Card, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Skeleton } from '@/components/ui/skeleton'
 import { SimediaEmptyState } from '@/components/simedia/SimediaUi'
 import { axisDate, formatCount } from '@/lib/analytics'
 
@@ -38,9 +39,11 @@ const ActivityTooltip = ({ active, payload, label }: Partial<TooltipContentProps
 }
 
 export const PublishingActivityChart = ({
-  activity
+  activity,
+  loading = false
 }: {
   activity: { date: string; published: number; failed: number }[]
+  loading?: boolean
 }) => {
   // Every day in the window keeps a slot even when it is empty, so a quiet week reads as quiet
   // rather than as a shorter axis.
@@ -53,7 +56,9 @@ export const PublishingActivityChart = ({
         <CardDescription>Per day, last 14 days, WITA</CardDescription>
       </CardHeader>
 
-      {peaked ? (
+      {loading ? (
+        <Skeleton className='mx-2 h-56' />
+      ) : peaked ? (
         <div className='h-56 w-full px-2'>
           <ResponsiveContainer
             width='100%'

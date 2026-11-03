@@ -2,6 +2,7 @@ import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YA
 import type { TooltipContentProps } from 'recharts'
 
 import { Card, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Skeleton } from '@/components/ui/skeleton'
 import { PERIODS, axisDate, formatCount, tooltipDate } from '@/lib/analytics'
 import type { AnalyticsPeriod, MetricPoint } from '@/types/narvia-types'
 
@@ -44,10 +45,12 @@ const ViewsTooltip = ({ active, payload, label }: Partial<TooltipContentProps<nu
  */
 export const AnalyticsViewsChart = ({
   points,
-  period
+  period,
+  loading = false
 }: {
   points: MetricPoint[]
   period: AnalyticsPeriod
+  loading?: boolean
 }) => {
   const periodLabel = PERIODS.find((entry) => entry.value === period)?.label ?? ''
 
@@ -59,7 +62,10 @@ export const AnalyticsViewsChart = ({
       </CardHeader>
 
       <div className='h-48 w-full px-2'>
-        <ResponsiveContainer
+        {loading ? (
+          <Skeleton className='h-full w-full' />
+        ) : (
+          <ResponsiveContainer
             width='100%'
             height='100%'
             initialDimension={{ width: 320, height: 160 }}
@@ -102,7 +108,8 @@ export const AnalyticsViewsChart = ({
               dot={false}
             />
           </AreaChart>
-        </ResponsiveContainer>
+          </ResponsiveContainer>
+        )}
       </div>
     </Card>
   )
