@@ -74,19 +74,22 @@ export const MediaTile = ({
 
       {stats ? (
         <span className='pointer-events-none absolute inset-0 z-20 flex items-center justify-center p-2'>
-          <span className='bg-background/90 text-foreground flex items-center gap-3 rounded-lg px-3 py-1.5 text-sm font-medium shadow-sm opacity-0 transition-opacity duration-150 group-hover:opacity-100 group-focus-visible:opacity-100 motion-reduce:transition-none pointer-coarse:opacity-100'>
-            <span className='flex items-center gap-1.5 tabular-nums'>
-              <EyeIcon aria-hidden='true' className='size-4' weight='fill' />
+          {/* A phone column is 138px wide at 320px, narrower than three counts in one row. The chip
+              therefore wraps and tightens below `sm` instead of hanging out of the frame, where
+              `overflow-hidden` used to cut the third number off. */}
+          <span className='bg-background/90 text-foreground flex max-w-full flex-wrap items-center justify-center gap-x-2 gap-y-1 rounded-lg px-2 py-1.5 text-xs font-medium shadow-sm opacity-0 transition-opacity duration-150 group-hover:opacity-100 group-focus-visible:opacity-100 motion-reduce:transition-none pointer-coarse:opacity-100 sm:gap-x-3 sm:px-3'>
+            <span className='flex items-center gap-1 tabular-nums sm:gap-1.5'>
+              <EyeIcon aria-hidden='true' className='size-3.5 shrink-0 sm:size-4' weight='fill' />
               {formatCount(stats.views)}
             </span>
 
-            <span className='flex items-center gap-1.5 tabular-nums'>
-              <HeartIcon aria-hidden='true' className='size-4' weight='fill' />
+            <span className='flex items-center gap-1 tabular-nums sm:gap-1.5'>
+              <HeartIcon aria-hidden='true' className='size-3.5 shrink-0 sm:size-4' weight='fill' />
               {formatCount(stats.likes)}
             </span>
 
-            <span className='flex items-center gap-1.5 tabular-nums'>
-              <ChatCircleIcon aria-hidden='true' className='size-4' weight='fill' />
+            <span className='flex items-center gap-1 tabular-nums sm:gap-1.5'>
+              <ChatCircleIcon aria-hidden='true' className='size-3.5 shrink-0 sm:size-4' weight='fill' />
               {formatCount(stats.comments)}
             </span>
           </span>
