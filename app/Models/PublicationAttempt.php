@@ -1,0 +1,29 @@
+<?php
+
+namespace App\Models;
+
+use App\Enums\PublicationState;
+use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+
+/** One try at sending a publication. Retries add rows; they never overwrite history. */
+#[Fillable([
+    'schedule_id', 'attempt_number', 'state', 'detail', 'external_container_id',
+    'external_post_id', 'publication_url',
+])]
+class PublicationAttempt extends Model
+{
+    protected function casts(): array
+    {
+        return [
+            'state' => PublicationState::class,
+        ];
+    }
+
+    /** @return BelongsTo<Schedule, $this> */
+    public function schedule(): BelongsTo
+    {
+        return $this->belongsTo(Schedule::class);
+    }
+}

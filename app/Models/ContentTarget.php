@@ -1,0 +1,31 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+
+/** Where a post goes, and the frozen assets for that destination. */
+#[Fillable(['content_id', 'instagram_account_id', 'template_id', 'media_urls', 'preview_url'])]
+class ContentTarget extends Model
+{
+    protected function casts(): array
+    {
+        return [
+            'media_urls' => 'array',
+        ];
+    }
+
+    /** @return BelongsTo<Content, $this> */
+    public function content(): BelongsTo
+    {
+        return $this->belongsTo(Content::class);
+    }
+
+    /** @return BelongsTo<InstagramAccount, $this> */
+    public function instagramAccount(): BelongsTo
+    {
+        return $this->belongsTo(InstagramAccount::class);
+    }
+}
