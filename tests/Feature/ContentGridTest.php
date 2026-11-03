@@ -102,6 +102,20 @@ test('a carousel card is marked even before it is hovered', function () {
         ->and($page)->toContain('slideUrls');
 });
 
+test('one flick sweeps through the remaining slides with a pause between steps', function () {
+    $swipe = file_get_contents(resource_path('js/hooks/use-slide-swipe.ts'));
+
+    // A flick carries to the far end of the carousel, but each slide lands before the next one
+    // starts moving: the pause must outlast the 300ms slide transition, or the sweep reads as a
+    // jump cut. A pointer press stops the sweep, so the reader is never carried somewhere they
+    // did not ask to go.
+    expect($swipe)->toContain('STEP_PAUSE_MS')
+        ->and($swipe)->toContain('setTimeout')
+        ->and($swipe)->toContain('clearTimeout')
+        ->and($swipe)->toContain('stop')
+        ->and($swipe)->toContain('pointerdown');
+});
+
 test('slide position is drawn as dots and can be swiped', function () {
     $file = file_get_contents(resource_path('js/components/simedia/content/ContentDetailDialog.tsx'));
     $dots = file_get_contents(resource_path('js/components/simedia/SlideDots.tsx'));
