@@ -8,7 +8,7 @@ import { Button } from '@/components/ui/button'
 import { Card, CardDescription, CardHeader } from '@/components/ui/card'
 import AppLayout from '@/layouts/AppLayout'
 import { cn } from '@/lib/utils'
-import { MOCK_ACCOUNT_ROWS } from '@/mock/accounts'
+import { MOCK_ACCOUNT_ROWS, type AccountRow } from '@/mock/accounts'
 
 /**
  * Every account this workspace can publish from, with its location and connection state.
@@ -16,18 +16,34 @@ import { MOCK_ACCOUNT_ROWS } from '@/mock/accounts'
  * The table keeps only what is needed to choose a row: the template and platform facts live in the
  * detail dialog the row opens.
  *
+ * Connect and disconnect flip one local override map. The table, the three KPIs, and the dialog all
+ * read the same map, so the Connected count can never disagree with the rows under it.
+ *
  * shortcut: loading and error states are unreachable without the API, add them with the fetch.
+ * shortcut: the connection override lives for this visit only, replace it with a request when the
+ * reconnect endpoint exists.
  */
 const Accounts = () => {
   const [selectedId, setSelectedId] = useState<number | null>(null)
+  const [connectionOverrides, setConnectionOverrides] = useState<Record<number, boolean>>({})
 
-  const selected = MOCK_ACCOUNT_ROWS.find((row) => row.id === selectedId) ?? null
+  const isConnected = (row: AccountRow): boolean => connectionOverrides[row.id] ?? row.connected
+  const rows = MOCK_ACCOUNT_ROWS.map((row) => ({ ...row, connected: isConnected(row) }))
+  const selected = rows.find((row) => row.id === selectedId) ?? null
 
-  const connected = MOCK_ACCOUNT_ROWS.filter((row) => row.connected).length
+  const toggleConnection = (id: number) => {
+    setConnectionOverrides((current) => {
+      const row = MOCK_ACCOUNT_ROWS.find((entry) => entry.id === id)
+
+      return row ? { ...current, [id]: !(current[id] ?? row.connected) } : current
+    })
+  }
+
+  const connected = rows.filter((row) => row.connected).length
   const kpis = [
-    { label: 'Total accounts', value: MOCK_ACCOUNT_ROWS.length },
+    { label: 'Total accounts', value: rows.length },
     { label: 'Connected', value: connected },
-    { label: 'Disconnected', value: MOCK_ACCOUNT_ROWS.length - connected }
+    { label: 'Disconnected', value: rows.length - connected }
   ]
 
   return (
@@ -50,7 +66,7 @@ const Accounts = () => {
           ))}
         </div>
 
-        {MOCK_ACCOUNT_ROWS.length === 0 ? (
+        {rows.length === 0 ? (
           <div className='border-border rounded-lg border border-dashed'>
             <SimediaEmptyState
               icon={<UsersThreeIcon aria-hidden='true' className='size-5' />}
@@ -73,7 +89,7 @@ const Accounts = () => {
                 </tr>
               </thead>
               <tbody>
-                {MOCK_ACCOUNT_ROWS.map((row) => (
+                {rows.map((row) => (
                   <tr
                     key={row.id}
                     tabIndex={0}
@@ -137,6 +153,7 @@ const Accounts = () => {
         <AccountDetailDialog
           account={selected}
           onOpenChange={(open) => !open && setSelectedId(null)}
+          onToggleConnection={toggleConnection}
         />
       </div>
     </AppLayout>

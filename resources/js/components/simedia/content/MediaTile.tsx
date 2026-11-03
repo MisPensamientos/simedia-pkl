@@ -1,10 +1,12 @@
 import {
   CardsIcon,
   ChatCircleIcon,
+  CheckIcon,
   EyeIcon,
   HeartIcon,
   ImageSquareIcon,
   PencilSimpleIcon,
+  SquareIcon,
   TrashIcon
 } from '@phosphor-icons/react'
 
@@ -38,7 +40,10 @@ export const MediaTile = ({
   stats,
   onOpen,
   onEdit,
-  onDelete
+  onDelete,
+  selectable = false,
+  selected = false,
+  onSelect
 }: {
   title: string
   imageUrl: string | null
@@ -54,6 +59,10 @@ export const MediaTile = ({
   /** Drafts only: opened beside the picture so the card itself still opens the detail. */
   onEdit?: () => void
   onDelete?: () => void
+  /** Bulk selection: a checkbox in the corner, and a ring while this card is chosen. */
+  selectable?: boolean
+  selected?: boolean
+  onSelect?: () => void
 }) => {
   const published = stateLabel === 'Published'
   const PlatformIcon = platforms.find((entry) => entry.value === platform)?.icon
@@ -63,10 +72,18 @@ export const MediaTile = ({
   return (
     // The actions cannot live inside the card: the card is already a button, and a button inside a
     // button is invalid. They sit beside it, sharing the hover state through the outer group.
-    <div className='group relative aspect-[4/5] w-full'>
+    <div
+      className={cn(
+        'group relative aspect-[4/5] w-full rounded-xl',
+        selected && 'ring-primary ring-2'
+      )}
+    >
       <button
         type='button'
-        aria-haspopup='dialog'
+        // While selecting, the card is a target, not a door: the whole picture toggles the choice
+        // instead of opening the detail, so the checkbox is a marker rather than the only hit area.
+        aria-haspopup={selectable ? undefined : 'dialog'}
+        aria-pressed={selectable ? selected : undefined}
         aria-label={[
           title,
           stats ? '' : stateLabel,
@@ -77,7 +94,7 @@ export const MediaTile = ({
         ]
           .filter(Boolean)
           .join(', ')}
-        onClick={onOpen}
+        onClick={selectable ? onSelect : onOpen}
         className='bg-card ring-foreground/10 focus-visible:ring-ring relative isolate block h-full w-full overflow-hidden rounded-xl text-left ring-1 focus-visible:ring-2 focus-visible:outline-none'
       >
       {imageUrl ? (
@@ -86,7 +103,10 @@ export const MediaTile = ({
           alt=''
           loading='lazy'
           decoding='async'
-          className='h-full w-full object-cover transition-transform duration-200 group-hover:scale-[1.02] motion-reduce:transform-none'
+          className={cn(
+            'h-full w-full object-cover transition-transform duration-200 group-hover:scale-[1.02] motion-reduce:transform-none',
+            selectable && 'cursor-pointer'
+          )}
         />
       ) : (
         <span className='bg-muted text-muted-foreground flex h-full w-full items-center justify-center'>
@@ -99,7 +119,7 @@ export const MediaTile = ({
         className='bg-scrim pointer-events-none absolute inset-0 z-10 opacity-0 transition-opacity duration-150 group-hover:opacity-100 group-focus-visible:opacity-100 motion-reduce:transition-none'
       />
 
-      {!stats && (
+      {!stats && !selectable && (
         <span className='absolute inset-x-0 top-0 z-20 flex items-start justify-between gap-2 p-2'>
           <span className='bg-background/90 inline-flex h-6 items-center gap-1.5 rounded-full px-2 text-xs shadow-sm'>
             <span className={cn('size-1.5 rounded-full', published ? 'bg-brand' : 'bg-muted-foreground')} />
@@ -139,7 +159,7 @@ export const MediaTile = ({
           </span>
         </span>
       ) : (
-        !hasActions && (
+        !hasActions && !selectable && (
           <span className='pointer-events-none absolute inset-0 z-20 flex items-center justify-center p-2'>
             <span className='bg-background/90 text-foreground flex max-w-full items-center gap-1.5 rounded-lg px-2 py-1.5 text-xs font-medium shadow-sm opacity-0 transition-opacity duration-150 group-hover:opacity-100 group-focus-visible:opacity-100 motion-reduce:transition-none pointer-coarse:opacity-100 sm:gap-2 sm:px-3'>
               {PlatformIcon ? <PlatformIcon aria-hidden='true' className='size-4 shrink-0' /> : null}
@@ -149,6 +169,24 @@ export const MediaTile = ({
         )
       )}
       </button>
+
+      {/* The checkbox is a marker, not the only hit area: the whole card selects while this mode is
+          on. It sits outside the card button because a button inside a button is not valid HTML. */}
+      {selectable ? (
+        <span
+          aria-hidden='true'
+          className={cn(
+            'bg-background/90 text-foreground pointer-events-none absolute top-2 left-2 z-30 flex size-6 items-center justify-center rounded-md shadow-sm',
+            selected && 'bg-primary text-primary-foreground'
+          )}
+        >
+          {selected ? (
+            <CheckIcon className='size-3.5' weight='bold' />
+          ) : (
+            <SquareIcon className='size-3.5' />
+          )}
+        </span>
+      ) : null}
 
       {/* A draft's two next moves take the centre on hover, in place of the title: the title is
           already the card's accessible name, and repeating it would crowd the buttons out. They sit

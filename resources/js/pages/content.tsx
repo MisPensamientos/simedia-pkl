@@ -1,9 +1,11 @@
 import { useState } from 'react'
 
 import { Link, router } from '@inertiajs/react'
-import { FileTextIcon } from '@phosphor-icons/react'
+import { FileTextIcon, TrashIcon } from '@phosphor-icons/react'
+import { toast } from 'sonner'
 
 import ContentDetailDialog from '@/components/simedia/content/ContentDetailDialog'
+import ContentFilters, { DEFAULT_FILTERS, TIME_RANGES, type ContentFiltersState } from '@/components/simedia/content/ContentFilters'
 import ContentGrid from '@/components/simedia/content/ContentGrid'
 import ContentTabs, { type ContentTab } from '@/components/simedia/content/ContentTabs'
 import DraftStrip from '@/components/simedia/content/DraftStrip'
@@ -12,10 +14,13 @@ import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
 import AppLayout from '@/layouts/AppLayout'
 import { buildPublicationGrid, findPublicationRow, STATE_LABEL, slideUrls, type GridRow } from '@/lib/content-grid'
+import { activityWindow, witaDate } from '@/lib/dashboard'
 import { relativeTime } from '@/lib/relative-time'
 import { draftFromContent } from '@/lib/wizard'
-import { MOCK_CONTENTS, MOCK_PUBLICATIONS } from '@/mock/content'
+import { SAMPLE_LAST_DAY } from '@/mock/analytics'
 import { MOCK_ACCOUNTS } from '@/mock/wizard'
+import { MOCK_ACCOUNT_ROWS } from '@/mock/accounts'
+import { MOCK_CONTENTS, MOCK_PUBLICATIONS } from '@/mock/content'
 
 const PAGE_SIZE = 8
 
@@ -36,6 +41,10 @@ const ago = (iso: string | null | undefined): string => (iso ? relativeTime(iso)
 const Content = () => {
   const [removed, setRemoved] = useState<number[]>([])
   const [pendingDelete, setPendingDelete] = useState<GridRow | null>(null)
+  const [bulkDelete, setBulkDelete] = useState(false)
+  const [filters, setFilters] = useState<ContentFiltersState>(DEFAULT_FILTERS)
+  const [selecting, setSelecting] = useState(false)
+  const [selectedIds, setSelectedIds] = useState<number[]>([])
 
   // Sample stage: a deletion lasts for this visit, because there is no endpoint to call yet. The
   // `shortcut:` on the page records that; every other rule counts the drafts that remain.
@@ -104,12 +113,73 @@ const Content = () => {
       'Unassigned'
   }))
 
-  const isDraftsTab = tab === 'drafts'
-  const rows = isDraftsTab ? draftRows : publishedRows
+  // The filter narrows both lists and the strip through the same rule, so a strip card and a grid
+  // card can never disagree about whether they match.
+  const windowDates =
+    TIME_RANGES.find((range) => range.value === filters.days)?.days ?? null
+  const inWindow = windowDates === null ? null : new Set(activityWindow(SAMPLE_LAST_DAY, windowDates))
+
+  const matches = (accountHandle: string | null, updatedAt: string | null): boolean => {
+    if (filters.accountId !== 'all' && accountHandle !== filters.accountId) {
+      return false
+    }
+
+    if (filters.platform !== 'all') {
+      const platform = MOCK_ACCOUNT_ROWS.find((row) => row.handle === accountHandle)?.platform
+
+      if ((platform ?? 'instagram') !== filters.platform) {
+        return false
+      }
+    }
+
+    if (inWindow) {
+      return updatedAt !== null && inWindow.has(witaDate(updatedAt))
+    }
+
+    return true
+  }
+
+  const visibleDrafts = grid.drafts.filter((content) =>
+    matches(
+      MOCK_ACCOUNTS.find((entry) => entry.id === content.targets?.[0]?.account_id)?.handle ?? null,
+      content.updated_at
+    )
+  )
+  const visiblePublished = publishedRows.filter((row) => {
+    const entry = grid.published.find((candidate) => candidate.content.id === row.id)
+
+    return entry
+      ? matches(
+          MOCK_ACCOUNTS.find(
+            (account) => account.id === (entry.publication.account_id ?? entry.content.targets?.[0]?.account_id)
+          )?.handle ?? null,
+          entry.publication.updated_at ?? entry.content.updated_at
+        )
+      : true
+  })
+  const visibleDraftRows = draftRows.filter((row) =>
+    visibleDrafts.some((content) => content.id === row.id)
+  )
+  // Only drafts can be deleted or published in bulk, so selecting narrows the page to that tab and
+  // puts the reader back where they were when they leave it.
+  const activeTab: ContentTab = selecting ? 'drafts' : tab
+  const visibleRows = activeTab === 'drafts' ? visibleDraftRows : visiblePublished
+  const isDraftsTab = activeTab === 'drafts'
+
+  // "Select all" selects the cards the reader can see, never rows still behind `Load more`.
+  const selectableRows = visibleRows.slice(0, visibleCount)
+  const selectableDraftIds = visibleDraftRows.map((row) => row.id)
+  const selectedDrafts = selectedIds.filter((id) => selectableDraftIds.includes(id))
+  // Only what is on screen counts: an id left over from a previous tab or filter must not make the
+  // badge say more than the reader can see.
+  const selectedOnScreen = selectedIds.filter((id) => selectableRows.some((row) => row.id === id))
+  const allSelected =
+    selectableRows.length > 0 && selectableRows.every((row) => selectedIds.includes(row.id))
 
   const changeTab = (next: ContentTab) => {
     setTab(next)
     setVisibleCount(PAGE_SIZE)
+    setSelectedIds([])
   }
 
   /** A delete is asked about, never assumed: the draft disappears for this visit only. */
@@ -117,13 +187,49 @@ const Content = () => {
     setPendingDelete(draftRows.find((row) => row.id === id) ?? null)
   }
 
+  const filterActive =
+    filters.accountId !== 'all' || filters.platform !== 'all' || filters.days !== 'all'
+
+  const changeFilters = (next: ContentFiltersState) => {
+    setFilters(next)
+    setSelectedIds([])
+    setVisibleCount(PAGE_SIZE)
+  }
+
+  const toggleSelected = (id: number) => {
+    setSelectedIds((current) =>
+      current.includes(id) ? current.filter((entry) => entry !== id) : [...current, id]
+    )
+  }
+
+  const toggleSelectAll = () => {
+    setSelectedIds(allSelected ? [] : selectableRows.map((row) => row.id))
+  }
+
+  const leaveSelecting = () => {
+    setSelecting(false)
+    setSelectedIds([])
+  }
+
+  /** Confirms one deletion or a bulk one; both land in the same local removal list. */
   const confirmDelete = () => {
     if (pendingDelete) {
       setRemoved((current) => [...current, pendingDelete.id])
+      setPendingDelete(null)
+      setSelectedId(null)
+
+      return
     }
 
-    setPendingDelete(null)
-    setSelectedId(null)
+    setRemoved((current) => [...current, ...selectedDrafts])
+    setSelectedIds([])
+    setSelecting(false)
+    setBulkDelete(false)
+  }
+
+  const publishSelected = () => {
+    toast.success(`${selectedDrafts.length} draft${selectedDrafts.length === 1 ? '' : 's'} sent`)
+    leaveSelecting()
   }
 
   const isEmpty = grid.drafts.length === 0 && grid.published.length === 0
@@ -147,33 +253,106 @@ const Content = () => {
           </div>
         ) : (
           <>
-            <ContentTabs
-              value={tab}
-              counts={{ published: grid.published.length, drafts: grid.drafts.length }}
-              onChange={changeTab}
+            <ContentFilters
+              value={filters}
+              accounts={MOCK_ACCOUNT_ROWS}
+              active={filterActive}
+              onChange={changeFilters}
+              onClear={() => changeFilters(DEFAULT_FILTERS)}
+              trailing={
+                selecting ? (
+                  <Button type='button' variant='ghost' size='sm' onClick={leaveSelecting}>
+                    Cancel
+                  </Button>
+                ) : (
+                  <Button type='button' variant='outline' size='sm' onClick={() => setSelecting(true)}>
+                    Select
+                  </Button>
+                )
+              }
             />
 
-            {tab === 'all' ? (
+            {selecting ? (
+              <div className='border-border flex flex-wrap items-center gap-2 rounded-lg border px-3 py-2'>
+                <Button type='button' variant='ghost' size='sm' onClick={toggleSelectAll}>
+                  {allSelected ? 'Clear selection' : 'Select all'}
+                </Button>
+
+                <span className='text-muted-foreground text-sm tabular-nums'>
+                  {selectedOnScreen.length} selected
+                </span>
+
+                <div className='ml-auto flex items-center gap-2'>
+                  <Button
+                    type='button'
+                    variant='outline'
+                    size='icon-sm'
+                    aria-label='Delete selected drafts'
+                    disabled={selectedDrafts.length === 0}
+                    onClick={() => setBulkDelete(true)}
+                    className='text-destructive hover:text-destructive'
+                  >
+                    <TrashIcon aria-hidden='true' className='size-4' />
+                  </Button>
+
+                  <Button
+                    type='button'
+                    size='sm'
+                    disabled={selectedDrafts.length === 0}
+                    onClick={publishSelected}
+                  >
+                    {`Publish ${selectedDrafts.length} draft${selectedDrafts.length === 1 ? '' : 's'} now`}
+                  </Button>
+                </div>
+              </div>
+            ) : null}
+
+            <ContentTabs
+              value={activeTab}
+              counts={{ published: grid.published.length, drafts: grid.drafts.length }}
+              onChange={changeTab}
+              draftsOnly={selecting}
+            />
+
+            {activeTab === 'all' ? (
               <>
-                <DraftStrip contents={grid.drafts} onOpen={setSelectedId} onEdit={editDraft} onDelete={requestDelete} />
-                <ContentGrid rows={publishedRows} visibleCount={visibleCount} onOpen={setSelectedId} />
+                <DraftStrip
+                  contents={visibleDrafts}
+                  onOpen={setSelectedId}
+                  onEdit={editDraft}
+                  onDelete={requestDelete}
+                  selectable={selecting}
+                  selectedIds={selectedIds}
+                  onSelect={toggleSelected}
+                />
+                <ContentGrid
+                  rows={visiblePublished}
+                  visibleCount={visibleCount}
+                  onOpen={setSelectedId}
+                  selectable={selecting}
+                  selectedIds={selectedIds}
+                  onSelect={toggleSelected}
+                />
               </>
             ) : (
               <ContentGrid
-                rows={rows}
+                rows={visibleRows}
                 visibleCount={visibleCount}
                 onOpen={setSelectedId}
-                onEdit={isDraftsTab ? editDraft : undefined}
-                onDelete={isDraftsTab ? requestDelete : undefined}
-                heading={isDraftsTab ? 'Drafts' : 'Published'}
-                emptyTitle={isDraftsTab ? 'No drafts yet' : undefined}
+                onEdit={selecting ? undefined : isDraftsTab ? editDraft : undefined}
+                onDelete={selecting ? undefined : isDraftsTab ? requestDelete : undefined}
+                selectable={selecting}
+                selectedIds={selectedIds}
+                onSelect={toggleSelected}
+                heading={activeTab === 'drafts' ? 'Drafts' : 'Published'}
+                emptyTitle={activeTab === 'drafts' ? 'No drafts yet' : undefined}
                 emptyDescription={
-                  isDraftsTab ? 'New drafts wait here until you publish them.' : undefined
+                  activeTab === 'drafts' ? 'New drafts wait here until you publish them.' : undefined
                 }
               />
             )}
 
-            {visibleCount < rows.length && (
+            {visibleCount < visibleRows.length && (
               <div className='flex justify-center'>
                 <Button
                   type='button'
@@ -195,20 +374,45 @@ const Content = () => {
           onOpenChange={(open) => !open && setSelectedId(null)}
         />
 
-        <Dialog open={pendingDelete !== null} onOpenChange={(open) => !open && setPendingDelete(null)}>
+        <Dialog
+          open={pendingDelete !== null || bulkDelete}
+          onOpenChange={(open) => {
+            if (!open) {
+              setPendingDelete(null)
+              setBulkDelete(false)
+            }
+          }}
+        >
           <DialogContent className='w-[26rem]! max-w-[calc(100vw-2rem)]!'>
-            <DialogTitle className='font-heading text-xl leading-7 font-semibold'>Delete this draft?</DialogTitle>
+            <DialogTitle className='font-heading text-xl leading-7 font-semibold'>
+              {bulkDelete
+                ? `Delete ${selectedDrafts.length} draft${selectedDrafts.length === 1 ? '' : 's'}?`
+                : 'Delete this draft?'}
+            </DialogTitle>
             <DialogDescription className='text-muted-foreground -mt-3 text-sm'>
-              {pendingDelete ? `"${pendingDelete.title}" is removed from this list.` : ''} It cannot be
-              undone.
+              {bulkDelete
+                ? `The selected draft${selectedDrafts.length === 1 ? '' : 's'} are removed from this list.`
+                : pendingDelete
+                  ? `"${pendingDelete.title}" is removed from this list.`
+                  : ''}{' '}
+              It cannot be undone.
             </DialogDescription>
 
             <div className='flex justify-end gap-2'>
-              <Button type='button' variant='outline' onClick={() => setPendingDelete(null)}>
-                Keep draft
+              <Button
+                type='button'
+                variant='outline'
+                onClick={() => {
+                  setPendingDelete(null)
+                  setBulkDelete(false)
+                }}
+              >
+                {bulkDelete ? 'Keep drafts' : 'Keep draft'}
               </Button>
               <Button type='button' variant='destructive' onClick={confirmDelete}>
-                Delete draft
+                {bulkDelete
+                  ? `Delete ${selectedDrafts.length} draft${selectedDrafts.length === 1 ? '' : 's'}`
+                  : 'Delete draft'}
               </Button>
             </div>
           </DialogContent>

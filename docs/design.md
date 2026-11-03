@@ -228,6 +228,8 @@ Tabel akun memuat tiga kolom saja: `Account`, `Location`, dan `Status`. Template
 - Tabel memakai `table-fixed`, sebab handle memakai `truncate`; tanpa itu lebar kolom mengikuti nama terpanjang. Kolom `Account` mengambil sisa lebar, `Location` `w-32`, dan `Status` `w-32` (`sm:w-36`) supaya kata `Disconnected` beserta padding-nya muat sampai lebar ponsel.
 - Sel memakai padding `px-3` (`sm:px-4`) di semua kolom, termasuk `Status`, sehingga teks status tidak pernah menempel garis tabel.
 - `Location` juga memakai `truncate`: nama lokasi panjang memotong dirinya sendiri, bukan mendorong kolom lain.
+- Tab Template menampilkan satu preview `aspect-square` selebar `22rem`, bukan strip thumbnail. Thumbnail memakan tinggi dan mengulang apa yang sudah ditunjukkan preview. Di bawah bingkai ada deretan titik dan teks `Slide n of m` untuk pembaca layar; roda dan usap juga berpindah slide.
+- Tab Info punya satu tombol koneksi di bawah daftar fakta: `Disconnect` berteks destruktif saat akun tersambung, `Connect again` saat terputus. Status disimpan sebagai override lokal di halaman, sehingga KPI Connected, titik status, dan label di dialog membaca nilai yang sama dan tidak mungkin berselisih.
 
 ### Alur Create
 
@@ -276,6 +278,8 @@ Content menggabungkan draf dan pos terbit dalam satu halaman. Tidak ada halaman 
 | Strip draf | Hanya di tab `All`; satu baris bergulir horizontal, kartu 212px, `snap-x snap-mandatory`, scrollbar tersembunyi |
 | Kisi | Kartu 4:5 penuh dengan gambar `object-cover`; dua kolom di layar kecil, empat kolom mulai `md` |
 | Paginasi | Delapan kartu per halaman; tombol `Load more` hanya muncul bila masih ada sisa baris |
+| Filter | Satu baris: `Account`, `Platform`, `Time range`, lalu `Clear` selama ada filter aktif |
+| Mode pilih | `Select` di ujung baris filter; selama aktif hanya tab `Drafts` yang ditawarkan |
 | Dialog detail | Media pada rasio aslinya, panel samping `24rem` berisi judul, caption, hashtag, dan fakta Ratio, Updated, Slides |
 
 Aturan alur Content:
@@ -299,6 +303,15 @@ Aturan alur Content:
 - Tidak ada kolom prompt di dialog detail. Teks ditulis di wizard Create.
 - Tautan `Open in Instagram` hanya muncul bila pos terbit punya `publication_url`. Draf tidak menampilkan aksi apa pun.
 - Keadaan kosong ada untuk strip draf dan kisi. Keadaan memuat dan galat belum bisa muncul tanpa backend.
+- Judul `Drafts` dan `Published` tidak membawa angka. Jumlah sudah dibaca di tab, dan dua hitungan bisa berselisih begitu filter menyala.
+- Filter adalah satu baris tiga `Select`, bukan satu menu gabungan: tiap sumbu menyaring sendiri dan keadaannya terbaca tanpa membuka apa pun. `Clear` hanya muncul saat ada filter aktif, sehingga daftar yang menyempit tidak pernah tampak seperti daftar yang memang pendek.
+- Opsi `Platform` hanya berisi platform yang benar-benar dipakai akun sampel. Opsi tanpa data tidak ditawarkan.
+- Rentang waktu memakai `activityWindow` dan `witaDate` yang sama dengan Analytics, jadi "7 hari" berarti jendela yang sama di kedua halaman. Baris tanpa tanggal hanya lolos saat `All time`.
+- Filter akun mencocokkan pada handle, satu-satunya nilai yang sama di dua modul data contoh; `MOCK_ACCOUNT_ROWS` dan `MOCK_ACCOUNTS` memberi id dengan ruang berbeda.
+- Mode pilih: selama aktif, hanya tab `Drafts` yang dirender, strip disembunyikan, dan kisi menampilkan draf saja. Pos terbit tidak pernah bisa dihapus atau diterbitkan ulang, jadi menawarkan dua tab lain hanya akan mengundang pilihan yang tidak bisa dijalankan. `Cancel` mengembalikan tab yang dibuka sebelumnya.
+- Selama memilih, seluruh kartu menjadi area pilih: menekan gambar memilih kartu itu dan tidak membuka dialog. Kotak centang di pojok kiri atas adalah penanda, bukan satu-satunya sasaran klik. Kartu menyembunyikan pil status dan chip tengahnya karena tugasnya sedang memilih.
+- `Select all` hanya memilih kartu yang sedang terlihat, tidak menyentuh baris yang masih di balik `Load more`, sehingga angkanya selalu sama dengan yang bisa dihitung pembaca.
+- `Delete` dan `Publish {n} drafts now` bekerja pada irisan draf dan nonaktif bila tidak ada draf terpilih. Hapus massal memakai dialog konfirmasi yang sama dengan judul menyesuaikan jumlah. `Publish now` hanya mengirim toast, karena belum ada endpoint untuk memindahkan draf.
 
 ## 11. Status dan lencana
 

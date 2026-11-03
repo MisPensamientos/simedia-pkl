@@ -85,31 +85,46 @@ test('the detail dialog has info and template tabs', function () {
         ->and($dialog)->toContain('AccountTemplateCarousel');
 });
 
-test('the template tab shows a square preview with a thumbnail strip', function () {
+test('the template tab shows one large preview with dots', function () {
     $carousel = file_get_contents(resource_path('js/components/simedia/accounts/AccountTemplateCarousel.tsx'));
 
+    // The thumbnail strip repeated what the preview already showed and cost 96px of height. One
+    // preview, large enough to judge the design, plus dots for position.
     expect($carousel)->toContain('TemplateSlide')
         ->and($carousel)->toContain("role: 'cover'")
         ->and($carousel)->toContain("role: 'content'")
         ->and($carousel)->toContain("role: 'cta'")
         ->and($carousel)->toContain("aspect='1/1'")
         ->and($carousel)->toContain('aspect-square')
-        ->and($carousel)->toContain('w-56')
+        ->and($carousel)->toContain('w-[22rem]')
+        ->and($carousel)->toContain('SlideDots')
+        ->and($carousel)->toContain('useSlideSwipe')
         ->and($carousel)->toContain("aria-label='Previous slide'")
         ->and($carousel)->toContain("aria-label='Next slide'")
         ->and($carousel)->toContain('disabled={active === 0}')
         ->and($carousel)->toContain('disabled={active === SLIDES.length - 1}')
-        ->and($carousel)->toContain('Math.min')
-        ->and($carousel)->toContain('Math.max')
-        ->and($carousel)->toContain('aria-current')
-        ->and($carousel)->toContain('sr-only')
-        ->and($carousel)->toContain('Cover')
-        ->and($carousel)->toContain('Content 1')
-        ->and($carousel)->toContain('CTA')
         ->and($carousel)->toContain('aria-live')
         ->and($carousel)->toContain('translateX')
         ->and($carousel)->toContain('overflow-hidden')
+        ->and($carousel)->not->toContain('w-14')
+        ->and($carousel)->not->toContain('aria-current')
         ->and($carousel)->not->toContain('max-w-[24rem]');
+
+    // The panel floor follows the taller preview instead of leaving the old gap behind.
+    $dialog = file_get_contents(resource_path('js/components/simedia/accounts/AccountDetailDialog.tsx'));
+    expect($dialog)->toContain('min-h-[26rem]');
+});
+
+test('the info tab can disconnect and connect the account again', function () {
+    $dialog = file_get_contents(resource_path('js/components/simedia/accounts/AccountDetailDialog.tsx'));
+    $page = file_get_contents(resource_path('js/pages/accounts.tsx'));
+
+    // The status is shown in this tab, so the action that changes it belongs here too.
+    expect($dialog)->toContain('onToggleConnection')
+        ->and($dialog)->toContain('Disconnect')
+        ->and($dialog)->toContain('Connect again')
+        ->and($page)->toContain('connectionOverrides')
+        ->and($page)->toContain('onToggleConnection');
 });
 
 test('the templates are named after their design, not their ratio', function () {

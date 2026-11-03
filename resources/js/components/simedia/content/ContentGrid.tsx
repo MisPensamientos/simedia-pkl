@@ -19,6 +19,9 @@ export const ContentGrid = ({
   onOpen,
   onEdit,
   onDelete,
+  selectable = false,
+  selectedIds = [],
+  onSelect,
   heading = 'Published',
   emptyTitle = 'Nothing published yet',
   emptyDescription = 'Publish a draft and it appears here, newest first.'
@@ -29,6 +32,10 @@ export const ContentGrid = ({
   /** Drafts only; the Published grid leaves them undefined. */
   onEdit?: (id: number) => void
   onDelete?: (id: number) => void
+  /** Bulk selection is on; every row gets a checkbox. */
+  selectable?: boolean
+  selectedIds?: number[]
+  onSelect?: (id: number) => void
   heading?: string
   emptyTitle?: string
   emptyDescription?: string
@@ -42,7 +49,6 @@ export const ContentGrid = ({
         <h2 id={headingId} className='font-heading text-lg font-medium'>
           {heading}
         </h2>
-        <span className='text-muted-foreground text-sm tabular-nums'>{rows.length}</span>
       </div>
 
       {rows.length === 0 ? (
@@ -65,8 +71,11 @@ export const ContentGrid = ({
                 slideCount={row.slideCount}
                 stats={row.stats}
                 onOpen={() => onOpen(row.id)}
-                onEdit={onEdit ? () => onEdit(row.id) : undefined}
-                onDelete={onDelete ? () => onDelete(row.id) : undefined}
+                onEdit={selectable ? undefined : onEdit ? () => onEdit(row.id) : undefined}
+                onDelete={selectable ? undefined : onDelete ? () => onDelete(row.id) : undefined}
+                selectable={selectable}
+                selected={selectedIds.includes(row.id)}
+                onSelect={onSelect ? () => onSelect(row.id) : undefined}
               />
             </li>
           ))}

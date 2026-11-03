@@ -2,10 +2,11 @@ import { useState } from 'react'
 
 import { ArrowLeftIcon, ArrowRightIcon } from '@phosphor-icons/react'
 
+import SlideDots from '@/components/simedia/SlideDots'
 import TemplateSlide from '@/components/simedia/wizard/TemplateSlide'
 import { Button } from '@/components/ui/button'
+import { useSlideSwipe } from '@/hooks/use-slide-swipe'
 import { DEFAULT_TEXT_STYLE } from '@/lib/text-style'
-import { cn } from '@/lib/utils'
 import { DEFAULT_FRAMING, displayAccountHandle } from '@/lib/wizard'
 import type { NarviaTemplate } from '@/types/narvia-types'
 
@@ -15,15 +16,19 @@ const SLIDES = [
   { role: 'cta', label: 'CTA', headline: 'Follow', opening: 'Follow for more stories like this.' }
 ] as const
 
-/** One 14rem slide plus the 1rem gap is one 15rem step. */
-const STEP = '15rem'
+/** One frame plus the gap is one step, so the track lands exactly on a slide. */
+const FRAME = 'w-[22rem]'
+const GAP = 'gap-4'
 
 /**
- * Preview of the chosen template as three slides: cover, content, cta. The preview is forced square
- * to save space; the template's own aspect still sets the published ratio in the wizard.
+ * Preview of the chosen template as three slides: cover, content, cta.
  *
- * The frame clips to one slide and the track moves one step per index, so the arrows and the
- * thumbnails always agree with what is shown.
+ * One preview, not a preview plus a thumbnail strip: the strip repeated the same three pictures at
+ * 56px and cost 96px of height, and a picture you cannot read is not a preview. The frame is now
+ * large enough to judge the design, the arrows stay on its edges, and dots say where the reader is.
+ *
+ * The frame clips to one slide and the track moves one step per index, so the arrows, the dots, and
+ * the swipe always agree with what is shown.
  */
 export const AccountTemplateCarousel = ({
   template,
@@ -33,34 +38,41 @@ export const AccountTemplateCarousel = ({
   handle: string
 }) => {
   const [active, setActive] = useState(0)
+  const swipe = useSlideSwipe({ count: SLIDES.length, index: active, onChange: setActive })
 
   return (
     <div
       role='group'
       aria-roledescription='carousel'
       aria-label='Template preview'
-      className='mx-auto w-fit'
+      className='mx-auto flex w-fit flex-col items-center gap-3'
     >
-      <div className='bg-muted relative mx-auto aspect-square w-56 overflow-hidden'>
+      <div ref={swipe.viewportRef} className='relative'>
         <div
-          className='flex h-full gap-4 transition-transform duration-200 motion-reduce:transition-none'
-          style={{ transform: `translateX(calc(${-active} * ${STEP}))` }}
+          className={`bg-muted relative aspect-square overflow-hidden ${FRAME}`}
+          onTouchStart={swipe.onTouchStart}
+          onTouchEnd={swipe.onTouchEnd}
         >
-          {SLIDES.map((slide) => (
-            <div key={slide.role} className='flex h-full w-56 shrink-0 items-center justify-center'>
-              <TemplateSlide
-                aspect='1/1'
-                accent={template.accent}
-                imageUrl='/mock/news-1-a.svg'
-                framing={DEFAULT_FRAMING}
-                headline={slide.headline}
-                opening={slide.opening}
-                handle={displayAccountHandle(handle)}
-                textStyle={DEFAULT_TEXT_STYLE}
-                role={slide.role}
-              />
-            </div>
-          ))}
+          <div
+            className={`flex h-full transition-transform duration-300 ease-out motion-reduce:transition-none ${GAP}`}
+            style={{ transform: `translateX(calc(${-active} * (100% + 1rem)))` }}
+          >
+            {SLIDES.map((slide) => (
+              <div key={slide.role} className='flex h-full w-full shrink-0 items-center justify-center'>
+                <TemplateSlide
+                  aspect='1/1'
+                  accent={template.accent}
+                  imageUrl='/mock/news-1-a.svg'
+                  framing={DEFAULT_FRAMING}
+                  headline={slide.headline}
+                  opening={slide.opening}
+                  handle={displayAccountHandle(handle)}
+                  textStyle={DEFAULT_TEXT_STYLE}
+                  role={slide.role}
+                />
+              </div>
+            ))}
+          </div>
         </div>
 
         <Button
@@ -70,7 +82,7 @@ export const AccountTemplateCarousel = ({
           aria-label='Previous slide'
           disabled={active === 0}
           onClick={() => setActive((value) => Math.max(0, value - 1))}
-          className='bg-background/80 hover:bg-background absolute top-1/2 left-1 z-10 -translate-y-1/2 rounded-full shadow-sm backdrop-blur'
+          className='bg-background/80 hover:bg-background absolute top-1/2 left-3 z-10 -translate-y-1/2 rounded-full shadow-sm backdrop-blur'
         >
           <ArrowLeftIcon aria-hidden='true' className='size-4' />
         </Button>
@@ -82,48 +94,17 @@ export const AccountTemplateCarousel = ({
           aria-label='Next slide'
           disabled={active === SLIDES.length - 1}
           onClick={() => setActive((value) => Math.min(SLIDES.length - 1, value + 1))}
-          className='bg-background/80 hover:bg-background absolute top-1/2 right-1 z-10 -translate-y-1/2 rounded-full shadow-sm backdrop-blur'
+          className='bg-background/80 hover:bg-background absolute top-1/2 right-3 z-10 -translate-y-1/2 rounded-full shadow-sm backdrop-blur'
         >
           <ArrowRightIcon aria-hidden='true' className='size-4' />
         </Button>
       </div>
 
-      <p aria-live='polite' aria-atomic='true' className='sr-only'>
-        Slide {active + 1} of {SLIDES.length}
+      <p aria-live='polite' aria-atomic='true' className='text-foreground flex items-center gap-2 text-xs'>
+        <span className='sr-only'>Slide {active + 1} of {SLIDES.length}</span>
+        <SlideDots count={SLIDES.length} index={active} />
+        <span className='text-muted-foreground'>{SLIDES[active].label}</span>
       </p>
-
-      <div className='mt-3 flex justify-center gap-2'>
-        {SLIDES.map((slide, index) => (
-          <button
-            key={slide.role}
-            type='button'
-            onClick={() => setActive(index)}
-            aria-current={index === active ? 'true' : undefined}
-            aria-label={`Show ${slide.label} slide`}
-            className='group flex flex-col items-center gap-1'
-          >
-            <div
-              className={cn(
-                'bg-muted aspect-square w-14 overflow-hidden group-focus-visible:ring-2 group-focus-visible:ring-ring',
-                index === active ? 'ring-2 ring-foreground' : 'ring-1 ring-foreground/10'
-              )}
-            >
-              <TemplateSlide
-                aspect='1/1'
-                accent={template.accent}
-                imageUrl='/mock/news-1-a.svg'
-                framing={DEFAULT_FRAMING}
-                headline={slide.headline}
-                opening={slide.opening}
-                handle={displayAccountHandle(handle)}
-                textStyle={DEFAULT_TEXT_STYLE}
-                role={slide.role}
-              />
-            </div>
-            <span className='text-muted-foreground whitespace-nowrap text-xs'>{slide.label}</span>
-          </button>
-        ))}
-      </div>
     </div>
   )
 }

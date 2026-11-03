@@ -36,7 +36,10 @@ test('the all tab shows the draft strip above the published grid', function () {
 test('published and drafts are one grid each, with no strip', function () {
     $page = file_get_contents(resource_path('js/pages/content.tsx'));
 
-    expect($page)->toContain("tab === 'all'")
+    // `activeTab` is the tab in front of the reader: it follows `tab` normally, and is pinned to
+    // `drafts` while bulk selection is on, because only drafts can be selected.
+    expect($page)->toContain("activeTab === 'all'")
+        ->and($page)->toContain("selecting ? 'drafts' : tab")
         ->and(substr_count($page, '<ContentGrid'))->toBe(2)
         ->and(substr_count($page, '<DraftStrip'))->toBe(1);
 });
@@ -49,7 +52,7 @@ test('pagination appends within a tab and resets when the tab changes', function
         ->and($page)->toContain('setVisibleCount(PAGE_SIZE)')
         ->and($page)->toContain('setTab')
         ->and($page)->toContain('Load more')
-        ->and($page)->toContain('visibleCount < rows.length');
+        ->and($page)->toContain('visibleCount < visibleRows.length');
 });
 
 test('the header action publishes and both tab branches open the dialog', function () {
@@ -82,4 +85,85 @@ test('the tabs carry the counts', function () {
         ->and($file)->toContain('counts.published')
         ->and($file)->toContain('counts.drafts')
         ->and($file)->not->toContain('Select');
+});
+
+test('the section headings carry no counts', function () {
+    $strip = file_get_contents(resource_path('js/components/simedia/content/DraftStrip.tsx'));
+    $grid = file_get_contents(resource_path('js/components/simedia/content/ContentGrid.tsx'));
+
+    // The tab already says how many rows there are; repeating the number beside the heading made
+    // two counts that could disagree once a filter is on.
+    expect($strip)->not->toContain('{contents.length}</span>')
+        ->and($grid)->not->toContain('{rows.length}</span>');
+});
+
+test('content can be selected in bulk across every tab', function () {
+    $page = file_get_contents(resource_path('js/pages/content.tsx'));
+    $tile = file_get_contents(resource_path('js/components/simedia/content/MediaTile.tsx'));
+    $grid = file_get_contents(resource_path('js/components/simedia/content/ContentGrid.tsx'));
+    $strip = file_get_contents(resource_path('js/components/simedia/content/DraftStrip.tsx'));
+
+    expect($page)->toContain('selecting')
+        ->and($page)->toContain('selectedIds')
+        ->and($page)->toContain('Select all')
+        ->and($page)->toContain('Publish ${selectedDrafts.length} draft')
+        ->and($page)->toContain('Delete selected drafts')
+        // Bulk actions only ever touch drafts: a published post cannot be deleted from here.
+        ->and($page)->toContain('selectedDrafts')
+        ->and($tile)->toContain('selectable')
+        ->and($tile)->toContain('onSelect')
+        ->and($tile)->toContain('aria-pressed')
+        ->and($tile)->toContain('CheckIcon')
+        ->and($tile)->toContain('SquareIcon')
+        ->and($grid)->toContain('onSelect')
+        ->and($strip)->toContain('onSelect');
+});
+
+test('while selecting, the whole card selects instead of opening the detail', function () {
+    $tile = file_get_contents(resource_path('js/components/simedia/content/MediaTile.tsx'));
+
+    // The card is one big hit area, so a reader does not have to find the checkbox.
+    expect($tile)->toContain('onClick={selectable ? onSelect : onOpen}')
+        ->and($tile)->toContain("aria-haspopup={selectable ? undefined : 'dialog'}")
+        ->and($tile)->toContain('aria-pressed={selectable ? selected : undefined}');
+});
+
+test('selecting offers only the drafts tab', function () {
+    $page = file_get_contents(resource_path('js/pages/content.tsx'));
+    $tabs = file_get_contents(resource_path('js/components/simedia/content/ContentTabs.tsx'));
+
+    // A published post can never be deleted or published again, so offering those two tabs while
+    // selecting would only invite a choice that cannot be acted on.
+    expect($tabs)->toContain('draftsOnly')
+        ->and($tabs)->toContain("tab.value === 'drafts'")
+        ->and($page)->toContain('draftsOnly={selecting}')
+        ->and($page)->toContain("selecting ? 'drafts' : tab");
+});
+
+test('the account filter matches on the handle both sample sources share', function () {
+    $page = file_get_contents(resource_path('js/pages/content.tsx'));
+    $filters = file_get_contents(resource_path('js/components/simedia/content/ContentFilters.tsx'));
+
+    // The two sample modules key accounts differently (`account-sample-1` beside a numeric row id);
+    // the handle is the one value they agree on, so matching on it is what makes the filter bite.
+    expect($page)->toContain('row.handle === accountHandle')
+        ->and($page)->toContain('(account) => account.id ===')
+        ->and($filters)->toContain('account.handle === handle')
+        ->and($filters)->toContain('value={account.handle}');
+});
+
+test('the filters are one row of three selects', function () {
+    $filters = file_get_contents(resource_path('js/components/simedia/content/ContentFilters.tsx'));
+    $page = file_get_contents(resource_path('js/pages/content.tsx'));
+
+    expect($filters)->toContain('All accounts')
+        ->and($filters)->toContain('All platforms')
+        ->and($filters)->toContain('All time')
+        ->and($filters)->toContain('Clear')
+        ->and($filters)->toContain('SelectTrigger')
+        ->and($filters)->toContain('flex flex-wrap')
+        ->and($page)->toContain('ContentFilters')
+        // The same helper Analytics uses, so "7 days" means the same window on both pages.
+        ->and($page)->toContain('activityWindow')
+        ->and($page)->toContain('witaDate');
 });

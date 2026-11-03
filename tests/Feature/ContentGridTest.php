@@ -6,7 +6,7 @@ test('a tile is an edge to edge 4:5 picture with no card footer', function () {
     expect($file)->toContain('aspect-[4/5]')
         ->and(substr_count($file, 'aspect-[4/5]'))->toBe(1)
         ->and($file)->toContain('object-cover')
-        ->and($file)->toContain("aria-haspopup='dialog'")
+        ->and($file)->toContain("aria-haspopup={selectable ? undefined : 'dialog'}")
         ->and($file)->toContain('onOpen')
         ->and($file)->toContain('ImageSquareIcon')
         // The name still carries the four base facts; they are conditional now because a tile with

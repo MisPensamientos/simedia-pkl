@@ -25,12 +25,18 @@ export const DraftStrip = ({
   contents,
   onOpen,
   onEdit,
-  onDelete
+  onDelete,
+  selectable = false,
+  selectedIds = [],
+  onSelect
 }: {
   contents: Content[]
   onOpen: (id: number) => void
   onEdit?: (id: number) => void
   onDelete?: (id: number) => void
+  selectable?: boolean
+  selectedIds?: number[]
+  onSelect?: (id: number) => void
 }) => {
   const [hasMore, setHasMore] = useState(true)
   const listRef = useRef<HTMLUListElement>(null)
@@ -45,7 +51,6 @@ export const DraftStrip = ({
         <h2 id='drafts-heading' className='font-heading text-lg font-medium'>
           Drafts
         </h2>
-        <span className='text-muted-foreground text-sm tabular-nums'>{contents.length}</span>
       </div>
 
       {contents.length === 0 ? (
@@ -79,8 +84,11 @@ export const DraftStrip = ({
                 meta={content.title}
                 slideCount={slideUrls(content).length}
                 onOpen={() => onOpen(content.id)}
-                onEdit={onEdit ? () => onEdit(content.id) : undefined}
-                onDelete={onDelete ? () => onDelete(content.id) : undefined}
+                onEdit={selectable ? undefined : onEdit ? () => onEdit(content.id) : undefined}
+                onDelete={selectable ? undefined : onDelete ? () => onDelete(content.id) : undefined}
+                selectable={selectable}
+                selected={selectedIds.includes(content.id)}
+                onSelect={onSelect ? () => onSelect(content.id) : undefined}
               />
             </li>
           ))}

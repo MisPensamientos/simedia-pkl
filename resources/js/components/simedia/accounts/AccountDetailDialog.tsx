@@ -26,17 +26,20 @@ const dialogClassName =
 
 /**
  * Both tabs share this floor so switching between them does not resize the dialog: the template
- * preview is taller than the fact list, and without it the dialog jumped 152 px. The value is the
- * measured height of the preview (224 px frame + gap + thumbnail strip).
+ * preview is taller than the fact list, and without it the dialog jumped on every switch. The value
+ * is the measured height of the preview: 352px frame + gap + the dots row.
  */
-const tabPanelClassName = 'min-h-[23rem]'
+const tabPanelClassName = 'min-h-[26rem]'
 
 export const AccountDetailDialog = ({
   account,
-  onOpenChange
+  onOpenChange,
+  onToggleConnection
 }: {
   account: AccountRow | null
   onOpenChange: (open: boolean) => void
+  /** Flips the account's connection state; the page owns the value and every read of it. */
+  onToggleConnection?: (id: number) => void
 }) => {
   if (!account) {
     return null
@@ -129,6 +132,31 @@ export const AccountDetailDialog = ({
                 <dt className='text-muted-foreground'>Last verified</dt>
                 <dd>{formatDate(account.lastVerifiedAt)}</dd>
               </dl>
+
+              {/* The status sits in this tab, so the action that changes it belongs beside the
+                  facts rather than hidden behind a menu. */}
+              {onToggleConnection ? (
+                <div className='mt-4 border-t pt-4'>
+                  {account.connected ? (
+                    <Button
+                      type='button'
+                      variant='outline'
+                      onClick={() => onToggleConnection(account.id)}
+                      className='text-destructive hover:text-destructive w-full'
+                    >
+                      Disconnect
+                    </Button>
+                  ) : (
+                    <Button
+                      type='button'
+                      onClick={() => onToggleConnection(account.id)}
+                      className='w-full'
+                    >
+                      Connect again
+                    </Button>
+                  )}
+                </div>
+              ) : null}
             </TabsContent>
 
             <TabsContent value='template' className={tabPanelClassName}>
