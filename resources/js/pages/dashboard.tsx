@@ -1,7 +1,7 @@
 import { useState } from 'react'
 
 import { HouseIcon } from '@phosphor-icons/react'
-import { Link } from '@inertiajs/react'
+import { Link, usePage } from '@inertiajs/react'
 
 import ContentCompositionChart from '@/components/simedia/dashboard/ContentCompositionChart'
 import DashboardAttentionStrip from '@/components/simedia/dashboard/DashboardAttentionStrip'
@@ -15,9 +15,16 @@ import AppLayout from '@/layouts/AppLayout'
 import { buildPublicationGrid, findPublicationRow } from '@/lib/content-grid'
 import { dashboardSnapshot } from '@/lib/dashboard'
 import { SAMPLE_LAST_DAY } from '@/mock/analytics'
-import { MOCK_CONTENTS, MOCK_PUBLICATIONS } from '@/mock/content'
-import { MOCK_ACCOUNT_ROWS } from '@/mock/accounts'
-import { MOCK_ACCOUNTS } from '@/mock/wizard'
+import type { AccountRow } from '@/lib/accounts'
+import type { Content, InstagramAccount, Publication } from '@/types/narvia-types'
+
+/** The collections the dashboard summarises, sent with the page. */
+type DashboardPageProps = {
+  contents: Content[]
+  publications: Publication[]
+  accounts: InstagramAccount[]
+  accountRows: AccountRow[]
+}
 
 /**
  * What needs attention today, and what went out lately.
@@ -29,19 +36,20 @@ import { MOCK_ACCOUNTS } from '@/mock/wizard'
  * shortcut: loading and error states are unreachable without the API, add them with the fetch.
  */
 const Dashboard = () => {
+  const { contents, publications, accounts: serverAccounts, accountRows } = usePage<DashboardPageProps>().props
   const [selectedId, setSelectedId] = useState<number | null>(null)
 
-  const grid = buildPublicationGrid(MOCK_CONTENTS, MOCK_PUBLICATIONS, MOCK_ACCOUNTS)
+  const grid = buildPublicationGrid(contents, publications, serverAccounts)
   const accounts = {
-    total: MOCK_ACCOUNT_ROWS.length,
-    connected: MOCK_ACCOUNT_ROWS.filter((row) => row.connected).length
+    total: accountRows.length,
+    connected: accountRows.filter((row) => row.connected).length
   }
   const snapshot = dashboardSnapshot(grid, accounts, SAMPLE_LAST_DAY)
 
   const selected = selectedId === null ? null : findPublicationRow(grid, String(selectedId))
   const selectedAccount =
     (selected?.publication &&
-      MOCK_ACCOUNTS.find((entry) => entry.id === selected.publication?.account_id)) ||
+      serverAccounts.find((entry) => entry.id === selected.publication?.account_id)) ||
     null
 
   // A workspace with nothing in it gets one explanation, not five empty cards.

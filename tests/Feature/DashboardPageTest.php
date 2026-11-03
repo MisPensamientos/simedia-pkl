@@ -106,8 +106,9 @@ test('the dashboard page composes every section from one snapshot', function () 
         ->and($page)->toContain('dashboardSnapshot')
         ->and($page)->toContain('buildPublicationGrid')
         ->and($page)->toContain('ContentDetailDialog')
-        ->and($page)->toContain('MOCK_ACCOUNT_ROWS')
-        ->and($page)->toContain('SAMPLE_LAST_DAY')
-        // Accounts are counted from the Accounts module's own rows, so the two pages agree.
-        ->and($page)->not->toContain('/api/v1');
+        // Accounts are counted from the same rows the Accounts module receives, so the two pages
+        // agree; all four collections now arrive as props.
+        ->and($page)->toContain('accountRows')
+        ->and($page)->toContain('usePage<DashboardPageProps>')
+        ->and($page)->toContain('SAMPLE_LAST_DAY');
 });
