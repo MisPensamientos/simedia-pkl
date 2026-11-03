@@ -10,10 +10,11 @@ Dokumen ini mencatat status pekerjaan. Seluruh status dibangun dari nol; tidak a
 | Fondasi frontend | Selesai: shell, tema, dan halaman login |
 | Modul frontend | Berjalan; Content sudah punya pustaka dengan tab, paginasi, dan dialog detail, Create sudah punya alur mode, sumber, dan wizard |
 | Fondasi backend | Selesai: autentikasi sesi, limiter, rute terlindungi |
-| Modul backend | Belum mulai |
-| Integrasi ujung ke ujung | Belum mulai |
+| Modul backend | Berjalan untuk kelima modul: Accounts, Content, Create, Dashboard, Analytics |
+| Integrasi ujung ke ujung | Halaman membaca backend; mutasi konten lewat `/api/v1` |
 | Backend berjalan | Ya, di 127.0.0.1:8010 |
 | Frontend berjalan | Ya, satu aplikasi dengan backend |
+| Data contoh | Pindah dari `mock/` ke seeder; `mock/wizard.ts` tinggal katalog milik klien |
 | Tag rilis | `v0.1.0` pada commit `c63a5b8` |
 
 Keterangan status: `[x]` selesai dengan bukti, `[ ]` belum, `[ ] terhambat` menunggu keputusan atau sumber daya, `[ ] tidak termasuk` di luar cakupan tahap ini.
@@ -189,12 +190,14 @@ Setiap modul dinilai selesai hanya setelah: prototipe jadi, empat keadaan tampil
 | Modul | Status | Catatan |
 | --- | --- | --- |
 | Fondasi API | [x] | Autentikasi sesi, limiter, rute terlindungi; commit `5ef5bd3` |
-| Content | [ ] | |
-| Create | [ ] | |
-| Accounts | [ ] | |
-| Publication | [ ] | |
-| Analytics | [ ] | Modul prototipe selesai; tool metrik belum terbukti tersedia |
-| Dashboard | [ ] | |
+| Content | [x] | Halaman membaca props; hapus, hapus massal, dan publish lewat `/api/v1` di `7ad5ad4` |
+| Create | [x] | Draf disimpan lewat API; gambar hanya dari Cloudflare Workers AI di `e5b1532` |
+| Accounts | [x] | Lima akun dari seeder; halaman akun membaca backend di `17d2dc1` |
+| Publication | [x] | Jadwal dan percobaan terbit dikirim sebagai props; belum ada pengiriman ke Instagram |
+| Analytics | [x] | `post_metrics` per pos per hari di `7bfe25c`; sumber metrik masih data contoh |
+| Dashboard | [x] | Ringkasan dari satu snapshot kisi yang sama dengan Content di `41664d4` |
+
+Rencana migrasi backend: `docs/superpowers/plans/2026-11-03-migrasi-backend-narvia-v1.md`, delapan task, selesai di `2490f0f`.
 
 ## 5a. Pekerjaan tertunda
 

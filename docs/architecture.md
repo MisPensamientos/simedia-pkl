@@ -54,16 +54,13 @@ app/
   Policies/               kepemilikan data
   Providers/              konfigurasi limiter
   Services/               logika domain
-    Ai/                   teks dan perencana adegan gambar
-    Cache/                cache baca
-    Composio/             akun Instagram dan klien Composio
     Content/              kesiapan draft
-    ImageGeneration/      batch, provider, prompt, penyimpanan
-    Media/                thumbnail dan URL publik
-    Publishing/           guard, penerbitan, rekonsiliasi
+    ImageGeneration/      panggilan Cloudflare, prompt, dan pabrik penyedia
 ```
 
-Aturan lapisan: pengendali hanya memvalidasi lalu memanggil layanan. Logika domain berada di `Services`. Pekerjaan latar berada di `Jobs`. Penerbit dan penyedia gambar adalah antarmuka di `Contracts`, sehingga layanan domain tidak pernah memanggil SDK penyedia secara langsung.
+Aturan lapisan: pengendali hanya memvalidasi lalu memanggil layanan. Logika domain berada di `Services`. Penyedia gambar adalah antarmuka di `Contracts/ImageGeneration`, sehingga layanan tidak memanggil SDK penyedia secara langsung.
+
+Struktur yang masih berupa rencana dan belum ada: `Jobs/`, `Services/Ai`, `Services/Cache`, `Services/Composio`, `Services/Media`, dan `Services/Publishing`. Daftar itu dicatat di sini agar tidak dibaca sebagai kode yang sudah jalan.
 
 ## 4. Model data
 
@@ -80,6 +77,9 @@ Aturan lapisan: pengendali hanya memvalidasi lalu memanggil layanan. Logika doma
 | schedules | Jadwal publikasi | Milik pengguna, konten, akun |
 | publication_attempts | Percobaan terbit | Milik jadwal |
 | publication_state_logs | Riwayat status | Milik jadwal dan percobaan |
+| post_metrics | Metrik harian per pos terbit | Milik pengguna, konten, dan akun |
+
+Id seluruh tabel berupa bigint, bukan ULID seperti di narvia-v1: frontend simedia memakai `id: number` di TypeScript, dan backend yang menyesuaikan. Kunci opsional yang kosong tidak dikirim resource, sehingga bentuk balasan cocok dengan tipe opsional di sisi klien.
 
 Catatan penamaan: nama tabel memakai pola lama dan sengaja tidak diganti. Pada tahap ini hanya merek yang berubah.
 
@@ -101,25 +101,20 @@ Tipe konten Reels dan Story tetap ada di kode warisan. Keduanya tidak ditawarkan
 
 ## 6. API
 
-Semua endpoint berada di bawah `/api/v1`. Hanya `GET /ping` dan `POST /login` tidak memerlukan sesi.
+Endpoint JSON berada di bawah `/api/v1` dan hanya dipakai untuk mutasi. Halaman membaca data lewat props Inertia dari pengendali, jadi tidak ada endpoint baca yang perlu dipanggil halaman.
 
-| Area | Endpoint |
+| Endpoint | Tugas |
 | --- | --- |
-| Umum | GET /ping, POST /login |
-| Dashboard | GET /dashboard/summary |
-| Konten | GET dan POST /contents; GET, PATCH, DELETE /contents/{id} |
-| Pratinjau | PATCH /contents/{id}/preview |
-| Versi | GET /contents/{id}/versions; PATCH /contents/{id}/selected-version |
-| Teks AI | POST /contents/{id}/generations; GET /contents/{id}/generations/{generation} |
-| Gambar AI | POST /contents/{id}/image-generations/batches; GET /contents/{id}/image-generations/batches/{batch} |
-| Jadwal dan terbit | POST /contents/{id}/schedule; POST /contents/{id}/publish |
-| Media | POST /media; POST /media/import |
-| Akun | GET dan POST /instagram-accounts; POST /instagram-accounts/complete |
-| Akun per id | GET /instagram-accounts/{id}; POST verify; POST reconnect; DELETE |
-| Publikasi | GET dan POST /publications; GET /publications/{id} |
-| Publikasi aksi | POST /publications/{id}/cancel; POST /publications/{id}/reconcile |
+| POST /instagram-accounts/{id}/connection | Membalik status sambung lokal; belum menghubungi Instagram |
+| POST /contents | Membuat draf baru |
+| GET /contents/{id} | Membaca satu konten milik pengguna |
+| DELETE /contents/{id} | Menghapus satu konten |
+| DELETE /contents/bulk | Menghapus beberapa konten sekaligus |
+| POST /contents/publish | Membuat jadwal `PENDING`; konten tetap Draft sampai benar-benar terkirim |
 
-Pada tahap Analytics, satu endpoint baru ditambahkan untuk metrik Instagram. Endpoint itu belum ada dan akan dicatat saat modulnya dibangun.
+Rute bulk dan publish didaftarkan sebelum `/contents/{id}` supaya tidak terbaca sebagai id. Semua rute memakai middleware `web` dan `auth` sehingga CSRF dan sesi berlaku sama seperti halaman.
+
+Endpoint lain pada daftar rencana (versi, pratinjau, generasi teks dan gambar, media, publikasi, Analytics) belum ada. Endpoint itu dicatat di sini saat modulnya dibangun.
 
 ### Konvensi API
 
@@ -155,11 +150,10 @@ Pada tahap Analytics, satu endpoint baru ditambahkan untuk metrik Instagram. End
 | --- | --- | --- |
 | Composio | Akun Instagram dan penerbitan | INSTAGRAM_GET_USER_INFO, INSTAGRAM_POST_IG_USER_MEDIA, INSTAGRAM_CREATE_CAROUSEL_CONTAINER, INSTAGRAM_POST_IG_USER_MEDIA_PUBLISH, INSTAGRAM_GET_IG_MEDIA |
 | River | Teks AI dan perencana adegan | Endpoint gaya OpenAI |
-| Jerouter | Gambar utama | POST images/generations |
-| Cloudflare Workers AI | Gambar cadangan | Model flux-1-schnell |
+| Cloudflare Workers AI | Satu-satunya penyedia gambar | Model flux-1-schnell |
 | Penerbit berita | Impor gambar berita | Unduhan ke penyimpanan simedia |
 
-Tool insight Instagram untuk Analytics belum dipakai kode mana pun. Ketersediaannya harus dibuktikan saat modul Analytics dibangun.
+Jerouter sudah dibuang: gambar hanya dibuat lewat Cloudflare Workers AI, tanpa rantai cadangan. Composio dan River masih rencana, belum dipanggil kode mana pun.
 
 ## 9. Frontend
 
@@ -279,7 +273,7 @@ Satu pekerja antrean saja yang boleh berjalan untuk publikasi, agar tidak ada te
 | Media | MEDIA_DISK, MEDIA_PUBLIC_URL, NEWS_IMAGE_HOSTS |
 | Composio | COMPOSIO_API_KEY, COMPOSIO_BASE_URL, COMPOSIO_AUTH_CONFIG_ID |
 | Teks AI | RIVER_API_KEY, RIVER_MODEL |
-| Gambar | IMAGE_PROVIDER, IMAGE_FALLBACK_PROVIDER, JEROUTER_API_KEY, CLOUDFLARE_ACCOUNT_ID |
+| Gambar | CLOUDFLARE_ACCOUNT_ID, CLOUDFLARE_AI_API_TOKEN, CLOUDFLARE_IMAGE_MODEL, CLOUDFLARE_IMAGE_STEPS, CLOUDFLARE_IMAGE_TIMEOUT |
 
 Rahasia hanya boleh berada di `.env`. Rahasia tidak boleh masuk dokumen, log, atau commit.
 
