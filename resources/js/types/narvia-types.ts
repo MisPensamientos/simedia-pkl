@@ -139,14 +139,19 @@ export type PageMeta = {
   to: number | null
 }
 
+/** One scraped article, the shape the news refresh writes into `news_items`. */
 export type NewsItem = {
-  id: string
+  id: number
   title: string
   source: string
-  sourceUrl: string
+  url: string
   publishedAt: string
-  excerpt: string
-  imageUrls: string[]
+  summary: string
+  /** One picture, not a list: a publisher's article meta carries a single hero image. */
+  imageUrl: string | null
+  locationId: string | null
+  category: string | null
+  isBreaking: boolean
   /** Which edition the story belongs to; the source picker filters on it. */
   scope: 'national' | 'local'
 }

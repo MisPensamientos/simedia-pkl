@@ -23,11 +23,11 @@ type PickItem = {
 
 const newsItems = (news: NewsItem[]): PickItem[] =>
   news.map((item) => ({
-    id: item.id,
+    id: String(item.id),
     title: item.title,
     source: item.source,
     ago: relativeTime(item.publishedAt),
-    imageUrl: item.imageUrls[0] ?? null
+    imageUrl: item.imageUrl
   }))
 
 const postItems = (posts: InstagramPost[]): PickItem[] =>

@@ -62,7 +62,7 @@ const CreatePage = () => {
 
   const sourceTitle =
     (reference?.kind === 'news'
-      ? MOCK_NEWS.find((item) => item.id === reference.id)?.title
+      ? MOCK_NEWS.find((item) => String(item.id) === reference.id)?.title
       : MOCK_INSTAGRAM_POSTS.find((post) => post.id === reference?.id)?.headline) ?? ''
 
   return (

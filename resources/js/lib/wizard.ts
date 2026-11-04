@@ -192,18 +192,18 @@ export const draftSeedForReference = (
     }))
 
   if (reference?.kind === 'news') {
-    const item = news.find((entry) => entry.id === reference.id)
+    const item = news.find((entry) => String(entry.id) === reference.id)
 
     if (!item) {
       return {}
     }
 
-    const media = mediaFrom(item.imageUrls, 'news')
+    const media = item.imageUrl ? mediaFrom([item.imageUrl], 'news') : []
     const format = formatForMediaCount(media.length)
 
     return {
       sourceMode: 'news',
-      newsId: item.id,
+      newsId: String(item.id),
       title: item.title,
       headline: item.title,
       media,

@@ -79,7 +79,7 @@ export type CreateWizardProps = {
   /** Forces the opening step; a generated draft starts on Media so its pictures are seen first. */
   startAt?: WizardStep
   templates: NarviaTemplate[]
-  news: { id: string; title: string; source: string; imageUrls: string[] }[]
+  news: { id: number; title: string; source: string; imageUrl: string | null }[]
   onClose: () => void
 
   /** Leaves the wizard from the Media step, back to the screen that opened it. */
@@ -171,19 +171,21 @@ export const CreateWizard = ({ accounts, account, initialDraft, startAt, templat
   const addNewsPhotos = () => {
     const item = news[0]
 
-    if (!item) {
+    if (!item?.imageUrl) {
       return
     }
 
-    const media: WizardMedia[] = item.imageUrls.slice(0, 5).map((url, index) => ({
-      id: `news-${index}-${Date.now()}`,
-      name: `news-${index + 1}`,
-      size: 0,
-      mime: 'image/svg+xml',
-      url,
-      source: 'news',
-      framing: DEFAULT_FRAMING
-    }))
+    const media: WizardMedia[] = [
+      {
+        id: `news-0-${Date.now()}`,
+        name: 'news-1',
+        size: 0,
+        mime: 'image/svg+xml',
+        url: item.imageUrl,
+        source: 'news',
+        framing: DEFAULT_FRAMING
+      }
+    ]
 
     const format = formatForMediaCount(media.length)
 
@@ -191,7 +193,7 @@ export const CreateWizard = ({ accounts, account, initialDraft, startAt, templat
     setDraft((current) => ({
       ...current,
       sourceMode: 'news',
-      newsId: item.id,
+      newsId: String(item.id),
       media,
       format,
       slideCount: media.length,
@@ -419,7 +421,7 @@ export const CreateWizard = ({ accounts, account, initialDraft, startAt, templat
               <PublicationStep
                 draft={draft}
                 template={templates.find((template) => template.id === draft.templateId) ?? templates[0] ?? null}
-                news={news.find((item) => item.id === draft.newsId) ?? null}
+                news={news.find((item) => String(item.id) === draft.newsId) ?? null}
                 accounts={accounts}
                 schedule={draft.schedule}
                 onScheduleChange={(schedule) => patch({ schedule })}
