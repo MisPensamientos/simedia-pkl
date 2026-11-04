@@ -265,10 +265,24 @@ class InstagramAccountLifecycleService
         }
 
         $reference = (string) $account->connected_account_id;
+        $revoked = false;
 
         if ($reference !== '') {
             if ($revoke) {
-                $this->client->revokeConnectedAccount($reference);
+                // Instagram has no programmatic revocation, and Composio answers 400 for it. The
+                // operator asked to stop publishing from this account; refusing that because the
+                // provider cannot revoke the token would leave them stuck with it. The local
+                // connection is what this action owns, so it changes either way, and
+                // `external_status` stays honest about whether the token was actually revoked.
+                try {
+                    $this->client->revokeConnectedAccount($reference);
+                    $revoked = true;
+                } catch (ComposioException $exception) {
+                    Log::warning('The provider could not revoke the connection; disconnecting locally', [
+                        'account_id' => $account->id,
+                        'error' => $this->sanitize($exception->getMessage()),
+                    ]);
+                }
             }
 
             if ($delete) {
@@ -278,7 +292,7 @@ class InstagramAccountLifecycleService
 
         $account->fill([
             'status' => InstagramAccount::STATUS_DISCONNECTED,
-            'external_status' => $revoke ? 'REVOKED' : $account->external_status,
+            'external_status' => $revoked ? 'REVOKED' : $account->external_status,
             'last_error' => null,
         ])->save();
 
