@@ -1,0 +1,104 @@
+<?php
+
+use App\Enums\ContentStatus;
+use App\Enums\VersionSource;
+use App\Models\Content;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+
+uses(RefreshDatabase::class);
+
+/**
+ * The AI flow saves a seed draft before it asks the model to write; the wizard then edits that same
+ * row. Saving has to update it, or every generated post leaves a second, invisible draft behind.
+ */
+function seedDraft(User $user): Content
+{
+    $content = Content::factory()->for($user)->create([
+        'status' => ContentStatus::Draft,
+        'title' => 'Seed title',
+    ]);
+
+    $aiVersion = $content->versions()->create([
+        'label' => 'Versi AI #1',
+        'source' => VersionSource::Ai,
+        'headline' => 'Written headline',
+        'caption' => 'Written caption',
+        'hashtags' => ['#ai'],
+        'user_edited' => false,
+    ]);
+
+    $content->forceFill(['selected_version_id' => $aiVersion->id])->save();
+
+    return $content->refresh();
+}
+
+test('editing a generated draft saves into the same row and keeps the ai version', function () {
+    $user = User::factory()->create();
+    $content = seedDraft($user);
+
+    $this->actingAs($user)
+        ->patchJson("/api/v1/contents/{$content->id}", [
+            'title' => 'Edited title',
+            'content_type' => 'Single Image',
+            'headline' => 'Edited headline',
+            'caption' => 'Edited caption',
+            'hashtags' => ['#edited'],
+            'media_url' => 'https://example.test/cover.jpg',
+            'draft_ready' => true,
+        ])
+        ->assertOk()
+        ->assertJsonPath('data.title', 'Edited title')
+        ->assertJsonPath('data.draft_ready', true);
+
+    $content->refresh();
+
+    // The operator's text becomes a new version of their own; the model's answer stays as history.
+    expect(Content::count())->toBe(1)
+        ->and($content->versions()->count())->toBe(2)
+        ->and($content->selectedVersion->source)->toBe(VersionSource::User)
+        ->and($content->selectedVersion->headline)->toBe('Edited headline')
+        ->and($content->draft_ready_at)->not->toBeNull();
+});
+
+test('a draft that is not ready yet can still be edited without being claimed ready', function () {
+    $user = User::factory()->create();
+    $content = seedDraft($user);
+
+    $this->actingAs($user)
+        ->patchJson("/api/v1/contents/{$content->id}", [
+            'title' => 'Still writing',
+            'content_type' => 'Single Image',
+            'headline' => 'h',
+            'caption' => 'c',
+            'hashtags' => [],
+        ])
+        ->assertOk()
+        ->assertJsonPath('data.draft_ready', false);
+
+    expect($content->refresh()->draft_ready_at)->toBeNull();
+});
+
+test('a published content cannot be edited', function () {
+    $user = User::factory()->create();
+    $content = seedDraft($user);
+    $content->forceFill(['status' => ContentStatus::Published])->save();
+
+    $this->actingAs($user)
+        ->patchJson("/api/v1/contents/{$content->id}", [
+            'title' => 'x', 'content_type' => 'Single Image', 'headline' => 'h',
+            'caption' => 'c', 'hashtags' => [],
+        ])
+        ->assertStatus(409);
+});
+
+test('another user cannot edit this content', function () {
+    $content = seedDraft(User::factory()->create());
+
+    $this->actingAs(User::factory()->create())
+        ->patchJson("/api/v1/contents/{$content->id}", [
+            'title' => 'x', 'content_type' => 'Single Image', 'headline' => 'h',
+            'caption' => 'c', 'hashtags' => [],
+        ])
+        ->assertNotFound();
+});

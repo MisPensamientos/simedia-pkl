@@ -85,6 +85,60 @@ class ContentController extends Controller
     }
 
     /**
+     * Edit a draft the operator already saved.
+     *
+     * The wizard's save payload is the same shape it sends on create, so it is validated by the same
+     * request. Every save writes a new User version and points the content at it: the AI version the
+     * draft started from stays as history, exactly as `narvia-v1` keeps its AI candidates.
+     */
+    public function update(StoreContentRequest $request, Content $content): JsonResponse
+    {
+        abort_unless($content->status === ContentStatus::Draft, 409, 'Only a draft can be edited.');
+
+        $validated = $request->validated();
+
+        DB::transaction(function () use ($content, $validated): void {
+            $content->forceFill([
+                'title' => $validated['title'],
+                'content_type' => $validated['content_type'],
+                'aspect' => $validated['aspect'] ?? $content->aspect->value,
+                'media_url' => $validated['media_url'] ?? null,
+                'news_source' => $validated['news_source'] ?? null,
+                'news_url' => $validated['news_url'] ?? null,
+                'text_style' => $validated['text_style'] ?? null,
+                'image_style' => $validated['image_style'] ?? null,
+            ])->save();
+
+            $payload = $this->versionPayload($validated);
+            $payload['label'] = 'Versi User #'.($content->versions()->where('source', VersionSource::User)->count() + 1);
+
+            $version = $content->versions()->create($payload);
+
+            foreach ($validated['targets'] ?? [] as $target) {
+                $content->targets()->updateOrCreate(
+                    ['instagram_account_id' => $target['account_id']],
+                    [
+                        'template_id' => $target['template_id'] ?? null,
+                        'media_urls' => $target['media_urls'] ?? null,
+                    ]
+                );
+            }
+
+            $content->forceFill(['selected_version_id' => $version->id])->save();
+        });
+
+        if (($validated['draft_ready'] ?? false) === true) {
+            $content->load(['selectedVersion']);
+            $this->draftReadiness->assertReady($content);
+            $content->forceFill(['draft_ready_at' => now()])->save();
+        }
+
+        return response()->json([
+            'data' => ContentResource::make($content->load(['versions', 'targets']))->resolve(),
+        ]);
+    }
+
+    /**
      * Build the first version from the payload.
      *
      * A key that is absent means the element is not managed; a key that is present — including an
@@ -234,6 +288,33 @@ class ContentController extends Controller
      */
     public function show(Content $content): ContentResource
     {
+        return ContentResource::make($content->load(['versions', 'targets']));
+    }
+
+    /**
+     * Pick which text version the content shows.
+     *
+     * The AI job writes a candidate and never selects it; choosing is the operator's act. A content
+     * that is no longer a draft keeps the text it was published with.
+     */
+    public function selectVersion(Request $request, Content $content): ContentResource
+    {
+        abort_unless($content->status === ContentStatus::Draft, 409, 'Only a draft can change its text version.');
+
+        $validated = $request->validate([
+            'version_id' => ['required', 'integer'],
+        ]);
+
+        $version = $content->versions()->find($validated['version_id']);
+
+        if ($version === null) {
+            throw ValidationException::withMessages([
+                'version_id' => 'That version does not belong to this content.',
+            ]);
+        }
+
+        $content->forceFill(['selected_version_id' => $version->id])->save();
+
         return ContentResource::make($content->load(['versions', 'targets']));
     }
 }

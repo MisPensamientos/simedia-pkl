@@ -4,6 +4,7 @@ use App\Http\Controllers\Api\V1\ContentController;
 use App\Http\Controllers\Api\V1\ContentGenerationController;
 use App\Http\Controllers\Api\V1\ImageGenerationBatchController;
 use App\Http\Controllers\Api\V1\InstagramAccountController;
+use App\Http\Controllers\Api\V1\MediaController;
 use App\Http\Controllers\Api\V1\NewsController;
 use App\Http\Controllers\Api\V1\PublicationController;
 use Illuminate\Support\Facades\Route;
@@ -34,12 +35,19 @@ Route::middleware(['web', 'auth', 'throttle:60,1'])->prefix('v1')->name('api.v1.
 
     Route::get('/news', [NewsController::class, 'index'])->name('news.index');
 
+    // A picture the wizard needs at a public HTTPS URL, which is what the save payload accepts.
+    Route::post('/media', [MediaController::class, 'store'])->name('media.store');
+
     Route::post('/contents', [ContentController::class, 'store'])->name('contents.store');
     // Registered before `/contents/{content}`, otherwise the literals "publish" and "bulk" are
     // bound as ids.
     Route::post('/contents/publish', [ContentController::class, 'publish'])->name('contents.publish');
     Route::delete('/contents/bulk', [ContentController::class, 'destroyMany'])->name('contents.destroy-many');
     Route::get('/contents/{content}', [ContentController::class, 'show'])->name('contents.show');
+    Route::patch('/contents/{content}', [ContentController::class, 'update'])->name('contents.update');
+    // Picking the text version is an explicit operator action; the AI job never selects its own.
+    Route::patch('/contents/{content}/selected-version', [ContentController::class, 'selectVersion'])
+        ->name('contents.selected-version');
     Route::delete('/contents/{content}', [ContentController::class, 'destroy'])->name('contents.destroy');
 
     Route::post('/contents/{content}/generations', [ContentGenerationController::class, 'store'])
