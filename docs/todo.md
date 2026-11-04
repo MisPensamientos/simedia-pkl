@@ -78,7 +78,7 @@ Berlaku untuk semua pekerjaan, termasuk agen.
 | Semua draf tampil, selesai atau belum | [x] | `ContentController` tanpa saringan `draft_ready_at`; test `the content page lists unfinished drafts as well as finished ones` |
 | Pratinjau menggambar template, bukan foto sumber | [x] | `ContentPreview`; test `ContentPreviewTest` |
 | Array bersarang pada props | [x] | `ContentResource` me-resolve `versions`/`targets`; test `nested collections reach the page as arrays` |
-| Hapus draf dan hapus massal | [x] | `DELETE /api/v1/contents/{id}`, `DELETE /api/v1/contents/bulk` |
+| Hapus draf dan hapus massal | [x] | `DELETE /api/v1/contents/{id}`, `DELETE /api/v1/contents/bulk`; UI memanggil lewat `fetch` lalu `router.reload()` |
 | Pencarian dan filter akun | [ ] | Belum ada; tab hanya membagi draf dan terbit |
 | Aksi publish, schedule, cancel, reconcile dari UI | [!] | Rute API ada; UI belum memanggilnya |
 | Audit ukuran 375, 768, 1280, 1440 | [ ] | Diperiksa 390, 640, 700, 767, 1440 |

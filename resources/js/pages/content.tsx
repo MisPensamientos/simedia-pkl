@@ -2,6 +2,7 @@ import { useState } from 'react'
 
 import { router, usePage } from '@inertiajs/react'
 import { FileTextIcon, TrashIcon } from '@phosphor-icons/react'
+import { toast } from 'sonner'
 
 import ContentDetailDialog from '@/components/simedia/content/ContentDetailDialog'
 import ContentFilters, { DEFAULT_FILTERS, TIME_RANGES, type ContentFiltersState } from '@/components/simedia/content/ContentFilters'
@@ -31,6 +32,32 @@ type ContentPageProps = {
 
 /** A missing timestamp must read as nothing, not as "NaN days ago". */
 const ago = (iso: string | null | undefined): string => (iso ? relativeTime(iso) : '')
+
+/**
+ * Delete the listed drafts.
+ *
+ * Called with `fetch`, not Inertia's router: the endpoint answers JSON, and the router expects a
+ * page back — it would show the JSON in an error dialog and never run `onSuccess`.
+ */
+const deleteDrafts = async (ids: number[]): Promise<void> => {
+  const response = await fetch('/api/v1/contents/bulk', {
+    method: 'DELETE',
+    headers: {
+      Accept: 'application/json',
+      'Content-Type': 'application/json',
+      'X-Requested-With': 'XMLHttpRequest',
+      // `(?:^|;\s*)` anchors the name so the logout cookie `XSRF-TOKEN-DELETED` is not read instead.
+      'X-XSRF-TOKEN': decodeURIComponent(document.cookie.match(/(?:^|;\s*)XSRF-TOKEN=([^;]+)/)?.[1] ?? '')
+    },
+    body: JSON.stringify({ ids })
+  })
+
+  if (!response.ok) {
+    const payload = (await response.json().catch(() => null)) as { message?: string } | null
+
+    throw new Error(payload?.message ?? `The draft could not be deleted (HTTP ${response.status}).`)
+  }
+}
 
 /**
  * One Content page with three tabs, because the three lists are the same grid over different rows:
@@ -180,7 +207,7 @@ const Content = () => {
     setSelectedIds([])
   }
 
-  /** A delete is asked about, never assumed: the draft disappears for this visit only. */
+  /** A delete is asked about, never assumed: the dialog names the draft before anything is sent. */
   const requestDelete = (id: number) => {
     setPendingDelete(draftRows.find((row) => row.id === id) ?? null)
   }
@@ -210,24 +237,23 @@ const Content = () => {
   }
 
   /**
-   * Confirms one deletion or a bulk one. Both post the ids and let the reloaded props drop the
-   * rows, so the list can never disagree with what the server kept.
+   * Confirms one deletion or a bulk one. The call answers JSON; the props are reloaded afterwards,
+   * so the list can never disagree with what the server kept.
    */
   const confirmDelete = () => {
     const ids = pendingDelete ? [pendingDelete.id] : selectedDrafts
 
     setPendingDelete(null)
 
-    router.delete('/api/v1/contents/bulk', {
-      data: { ids },
-      preserveScroll: true,
-      onSuccess: () => {
+    deleteDrafts(ids)
+      .then(() => {
         setSelectedId(null)
         setSelectedIds([])
         setSelecting(false)
         setBulkDelete(false)
-      }
-    })
+        router.reload()
+      })
+      .catch((error: Error) => toast.error(error.message))
   }
 
   const publishSelected = () => {
