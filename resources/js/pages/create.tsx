@@ -340,6 +340,9 @@ const CreatePage = () => {
             }}
             onBack={() => setStage('source')}
             onClose={leave}
+            // Reload the page props in place, without leaving the stage: the picker must stay open
+            // while the operator is choosing. `only` keeps it to the news list.
+            onRefreshed={() => router.reload({ only: ['news'] })}
           />
         )}
 

@@ -1,6 +1,6 @@
 import { useState } from 'react'
 
-import { CheckIcon, DotsThreeVerticalIcon, NewspaperIcon } from '@phosphor-icons/react'
+import { ArrowsClockwiseIcon, CheckIcon, DotsThreeVerticalIcon, NewspaperIcon } from '@phosphor-icons/react'
 
 import { SimediaEmptyState } from '@/components/simedia/SimediaUi'
 import { Button } from '@/components/ui/button'
@@ -55,7 +55,8 @@ export const CreatePickDialog = ({
   posts,
   onConfirm,
   onBack,
-  onClose
+  onClose,
+  onRefreshed
 }: {
   kind: ReferenceKind
   scope: 'national' | 'local'
@@ -66,8 +67,12 @@ export const CreatePickDialog = ({
   onConfirm: (reference: WizardReference) => void
   onBack: () => void
   onClose: () => void
+  /** Called after a refresh so the page can reload the new rows; the dialog stays open. */
+  onRefreshed?: () => void
 }) => {
   const [selectedId, setSelectedId] = useState<string | null>(null)
+  const [refreshing, setRefreshing] = useState(false)
+  const [refreshError, setRefreshError] = useState<string | null>(null)
   // Both kinds carry a scope now, so the list is always narrowed to the one chosen above. A local
   // news list is the account's own province: the refresh only builds an edition per province an
   // account publishes from, and files it under that province's name.
@@ -93,6 +98,43 @@ export const CreatePickDialog = ({
   } else if (kind === 'news' && scope === 'local') {
     emptyTitle = `No stories from ${location} yet`
     emptyDescription = `The local edition follows ${location}. Choose the other scope in the previous step, or start from scratch.`
+  }
+
+  /**
+   * Ask the server for fresh articles, then let the page reload the rows underneath.
+   *
+   * The dialog stays open on purpose: the operator is in the middle of choosing, and closing it
+   * would throw away the reference they were about to pick.
+   */
+  const refresh = async () => {
+    setRefreshing(true)
+    setRefreshError(null)
+
+    try {
+      const response = await fetch('/api/v1/news/refresh', {
+        method: 'POST',
+        headers: {
+          Accept: 'application/json',
+          'Content-Type': 'application/json',
+          'X-Requested-With': 'XMLHttpRequest',
+          'X-XSRF-TOKEN': decodeURIComponent(document.cookie.match(/(?:^|;\s*)XSRF-TOKEN=([^;]+)/)?.[1] ?? '')
+        }
+      })
+
+      if (!response.ok) {
+        throw new Error(
+          response.status === 429
+            ? 'Refreshed too often. Wait a minute and try again.'
+            : `The articles could not be refreshed (HTTP ${response.status}).`
+        )
+      }
+
+      onRefreshed?.()
+    } catch (caught) {
+      setRefreshError(caught instanceof Error ? caught.message : 'The articles could not be refreshed.')
+    } finally {
+      setRefreshing(false)
+    }
   }
 
   return (
@@ -188,10 +230,35 @@ export const CreatePickDialog = ({
           </ul>
         )}
 
+        {refreshError ? (
+          <p role='alert' className='text-destructive border-border border-t px-5 py-2 text-xs'>
+            {refreshError}
+          </p>
+        ) : null}
+
         <div className='border-border flex items-center justify-between border-t px-5 py-3'>
-          <Button type='button' variant='ghost' size='sm' className='h-8 px-2 text-sm' onClick={onBack}>
-            Prev
-          </Button>
+          <div className='flex items-center gap-1'>
+            <Button type='button' variant='ghost' size='sm' className='h-8 px-2 text-sm' onClick={onBack}>
+              Prev
+            </Button>
+
+            {/* There is no schedule for the news refresh, so this is the only way to ask for it.
+                It reads the publishers now and re-renders the caller's list from the new rows. */}
+            <Button
+              type='button'
+              variant='ghost'
+              size='sm'
+              className='h-8 gap-1.5 px-2 text-sm'
+              disabled={refreshing}
+              onClick={() => void refresh()}
+            >
+              <ArrowsClockwiseIcon
+                aria-hidden='true'
+                className={cn('size-4', refreshing && 'animate-spin motion-reduce:animate-none')}
+              />
+              {refreshing ? 'Refreshing…' : 'Refresh'}
+            </Button>
+          </div>
 
           <div className='flex items-center gap-2'>
             <Button

@@ -37,6 +37,11 @@ Route::middleware(['web', 'auth', 'throttle:60,1'])->prefix('v1')->name('api.v1.
         ->name('instagram-accounts.destroy');
 
     Route::get('/news', [NewsController::class, 'index'])->name('news.index');
+    // No schedule: the article picker asks for a refresh, so the work happens when an operator
+    // wants it. Rate limited because it reaches out to the publishers on every call.
+    Route::post('/news/refresh', [NewsController::class, 'refresh'])
+        ->middleware('throttle:6,1')
+        ->name('news.refresh');
 
     // A picture the wizard needs at a public HTTPS URL, which is what the save payload accepts.
     Route::post('/media', [MediaController::class, 'store'])->name('media.store');
