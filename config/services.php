@@ -44,12 +44,15 @@ return [
     ],
 
     'river' => [
-        // Text generation. Credentials come from env and are never written to a log or a response.
+        // Text generation through an OpenAI-compatible gateway (9router by default). Credentials
+        // come from env and are never written to a log or a response.
         'api_key' => env('RIVER_API_KEY'),
-        'base_url' => env('RIVER_BASE_URL', 'https://river.ai/v1'),
+        'base_url' => env('RIVER_BASE_URL', 'http://127.0.0.1:20128/v1'),
         'model' => env('RIVER_MODEL'),
         'connect_timeout' => (int) env('RIVER_CONNECT_TIMEOUT', 15),
-        'timeout' => (int) env('RIVER_TIMEOUT', 30),
+        // A gateway may fan out to a slow upstream before it answers, so this is the gateway's
+        // budget, not a single provider's.
+        'timeout' => (int) env('RIVER_TIMEOUT', 120),
     ],
 
     'composio' => [

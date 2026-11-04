@@ -50,6 +50,18 @@ test('the batch is polled until every image settled, not once', function () {
         ->and($hook)->toContain('mediaUrls[item.slide_index] = item.url');
 });
 
+test('a generation that never leaves pending fails instead of spinning forever', function () {
+    $hook = file_get_contents(resource_path('js/lib/use-ai-generation.ts'));
+
+    // With no queue worker running, the row stays `pending` and no endpoint ever changes it. The
+    // dialog used to sit on "writing the draft" indefinitely, which reads as slow rather than broken.
+    expect($hook)->toContain('GENERATION_WAIT_MS')
+        ->and($hook)->toContain('Date.now()')
+        ->and($hook)->toContain('The generation did not start')
+        // The wait has to be a real ceiling, not a counter that a fast poll could exhaust.
+        ->and($hook)->toContain('timedOut');
+});
+
 test('the create page maps the generated media onto the wizard draft', function () {
     $page = file_get_contents(resource_path('js/pages/create.tsx'));
 

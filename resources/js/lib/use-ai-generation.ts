@@ -10,6 +10,16 @@ import type {
 /** How often the dialog asks the server whether the generation has moved on. */
 const POLL_MS = 1500
 
+/**
+ * How long one generation may stay `pending` or `processing` before the wait is called off.
+ *
+ * Every endpoint here only reads a row that a queue worker advances. With no worker running the row
+ * never moves, and the dialog sat on "writing the draft" forever — which reads as slow rather than
+ * broken. The ceiling is longer than the job's own timeout so a slow provider still finishes; past
+ * it, the operator is told what is actually wrong.
+ */
+const GENERATION_WAIT_MS = 3 * 60 * 1000
+
 type GeneratedDraft = {
   title: string
   headline: string
@@ -38,7 +48,8 @@ const request = async <T,>(method: string, url: string, body?: unknown): Promise
     headers: {
       Accept: 'application/json',
       'X-Requested-With': 'XMLHttpRequest',
-      'X-XSRF-TOKEN': decodeURIComponent(document.cookie.match(/XSRF-TOKEN=([^;]+)/)?.[1] ?? ''),
+      // `(?:^|;\s*)` anchors the name so the logout cookie `XSRF-TOKEN-DELETED` is not read instead.
+      'X-XSRF-TOKEN': decodeURIComponent(document.cookie.match(/(?:^|;\s*)XSRF-TOKEN=([^;]+)/)?.[1] ?? ''),
       ...(body === undefined ? {} : { 'Content-Type': 'application/json' })
     },
     ...(body === undefined ? {} : { body: JSON.stringify(body) })
@@ -146,10 +157,20 @@ export const useAiGeneration = ({
         { version_id: versionId, scope: 'all' }
       )
 
-      // 3. Wait for the answer.
+      // 3. Wait for the answer. The deadline is real time, not a poll count: the interval is fixed,
+      //    but a slow network must not be able to stretch the wait.
       let generation = started.data
+      const deadline = Date.now() + GENERATION_WAIT_MS
 
       while (generation.status === 'pending' || generation.status === 'processing') {
+        const timedOut = Date.now() >= deadline
+
+        if (timedOut) {
+          throw new Error(
+            'The generation did not start. The queue worker is probably not running; ask an operator to start it.'
+          )
+        }
+
         await sleep(POLL_MS)
         generation = (
           await request<{ data: ContentGeneration }>(

@@ -40,7 +40,10 @@ const apiRequest = async (method: string, url: string, body?: unknown): Promise<
     headers: {
       Accept: 'application/json',
       'X-Requested-With': 'XMLHttpRequest',
-      'X-XSRF-TOKEN': decodeURIComponent(document.cookie.match(/XSRF-TOKEN=([^;]+)/)?.[1] ?? ''),
+      // `(?:^|;\s*)` anchors the name: without it the pattern also matches the clearing cookie the
+      // server sets at logout (`XSRF-TOKEN-DELETED`), which would send a stale token and turn every
+      // call into a 419.
+      'X-XSRF-TOKEN': decodeURIComponent(document.cookie.match(/(?:^|;\s*)XSRF-TOKEN=([^;]+)/)?.[1] ?? ''),
       ...(body === undefined ? {} : { 'Content-Type': 'application/json' })
     },
     ...(body === undefined ? {} : { body: JSON.stringify(body) })
