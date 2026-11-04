@@ -4,7 +4,11 @@ namespace App\Http\Requests\Api\V1;
 
 use Illuminate\Foundation\Http\FormRequest;
 
-/** Start a fresh link session for an account that lost its connection. */
+/**
+ * Start a fresh link session for an account that lost its connection.
+ *
+ * Like the connect request, it carries no fields: the callback is built on the server.
+ */
 class ReconnectInstagramAccountRequest extends FormRequest
 {
     public function authorize(): bool
@@ -18,7 +22,7 @@ class ReconnectInstagramAccountRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'callback_url' => ['sometimes', 'nullable', 'url', 'starts_with:https://', 'max:2048'],
+            'callback_url' => ['prohibited'],
         ];
     }
 }

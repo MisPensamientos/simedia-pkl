@@ -29,16 +29,32 @@ class InstagramAccountController extends Controller
 
     /**
      * Start a Connect Link session. No account row exists until the session is completed.
+     *
+     * The callback is built here, never taken from the client: it is where the provider sends the
+     * browser after authorising, and a URL the caller chose would be a redirect target an attacker
+     * picked. Without it the browser ends on the provider's own "you can close this window" page
+     * and the connection is never completed.
      */
     public function store(StoreInstagramAccountRequest $request): JsonResponse
     {
         try {
-            $result = $this->lifecycle->connect($request->user(), $request->validated('callback_url'));
+            $result = $this->lifecycle->connect($request->user(), $this->callbackUrl());
         } catch (ComposioException $exception) {
             throw ValidationException::withMessages(['instagram_connection' => $exception->getMessage()]);
         }
 
         return response()->json(['data' => $result], 201);
+    }
+
+    /**
+     * Where the provider returns the browser.
+     *
+     * Composio appends `connected_account_id` to this URL itself, which is what the accounts page
+     * reads on arrival, so the callback carries no placeholder of its own.
+     */
+    private function callbackUrl(): string
+    {
+        return route('simedia.accounts');
     }
 
     /**
@@ -67,6 +83,9 @@ class InstagramAccountController extends Controller
 
     /**
      * Start a fresh link session for an existing row.
+     *
+     * The callback is built here for the same reason as `store`: a client-chosen redirect target is
+     * an open redirect, and without one the browser never comes back.
      */
     public function reconnect(ReconnectInstagramAccountRequest $request, InstagramAccount $instagramAccount): JsonResponse
     {
@@ -74,7 +93,7 @@ class InstagramAccountController extends Controller
             $result = $this->lifecycle->reconnect(
                 $instagramAccount,
                 $request->user(),
-                $request->validated('callback_url'),
+                $this->callbackUrl(),
             );
         } catch (ComposioException $exception) {
             throw ValidationException::withMessages(['instagram_connection' => $exception->getMessage()]);
