@@ -18,8 +18,18 @@ use Illuminate\Support\Facades\Route;
  * with saves or spend the image quota by looping a request.
  */
 Route::middleware(['web', 'auth', 'throttle:60,1'])->prefix('v1')->name('api.v1.')->group(function (): void {
+    Route::post('/instagram-accounts', [InstagramAccountController::class, 'store'])
+        ->name('instagram-accounts.store');
+    Route::post('/instagram-accounts/complete', [InstagramAccountController::class, 'complete'])
+        ->name('instagram-accounts.complete');
     Route::post('/instagram-accounts/{instagramAccount}/connection', [InstagramAccountController::class, 'connection'])
         ->name('instagram-accounts.connection');
+    Route::post('/instagram-accounts/{instagramAccount}/verify', [InstagramAccountController::class, 'verify'])
+        ->name('instagram-accounts.verify');
+    Route::post('/instagram-accounts/{instagramAccount}/reconnect', [InstagramAccountController::class, 'reconnect'])
+        ->name('instagram-accounts.reconnect');
+    Route::delete('/instagram-accounts/{instagramAccount}', [InstagramAccountController::class, 'destroy'])
+        ->name('instagram-accounts.destroy');
 
     Route::get('/news', [NewsController::class, 'index'])->name('news.index');
 

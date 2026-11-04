@@ -28,6 +28,26 @@ class InstagramAccount extends Model
     /** @use HasFactory<InstagramAccountFactory> */
     use HasFactory;
 
+    public const STATUS_CONNECTED = 'connected';
+
+    public const STATUS_DISCONNECTED = 'disconnected';
+
+    public const STATUS_ERROR = 'error';
+
+    /** Why a row was superseded: a newer connection for the same Instagram identity took over. */
+    public const SUPERSEDED_DUPLICATE = 'duplicate_identity';
+
+    /** An account is connected when it has a live token, not merely a row. */
+    public function isConnected(): bool
+    {
+        return $this->status === self::STATUS_CONNECTED && $this->superseded_at === null;
+    }
+
+    public function isSuperseded(): bool
+    {
+        return $this->superseded_at !== null;
+    }
+
     protected function casts(): array
     {
         return [
@@ -47,12 +67,6 @@ class InstagramAccount extends Model
     public function contentTargets(): HasMany
     {
         return $this->hasMany(ContentTarget::class);
-    }
-
-    /** An account is connected when it has a live token, not merely a row. */
-    public function isConnected(): bool
-    {
-        return $this->status === 'connected' && $this->superseded_at === null;
     }
 
     /**

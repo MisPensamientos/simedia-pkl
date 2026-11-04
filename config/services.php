@@ -48,6 +48,19 @@ return [
         'api_key' => env('RIVER_API_KEY'),
         'base_url' => env('RIVER_BASE_URL', 'https://river.ai/v1'),
         'model' => env('RIVER_MODEL'),
+        'connect_timeout' => (int) env('RIVER_CONNECT_TIMEOUT', 15),
+        'timeout' => (int) env('RIVER_TIMEOUT', 30),
+    ],
+
+    'composio' => [
+        // The platform API key; it never reaches a log line or a response body.
+        'api_key' => env('COMPOSIO_API_KEY'),
+        'base_url' => env('COMPOSIO_BASE_URL', 'https://backend.composio.dev'),
+        // The Instagram auth config used to start a connection. When empty, the client looks for an
+        // existing one and creates it if there is none.
+        'auth_config_id' => env('COMPOSIO_AUTH_CONFIG_ID'),
+        'tool_version' => env('COMPOSIO_TOOL_VERSION', '20260915_00'),
+        'timeout' => (int) env('COMPOSIO_TIMEOUT', 120),
     ],
 
     'slack' => [

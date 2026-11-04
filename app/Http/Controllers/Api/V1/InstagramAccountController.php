@@ -2,21 +2,113 @@
 
 namespace App\Http\Controllers\Api\V1;
 
+use App\Exceptions\Publishing\ComposioException;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Api\V1\CompleteInstagramAccountRequest;
+use App\Http\Requests\Api\V1\ReconnectInstagramAccountRequest;
+use App\Http\Requests\Api\V1\StoreInstagramAccountRequest;
 use App\Http\Resources\Api\V1\InstagramAccountResource;
 use App\Models\InstagramAccount;
+use App\Services\Composio\InstagramAccountLifecycleService;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Validation\ValidationException;
 
 /**
- * Account mutations.
+ * Account connection through Composio.
  *
- * Only the connection toggle is wired: the Composio OAuth flow that actually authorises an account
- * is out of scope, so this flips the local status the UI reads and nothing else.
+ * A provider refusal is a 422 with an `instagram_connection` field error: the operator can act on
+ * it, and the message is the provider's own, already stripped of the API key.
+ *
+ * `connection` remains as the local flip it always was. It is what the demo data uses and what the
+ * UI falls back to when the provider is not configured on this server.
  */
 class InstagramAccountController extends Controller
 {
+    public function __construct(private readonly InstagramAccountLifecycleService $lifecycle) {}
+
     /**
-     * Flip an account between connected and disconnected.
+     * Start a Connect Link session. No account row exists until the session is completed.
+     */
+    public function store(StoreInstagramAccountRequest $request): JsonResponse
+    {
+        try {
+            $result = $this->lifecycle->connect($request->user(), $request->validated('callback_url'));
+        } catch (ComposioException $exception) {
+            throw ValidationException::withMessages(['instagram_connection' => $exception->getMessage()]);
+        }
+
+        return response()->json(['data' => $result], 201);
+    }
+
+    /**
+     * Finish a session and store the identity the provider reports.
+     */
+    public function complete(CompleteInstagramAccountRequest $request): JsonResponse
+    {
+        try {
+            $account = $this->lifecycle->completeConnection(
+                $request->user(),
+                (string) $request->validated('connected_account_id'),
+            );
+        } catch (ComposioException $exception) {
+            throw ValidationException::withMessages(['instagram_connection' => $exception->getMessage()]);
+        }
+
+        return InstagramAccountResource::make($account)->response()->setStatusCode(200);
+    }
+
+    public function verify(InstagramAccount $instagramAccount): JsonResponse
+    {
+        return InstagramAccountResource::make($this->lifecycle->verify($instagramAccount))
+            ->response()
+            ->setStatusCode(200);
+    }
+
+    /**
+     * Start a fresh link session for an existing row.
+     */
+    public function reconnect(ReconnectInstagramAccountRequest $request, InstagramAccount $instagramAccount): JsonResponse
+    {
+        try {
+            $result = $this->lifecycle->reconnect(
+                $instagramAccount,
+                $request->user(),
+                $request->validated('callback_url'),
+            );
+        } catch (ComposioException $exception) {
+            throw ValidationException::withMessages(['instagram_connection' => $exception->getMessage()]);
+        }
+
+        return response()->json([
+            'data' => [
+                'account' => InstagramAccountResource::make($result['account'])->resolve(),
+                'redirect_url' => $result['redirect_url'],
+                'expires_at' => $result['expires_at'],
+            ],
+        ]);
+    }
+
+    /**
+     * Drop the connection. `?revoke=1` also revokes it at the provider.
+     */
+    public function destroy(Request $request, InstagramAccount $instagramAccount): JsonResponse
+    {
+        try {
+            $account = $this->lifecycle->disconnect(
+                $instagramAccount,
+                revoke: $request->boolean('revoke'),
+                delete: $request->boolean('delete'),
+            );
+        } catch (ComposioException $exception) {
+            throw ValidationException::withMessages(['instagram_connection' => $exception->getMessage()]);
+        }
+
+        return InstagramAccountResource::make($account)->response()->setStatusCode(200);
+    }
+
+    /**
+     * Flip an account between connected and disconnected, locally.
      *
      * The route binding is owner scoped, so another user's account is a 404 before this runs.
      */
@@ -25,7 +117,7 @@ class InstagramAccountController extends Controller
         $connected = $instagramAccount->isConnected();
 
         $instagramAccount->forceFill([
-            'status' => $connected ? 'disconnected' : 'connected',
+            'status' => $connected ? InstagramAccount::STATUS_DISCONNECTED : InstagramAccount::STATUS_CONNECTED,
             'connected_at' => $connected ? null : now(),
             'last_verified_at' => $connected ? $instagramAccount->last_verified_at : now(),
         ])->save();

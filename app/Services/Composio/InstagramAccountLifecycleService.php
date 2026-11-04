@@ -1,0 +1,500 @@
+<?php
+
+namespace App\Services\Composio;
+
+use App\Exceptions\Publishing\ComposioException;
+use App\Models\InstagramAccount;
+use App\Models\User;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
+
+/**
+ * The Instagram connection lifecycle through Composio.
+ *
+ *   connect    -> auth config -> /connected_accounts/link -> redirect_url
+ *   complete   -> GET connected account (ACTIVE) -> identity -> persist
+ *   verify     -> repeat the server-side check
+ *   reconnect  -> a new link session; the reference may change
+ *   disconnect -> local by default; the provider can be asked to revoke
+ *
+ * Ported from `narvia-v1`. The pending-session cache is what stops an arbitrary
+ * `connected_account_id` from being claimed by whoever guesses it.
+ */
+class InstagramAccountLifecycleService
+{
+    public const TOOLKIT_INSTAGRAM = 'instagram';
+
+    public const AUTH_CONFIG_NAME = 'simedia Instagram';
+
+    public const EXTERNAL_STATUS_ACTIVE = 'ACTIVE';
+
+    /** How long a Connect Link session may be completed. */
+    private const CONNECT_SESSION_TTL_MINUTES = 15;
+
+    public function __construct(
+        private readonly ComposioClient $client,
+        private readonly InstagramIdentityResolver $identities,
+        private readonly ComposioUserIdResolver $userIds,
+    ) {}
+
+    /**
+     * @return array{connected_account_id: string, redirect_url: ?string, expires_at: ?string}
+     */
+    public function connect(User $user, ?string $callbackUrl = null): array
+    {
+        $session = $this->client->createLinkSession(
+            authConfigId: $this->resolveAuthConfigId(),
+            userId: $this->userIds->forUser($user),
+            callbackUrl: $callbackUrl,
+            allowMultiple: true,
+        );
+
+        $connectedAccountId = $this->extractConnectedAccountId($session);
+
+        if ($connectedAccountId === null) {
+            throw new ComposioException('Composio returned no connected_account_id for the link session.');
+        }
+
+        // The reference is bound to the user who started the link, so complete() only accepts a
+        // reference that user created.
+        Cache::put(
+            $this->pendingKey($user, $connectedAccountId),
+            true,
+            now()->addMinutes(self::CONNECT_SESSION_TTL_MINUTES),
+        );
+
+        return [
+            'connected_account_id' => $connectedAccountId,
+            'redirect_url' => $this->stringAt($session, ['redirect_url', 'data.redirect_url']),
+            'expires_at' => $this->stringAt($session, ['expires_at', 'data.expires_at']),
+        ];
+    }
+
+    /**
+     * Finish a link session once the identity is verified.
+     */
+    public function completeConnection(User $user, string $connectedAccountId): InstagramAccount
+    {
+        if ($connectedAccountId === '') {
+            throw new ComposioException('The connected account reference is empty.');
+        }
+
+        // Connect and reconnect sessions are both single use. A reconnect stores the local account
+        // id, not the old reference, so the same row is updated rather than a duplicate created.
+        $pendingConnect = Cache::pull($this->pendingKey($user, $connectedAccountId));
+        $reconnectAccountId = Cache::pull($this->reconnectKey($user, $connectedAccountId));
+
+        if (! $pendingConnect && $reconnectAccountId === null) {
+            throw new ComposioException('The Instagram connection session is invalid or has expired.');
+        }
+
+        $reconnectAccountId = is_string($reconnectAccountId) && ctype_digit($reconnectAccountId)
+            ? (int) $reconnectAccountId
+            : null;
+
+        $detail = $this->client->getConnectedAccount($connectedAccountId);
+        $externalStatus = $this->extractExternalStatus($detail);
+
+        if ($externalStatus !== self::EXTERNAL_STATUS_ACTIVE) {
+            throw new ComposioException("The Instagram connection is not ACTIVE yet (status: {$externalStatus}).");
+        }
+
+        $identity = $this->identities->resolveForConnection($user, $connectedAccountId);
+
+        return DB::transaction(function () use ($user, $connectedAccountId, $identity, $externalStatus, $reconnectAccountId): InstagramAccount {
+            if ($reconnectAccountId !== null) {
+                return $this->completeReconnect($user, $reconnectAccountId, $connectedAccountId, $identity, $externalStatus);
+            }
+
+            $existing = $this->findActiveByIdentity($user, $identity['ig_user_id'], true);
+
+            if ($existing === null) {
+                $existing = InstagramAccount::query()
+                    ->where('connected_account_id', $connectedAccountId)
+                    ->lockForUpdate()
+                    ->first();
+
+                if ($existing !== null && (int) $existing->user_id !== (int) $user->id) {
+                    throw new ComposioException('This connected account is already linked to another user.');
+                }
+            }
+
+            if ($existing !== null) {
+                $currentReference = (string) $existing->connected_account_id;
+                $referenceChanged = $currentReference !== $connectedAccountId;
+
+                if ($referenceChanged && $existing->isConnected()) {
+                    // The identity already has a live connection; the new one is a duplicate.
+                    $this->revokeQuietly($connectedAccountId);
+                } elseif ($referenceChanged) {
+                    $existing->connected_account_id = $connectedAccountId;
+                }
+
+                $this->supersedeOtherRows($user, $identity['ig_user_id'], $existing->id);
+
+                $existing->fill([
+                    'ig_user_id' => $identity['ig_user_id'],
+                    'username' => $identity['username'],
+                    'profile_picture_url' => $identity['profile_picture_url'] ?: $existing->profile_picture_url,
+                    'status' => InstagramAccount::STATUS_CONNECTED,
+                    'external_status' => $externalStatus,
+                    'connected_at' => $existing->connected_at ?? now(),
+                    'last_verified_at' => now(),
+                    'last_error' => null,
+                    'superseded_at' => null,
+                    'superseded_reason' => null,
+                ])->save();
+
+                return $existing->fresh();
+            }
+
+            $account = new InstagramAccount;
+            $account->fill([
+                'connected_account_id' => $connectedAccountId,
+                'ig_user_id' => $identity['ig_user_id'],
+                'username' => $identity['username'],
+                'profile_picture_url' => $identity['profile_picture_url'],
+                'status' => InstagramAccount::STATUS_CONNECTED,
+                'external_status' => $externalStatus,
+                'connected_at' => now(),
+                'last_verified_at' => now(),
+            ]);
+            // Ownership is server-owned and therefore not fillable.
+            $account->forceFill(['user_id' => $user->id])->save();
+
+            return $account;
+        });
+    }
+
+    /**
+     * Re-check an account against the provider.
+     */
+    public function verify(InstagramAccount $account): InstagramAccount
+    {
+        try {
+            $detail = $this->client->getConnectedAccount((string) $account->connected_account_id);
+        } catch (ComposioException $exception) {
+            return $this->markError($account, $exception->getMessage());
+        }
+
+        $externalStatus = $this->extractExternalStatus($detail);
+
+        if ($externalStatus !== self::EXTERNAL_STATUS_ACTIVE) {
+            $account->fill([
+                'status' => InstagramAccount::STATUS_DISCONNECTED,
+                'external_status' => $externalStatus,
+                'last_error' => null,
+            ])->save();
+
+            return $account->fresh();
+        }
+
+        try {
+            $identity = $this->identities->resolve($account);
+        } catch (ComposioException $exception) {
+            return $this->markError($account, $exception->getMessage(), $externalStatus);
+        }
+
+        return DB::transaction(function () use ($account, $identity, $externalStatus): InstagramAccount {
+            if ($account->user !== null) {
+                $this->supersedeOtherRows($account->user, $identity['ig_user_id'], $account->id);
+            }
+
+            $account->fill([
+                'ig_user_id' => $identity['ig_user_id'],
+                'username' => $identity['username'],
+                'profile_picture_url' => $identity['profile_picture_url'] ?: $account->profile_picture_url,
+                'status' => InstagramAccount::STATUS_CONNECTED,
+                'external_status' => $externalStatus,
+                'last_verified_at' => now(),
+                'last_error' => null,
+            ])->save();
+
+            return $account->fresh();
+        });
+    }
+
+    /**
+     * @return array{account: InstagramAccount, redirect_url: ?string, expires_at: ?string}
+     */
+    public function reconnect(InstagramAccount $account, User $user, ?string $callbackUrl = null): array
+    {
+        if ((int) $account->user_id !== (int) $user->id) {
+            throw new ComposioException('This Instagram account does not belong to the signed-in user.');
+        }
+
+        $session = $this->client->createLinkSession(
+            authConfigId: $this->resolveAuthConfigId(),
+            userId: $this->userIds->forUser($user),
+            callbackUrl: $callbackUrl,
+            allowMultiple: true,
+        );
+
+        $newReference = $this->extractConnectedAccountId($session);
+
+        if ($newReference === null) {
+            throw new ComposioException('Composio returned no connected_account_id for the reconnect.');
+        }
+
+        $owner = InstagramAccount::query()->where('connected_account_id', $newReference)->first();
+
+        if ($owner !== null && $owner->id !== $account->id) {
+            throw new ComposioException('The new connected account is already linked to another Instagram account.');
+        }
+
+        // The row is not touched until the callback succeeds: the new reference is bound to the
+        // local account in the cache, and complete() uses that binding to update this same row.
+        Cache::put(
+            $this->reconnectKey($user, $newReference),
+            (string) $account->id,
+            now()->addMinutes(self::CONNECT_SESSION_TTL_MINUTES),
+        );
+
+        return [
+            'account' => $account->fresh(),
+            'redirect_url' => $this->stringAt($session, ['redirect_url', 'data.redirect_url']),
+            'expires_at' => $this->stringAt($session, ['expires_at', 'data.expires_at']),
+        ];
+    }
+
+    public function disconnect(InstagramAccount $account, bool $revoke = false, bool $delete = false): InstagramAccount
+    {
+        if ($revoke && $delete) {
+            throw new ComposioException('Choose one: revoke or delete.');
+        }
+
+        $reference = (string) $account->connected_account_id;
+
+        if ($reference !== '') {
+            if ($revoke) {
+                $this->client->revokeConnectedAccount($reference);
+            }
+
+            if ($delete) {
+                $this->client->deleteConnectedAccount($reference);
+            }
+        }
+
+        $account->fill([
+            'status' => InstagramAccount::STATUS_DISCONNECTED,
+            'external_status' => $revoke ? 'REVOKED' : $account->external_status,
+            'last_error' => null,
+        ])->save();
+
+        return $account->fresh();
+    }
+
+    /**
+     * @param  array{ig_user_id: string, username: ?string, profile_picture_url: ?string}  $identity
+     */
+    private function completeReconnect(
+        User $user,
+        int $reconnectAccountId,
+        string $connectedAccountId,
+        array $identity,
+        string $externalStatus,
+    ): InstagramAccount {
+        $existing = InstagramAccount::query()
+            ->where('user_id', $user->id)
+            ->whereKey($reconnectAccountId)
+            ->lockForUpdate()
+            ->first();
+
+        if ($existing === null || $existing->isSuperseded()) {
+            throw new ComposioException('The account to reconnect is not available.');
+        }
+
+        $knownIdentity = (string) ($existing->ig_user_id ?? '');
+
+        if ($knownIdentity !== '' && $knownIdentity !== $identity['ig_user_id']) {
+            throw new ComposioException('The authorised Instagram account differs from the one being reconnected.');
+        }
+
+        $referenceOwner = InstagramAccount::query()
+            ->where('connected_account_id', $connectedAccountId)
+            ->where('id', '<>', $existing->id)
+            ->lockForUpdate()
+            ->first();
+
+        if ($referenceOwner !== null) {
+            throw new ComposioException('The new connection reference is already used by another account.');
+        }
+
+        $this->supersedeOtherRows($user, $identity['ig_user_id'], $existing->id);
+
+        $existing->fill([
+            'connected_account_id' => $connectedAccountId,
+            'ig_user_id' => $identity['ig_user_id'],
+            'username' => $identity['username'],
+            'profile_picture_url' => $identity['profile_picture_url'] ?: $existing->profile_picture_url,
+            'status' => InstagramAccount::STATUS_CONNECTED,
+            'external_status' => $externalStatus,
+            'connected_at' => $existing->connected_at ?? now(),
+            'last_verified_at' => now(),
+            'last_error' => null,
+            'superseded_at' => null,
+            'superseded_reason' => null,
+        ])->save();
+
+        return $existing->fresh();
+    }
+
+    private function findActiveByIdentity(User $user, string $igUserId, bool $lockForUpdate = false): ?InstagramAccount
+    {
+        if ($igUserId === '') {
+            return null;
+        }
+
+        return InstagramAccount::query()
+            ->where('user_id', $user->id)
+            ->where('ig_user_id', $igUserId)
+            ->whereNull('superseded_at')
+            ->orderByDesc('id')
+            ->when($lockForUpdate, fn ($query) => $query->lockForUpdate())
+            ->first();
+    }
+
+    private function supersedeOtherRows(User $user, string $igUserId, int $keepId): void
+    {
+        InstagramAccount::query()
+            ->where('user_id', $user->id)
+            ->where('ig_user_id', $igUserId)
+            ->where('id', '<>', $keepId)
+            ->whereNull('superseded_at')
+            ->update([
+                'superseded_at' => now(),
+                'superseded_reason' => InstagramAccount::SUPERSEDED_DUPLICATE,
+                // A losing row is kept for audit but must stop counting as a connected account.
+                'status' => InstagramAccount::STATUS_DISCONNECTED,
+                'external_status' => 'SUPERSEDED',
+                'last_error' => null,
+            ]);
+    }
+
+    private function markError(InstagramAccount $account, string $message, ?string $externalStatus = null): InstagramAccount
+    {
+        $account->fill([
+            'status' => InstagramAccount::STATUS_ERROR,
+            'last_error' => $this->sanitize($message),
+            'external_status' => $externalStatus ?? $account->external_status,
+        ])->save();
+
+        return $account->fresh();
+    }
+
+    private function revokeQuietly(string $connectedAccountId): void
+    {
+        try {
+            $this->client->revokeConnectedAccount($connectedAccountId);
+        } catch (ComposioException $exception) {
+            Log::warning('Failed to revoke a duplicate Composio connection', [
+                'connected_account_id' => $connectedAccountId,
+                'error' => $this->sanitize($exception->getMessage()),
+            ]);
+        }
+    }
+
+    private function pendingKey(User $user, string $connectedAccountId): string
+    {
+        return 'instagram:connect:'.$user->id.':'.hash('sha256', $connectedAccountId);
+    }
+
+    private function reconnectKey(User $user, string $connectedAccountId): string
+    {
+        return 'instagram:reconnect:'.$user->id.':'.hash('sha256', $connectedAccountId);
+    }
+
+    private function resolveAuthConfigId(): string
+    {
+        $configured = config('services.composio.auth_config_id');
+
+        if (is_string($configured) && $configured !== '') {
+            return $configured;
+        }
+
+        $existing = $this->client->listAuthConfigs(self::TOOLKIT_INSTAGRAM);
+        $items = $existing['items'] ?? $existing['data'] ?? null;
+
+        if (is_array($items)) {
+            foreach ($items as $item) {
+                if (is_array($item) && isset($item['id']) && is_string($item['id']) && $item['id'] !== '') {
+                    return $item['id'];
+                }
+            }
+        }
+
+        $created = $this->client->createAuthConfig(self::TOOLKIT_INSTAGRAM, self::AUTH_CONFIG_NAME);
+        $id = $created['id'] ?? data_get($created, 'auth_config.id');
+
+        if (! is_string($id) || $id === '') {
+            throw new ComposioException('Composio returned no auth config for Instagram.');
+        }
+
+        return $id;
+    }
+
+    /**
+     * @param  array<string, mixed>  $session
+     */
+    private function extractConnectedAccountId(array $session): ?string
+    {
+        $candidates = [
+            $session['connected_account_id'] ?? null,
+            data_get($session, 'data.connected_account_id'),
+            data_get($session, 'data.id'),
+            $session['id'] ?? null,
+        ];
+
+        foreach ($candidates as $candidate) {
+            if (is_string($candidate) && $candidate !== '') {
+                return $candidate;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * @param  array<string, mixed>  $detail
+     */
+    private function extractExternalStatus(array $detail): string
+    {
+        $status = $detail['status'] ?? data_get($detail, 'data.status');
+
+        return is_string($status) && $status !== '' ? $status : 'UNKNOWN';
+    }
+
+    private function sanitize(string $message): string
+    {
+        $apiKey = config('services.composio.api_key');
+
+        if (is_string($apiKey) && $apiKey !== '') {
+            $message = str_replace($apiKey, '[REDACTED]', $message);
+        }
+
+        return mb_substr($message, 0, 2000);
+    }
+
+    /**
+     * Read the first non-empty string among the given paths.
+     *
+     * The provider has returned the session fields both at the top level and under `data`; both
+     * shapes are accepted rather than betting on one.
+     *
+     * @param  array<string, mixed>  $payload
+     * @param  list<string>  $paths
+     */
+    private function stringAt(array $payload, array $paths): ?string
+    {
+        foreach ($paths as $path) {
+            $value = data_get($payload, $path);
+
+            if (is_string($value) && $value !== '') {
+                return $value;
+            }
+        }
+
+        return null;
+    }
+}
