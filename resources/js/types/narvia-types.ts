@@ -27,6 +27,16 @@ export type ContentVersion = {
   hashtags: string[]
   user_edited: boolean
   created_at: string | null
+  /**
+   * Optional elements, sent only when this version actually set them. Absent means "not managed by
+   * this version", which is why every one is optional rather than defaulted.
+   */
+  supporting_text?: string | null
+  cover_category?: string | null
+  cover_handle?: string | null
+  slide_headlines?: string[]
+  slide_bodies?: string[]
+  slide_media_urls?: (string | null)[]
 }
 
 export type ContentTarget = {
@@ -64,6 +74,9 @@ export type InstagramAccount = {
 
   /** Account location, shown as a small label in the account picker. */
   location?: string | null
+
+  /** The design the account publishes with, chosen in its setup; a new draft starts from it. */
+  template_id?: string | null
 
   /** The destination platform; the Content filter narrows by it. */
   platform?: string

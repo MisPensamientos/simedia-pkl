@@ -9,6 +9,7 @@ import {
   SquareIcon,
   TrashIcon
 } from '@phosphor-icons/react'
+import type { ReactNode } from 'react'
 
 import { Button } from '@/components/ui/button'
 import { platforms, type Platform } from '@/configs/platforms'
@@ -32,6 +33,7 @@ import { cn } from '@/lib/utils'
 export const MediaTile = ({
   title,
   imageUrl,
+  preview,
   stateLabel,
   time,
   meta,
@@ -47,6 +49,11 @@ export const MediaTile = ({
 }: {
   title: string
   imageUrl: string | null
+  /**
+   * The rendered post, when the caller can draw it: a saved content shows its template rather than
+   * its source photo. Falls back to `imageUrl` for analytics tiles, which carry a picture only.
+   */
+  preview?: ReactNode
   stateLabel: string
   time: string
   meta: string
@@ -97,7 +104,9 @@ export const MediaTile = ({
         onClick={selectable ? onSelect : onOpen}
         className='bg-card ring-foreground/10 focus-visible:ring-ring relative isolate block h-full w-full overflow-hidden rounded-xl text-left ring-1 focus-visible:ring-2 focus-visible:outline-none'
       >
-      {imageUrl ? (
+      {preview ? (
+        preview
+      ) : imageUrl ? (
         <img
           src={imageUrl}
           alt=''

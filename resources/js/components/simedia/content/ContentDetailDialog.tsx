@@ -3,6 +3,7 @@ import type { CSSProperties } from 'react'
 
 import { ArrowLeftIcon, ArrowRightIcon, ImageSquareIcon, XIcon } from '@phosphor-icons/react'
 
+import ContentPreview from '@/components/simedia/content/ContentPreview'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
 import SlideDots from '@/components/simedia/SlideDots'
@@ -145,13 +146,14 @@ export const ContentDetailDialog = ({
               // motion is what says there is more to see.
               <SlideTrack index={index}>
                 {slides.map((slide, slideIndex) => (
-                  <img
-                    key={`${slide}-${slideIndex}`}
-                    src={slide}
-                    alt={many ? `${content.title}, slide ${slideIndex + 1}` : content.title}
-                    decoding='async'
-                    className='h-full w-full object-cover'
-                  />
+                  <div key={`${slide}-${slideIndex}`} className='h-full w-full'>
+                    {/* The post, not its source photo: the content's own template with its own copy. */}
+                    <ContentPreview
+                      content={content}
+                      slideIndex={slideIndex}
+                      className='h-full! w-full!'
+                    />
+                  </div>
                 ))}
               </SlideTrack>
             ) : (

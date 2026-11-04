@@ -1,0 +1,30 @@
+<?php
+
+/**
+ * A saved content shows the design it was written for, not the photo it was written from.
+ *
+ * The grid and the detail dialog used the source picture directly, so the reader could never see the
+ * template, the copy, or the account's frame — the parts that make it a post. These assertions are
+ * on the component sources because the preview is browser code.
+ */
+test('the preview draws the template canvas with the content copy', function () {
+    $preview = file_get_contents(resource_path('js/components/simedia/content/ContentPreview.tsx'));
+
+    expect($preview)->toContain('TemplateSlide')
+        ->and($preview)->toContain('content.targets?.[0]?.template_id')
+        ->and($preview)->toContain('slide_headlines')
+        ->and($preview)->toContain('slide_bodies')
+        ->and($preview)->toContain('selected_version_id')
+        // A content with no template falls back to its photo rather than pretending it has one.
+        ->and($preview)->toContain('template === null');
+});
+
+test('both the draft strip and the detail dialog render the preview', function () {
+    $strip = file_get_contents(resource_path('js/components/simedia/content/DraftStrip.tsx'));
+    $dialog = file_get_contents(resource_path('js/components/simedia/content/ContentDetailDialog.tsx'));
+
+    expect($strip)->toContain('ContentPreview')
+        ->and($dialog)->toContain('ContentPreview')
+        // The raw photo is the source material, not the post.
+        ->and($dialog)->not->toContain("className='h-full w-full object-cover'");
+});

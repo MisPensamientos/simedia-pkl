@@ -54,9 +54,12 @@ class StoreContentRequest extends FormRequest
             'cover_category' => ['sometimes', 'nullable', 'string', 'max:24'],
             'cover_handle' => ['sometimes', 'nullable', 'string', 'max:30', 'regex:/^[A-Za-z0-9._]+$/'],
             'slide_headlines' => ['sometimes', 'nullable', 'array'],
-            'slide_headlines.*' => ['string'],
+            // An empty slot is the placeholder a seed carries, and `ConvertEmptyStringsToNull` has
+            // already turned it into null by the time these rules run. Both spellings mean "no text
+            // yet", so both are accepted; the controller writes an empty string back.
+            'slide_headlines.*' => ['nullable', 'string'],
             'slide_bodies' => ['sometimes', 'nullable', 'array'],
-            'slide_bodies.*' => ['present', 'string'],
+            'slide_bodies.*' => ['present', 'nullable', 'string'],
             'slide_media_urls' => ['sometimes', 'nullable', 'array', 'max:10'],
             'slide_media_urls.*' => ['nullable', 'string', 'starts_with:https://', 'url', 'max:2048'],
             'slide_framings' => ['sometimes', 'nullable', 'array'],

@@ -42,7 +42,7 @@ const STEP_WIDTH: Record<WizardStep, string> = {
   2: 'w-[770px]!'
 }
 
-const emptyDraft = (accountName: string): WizardDraft => ({
+const emptyDraft = (accountName: string, templateId: string | null): WizardDraft => ({
   sourceMode: 'manual',
   newsId: null,
   accountName,
@@ -55,7 +55,10 @@ const emptyDraft = (accountName: string): WizardDraft => ({
   slideCount: 1,
   media: [],
   slides: slidesFor(1, []),
-  templateId: null,
+  // The account already chose a design during its setup, so the draft starts from it rather than
+  // from null: a null target saved the post with no template at all, which is why nothing
+  // downstream could draw the design the copy was written for.
+  templateId,
   textStyle: DEFAULT_TEXT_STYLE,
   versions: [],
   selectedVersionId: null,
@@ -100,7 +103,7 @@ export const CreateWizard = ({ accounts, account, initialDraft, startAt, templat
   // A seeded draft already has its first step done, so it opens on Detail unless told otherwise.
   const [step, setStep] = useState<WizardStep>(startAt ?? (initialDraft?.media?.length ? 1 : 0))
   const [draft, setDraft] = useState<WizardDraft>(() => ({
-    ...emptyDraft(account?.handle ?? accounts[0]?.handle ?? ''),
+    ...emptyDraft(account?.handle ?? accounts[0]?.handle ?? '', account?.template_id ?? null),
     ...initialDraft
   }))
   const [mediaStage, setMediaStage] = useState<'upload' | 'crop'>(initialDraft?.media?.length ? 'crop' : 'upload')

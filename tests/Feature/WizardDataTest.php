@@ -73,3 +73,15 @@ test('no sample art is left in public', function () {
         ->and(public_path('mock/news-1-a.svg'))->not->toBeFile()
         ->and(public_path('mock/avatar-generic.svg'))->not->toBeFile();
 });
+
+test('a new draft carries its account template instead of saving null', function () {
+    $file = file_get_contents(resource_path('js/components/simedia/wizard/CreateWizard.tsx'));
+    $page = file_get_contents(resource_path('js/pages/create.tsx'));
+
+    // Without this every saved draft stored `template_id: null`, so nothing downstream could show
+    // the design the post was written for — the grid fell back to the raw photo.
+    expect($file)->toContain('account?.template_id ?? null')
+        ->and($file)->toContain('templateId,')
+        // The save payload's target is what persists it, so it must read the draft's template.
+        ->and($page)->toContain('template_id: draft.templateId');
+});

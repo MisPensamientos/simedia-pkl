@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 
 import { Link, router, usePage } from '@inertiajs/react'
 import { ArrowLeftIcon } from '@phosphor-icons/react'
+import { toast } from 'sonner'
 
 import CreateAccountDialog from '@/components/simedia/create/CreateAccountDialog'
 import CreateAiProcessDialog from '@/components/simedia/create/CreateAiProcessDialog'
@@ -123,6 +124,39 @@ const uploadMedia = async (
 }
 
 /**
+ * One JSON call, tagged so Laravel's CSRF middleware accepts it.
+ *
+ * These endpoints answer JSON, never a page. Going through Inertia's router left a raw JSON body on
+ * screen whenever a call failed, because the router expects a page back.
+ */
+const apiRequest = async (method: string, url: string, body: unknown): Promise<void> => {
+  const response = await fetch(url, {
+    method,
+    headers: {
+      Accept: 'application/json',
+      'Content-Type': 'application/json',
+      'X-Requested-With': 'XMLHttpRequest',
+      // `(?:^|;\s*)` anchors the name so the logout cookie `XSRF-TOKEN-DELETED` is not read.
+      'X-XSRF-TOKEN': decodeURIComponent(document.cookie.match(/(?:^|;\s*)XSRF-TOKEN=([^;]+)/)?.[1] ?? '')
+    },
+    body: JSON.stringify(body)
+  })
+
+  if (!response.ok) {
+    const payload = (await response.json().catch(() => null)) as {
+      message?: string
+      errors?: Record<string, string[]>
+    } | null
+
+    throw new Error(
+      Object.values(payload?.errors ?? {})[0]?.[0] ??
+        payload?.message ??
+        `The draft could not be saved (HTTP ${response.status}).`
+    )
+  }
+}
+
+/**
  * Overlay the model's slide copy onto the seeded slides.
  *
  * The seed already has the right number of slides and their media; only the words change, and the
@@ -193,6 +227,7 @@ const CreatePage = () => {
   // fills the wizard from what the model actually wrote and the image batch drew.
   const generation = useAiGeneration({
     accountId: account === null ? null : Number(account.id),
+    templateId: account?.template_id ?? null,
     news,
     reference,
     slideCount,
@@ -219,6 +254,9 @@ const CreatePage = () => {
 
       setGenerated({
         ...seed,
+        // The seed row already carries the account's template; the wizard must agree with it, or
+        // the preview draws one design while the saved target holds another.
+        templateId: account?.template_id ?? null,
         media,
         format,
         slideCount: Math.max(1, media.length),
@@ -347,13 +385,20 @@ const CreatePage = () => {
                   : []
               }
 
-              if (draftContentId === null) {
-                router.post('/api/v1/contents', body, { onSuccess: leave })
+              // These are JSON endpoints; Inertia's `router` expects a page back and renders a raw
+              // JSON body when one fails. The draft is saved, then the operator lands on Content
+              // with the new row among the drafts, which is where they would go to find it anyway.
+              try {
+                await apiRequest(
+                  draftContentId === null ? 'POST' : 'PATCH',
+                  draftContentId === null ? '/api/v1/contents' : `/api/v1/contents/${draftContentId}`,
+                  body
+                )
 
-                return
+                router.visit('/simedia/content')
+              } catch (caught) {
+                toast.error(caught instanceof Error ? caught.message : 'The draft could not be saved.')
               }
-
-              router.patch(`/api/v1/contents/${draftContentId}`, body, { onSuccess: leave })
             }}
           />
         )}

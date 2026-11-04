@@ -3,6 +3,7 @@ import { useRef, useState } from 'react'
 import { PaperPlaneTiltIcon } from '@phosphor-icons/react'
 
 import MediaTile from '@/components/simedia/content/MediaTile'
+import ContentPreview from '@/components/simedia/content/ContentPreview'
 import { SimediaEmptyState } from '@/components/simedia/SimediaUi'
 import { slideUrls } from '@/lib/content-grid'
 import { cn } from '@/lib/utils'
@@ -79,6 +80,9 @@ export const DraftStrip = ({
               <MediaTile
                 title={content.title}
                 imageUrl={content.media_url ?? content.targets?.[0]?.preview_url ?? null}
+                // The post as it will look, not the source photo: the account's template with this
+                // content's own copy.
+                preview={<ContentPreview content={content} className='h-full! w-full!' />}
                 stateLabel='Draft'
                 time={content.updated_at ? relativeTime(content.updated_at) : ''}
                 meta={content.title}

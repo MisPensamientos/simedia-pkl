@@ -79,6 +79,7 @@ const sleep = (ms: number) => new Promise((resolve) => window.setTimeout(resolve
  */
 export const useAiGeneration = ({
   accountId,
+  templateId,
   news,
   reference,
   slideCount,
@@ -86,6 +87,8 @@ export const useAiGeneration = ({
   onContentCreated
 }: {
   accountId: number | null
+  /** The design the chosen account publishes with, saved with the seed so the draft has one. */
+  templateId: string | null
   news: NewsItem[]
   reference: { kind: 'news' | 'instagram'; id: string } | null
   slideCount: number
@@ -137,7 +140,7 @@ export const useAiGeneration = ({
         slide_headlines: isCarousel ? Array.from({ length: slides }, () => '') : [],
         slide_bodies: isCarousel ? Array.from({ length: slides }, () => '') : [],
         slide_media_urls: isCarousel ? Array.from({ length: slides }, (_, index) => seedMedia[index] ?? '') : [],
-        targets: accountId === null ? [] : [{ account_id: accountId, template_id: null }],
+        targets: accountId === null ? [] : [{ account_id: accountId, template_id: templateId }],
         draft_ready: false
       })
 
@@ -245,7 +248,7 @@ export const useAiGeneration = ({
     } finally {
       running.current = false
     }
-  }, [accountId, news, reference, slideCount, onGenerated, onContentCreated])
+  }, [accountId, templateId, news, reference, slideCount, onGenerated, onContentCreated])
 
   // Starting twice for one mount is the common React reflex bug, so the ref guards it; `start` is
   // also the retry action, which is why it is returned.

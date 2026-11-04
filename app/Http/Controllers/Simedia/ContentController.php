@@ -19,8 +19,10 @@ use Inertia\Response;
  * It receives the same three collections `buildPublicationGrid` has always taken, so the page keeps
  * composing its grid exactly as before — the grid is a view of this data, not a second model.
  *
- * A content with no ready marker is a seed, not an operator draft, and is left out unless it is
- * already published; otherwise the AI's unfinished work would show up as something to finish.
+ * Every draft is listed, finished or not. They used to be filtered to `draft_ready_at`, which hid
+ * the AI flow's seed rows and any draft the operator had left half-written — the page that exists
+ * to finish them was the one place they could not be found. `draft_ready_at` says a draft is
+ * complete, not that it exists.
  */
 class ContentController extends Controller
 {
@@ -30,12 +32,11 @@ class ContentController extends Controller
 
         $contents = Content::query()
             ->where('user_id', $userId)
-            ->where(function ($query): void {
-                $query->where('status', 'Published')
-                    ->orWhereNotNull('draft_ready_at');
-            })
             ->with(['versions', 'targets'])
             ->orderByDesc('created_at')
+            // Two rows created in the same second have no order otherwise, and the grid would
+            // reshuffle between page loads.
+            ->orderByDesc('id')
             ->get();
 
         $publications = Schedule::query()

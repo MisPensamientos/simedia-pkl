@@ -124,8 +124,15 @@ test('create page saves through the api with the server accounts', function () {
         ->and($file)->toContain('news: NewsItem[]')
         ->and($file)->not->toContain('MOCK_NEWS')
         // A generated draft is patched into the row the AI flow already saved; a manual one is new.
-        ->and($file)->toContain("router.post('/api/v1/contents', body")
-        ->and($file)->toContain('router.patch(`/api/v1/contents/${draftContentId}`')
+        // Both go through the JSON helper, because these endpoints answer JSON and Inertia's router
+        // renders a raw JSON body whenever one of them fails.
+        ->and($file)->toContain("draftContentId === null ? 'POST' : 'PATCH'")
+        ->and($file)->toContain("'/api/v1/contents'")
+        ->and($file)->toContain('`/api/v1/contents/${draftContentId}`')
+        // Saving ends on the Content page, where the draft now sits in the list.
+        ->and($file)->toContain("router.visit('/simedia/content')")
+        ->and($file)->not->toContain("router.post('/api/v1/contents', body")
+        ->and($file)->not->toContain('router.patch(`/api/v1/contents/${draftContentId}`')
         ->and($file)->toContain("'/api/v1/media'")
         ->and($file)->toContain('targets: account')
         ->and($file)->not->toContain('MOCK_ACCOUNTS')

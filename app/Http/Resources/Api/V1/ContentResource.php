@@ -35,8 +35,17 @@ class ContentResource extends JsonResource
             'image_style' => $this->image_style?->value,
             'draft_ready' => $this->draft_ready_at !== null,
             'selected_version_id' => $this->selected_version_id,
-            'versions' => ContentVersionResource::collection($this->whenLoaded('versions')),
-            'targets' => ContentTargetResource::collection($this->whenLoaded('targets')),
+            // Resolved to plain arrays here, not left as resource collections: the page resolves
+            // this resource eagerly, and an unresolved nested collection stays an object, which
+            // reached the browser as `{"0": {...}}` and broke every `.find`/`.map` on it.
+            'versions' => $this->whenLoaded(
+                'versions',
+                fn (): array => ContentVersionResource::collection($this->versions)->resolve(),
+            ),
+            'targets' => $this->whenLoaded(
+                'targets',
+                fn (): array => ContentTargetResource::collection($this->targets)->resolve(),
+            ),
             'created_at' => $this->created_at?->toIso8601String(),
             'updated_at' => $this->updated_at?->toIso8601String(),
         ];

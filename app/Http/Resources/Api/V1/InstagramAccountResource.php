@@ -27,6 +27,10 @@ class InstagramAccountResource extends JsonResource
             'handle' => ltrim($this->displayHandle(), '@'),
             'username' => $this->username,
             'location' => $this->location,
+            // The design the account publishes with, chosen during its setup. The Create wizard
+            // seeds a new draft from it, so a post is saved against the account's template instead
+            // of null.
+            'template_id' => $this->template_id,
             'platform' => $this->platform,
             'profile_picture_url' => $this->profile_picture_url,
             'ig_user_id' => $this->ig_user_id,

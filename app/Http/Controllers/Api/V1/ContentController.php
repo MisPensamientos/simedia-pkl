@@ -160,11 +160,30 @@ class ContentController extends Controller
 
         foreach (['supporting_text', 'cover_category', 'cover_handle', 'slide_headlines', 'slide_bodies', 'slide_media_urls', 'slide_framings'] as $element) {
             if (array_key_exists($element, $validated)) {
-                $payload[$element] = $validated[$element];
+                $payload[$element] = $this->normalizeEmptySlots($validated[$element]);
             }
         }
 
         return $payload;
+    }
+
+    /**
+     * Write empty slide slots back as empty strings.
+     *
+     * A seed sends `['', '', '']` and Laravel's `ConvertEmptyStringsToNull` turns each into null
+     * before validation. Null and '' mean the same thing here, but only '' keeps the list the shape
+     * the AI prompt and the wizard read, so the array is restored to strings on the way in.
+     */
+    protected function normalizeEmptySlots(mixed $value): mixed
+    {
+        if (! is_array($value)) {
+            return $value;
+        }
+
+        return array_map(
+            static fn (mixed $slot): mixed => $slot === null ? '' : $slot,
+            $value,
+        );
     }
 
     /**

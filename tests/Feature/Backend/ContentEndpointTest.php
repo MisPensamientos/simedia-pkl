@@ -13,6 +13,35 @@ use Inertia\Testing\AssertableInertia as Assert;
 
 uses(RefreshDatabase::class);
 
+test('the content page lists unfinished drafts as well as finished ones', function () {
+    $user = User::factory()->create();
+
+    // A draft is unfinished until the operator saves it; the page is where they go to find it and
+    // finish it, so hiding it until it is ready made the work disappear.
+    $unfinished = Content::factory()->for($user)->create(['draft_ready_at' => null]);
+    $ready = Content::factory()->for($user)->create(['draft_ready_at' => now()]);
+
+    $this->actingAs($user)->get('/simedia/content')
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->has('contents', 2)
+            // Newest first, and the id breaks a tie when both rows share a created_at second.
+            ->where('contents.0.id', $ready->id)
+            ->where('contents.1.id', $unfinished->id)
+        );
+});
+
+test('another users draft never reaches the page', function () {
+    $mine = User::factory()->create();
+    $theirs = User::factory()->create();
+
+    Content::factory()->for($theirs)->create(['draft_ready_at' => null]);
+
+    $this->actingAs($mine)->get('/simedia/content')
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page->has('contents', 0));
+});
+
 test('the content page receives contents, publications and accounts', function () {
     $user = User::factory()->create();
     $account = InstagramAccount::factory()->for($user)->create();
@@ -81,4 +110,27 @@ test('a published content cannot be deleted', function () {
     $this->actingAs($user)
         ->deleteJson("/api/v1/contents/{$content->id}")
         ->assertStatus(409);
+});
+
+test('nested collections reach the page as arrays and not resource objects', function () {
+    $user = User::factory()->create();
+    $content = Content::factory()->for($user)->create(['draft_ready_at' => null]);
+    $content->versions()->create([
+        'label' => 'Versi User #1',
+        'source' => 'User',
+        'headline' => 'Headline',
+        'caption' => 'Caption',
+        'hashtags' => ['#tag'],
+        'user_edited' => true,
+    ]);
+
+    $response = $this->actingAs($user)->get('/simedia/content');
+
+    // `->resolve()` leaves each nested `Resource::collection()` as an object, so the browser got
+    // `{"0": {...}}` and every `.find`/`.map` on `versions` or `targets` threw.
+    $props = $response->viewData('page')['props'];
+
+    expect($props['contents'][0]['versions'])->toBeArray()
+        ->and($props['contents'][0]['targets'])->toBeArray()
+        ->and($props['contents'][0]['versions'][0]['headline'])->toBe('Headline');
 });
