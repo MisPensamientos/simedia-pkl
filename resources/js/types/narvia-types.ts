@@ -174,6 +174,21 @@ export type InstagramPost = {
 
 export type TemplateLayout = 'narvia-default'
 
+/**
+ * What stands in for a photo when a template is previewed without one.
+ *
+ * `synthetic` is the only kind on purpose: the preview draws a gradient in code and labels it, so
+ * nobody mistakes a placeholder for a real photograph. A template that later ships a real sample
+ * image would add a second kind here rather than pretend the gradient is one.
+ */
+export type TemplateBackdrop = {
+  kind: 'synthetic'
+  /** Shown on the canvas, in small caps, so the preview states what it is. */
+  label: string
+  /** A CSS background value; the canvas draws it behind the copy. */
+  gradient: string
+}
+
 export type NarviaTemplate = {
   id: string
   name: string
@@ -186,6 +201,8 @@ export type NarviaTemplate = {
   tagBackground: string
   /** The footer band's background, usually the accent at low opacity over the photo. */
   footerBackground: string
+  /** The substitute picture a preview uses when there is no photo to show. */
+  backdrop: TemplateBackdrop
 }
 
 /** Progress of one AI text request, as the server reports it. */

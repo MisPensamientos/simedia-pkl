@@ -61,6 +61,7 @@ export const AccountTemplateCarousel = ({
             accent={template.accent}
             tagBackground={template.tagBackground}
             footerBackground={template.footerBackground}
+            backdrop={template.backdrop}
             // No sample photo: the preview shows the template's own canvas and type, which is what
             // the operator is choosing between. A stock picture would hide the design behind it.
             imageUrl={null}

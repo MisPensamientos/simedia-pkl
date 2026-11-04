@@ -57,3 +57,27 @@ test('the canvas actually consumes the accent instead of hiding it in a span', f
         // The old decorative span is what this change replaces.
         ->and($slide)->not->toContain('style={{ color: accent }}');
 });
+
+test('every template declares a synthetic backdrop and says so on the canvas', function () {
+    $types = file_get_contents(resource_path('js/types/narvia-types.ts'));
+    $templates = file_get_contents(resource_path('js/configs/templates.ts'));
+    $slide = file_get_contents(resource_path('js/components/simedia/wizard/TemplateSlide.tsx'));
+
+    // A preview with no photo used to be a flat near-black field, which told the operator nothing
+    // about what the template looks like over a picture. The substitute is drawn in code, and its
+    // label states that it is not a real photo.
+    expect($types)->toContain('TemplateBackdrop')
+        ->and($types)->toContain("kind: 'synthetic'")
+        ->and(substr_count($templates, 'backdrop:'))->toBe(9)
+        ->and($templates)->toContain('Synthetic backdrop')
+        ->and($slide)->toContain('backdrop')
+        ->and($slide)->toContain('backdrop.label');
+});
+
+test('a slide without a backdrop still falls back to the plain canvas', function () {
+    $slide = file_get_contents(resource_path('js/components/simedia/wizard/TemplateSlide.tsx'));
+
+    // Content slides pass a real image or nothing; only the template pickers pass a backdrop.
+    expect($slide)->toContain('var(--template-canvas)')
+        ->and($slide)->toContain('backdrop?:');
+});

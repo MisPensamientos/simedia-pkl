@@ -117,6 +117,9 @@ export const DetailStep = ({
                 accent={template?.accent}
                 tagBackground={template?.tagBackground}
                 footerBackground={template?.footerBackground}
+                // A slide with no picture still shows what the template looks like, and the
+                // backdrop says so instead of pretending to be a photograph.
+                backdrop={draft.media[slideIndex]?.url ? undefined : template?.backdrop}
                 imageUrl={draft.media[slideIndex]?.url ?? null}
                 framing={
                   draft.media[slideIndex]?.framing ??

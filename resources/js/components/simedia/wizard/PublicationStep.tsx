@@ -112,6 +112,7 @@ export const PublicationStep = ({
                 accent={template?.accent}
                 tagBackground={template?.tagBackground}
                 footerBackground={template?.footerBackground}
+                backdrop={draft.media[slideIndex]?.url ? undefined : template?.backdrop}
                 imageUrl={draft.media[slideIndex]?.url ?? null}
                 framing={
                   draft.media[slideIndex]?.framing ??

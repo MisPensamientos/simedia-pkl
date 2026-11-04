@@ -12,7 +12,20 @@
  * `TemplateSlide` writes onto its own CSS variables.
  */
 
-import type { NarviaTemplate } from '@/types/narvia-types'
+import type { NarviaTemplate, TemplateBackdrop } from '@/types/narvia-types'
+
+/**
+ * The stand-in picture a preview draws when it has no photo.
+ *
+ * A flat near-black field told the operator nothing about how a template reads over a picture, and
+ * a borrowed stock photo would hide the design being chosen. This is a gradient in the template's
+ * own hue, and the canvas prints its label, so it is never mistaken for a photograph.
+ */
+const syntheticBackdrop = (hue: number): TemplateBackdrop => ({
+  kind: 'synthetic',
+  label: 'Synthetic backdrop',
+  gradient: `linear-gradient(165deg, oklch(0.34 0.05 ${hue}) 0%, oklch(0.19 0.03 ${hue}) 58%, oklch(0.11 0.01 ${hue}) 100%)`
+})
 
 export const TEMPLATES: NarviaTemplate[] = [
   {
@@ -23,7 +36,8 @@ export const TEMPLATES: NarviaTemplate[] = [
     layout: 'narvia-default',
     accent: 'oklch(0.61 0.134 161)',
     tagBackground: 'oklch(0.35 0.09 161)',
-    footerBackground: 'oklch(0.27 0.06 161 / 55%)'
+    footerBackground: 'oklch(0.27 0.06 161 / 55%)',
+    backdrop: syntheticBackdrop(161)
   },
   {
     id: 'simedia-portal-pine',
@@ -33,7 +47,8 @@ export const TEMPLATES: NarviaTemplate[] = [
     layout: 'narvia-default',
     accent: 'oklch(0.61 0.134 161)',
     tagBackground: 'oklch(0.35 0.09 161)',
-    footerBackground: 'oklch(0.27 0.06 161 / 55%)'
+    footerBackground: 'oklch(0.27 0.06 161 / 55%)',
+    backdrop: syntheticBackdrop(161)
   },
   {
     id: 'simedia-portal-ink',
@@ -43,7 +58,8 @@ export const TEMPLATES: NarviaTemplate[] = [
     layout: 'narvia-default',
     accent: 'oklch(0.55 0.12 250)',
     tagBackground: 'oklch(0.32 0.08 250)',
-    footerBackground: 'oklch(0.24 0.05 250 / 55%)'
+    footerBackground: 'oklch(0.24 0.05 250 / 55%)',
+    backdrop: syntheticBackdrop(250)
   },
   {
     id: 'simedia-portal-ember',
@@ -53,7 +69,8 @@ export const TEMPLATES: NarviaTemplate[] = [
     layout: 'narvia-default',
     accent: 'oklch(0.63 0.17 45)',
     tagBackground: 'oklch(0.38 0.11 45)',
-    footerBackground: 'oklch(0.28 0.07 45 / 55%)'
+    footerBackground: 'oklch(0.28 0.07 45 / 55%)',
+    backdrop: syntheticBackdrop(45)
   },
   {
     id: 'simedia-single-halftone',
@@ -63,7 +80,8 @@ export const TEMPLATES: NarviaTemplate[] = [
     layout: 'narvia-default',
     accent: 'oklch(0.6 0.118 184.704)',
     tagBackground: 'oklch(0.34 0.07 184.704)',
-    footerBackground: 'oklch(0.26 0.05 184.704 / 55%)'
+    footerBackground: 'oklch(0.26 0.05 184.704 / 55%)',
+    backdrop: syntheticBackdrop(184.704)
   },
   {
     id: 'simedia-single-mono',
@@ -73,7 +91,8 @@ export const TEMPLATES: NarviaTemplate[] = [
     layout: 'narvia-default',
     accent: 'oklch(0.398 0.07 227.392)',
     tagBackground: 'oklch(0.28 0.05 227.392)',
-    footerBackground: 'oklch(0.22 0.03 227.392 / 55%)'
+    footerBackground: 'oklch(0.22 0.03 227.392 / 55%)',
+    backdrop: syntheticBackdrop(227.392)
   },
   {
     id: 'simedia-carousel-newsroom',
@@ -83,7 +102,8 @@ export const TEMPLATES: NarviaTemplate[] = [
     layout: 'narvia-default',
     accent: 'oklch(0.61 0.134 161)',
     tagBackground: 'oklch(0.35 0.09 161)',
-    footerBackground: 'oklch(0.27 0.06 161 / 55%)'
+    footerBackground: 'oklch(0.27 0.06 161 / 55%)',
+    backdrop: syntheticBackdrop(161)
   },
   {
     id: 'simedia-carousel-broadcast',
@@ -93,7 +113,8 @@ export const TEMPLATES: NarviaTemplate[] = [
     layout: 'narvia-default',
     accent: 'oklch(0.828 0.189 84.429)',
     tagBackground: 'oklch(0.44 0.11 84.429)',
-    footerBackground: 'oklch(0.3 0.08 84.429 / 55%)'
+    footerBackground: 'oklch(0.3 0.08 84.429 / 55%)',
+    backdrop: syntheticBackdrop(84.429)
   },
   {
     id: 'simedia-carousel-evening',
@@ -103,6 +124,7 @@ export const TEMPLATES: NarviaTemplate[] = [
     layout: 'narvia-default',
     accent: 'oklch(0.627 0.265 303.9)',
     tagBackground: 'oklch(0.36 0.14 303.9)',
-    footerBackground: 'oklch(0.26 0.09 303.9 / 55%)'
+    footerBackground: 'oklch(0.26 0.09 303.9 / 55%)',
+    backdrop: syntheticBackdrop(303.9)
   }
 ]

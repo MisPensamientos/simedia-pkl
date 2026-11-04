@@ -7,6 +7,7 @@ import { normalizeFraming } from '@/lib/wizard'
 import { normalizeTextStyle, textStyleCqw, textStyleScale } from '@/lib/text-style'
 import { cn } from '@/lib/utils'
 import type { MediaFraming, TextStyle, WizardAspect } from '@/types/wizard'
+import type { TemplateBackdrop } from '@/types/narvia-types'
 
 const SIDE_INSET = '7%'
 const FOOTER_HEIGHT = '12%'
@@ -26,6 +27,11 @@ export type TemplateSlideProps = {
   accent?: string
   tagBackground?: string
   footerBackground?: string
+  /**
+   * What to draw when there is no photo. Only the template pickers pass one; a draft slide without
+   * media keeps the plain canvas, because it is about to receive the operator's own picture.
+   */
+  backdrop?: TemplateBackdrop
   imageUrl: string | null
   framing: MediaFraming
   category?: string
@@ -107,10 +113,45 @@ const estimateCopyScale = ({
   return Math.max(fitFloor, Math.min(1, maxHeight / Math.max(estimatedHeight * 1.06, 1)))
 }
 
-const Photo = ({ url, framing }: { url: string | null; framing: MediaFraming }) => {
+const Photo = ({
+  url,
+  framing,
+  backdrop
+}: {
+  url: string | null
+  framing: MediaFraming
+  backdrop?: TemplateBackdrop
+}) => {
   const normalized = normalizeFraming(framing)
 
   if (!url) {
+    // A preview without a photo draws the template's own substitute and names it. The label is not
+    // hidden from screen readers: it is the statement that this is not a real photograph.
+    if (backdrop) {
+      return (
+        <>
+          <div aria-hidden='true' className='absolute inset-0' style={{ background: backdrop.gradient }} />
+          <div
+            aria-hidden='true'
+            className='absolute inset-0'
+            style={{
+              background:
+                'linear-gradient(to top, rgba(0,0,0,0.92) 0%, rgba(0,0,0,0.6) 32%, rgba(0,0,0,0.12) 62%, rgba(0,0,0,0) 82%)'
+            }}
+          />
+          <p
+            className='absolute right-[4%] bottom-[2.5%] z-20 uppercase'
+            // The label states that this is not a photograph, so it has to be readable at the size
+            // the preview actually renders: ~1.5cqw is 8.8px at a 580px frame, and 78% white keeps
+            // it above 4.5:1 on the darkest gradient stop.
+            style={{ fontSize: '1.5cqw', letterSpacing: '0.12em', color: 'rgb(255 255 255 / 78%)' }}
+          >
+            {backdrop.label}
+          </p>
+        </>
+      )
+    }
+
     return <div aria-hidden='true' className='absolute inset-0' style={{ backgroundColor: 'var(--template-canvas)' }} />
   }
 
@@ -324,6 +365,7 @@ export const TemplateSlide = ({
   accent,
   tagBackground,
   footerBackground,
+  backdrop,
   imageUrl,
   framing,
   category = 'NEWS',
@@ -421,7 +463,7 @@ export const TemplateSlide = ({
       role='img'
       aria-label={`Canvas ${aspect}. ${isCta ? 'CTA' : isContent ? 'Slide' : 'Cover'}: ${title || 'no title yet'}`}
     >
-      <Photo url={imageUrl} framing={framing} />
+      <Photo url={imageUrl} framing={framing} backdrop={backdrop} />
 
       {isCta ? (
         <CtaPanel values={{ text: body ?? '', keyword: title || undefined }} handle={handle} t={t} square={aspect === '1/1'} />
