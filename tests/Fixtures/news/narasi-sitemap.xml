@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"
+        xmlns:news="http://www.google.com/schemas/sitemap-news/0.9">
+  <url>
+    <loc>https://narasi.tv/read/2026/10/25/jakarta-flood-barriers-tested</loc>
+    <news:title>Jakarta flood barriers tested ahead of the rainy season</news:title>
+    <news:publication_date>2026-10-25T09:00:00+07:00</news:publication_date>
+  </url>
+  <url>
+    <loc>https://narasi.tv/read/2026/10/24/bandung-tram-study</loc>
+    <news:title>Bandung begins a tram feasibility study</news:title>
+    <news:publication_date>2026-10-24T11:30:00+07:00</news:publication_date>
+  </url>
+  <url>
+    <loc>https://narasi.tv/tag/jakarta</loc>
+    <news:title>Jakarta tag page</news:title>
+    <news:publication_date>2026-10-25T08:00:00+07:00</news:publication_date>
+  </url>
+  <url>
+    <loc>https://narasi.tv/read/2026/10/23/missing-date</loc>
+    <news:title>An article with no date</news:title>
+  </url>
+</urlset>
