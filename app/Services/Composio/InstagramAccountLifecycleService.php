@@ -57,9 +57,9 @@ class InstagramAccountLifecycleService
         }
 
         // The reference is bound to the user who started the link, so complete() only accepts a
-        // reference that user created.
+        // session that user created.
         Cache::put(
-            $this->pendingKey($user, $connectedAccountId),
+            $this->pendingKey($user),
             true,
             now()->addMinutes(self::CONNECT_SESSION_TTL_MINUTES),
         );
@@ -80,10 +80,14 @@ class InstagramAccountLifecycleService
             throw new ComposioException('The connected account reference is empty.');
         }
 
-        // Connect and reconnect sessions are both single use. A reconnect stores the local account
-        // id, not the old reference, so the same row is updated rather than a duplicate created.
-        $pendingConnect = Cache::pull($this->pendingKey($user, $connectedAccountId));
-        $reconnectAccountId = Cache::pull($this->reconnectKey($user, $connectedAccountId));
+        // The reference a browser returns is not necessarily the one the link response carried:
+        // Composio shows a `ca_` id when the session is created and issues a different one when the
+        // operator actually authorises, so a session keyed on that id rejected every real
+        // connection. The session is therefore one pending claim per user, valid for the same short
+        // window, and the reference is verified against the provider below instead of against the
+        // cache. Connect and reconnect sessions are both single use.
+        $pendingConnect = Cache::pull($this->pendingKey($user));
+        $reconnectAccountId = Cache::pull($this->reconnectKey($user));
 
         if (! $pendingConnect && $reconnectAccountId === null) {
             throw new ComposioException('The Instagram connection session is invalid or has expired.');
@@ -93,8 +97,24 @@ class InstagramAccountLifecycleService
             ? (int) $reconnectAccountId
             : null;
 
-        $detail = $this->client->getConnectedAccount($connectedAccountId);
+        try {
+            $detail = $this->client->getConnectedAccount($connectedAccountId);
+        } catch (ComposioException $exception) {
+            // A reference the provider does not know is what the operator can act on: the link was
+            // never authorised, or it belongs to someone else.
+            throw new ComposioException(
+                'The Instagram connection session is invalid or has expired.',
+                statusCode: $exception->statusCode,
+                previous: $exception,
+            );
+        }
+
         $externalStatus = $this->extractExternalStatus($detail);
+
+        // The session proves this user started a connection; this proves the reference they came
+        // back with is one the provider issued to them. A reference someone else obtained fails here
+        // rather than being stored under this account.
+        $this->assertReferenceBelongsToUser($user, $connectedAccountId, $detail);
 
         if ($externalStatus !== self::EXTERNAL_STATUS_ACTIVE) {
             throw new ComposioException("The Instagram connection is not ACTIVE yet (status: {$externalStatus}).");
@@ -247,10 +267,10 @@ class InstagramAccountLifecycleService
             throw new ComposioException('The new connected account is already linked to another Instagram account.');
         }
 
-        // The row is not touched until the callback succeeds: the new reference is bound to the
-        // local account in the cache, and complete() uses that binding to update this same row.
+        // The row is not touched until the callback succeeds: the local account id is held for this
+        // user, and complete() uses that binding to update this same row.
         Cache::put(
-            $this->reconnectKey($user, $newReference),
+            $this->reconnectKey($user),
             (string) $account->id,
             now()->addMinutes(self::CONNECT_SESSION_TTL_MINUTES),
         );
@@ -362,6 +382,32 @@ class InstagramAccountLifecycleService
         return $existing->fresh();
     }
 
+    /**
+     * Refuse a connection reference the provider did not issue for this user.
+     *
+     * The session only proves that this user started a link; it cannot prove which reference they
+     * came back with, because the provider issues that id after the link page opens. The provider's
+     * own record of the owner is what closes that gap. A user whose record carries no owner is
+     * accepted: the identity lookup below already refuses anything this user cannot act on.
+     *
+     * @param  array<string, mixed>  $detail
+     */
+    private function assertReferenceBelongsToUser(User $user, string $connectedAccountId, array $detail): void
+    {
+        $owner = $detail['user_id']
+            ?? data_get($detail, 'data.user_id')
+            ?? $detail['client_unique_id']
+            ?? data_get($detail, 'data.client_unique_id');
+
+        if (! is_string($owner) || $owner === '') {
+            return;
+        }
+
+        if ($owner !== $this->userIds->forUser($user)) {
+            throw new ComposioException('The Instagram connection session is invalid or has expired.');
+        }
+    }
+
     private function findActiveByIdentity(User $user, string $igUserId, bool $lockForUpdate = false): ?InstagramAccount
     {
         if ($igUserId === '') {
@@ -417,14 +463,14 @@ class InstagramAccountLifecycleService
         }
     }
 
-    private function pendingKey(User $user, string $connectedAccountId): string
+    private function pendingKey(User $user): string
     {
-        return 'instagram:connect:'.$user->id.':'.hash('sha256', $connectedAccountId);
+        return 'instagram:connect:'.$user->id;
     }
 
-    private function reconnectKey(User $user, string $connectedAccountId): string
+    private function reconnectKey(User $user): string
     {
-        return 'instagram:reconnect:'.$user->id.':'.hash('sha256', $connectedAccountId);
+        return 'instagram:reconnect:'.$user->id;
     }
 
     private function resolveAuthConfigId(): string

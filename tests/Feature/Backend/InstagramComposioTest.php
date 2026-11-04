@@ -150,6 +150,50 @@ test('reconnecting an existing account asks for its setup again', function () {
         ->and($account->template_id)->toBeNull();
 });
 
+test('a completed session accepts the reference the provider actually issued', function () {
+    // Composio shows one `ca_` id in the link response and creates a different one when the page is
+    // opened, so the browser comes back with an id the server never cached. Trusting the cache key
+    // alone rejected every real connection with "invalid or expired" while the provider had in fact
+    // authorised the account. The session is what is trusted; the reference is checked with the
+    // provider instead.
+    Http::fake([
+        'composio.test/api/v3.1/connected_accounts/link' => Http::response(composioLinkSession()),
+        'composio.test/api/v3.1/connected_accounts/ca_issued_later' => Http::response([
+            'data' => ['id' => 'ca_issued_later', 'status' => 'ACTIVE', 'user_id' => ''],
+        ]),
+        'composio.test/api/v3.1/tools/execute/INSTAGRAM_GET_USER_INFO' => Http::response(composioIdentity()),
+    ]);
+
+    $user = User::factory()->create();
+
+    $this->actingAs($user)->postJson('/api/v1/instagram-accounts', [])->assertCreated();
+
+    $this->actingAs($user)->postJson('/api/v1/instagram-accounts/complete', [
+        'connected_account_id' => 'ca_issued_later',
+    ])->assertOk()
+        ->assertJsonPath('data.connected', true);
+
+    expect(InstagramAccount::query()->where('connected_account_id', 'ca_issued_later')->count())->toBe(1);
+});
+
+test('a session cannot be completed with a reference the provider does not know', function () {
+    Http::fake([
+        'composio.test/api/v3.1/connected_accounts/link' => Http::response(composioLinkSession()),
+        'composio.test/api/v3.1/connected_accounts/ca_never_issued' => Http::response(['error' => 'not found'], 404),
+    ]);
+
+    $user = User::factory()->create();
+
+    $this->actingAs($user)->postJson('/api/v1/instagram-accounts', [])->assertCreated();
+
+    // The session exists, but the id does not resolve at the provider, so nothing is stored.
+    $this->actingAs($user)->postJson('/api/v1/instagram-accounts/complete', [
+        'connected_account_id' => 'ca_never_issued',
+    ])->assertStatus(422);
+
+    expect(InstagramAccount::query()->count())->toBe(0);
+});
+
 test('verify marks an account as an error when the provider refuses', function () {
     Http::fake([
         'composio.test/api/v3.1/connected_accounts/*' => Http::response(['error' => 'boom'], 500),
