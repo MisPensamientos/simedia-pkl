@@ -18,7 +18,14 @@ export type TemplateRole = 'cover' | 'content' | 'cta' | 'single'
 
 export type TemplateSlideProps = {
   aspect: WizardAspect
-  accent: string
+  /**
+   * The template's three canvas colours. Optional: a caller without a template falls back to the
+   * `--template-*` values in `app.css`, which is what every slide used before templates carried
+   * their own palette.
+   */
+  accent?: string
+  tagBackground?: string
+  footerBackground?: string
   imageUrl: string | null
   framing: MediaFraming
   category?: string
@@ -142,9 +149,9 @@ const Tag = ({ children, t }: { children: string; t: Tokens }) => (
   <span
     className='inline-flex w-fit items-center uppercase'
     style={{
-      backgroundColor: 'transparent',
+      backgroundColor: 'var(--template-tag-bg)',
       color: 'var(--template-ink)',
-      border: '1px solid var(--template-ink)',
+      border: '1px solid var(--template-accent)',
       fontSize: t.tagFont,
       fontWeight: 700,
       letterSpacing: '0.06em',
@@ -162,7 +169,7 @@ const Footer = ({ label, handle, t }: { label: string; handle: string; t: Tokens
   <div className='relative z-10 grid' style={{ gridTemplateRows: '24% 44% 32%' }}>
     <div />
     <div
-      className='flex items-center justify-between border border-(--template-ink)'
+      className='flex items-center justify-between'
       style={{
         marginLeft: SIDE_INSET,
         marginRight: SIDE_INSET,
@@ -171,6 +178,9 @@ const Footer = ({ label, handle, t }: { label: string; handle: string; t: Tokens
         gap: t.footerGap,
         boxSizing: 'border-box',
         fontSize: t.footerFont,
+        // The frame takes the template's accent; the band behind it is the template's own tint,
+        // so the footer reads as the same family as the news label above it.
+        border: '1px solid var(--template-accent)',
         backgroundColor: 'var(--template-footer-bg)'
       }}
     >
@@ -262,7 +272,10 @@ const CtaPanel = ({
           paddingRight: t.ctaPad,
           paddingTop: t.ctaPadTop,
           paddingBottom: t.ctaPadBottom,
-          boxSizing: 'border-box'
+          boxSizing: 'border-box',
+          // The closing slide carries the template's colour on its frame, so it belongs to the
+          // same design as the cover rather than being a generic black card.
+          border: '1px solid var(--template-accent)'
         }}
       >
         <div ref={copyRef} className='flex min-h-0 min-w-0 flex-1 flex-col justify-center'>
@@ -309,6 +322,8 @@ const CtaPanel = ({
 export const TemplateSlide = ({
   aspect,
   accent,
+  tagBackground,
+  footerBackground,
   imageUrl,
   framing,
   category = 'NEWS',
@@ -388,8 +403,13 @@ export const TemplateSlide = ({
     containerType: 'inline-size',
     fontFamily: FONT_FAMILY,
     height: '100%',
-    width: 'auto'
-  }
+    width: 'auto',
+    // The template's palette, written on the canvas itself so the tag, footer and CTA read from
+    // the same three variables. Without a template the `app.css` values apply.
+    ...(accent ? { '--template-accent': accent } : {}),
+    ...(tagBackground ? { '--template-tag-bg': tagBackground } : {}),
+    ...(footerBackground ? { '--template-footer-bg': footerBackground } : {})
+  } as CSSProperties
 
   return (
     <div
@@ -454,7 +474,6 @@ export const TemplateSlide = ({
                 {body}
               </p>
             )}
-            {accent && <span aria-hidden='true' className='sr-only' style={{ color: accent }} />}
           </div>
           <Footer
             label={resolvedRole === 'single' ? footerLabel : 'Swipe'}

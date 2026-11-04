@@ -1,0 +1,59 @@
+<?php
+
+/**
+ * The template catalogue is a client definition, so these assertions read the source. The point is
+ * that a template's colours reach the canvas: before this, `accent` was passed in and used only for
+ * a screen-reader span, so every template rendered identically.
+ */
+test('media portal clean has three variants with different accents', function () {
+    $templates = file_get_contents(resource_path('js/configs/templates.ts'));
+
+    foreach (['simedia-portal-pine', 'simedia-portal-ink', 'simedia-portal-ember'] as $id) {
+        expect($templates)->toContain("id: '{$id}'");
+    }
+
+    foreach (['Media Portal Clean — Pine', 'Media Portal Clean — Ink', 'Media Portal Clean — Ember'] as $name) {
+        expect($templates)->toContain("name: '{$name}'");
+    }
+
+    preg_match_all("#accent: '(oklch\\([^']+\\))'#", $templates, $matches);
+
+    // Nine templates, seven unique accents: the compatibility alias shares Pine's palette, and the
+    // carousel newsroom shares it too. What matters is that the three variants differ from
+    // each other, which the distinct count proves.
+    expect(count($matches[1]))->toBe(9)
+        ->and(count(array_unique($matches[1])))->toBe(7);
+
+    preg_match_all("#id: 'simedia-portal-(pine|ink|ember)'[^}]*?accent: '(oklch\\([^']+\\))'#s", $templates, $variants);
+
+    expect(count(array_unique($variants[2])))->toBe(3);
+});
+
+test('the original portal id stays as a compatibility alias', function () {
+    $templates = file_get_contents(resource_path('js/configs/templates.ts'));
+
+    // AccountRowResource, the factory, and ContentTargetFactory all still write this id.
+    expect($templates)->toContain("id: 'simedia-single-portal'")
+        ->and($templates)->toContain("name: 'Media Portal Clean'");
+});
+
+test('every template carries the two canvas backgrounds its accent needs', function () {
+    $templates = file_get_contents(resource_path('js/configs/templates.ts'));
+
+    // One entry per template id, so a template added without these fields is caught here.
+    expect(substr_count($templates, 'tagBackground:'))->toBe(9)
+        ->and(substr_count($templates, 'footerBackground:'))->toBe(9);
+});
+
+test('the canvas actually consumes the accent instead of hiding it in a span', function () {
+    $slide = file_get_contents(resource_path('js/components/simedia/wizard/TemplateSlide.tsx'));
+
+    // The variables are set on the canvas element itself, which is what makes the tag, footer and
+    // CTA take the template's colour.
+    expect($slide)->toContain("'--template-accent': accent")
+        ->and($slide)->toContain("'--template-tag-bg': tagBackground")
+        ->and($slide)->toContain("'--template-footer-bg': footerBackground")
+        ->and($slide)->toContain('var(--template-accent)')
+        // The old decorative span is what this change replaces.
+        ->and($slide)->not->toContain('style={{ color: accent }}');
+});

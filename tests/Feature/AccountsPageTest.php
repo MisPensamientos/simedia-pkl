@@ -156,7 +156,17 @@ test('the info tab can disconnect and connect the account again', function () {
 test('the templates are named after their design, not their ratio', function () {
     $templates = file_get_contents(resource_path('js/configs/templates.ts'));
 
-    foreach (['Media Portal Clean', 'Economy Halftone', 'Quiet Editorial', 'Newsroom Carousel', 'Warm Broadcast', 'Evening Feature'] as $name) {
+    foreach ([
+        'Media Portal Clean',
+        'Media Portal Clean — Pine',
+        'Media Portal Clean — Ink',
+        'Media Portal Clean — Ember',
+        'Economy Halftone',
+        'Quiet Editorial',
+        'Newsroom Carousel',
+        'Warm Broadcast',
+        'Evening Feature',
+    ] as $name) {
         expect($templates)->toContain("name: '{$name}'");
     }
 

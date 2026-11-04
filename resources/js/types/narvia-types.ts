@@ -180,7 +180,12 @@ export type NarviaTemplate = {
   description: string
   contentType: 'Single Image' | 'Carousel'
   layout: TemplateLayout
+  /** The colour the canvas uses for the news label, the footer frame, and the CTA. */
   accent: string
+  /** The label pill's background; darker than the accent so the ink stays readable. */
+  tagBackground: string
+  /** The footer band's background, usually the accent at low opacity over the photo. */
+  footerBackground: string
 }
 
 /** Progress of one AI text request, as the server reports it. */

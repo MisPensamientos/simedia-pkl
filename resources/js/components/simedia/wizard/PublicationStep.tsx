@@ -109,7 +109,9 @@ export const PublicationStep = ({
               <TemplateSlide
                 key={draft.slides[slideIndex]?.id ?? slideIndex}
                 aspect={draft.aspect}
-                accent={template?.accent ?? 'var(--template-accent)'}
+                accent={template?.accent}
+                tagBackground={template?.tagBackground}
+                footerBackground={template?.footerBackground}
                 imageUrl={draft.media[slideIndex]?.url ?? null}
                 framing={
                   draft.media[slideIndex]?.framing ??

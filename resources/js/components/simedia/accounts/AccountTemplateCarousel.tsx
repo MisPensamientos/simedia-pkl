@@ -59,6 +59,8 @@ export const AccountTemplateCarousel = ({
             key={slide.role}
             aspect={PREVIEW_ASPECT}
             accent={template.accent}
+            tagBackground={template.tagBackground}
+            footerBackground={template.footerBackground}
             // No sample photo: the preview shows the template's own canvas and type, which is what
             // the operator is choosing between. A stock picture would hide the design behind it.
             imageUrl={null}
