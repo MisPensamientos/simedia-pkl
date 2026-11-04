@@ -30,6 +30,9 @@ Route::middleware(['web', 'auth', 'throttle:60,1'])->prefix('v1')->name('api.v1.
         ->name('instagram-accounts.verify');
     Route::post('/instagram-accounts/{instagramAccount}/reconnect', [InstagramAccountController::class, 'reconnect'])
         ->name('instagram-accounts.reconnect');
+    // The setup wizard's save: the province and the template an account publishes with.
+    Route::patch('/instagram-accounts/{instagramAccount}/setup', [InstagramAccountController::class, 'updateSetup'])
+        ->name('instagram-accounts.setup');
     Route::delete('/instagram-accounts/{instagramAccount}', [InstagramAccountController::class, 'destroy'])
         ->name('instagram-accounts.destroy');
 

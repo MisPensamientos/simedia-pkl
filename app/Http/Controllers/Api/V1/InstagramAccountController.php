@@ -7,6 +7,8 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\V1\CompleteInstagramAccountRequest;
 use App\Http\Requests\Api\V1\ReconnectInstagramAccountRequest;
 use App\Http\Requests\Api\V1\StoreInstagramAccountRequest;
+use App\Http\Requests\Api\V1\UpdateAccountSetupRequest;
+use App\Http\Resources\Api\V1\AccountRowResource;
 use App\Http\Resources\Api\V1\InstagramAccountResource;
 use App\Models\InstagramAccount;
 use App\Services\Composio\InstagramAccountLifecycleService;
@@ -106,6 +108,29 @@ class InstagramAccountController extends Controller
                 'expires_at' => $result['expires_at'],
             ],
         ]);
+    }
+
+    /**
+     * Save the province and template the setup wizard collected.
+     *
+     * Both columns are ordinary account fields, but they are written here rather than accepted by
+     * `fill()`: the wizard is the only writer, and a superseded duplicate is history that must not
+     * be edited back into use.
+     */
+    public function updateSetup(UpdateAccountSetupRequest $request, InstagramAccount $instagramAccount): JsonResponse
+    {
+        abort_if($instagramAccount->isSuperseded(), 409, 'This account was replaced by a newer connection.');
+
+        $validated = $request->validated();
+
+        $instagramAccount->forceFill([
+            'location' => $validated['location'],
+            'template_id' => $validated['template_id'],
+        ])->save();
+
+        return AccountRowResource::make($instagramAccount->fresh())
+            ->response()
+            ->setStatusCode(200);
     }
 
     /**
