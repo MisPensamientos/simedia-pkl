@@ -40,3 +40,6 @@ Thumbs.db
 /.impeccable/
 /.taste-skill/
 
+
+# Kredensial development docker compose
+compose.env

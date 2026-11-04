@@ -1,0 +1,69 @@
+# simedia — layanan pengembangan (PostgreSQL + Redis)
+#
+# DEVELOPMENT ONLY. Berkas ini bukan konfigurasi produksi.
+#
+# Pakai:
+#   cp compose.env.example compose.env    # lalu isi kredensial development
+#   docker compose --env-file compose.env up -d
+#   docker compose --env-file compose.env ps
+#
+# Kredensial development dibaca dari compose.env (gitignored). Jangan commit compose.env.
+# Port host dibatasi ke loopback saja.
+#
+# Port 5432 dan 6379 juga dipakai compose milik narvia. Hentikan narvia lebih dulu bila
+# kedua proyek dijalankan bergantian, agar tidak bentrok "port is already allocated".
+
+name: simedia-dev
+
+services:
+  postgres:
+    image: postgres:18.6
+    container_name: simedia-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${SIMEDIA_DB_USERNAME:?SIMEDIA_DB_USERNAME wajib diisi di compose.env}
+      POSTGRES_PASSWORD: ${SIMEDIA_DB_PASSWORD:?SIMEDIA_DB_PASSWORD wajib diisi di compose.env}
+      POSTGRES_DB: ${SIMEDIA_DB_DATABASE:?SIMEDIA_DB_DATABASE wajib diisi di compose.env}
+    ports:
+      - "127.0.0.1:${SIMEDIA_DB_PORT:-5432}:5432"
+    volumes:
+      # postgres:18.x memakai layout baru: VOLUME /var/lib/postgresql,
+      # PGDATA=/var/lib/postgresql/18/docker.
+      - simedia-postgres-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB -h 127.0.0.1 -p 5432"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 40s
+    networks:
+      - simedia-dev
+
+  redis:
+    image: redis:8.2.10
+    container_name: simedia-redis
+    restart: unless-stopped
+    # Development only: tanpa password, host dibatasi ke loopback (127.0.0.1).
+    command: ["redis-server", "--save", "60", "1", "--appendonly", "no", "--protected-mode", "no"]
+    ports:
+      - "127.0.0.1:${SIMEDIA_REDIS_PORT:-6379}:6379"
+    volumes:
+      - simedia-redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 10s
+    networks:
+      - simedia-dev
+
+networks:
+  simedia-dev:
+    name: simedia-dev
+
+volumes:
+  simedia-postgres-data:
+    name: simedia-postgres-data
+  simedia-redis-data:
+    name: simedia-redis-data
