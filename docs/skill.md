@@ -48,7 +48,7 @@ Aturan alat:
 | Penyelesaian frontend | impeccable |
 | Tinjauan frontend | ponytail |
 | Audit modul | Product Owner |
-| Commit | Pembaruan dokumen dan pemeriksaan berkas rahasia |
+| Komit | Setelah perintah Product Owner |
 | Perencanaan backend | superpowers |
 | Penulisan backend | TDD superpowers dan ponytail |
 | Penyelesaian backend | ponytail |
@@ -69,7 +69,7 @@ Aturan alat:
 | 8 | Memeriksa sendiri formulir, unggahan, dan sesi memakai aturan di dokumen ini |
 | 9 | Melaporkan modul dan alamat audit |
 | 10 | Setelah putusan sesuai, memperbarui architecture, design, dan todo |
-| 11 | Melakukan commit per fitur |
+| 11 | Melakukan commit per fitur setelah Product Owner memerintahkan |
 
 ## 6. Urutan per fitur backend
 
@@ -82,7 +82,7 @@ Aturan alat:
 | 5 | Memeriksa sendiri autentikasi, media, AI, dan publikasi memakai aturan di dokumen ini |
 | 6 | Meninjau diff dengan ponytail-review |
 | 7 | Memperbarui architecture dan todo |
-| 8 | Melakukan commit per fitur setelah test lulus dan dokumen diperbarui |
+| 8 | Melakukan commit per fitur setelah test lulus, dokumen diperbarui, dan Product Owner memerintahkan |
 
 ## 7. Standar frontend
 
@@ -130,7 +130,7 @@ Alur data sekarang: pengendali mengirim data contoh, halaman merender. Setelah i
 
 | Hal | Ketentuan |
 | --- | --- |
-| Kerangka | Laravel 13, PHP 8.6 |
+| Kerangka | Laravel 13, PHP 8.4 |
 | Format | Laravel Pint |
 | Test | Pest dengan feature test untuk alur utama |
 | Validasi | Di FormRequest, bukan di pengendali |
@@ -185,6 +185,15 @@ Kriteria dan putusan audit sama dengan `workflow.md`. Putusan audit adalah milik
 | README.md | Product Owner | Persetujuan |
 | AGENTS.md | Product Owner | Persetujuan |
 
+### Batas kerja per perintah
+
+| Aturan | Ketentuan |
+| --- | --- |
+| Commit | Jangan langsung commit. Kerjakan, laporkan hasil dan diff, lalu tunggu perintah Product Owner |
+| Frontend | Jangan mengubah `resources/js` bila perintah hanya menyebut backend, dokumen, atau test. Perubahan frontend hanya bila diperintahkan atau disetujui |
+| Scope | Kerjakan hanya yang diperintahkan. Temuan di luar scope dilaporkan, bukan dikerjakan, dan tidak ikut di-commit |
+| File di luar scope | Jangan menyentuh berkas yang tidak diperlukan untuk menyelesaikan perintah |
+
 Aturan dokumen:
 
 - Bahasa Indonesia sederhana dan tabel.
@@ -197,6 +206,9 @@ Aturan dokumen:
 
 | Larangan | Pengecualian |
 | --- | --- |
+| Commit tanpa perintah Product Owner | Perintah tegas Product Owner |
+| Mengubah frontend di `resources/js` tanpa perintah Product Owner | Perintah tegas Product Owner |
+| Mengerjakan di luar scope yang diperintahkan | Perintah tegas Product Owner |
 | Menulis kode sebelum dokumen disetujui | Tidak ada |
 | Menulis backend sebelum modul depan selesai | Tidak ada; urutan sudah diubah menjadi per modul, bukan backend di akhir |
 | Memanggil backend dari prototipe | Tidak ada |
