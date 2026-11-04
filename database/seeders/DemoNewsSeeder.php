@@ -41,7 +41,8 @@ class DemoNewsSeeder extends Seeder
                     'source' => $source,
                     'title' => $title,
                     'summary' => $summary,
-                    'image_url' => '/mock/news-'.(($index % 6) + 1).'-a.svg',
+                    // No sample art: the picker and the wizard draw their own frames without a photo.
+                    'image_url' => null,
                     'published_at' => now('Asia/Makassar')->subHours(6 + $index * 7),
                     'category' => $category,
                     'is_breaking' => false,

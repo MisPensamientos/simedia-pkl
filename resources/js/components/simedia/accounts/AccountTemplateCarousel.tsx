@@ -59,7 +59,9 @@ export const AccountTemplateCarousel = ({
             key={slide.role}
             aspect={PREVIEW_ASPECT}
             accent={template.accent}
-            imageUrl='/mock/news-1-a.svg'
+            // No sample photo: the preview shows the template's own canvas and type, which is what
+            // the operator is choosing between. A stock picture would hide the design behind it.
+            imageUrl={null}
             framing={DEFAULT_FRAMING}
             headline={slide.headline}
             opening={slide.opening}

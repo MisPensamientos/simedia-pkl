@@ -2,7 +2,7 @@
  * Sample posts for the Instagram reference picker.
  *
  * There is no backend endpoint that lists an account's own posts in this stage, so this stays a
- * client catalogue. Every image is a local asset under `public/mock/`.
+ * client catalogue. The picker shows a text card for each one, so no image asset is needed.
  *
  * shortcut: replace with a real listing once the account API exposes published media.
  */
@@ -20,7 +20,7 @@ export const INSTAGRAM_POSTS: InstagramPost[] = [
     caption: 'Five districts now have a bus route of their own. Swipe for the full list.',
     hashtags: ['#transit', '#city'],
     publishedAt: '2026-10-29T04:00:00Z',
-    imageUrls: ['/mock/ai-1.svg', '/mock/ai-2.svg', '/mock/ai-3.svg'],
+    imageUrls: [],
     scope: 'national'
   },
   {
@@ -33,7 +33,7 @@ export const INSTAGRAM_POSTS: InstagramPost[] = [
     caption: 'A morning at the harbour market, in eight frames.',
     hashtags: ['#harbour', '#market'],
     publishedAt: '2026-10-28T01:30:00Z',
-    imageUrls: ['/mock/ai-2.svg'],
+    imageUrls: [],
     scope: 'local'
   },
   {
@@ -46,7 +46,7 @@ export const INSTAGRAM_POSTS: InstagramPost[] = [
     caption: 'What the tide leaves behind. Swipe to the end for the clean-up schedule.',
     hashtags: ['#coast', '#tide'],
     publishedAt: '2026-10-27T02:15:00Z',
-    imageUrls: ['/mock/ai-3.svg', '/mock/ai-1.svg', '/mock/ai-2.svg', '/mock/ai-3.svg'],
+    imageUrls: [],
     scope: 'local'
   },
   {
@@ -59,7 +59,7 @@ export const INSTAGRAM_POSTS: InstagramPost[] = [
     caption: 'One pan, three dinners, one shopping list.',
     hashtags: ['#recipe', '#weeknight'],
     publishedAt: '2026-10-26T09:00:00Z',
-    imageUrls: ['/mock/ai-1.svg'],
+    imageUrls: [],
     scope: 'national'
   },
   {
@@ -72,7 +72,7 @@ export const INSTAGRAM_POSTS: InstagramPost[] = [
     caption: 'Five slides on a neighbourhood waste bank that grew this term.',
     hashtags: ['#waste', '#community'],
     publishedAt: '2026-10-25T06:45:00Z',
-    imageUrls: ['/mock/ai-2.svg', '/mock/ai-3.svg', '/mock/ai-1.svg', '/mock/ai-2.svg', '/mock/ai-3.svg'],
+    imageUrls: [],
     scope: 'local'
   }
 ]

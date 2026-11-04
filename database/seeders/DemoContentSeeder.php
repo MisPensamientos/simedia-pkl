@@ -107,7 +107,9 @@ class DemoContentSeeder extends Seeder
             'content_type' => ContentType::from($type),
             'aspect' => ContentAspect::Portrait,
             'status' => $status,
-            'media_url' => '/mock/news-1-a.svg',
+            // Sample URLs, not files: a seeded row has to look like something the operator saved,
+            // and the payload rule only accepts absolute https media.
+            'media_url' => 'https://example.test/media/sample-cover.jpg',
             'draft_ready_at' => now(),
             'created_at' => $at,
             'updated_at' => $at,
@@ -122,7 +124,7 @@ class DemoContentSeeder extends Seeder
             'slide_headlines' => $isCarousel ? array_fill(0, $slides, $title) : null,
             'slide_bodies' => $isCarousel ? array_fill(0, $slides, 'A short explanation for this slide.') : null,
             'slide_media_urls' => $isCarousel
-                ? array_map(fn (int $i): string => $i % 2 === 0 ? '/mock/news-1-a.svg' : '/mock/news-1-b.svg', range(0, $slides - 1))
+                ? array_map(fn (int $i): string => 'https://example.test/media/sample-'.($i + 1).'.jpg', range(0, $slides - 1))
                 : null,
             'user_edited' => true,
             'created_at' => $at,
@@ -135,8 +137,8 @@ class DemoContentSeeder extends Seeder
             'instagram_account_id' => $accountId,
             'template_id' => $isCarousel ? 'simedia-carousel-newsroom' : 'simedia-single-portal',
             'media_urls' => $isCarousel
-                ? array_map(fn (int $i): string => $i % 2 === 0 ? '/mock/news-1-a.svg' : '/mock/news-1-b.svg', range(0, $slides - 1))
-                : ['/mock/news-1-a.svg'],
+                ? array_map(fn (int $i): string => 'https://example.test/media/sample-'.($i + 1).'.jpg', range(0, $slides - 1))
+                : ['https://example.test/media/sample-cover.jpg'],
         ]);
 
         return $content;

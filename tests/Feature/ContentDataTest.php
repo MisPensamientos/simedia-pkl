@@ -9,21 +9,15 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 
 uses(RefreshDatabase::class);
 
-test('the demo seed uses only sample assets that exist', function () {
+test('the demo seed uses only media urls the save rule would accept', function () {
     $seeder = file_get_contents(database_path('seeders/DemoContentSeeder.php'));
 
-    // The sample rows live in the seeder now, so their assets have to exist on disk just the same.
+    // The sample rows live in the seeder, so their media has to satisfy the same rule as saved
+    // content: absolute https only. There are no sample files on disk to fall back to.
     expect($seeder)->toContain('forceFill')
         ->and($seeder)->not->toContain('/api/v1')
-        ->and($seeder)->not->toContain('https://');
-
-    preg_match_all("#'(/mock/[a-z0-9-]+\\.svg)'#", $seeder, $matches);
-
-    expect($matches[1])->not->toBeEmpty();
-
-    foreach (array_unique($matches[1]) as $asset) {
-        expect(public_path(ltrim($asset, '/')))->toBeFile();
-    }
+        ->and($seeder)->not->toContain('/mock/')
+        ->and(substr_count($seeder, "'https://example.test/"))->toBeGreaterThan(0);
 });
 
 test('the demo seed carries a version for every caption and both statuses', function () {

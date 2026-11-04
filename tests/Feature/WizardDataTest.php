@@ -34,13 +34,16 @@ test('text style fields are labelled in english with a percent range', function 
         ->and($file)->toContain('maxPercent: 100');
 });
 
-test('the client catalogue uses english copy and local assets', function () {
+test('the client catalogue uses english copy and no sample files', function () {
     $file = file_get_contents(resource_path('js/configs/instagram-posts.ts'));
 
+    // The picker shows a text card per post, so the catalogue carries no image path and nothing
+    // that would point at a sample file which no longer exists.
     expect($file)->not->toContain('Berita')
         ->and($file)->not->toContain('Versi AI')
-        ->and($file)->toContain("'/mock/")
-        ->and($file)->not->toContain('https://contoh.invalid');
+        ->and($file)->not->toContain('/mock/')
+        ->and($file)->not->toContain('https://contoh.invalid')
+        ->and(substr_count($file, 'imageUrls: []'))->toBe(5);
 });
 
 test('the demo news seed fills both scopes', function () {
@@ -64,8 +67,9 @@ test('the switch primitive is built on base ui', function () {
         ->and($switch)->not->toContain('#');
 });
 
-test('mock assets exist for every referenced image', function () {
-    foreach (['ai-1.svg', 'news-1-a.svg', 'news-2-a.svg', 'news-3-a.svg'] as $asset) {
-        expect(public_path('mock/'.$asset))->toBeFile();
-    }
+test('no sample art is left in public', function () {
+    // Brand logos stay; the sample news and AI artwork is gone, so nothing may point at it.
+    expect(public_path('mock/ai-1.svg'))->not->toBeFile()
+        ->and(public_path('mock/news-1-a.svg'))->not->toBeFile()
+        ->and(public_path('mock/avatar-generic.svg'))->not->toBeFile();
 });

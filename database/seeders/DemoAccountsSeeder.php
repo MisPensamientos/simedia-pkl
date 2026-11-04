@@ -24,14 +24,14 @@ class DemoAccountsSeeder extends Seeder
         }
 
         $rows = [
-            ['sample.newsroom', 'Jakarta', 'simedia-carousel-newsroom', 'instagram', true, true],
-            ['sample.magazine', 'Bandung', 'simedia-single-portal', 'instagram', true, true],
-            ['sample.coastal', 'Belitung', 'simedia-carousel-broadcast', 'instagram', true, true],
-            ['sample.kitchen', 'Semarang', 'simedia-single-halftone', 'instagram', false, false],
-            ['sample.daily', 'Surabaya', 'simedia-single-mono', 'tiktok', false, true],
+            ['sample.newsroom', 'Jakarta', 'simedia-carousel-newsroom', 'instagram', true],
+            ['sample.magazine', 'Bandung', 'simedia-single-portal', 'instagram', true],
+            ['sample.coastal', 'Belitung', 'simedia-carousel-broadcast', 'instagram', true],
+            ['sample.kitchen', 'Semarang', 'simedia-single-halftone', 'instagram', false],
+            ['sample.daily', 'Surabaya', 'simedia-single-mono', 'tiktok', false],
         ];
 
-        foreach ($rows as [$handle, $location, $template, $platform, $connected, $avatar]) {
+        foreach ($rows as [$handle, $location, $template, $platform, $connected]) {
             InstagramAccount::query()->updateOrCreate(
                 ['user_id' => $user->id, 'username' => $handle],
                 [
@@ -40,7 +40,9 @@ class DemoAccountsSeeder extends Seeder
                     'platform' => $platform,
                     'status' => $connected ? 'connected' : 'disconnected',
                     'external_status' => $connected ? 'active' : null,
-                    'profile_picture_url' => $avatar ? '/mock/avatar-generic.svg' : null,
+                    // A real connection fills this from the provider; the sample leaves it empty so
+                    // the table falls back to its initial-letter avatar.
+                    'profile_picture_url' => null,
                     'connected_at' => $connected ? now()->subMonth() : null,
                     'last_verified_at' => $connected ? now()->subDay() : null,
                 ]

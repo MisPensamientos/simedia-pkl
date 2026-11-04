@@ -22,12 +22,14 @@ test('the helpers hide the whole secret and never print an invalid date', functi
 test('the demo seed covers connected, disconnected and a non instagram platform', function () {
     $this->seed([DemoUserSeeder::class, DemoAccountsSeeder::class]);
 
-    // The five states used to live in `mock/accounts.ts`; they are rows now, seeded once.
+    // The five states live as rows, seeded once; the table's avatar column takes over when there is
+    // no picture, which is every seeded row until a real connection fills one in.
     expect(InstagramAccount::query()->count())->toBe(5)
         ->and(InstagramAccount::query()->where('status', 'connected')->count())->toBe(3)
         ->and(InstagramAccount::query()->where('status', 'disconnected')->count())->toBe(2)
         ->and(InstagramAccount::query()->where('platform', 'tiktok')->count())->toBe(1)
-        ->and(InstagramAccount::query()->whereNull('profile_picture_url')->count())->toBe(1);
+        // No sample avatar file exists, so every row falls back to the table's initial-letter avatar.
+        ->and(InstagramAccount::query()->whereNull('profile_picture_url')->count())->toBe(5);
 });
 
 test('accounts page renders with three kpi cards in a flex row', function () {
