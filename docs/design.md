@@ -314,7 +314,7 @@ Aturan alur Content:
 - Filter adalah satu baris tiga `Select`, bukan satu menu gabungan: tiap sumbu menyaring sendiri dan keadaannya terbaca tanpa membuka apa pun. `Clear` hanya muncul saat ada filter aktif, sehingga daftar yang menyempit tidak pernah tampak seperti daftar yang memang pendek.
 - Opsi `Platform` hanya berisi platform yang benar-benar dipakai akun sampel. Opsi tanpa data tidak ditawarkan.
 - Rentang waktu memakai `activityWindow` dan `witaDate` yang sama dengan Analytics, jadi "7 hari" berarti jendela yang sama di kedua halaman. Baris tanpa tanggal hanya lolos saat `All time`.
-- Filter akun mencocokkan pada handle, satu-satunya nilai yang sama di dua modul data contoh; `MOCK_ACCOUNT_ROWS` dan `MOCK_ACCOUNTS` memberi id dengan ruang berbeda.
+- Filter akun mencocokkan pada handle, satu-satunya nilai yang sama di antara baris akun dan baris konten; keduanya memakai ruang id yang berbeda, jadi pencocokan lewat id akan gagal diam-diam.
 - Mode pilih: selama aktif, hanya tab `Drafts` yang dirender, strip disembunyikan, dan kisi menampilkan draf saja. Pos terbit tidak pernah bisa dihapus atau diterbitkan ulang, jadi menawarkan dua tab lain hanya akan mengundang pilihan yang tidak bisa dijalankan. `Cancel` mengembalikan tab yang dibuka sebelumnya.
 - Selama memilih, seluruh kartu menjadi area pilih: menekan gambar memilih kartu itu dan tidak membuka dialog. Kotak centang di pojok kiri atas adalah penanda, bukan satu-satunya sasaran klik. Kartu menyembunyikan pil status dan chip tengahnya karena tugasnya sedang memilih.
 - `Select all` hanya memilih kartu yang sedang terlihat, tidak menyentuh baris yang masih di balik `Load more`, sehingga angkanya selalu sama dengan yang bisa dihitung pembaca.

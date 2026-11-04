@@ -14,7 +14,7 @@ Dokumen ini mencatat status pekerjaan. Seluruh status dibangun dari nol; tidak a
 | Integrasi ujung ke ujung | Halaman membaca backend; mutasi konten lewat `/api/v1` |
 | Backend berjalan | Ya, di 127.0.0.1:8010 |
 | Frontend berjalan | Ya, satu aplikasi dengan backend |
-| Data contoh | Pindah dari `mock/` ke seeder; `mock/wizard.ts` tinggal katalog milik klien |
+| Data contoh | Pindah dari `mock/` ke seeder; folder `mock/` dihapus, katalog klien tinggal di `configs/` |
 | Tag rilis | `v0.1.0` pada commit `c63a5b8` |
 
 Keterangan status: `[x]` selesai dengan bukti, `[ ]` belum, `[ ] terhambat` menunggu keputusan atau sumber daya, `[ ] tidak termasuk` di luar cakupan tahap ini.
@@ -210,11 +210,11 @@ Rencana migrasi backend: `docs/superpowers/plans/2026-11-03-migrasi-backend-narv
 | Pilihan tema `system` | Hanya terang dan gelap yang bisa dipilih; belum ada pemilih `system` |
 | Catatan kaki login 4,46:1 | Di bawah ambang 4,5:1 pada tema terang |
 | Pesan terkunci tanpa sisa detik | "Wait a moment" menyembunyikan angka yang diketahui server |
-| Teks AI pada Create | Tahap proses hanya memajukan lima tahap dengan timer; teks dan gambar berasal dari data contoh |
+| Teks AI pada Create | Selesai: `useAiGeneration` memanggil job generasi dan menunggu status server |
 | Provenance Instagram pada payload | `buildSavePayload` belum punya kolom sumber Instagram; atribusi baru dikirim untuk berita |
-| Post Instagram pada pilih referensi | Masih contoh statis `MOCK_INSTAGRAM_POSTS`; belum membaca akun nyata |
-| Keadaan gagal pada proses generate | Belum ada; tanpa backend tidak ada yang bisa memicunya |
-| Gambar AI pada draf hasil generate | Berasal dari `MOCK_AI_IMAGES`, belum dari antrean batch gambar |
+| Post Instagram pada pilih referensi | Masih contoh statis dari `configs/instagram-posts.ts`; belum membaca akun nyata |
+| Keadaan gagal pada proses generate | Selesai: dialog menampilkan pesan provider dan tombol Try again |
+| Gambar AI pada draf hasil generate | Selesai: batch Cloudflare menulis ke versi teks; butuh `CLOUDFLARE_ACCOUNT_ID` dan `CLOUDFLARE_AI_API_TOKEN` |
 | Keadaan memuat dan galat Content | Tanpa backend tidak ada yang bisa memicunya; `ContentGrid`, `DraftStrip`, dan dialog menandai `shortcut:` di komentarnya |
 | Pencarian dan filter akun Content | Belum ada; tab hanya membagi draf dan terbit |
 | Aksi publish, schedule, cancel, dan reconcile | Belum ada; dialog detail hanya menampilkan fakta konten dan tautan `Open in Instagram` bila ada |

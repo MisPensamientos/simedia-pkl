@@ -213,19 +213,22 @@ Rute `/simedia/content/create` merangkai lima tahap di `pages/create.tsx`. Tahap
 
 | Aturan | Ketentuan |
 | --- | --- |
-| Data contoh | `MOCK_ACCOUNTS`, `MOCK_NEWS`, `MOCK_INSTAGRAM_POSTS`, `MOCK_TEMPLATES` dari `mock/wizard.ts` |
+| Data berita | `NewsItem[]` dikirim halaman dari `GET /api/v1/news` lewat props; `DemoNewsSeeder` mengisi 12 baris contoh |
+| Katalog klien | `configs/templates.ts` dan `configs/instagram-posts.ts`; keduanya definisi klien, bukan data server |
 | Penyambungan referensi | `draftSeedForReference` di `lib/wizard.ts` mengubah pilihan menjadi `Partial<WizardDraft>` |
 | Masuk ke wizard | `CreateWizard` menerima `initialDraft`; tanpa `startAt` draf berisi membuka tahap Detail |
 | Tahap awal wizard | `startAt` memaksa tahap pembuka; hasil generate memakai `startAt={0}` agar mendarat di Media |
-| Tahapan generate | `AI_PROCESS_STAGES` dan `aiProcessProgress` di `lib/ai-process.ts`; dialog memajukan tahap sendiri |
-| Draf hasil generate | `aiSeedForReference` di `mock/wizard.ts` mengisi media `MOCK_AI_IMAGES` sesuai jumlah slide dan teks dari `mockAiVersion` |
+| Tahapan generate | `AI_PROCESS_STAGES` dan `aiProcessProgress` di `lib/ai-process.ts`; indeks tahap dibaca dari status server, bukan timer |
+| Alur AI | `useAiGeneration` di `lib/use-ai-generation.ts`: simpan draf → `POST /contents/{id}/generations` → pilih versi → `POST /contents/{id}/image-generations/batches` |
+| Draf hasil generate | Teks dari `output` generasi, media dari batch gambar; slide tanpa hasil pakai gambar referensi |
+| Simpan draf | `POST /api/v1/contents` untuk draf manual, `PATCH /api/v1/contents/{id}` untuk draf yang dibuat alur AI |
+| Unggah media | Foto lokal diunggah dulu ke `POST /api/v1/media`; payload simpan hanya menerima URL `https://` |
 | Batas slide | `MAX_SLIDES = 5` dan `clampSlideCount` di `lib/ai-process.ts`; nilai dikoreksi saat diketik |
 | Kembali dari Media | `CreateWizard` menerima `onBack`; panah kiri di tahap Media kembali ke `pick` bila ada referensi, selain itu ke `mode` |
 | Gerbang tiap tahap | `stepComplete` di `lib/wizard.ts` menggerbangi ketiga tahap, termasuk Media yang mensyaratkan 1 gambar atau 3–5 untuk carousel |
 | Notice validasi | `missingForStep` di `WizardValidationNotice.tsx` harus mencerminkan `stepComplete`; kolom yang wajib di kedua format disebut sebelum cabang format |
-| Prototipe | Tidak ada panggilan backend; payload hanya dicetak ke konsol |
 
-Teks AI dan gambar AI belum dijalankan. Tahap `ai-process` hanya memajukan lima tahapnya dengan timer, lalu mengisi draf dari data contoh; ini dicatat sebagai jalan pintas di `lib/ai-process.ts` dan `mock/wizard.ts`. Endpoint yang akan menggantikannya: `POST /contents/{id}/generations` dan `POST /contents/{id}/image-generations/batches`.
+Teks AI, gambar AI, dan publikasi memanggil penyedia sungguhan. Job teks (`GenerateContentTextJob`) menulis versi AI sebagai kandidat dan tidak pernah memilihnya; pemilihan adalah `PATCH /contents/{id}/selected-version`. Job gambar (`GenerateImageBatchJob`) menulis URL ke versi yang sedang dipilih. Tanpa kunci penyedia, keduanya gagal dengan pesan yang menyebut apa yang belum disiapkan, bukan mengaku berhasil.
 
 ### Pola data frontend
 
