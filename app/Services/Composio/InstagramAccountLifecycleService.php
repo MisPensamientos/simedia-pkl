@@ -144,6 +144,10 @@ class InstagramAccountLifecycleService
                     'last_error' => null,
                     'superseded_at' => null,
                     'superseded_reason' => null,
+                    // A connection that comes back through the link flow is a new authorisation, so
+                    // the province and template collected for the previous one are asked again.
+                    'location' => null,
+                    'template_id' => null,
                 ])->save();
 
                 return $existing->fresh();
@@ -349,6 +353,10 @@ class InstagramAccountLifecycleService
             'last_error' => null,
             'superseded_at' => null,
             'superseded_reason' => null,
+            // Reconnecting reauthorises the account, so its setup is collected again rather than
+            // inherited from the session that just ended.
+            'location' => null,
+            'template_id' => null,
         ])->save();
 
         return $existing->fresh();

@@ -119,6 +119,37 @@ test('a second completion for the same identity reuses the row instead of duplic
     expect(InstagramAccount::query()->count())->toBe(1);
 });
 
+test('reconnecting an existing account asks for its setup again', function () {
+    Http::fake([
+        'composio.test/api/v3.1/connected_accounts/link' => Http::response(composioLinkSession()),
+        'composio.test/api/v3.1/connected_accounts/ca_123' => Http::response(composioConnectedAccount()),
+        'composio.test/api/v3.1/tools/execute/INSTAGRAM_GET_USER_INFO' => Http::response(composioIdentity()),
+    ]);
+
+    $user = User::factory()->create();
+    $account = InstagramAccount::factory()->for($user)->create([
+        'connected_account_id' => 'ca_123',
+        'ig_user_id' => '17841400000',
+        'location' => 'Kalimantan Selatan',
+        'template_id' => 'simedia-single-mono',
+        'status' => InstagramAccount::STATUS_DISCONNECTED,
+    ]);
+
+    // Reconnecting is the moment the operator reauthorises the account, so the province and the
+    // template are asked again: those answers belong to the session that just ended.
+    $this->actingAs($user)->postJson('/api/v1/instagram-accounts', [])->assertCreated();
+    $this->actingAs($user)->postJson('/api/v1/instagram-accounts/complete', [
+        'connected_account_id' => 'ca_123',
+    ])->assertOk();
+
+    $account->refresh();
+
+    expect(InstagramAccount::query()->count())->toBe(1)
+        ->and($account->status)->toBe(InstagramAccount::STATUS_CONNECTED)
+        ->and($account->location)->toBeNull()
+        ->and($account->template_id)->toBeNull();
+});
+
 test('verify marks an account as an error when the provider refuses', function () {
     Http::fake([
         'composio.test/api/v3.1/connected_accounts/*' => Http::response(['error' => 'boom'], 500),
@@ -183,4 +214,31 @@ test('a missing composio key refuses the request instead of pretending', functio
         ->assertStatus(422);
 
     Http::assertNothingSent();
+});
+
+test('disconnecting still works when the provider cannot revoke the token', function () {
+    // Composio answers this for Instagram: the toolkit has no programmatic revoke. Refusing to
+    // disconnect locally because of it would leave the operator stuck with an account they cannot
+    // remove, so the local state is the thing that must change.
+    Http::fake([
+        'composio.test/api/v3.1/connected_accounts/ca_123/revoke' => Http::response([
+            'message' => 'Toolkit "instagram" does not support programmatic revocation',
+        ], 400),
+    ]);
+
+    $user = User::factory()->create();
+    $account = InstagramAccount::factory()->for($user)->create([
+        'connected_account_id' => 'ca_123',
+        'status' => 'connected',
+    ]);
+
+    $this->actingAs($user)->deleteJson("/api/v1/instagram-accounts/{$account->id}?revoke=1")
+        ->assertOk()
+        ->assertJsonPath('data.status', 'disconnected');
+
+    $account->refresh();
+
+    expect($account->status)->toBe('disconnected')
+        // The token was not revoked, so the row must not claim it was.
+        ->and($account->external_status)->not->toBe('REVOKED');
 });
