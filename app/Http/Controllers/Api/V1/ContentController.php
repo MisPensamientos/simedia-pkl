@@ -9,21 +9,27 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\V1\StoreContentRequest;
 use App\Http\Resources\Api\V1\ContentResource;
 use App\Models\Content;
+use App\Models\InstagramAccount;
 use App\Models\Schedule;
 use App\Services\Content\ContentDraftReadiness;
+use App\Services\Publishing\PublicationService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 /**
  * Content mutations from the Content page.
  *
  * Reads do not live here: the page receives them as props. Only the actions a reader can take —
- * save a draft, delete a draft, queue selected drafts — arrive as requests.
+ * save a draft, delete a draft, publish selected drafts — arrive as requests.
  */
 class ContentController extends Controller
 {
-    public function __construct(private readonly ContentDraftReadiness $draftReadiness) {}
+    public function __construct(
+        private readonly ContentDraftReadiness $draftReadiness,
+        private readonly PublicationService $publications,
+    ) {}
 
     /**
      * Save the wizard's draft with its first text version and its targets.
@@ -163,49 +169,40 @@ class ContentController extends Controller
     }
 
     /**
-     * Queue every listed draft for publication.
+     * Publish every listed draft now.
      *
-     * Nothing is sent to Instagram yet — that job is not part of this port — so the row is created
-     * as `PENDING` and the content stays a draft until a real attempt succeeds. Marking it
-     * `Published` here would make the grid claim a post exists that was never sent.
+     * The guard runs before anything is queued, so a draft that cannot go out — no connected
+     * account, no media, no selected version — is reported instead of failing inside a worker. A
+     * draft that passes gets a schedule and, once the job runs, becomes Published.
      */
     public function publish(Request $request): JsonResponse
     {
         $validated = $request->validate([
             'ids' => ['required', 'array', 'min:1'],
-            'ids.*' => ['integer'],
+            'ids.*' => 'integer',
         ]);
 
-        $userId = $request->user()->id;
+        $user = $request->user();
 
         $contents = Content::query()
-            ->where('user_id', $userId)
+            ->where('user_id', $user->id)
             ->whereIn('id', $validated['ids'])
             ->where('status', ContentStatus::Draft->value)
+            ->with(['targets', 'selectedVersion'])
             ->get();
 
         $queued = [];
 
         foreach ($contents as $content) {
-            $alreadyQueued = $content->schedules()
-                ->whereIn('state', [PublicationState::Pending->value, PublicationState::Submitting->value])
-                ->exists();
+            $account = $this->publishAccount($content);
 
-            if ($alreadyQueued) {
-                continue;
+            if ($account === null) {
+                throw ValidationException::withMessages([
+                    'ids' => "Content {$content->id} has no connected target account.",
+                ]);
             }
 
-            $target = $content->targets()->first();
-
-            // Ownership is server-owned and therefore not fillable; it is set here.
-            $schedule = new Schedule;
-            $schedule->forceFill([
-                'user_id' => $userId,
-                'content_id' => $content->id,
-                'instagram_account_id' => $target?->instagram_account_id,
-                'state' => PublicationState::Pending,
-                'mode' => 'now',
-            ])->save();
+            $this->publications->create($user, $content, $account, PublicationService::MODE_MANUAL);
 
             $queued[] = $content->id;
         }
@@ -216,6 +213,20 @@ class ContentController extends Controller
                 'skipped' => array_values(array_diff($validated['ids'], $queued)),
             ],
         ]);
+    }
+
+    /**
+     * The account a publish goes to: the content's first connected target.
+     */
+    private function publishAccount(Content $content): ?InstagramAccount
+    {
+        $accountIds = $content->targets->pluck('instagram_account_id')->filter()->all();
+
+        return InstagramAccount::query()
+            ->whereIn('id', $accountIds)
+            ->where('user_id', $content->user_id)
+            ->where('status', InstagramAccount::STATUS_CONNECTED)
+            ->first();
     }
 
     /**

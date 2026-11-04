@@ -1,0 +1,213 @@
+<?php
+
+namespace App\Services\Publishing;
+
+use App\Enums\ContentType;
+use App\Exceptions\Publishing\ComposioException;
+use App\Models\Content;
+use App\Models\Schedule;
+use App\Services\Composio\ComposioClient;
+use App\Services\Composio\ComposioUserIdResolver;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
+use RuntimeException;
+
+/**
+ * Sends a schedule to Instagram through Composio.
+ *
+ * A container is created first and its id is stored on the attempt immediately, so a retry after a
+ * timeout reuses it instead of posting twice. Ported from `narvia-v1`.
+ */
+class InstagramPublisher
+{
+    public function __construct(
+        private readonly ComposioClient $client,
+        private readonly ComposioUserIdResolver $userIds,
+        private readonly PublicationGuard $guard,
+    ) {}
+
+    public function publish(Schedule $schedule): PublicationResult
+    {
+        $content = $schedule->content;
+        $account = $schedule->instagramAccount;
+
+        $this->guard->assertEligible($content, $account);
+
+        $userId = $this->userIds->forUser($schedule->user);
+        $connectedAccountId = (string) $account->connected_account_id;
+        $caption = $this->caption($content);
+        $mediaUrls = $this->mediaUrls($schedule);
+
+        if ($mediaUrls === []) {
+            throw new ComposioException('The content has no target media to publish.');
+        }
+
+        $this->assertMediaReachable($mediaUrls);
+
+        $containerId = $schedule->latestAttempt?->external_container_id;
+
+        if (! is_string($containerId) || $containerId === '') {
+            $containerId = $content->content_type === ContentType::Carousel
+                ? $this->createCarouselContainer($connectedAccountId, $userId, $mediaUrls, $caption)
+                : $this->createContainer($connectedAccountId, $userId, $mediaUrls[0], $caption, $content);
+
+            $schedule->latestAttempt?->forceFill(['external_container_id' => $containerId])->save();
+        }
+
+        $published = $this->client->postIgUserMediaPublish('me', $containerId, $connectedAccountId, $userId, maxWaitSeconds: 90);
+        $postId = (string) ($published['data']['id'] ?? '');
+
+        if ($postId === '') {
+            throw new ComposioException('Composio returned no Instagram post id.');
+        }
+
+        return new PublicationResult(
+            externalContainerId: $containerId,
+            externalPostId: $postId,
+            publicationUrl: $this->resolvePublicationUrl($content, $postId, $connectedAccountId, $userId),
+            publishedAt: now(),
+        );
+    }
+
+    /**
+     * @return array<int, string>
+     */
+    private function mediaUrls(Schedule $schedule): array
+    {
+        $target = $schedule->content->targets
+            ->firstWhere('instagram_account_id', $schedule->instagram_account_id);
+
+        $urls = is_array($target?->media_urls) ? $target->media_urls : [];
+        $urls = $urls === [] ? [$schedule->content->media_url] : $urls;
+
+        return array_values(array_filter(
+            $urls,
+            fn (mixed $url): bool => is_string($url) && $url !== ''
+        ));
+    }
+
+    private function caption(Content $content): string
+    {
+        $version = $content->selectedVersion;
+
+        if ($version === null) {
+            return '';
+        }
+
+        $hashtags = is_array($version->hashtags) ? implode(' ', $version->hashtags) : '';
+
+        return trim($version->caption."\n\n".$hashtags);
+    }
+
+    private function createContainer(string $connectedAccountId, string $userId, string $imageUrl, string $caption, Content $content): string
+    {
+        $params = $content->content_type === ContentType::SingleImage
+            ? ['image_url' => $imageUrl, 'caption' => $caption]
+            : ['image_url' => $imageUrl, 'caption' => $caption, 'media_type' => 'STORIES'];
+
+        $response = $this->client->postIgUserMedia('me', $params, $connectedAccountId, $userId);
+        $id = (string) ($response['data']['id'] ?? '');
+
+        if ($id === '') {
+            throw new ComposioException('Composio returned no container id.');
+        }
+
+        return $id;
+    }
+
+    /**
+     * @param  array<int, string>  $mediaUrls
+     */
+    private function createCarouselContainer(string $connectedAccountId, string $userId, array $mediaUrls, string $caption): string
+    {
+        if (count($mediaUrls) < 2 || count($mediaUrls) > 10) {
+            throw new ComposioException('A carousel needs between two and ten images.');
+        }
+
+        $response = $this->client->postIgUserCarousel('me', [
+            'child_image_urls' => array_values($mediaUrls),
+            'caption' => $caption,
+        ], $connectedAccountId, $userId);
+
+        $id = (string) ($response['data']['id'] ?? '');
+
+        if ($id === '') {
+            throw new ComposioException('Composio returned no carousel container id.');
+        }
+
+        return $id;
+    }
+
+    /**
+     * The public URL for the post, when the provider reports one.
+     */
+    private function resolvePublicationUrl(Content $content, string $postId, string $connectedAccountId, string $userId): ?string
+    {
+        if ($content->content_type !== ContentType::SingleImage && $content->content_type !== ContentType::Carousel) {
+            return null;
+        }
+
+        try {
+            $media = $this->client->getIgMedia($postId, $connectedAccountId, $userId);
+        } catch (\Throwable $exception) {
+            // The post exists; only its permalink is missing, and a backfill can add it later.
+            Log::warning('Could not read the Instagram permalink', [
+                'post_id' => $postId,
+                'message' => $exception->getMessage(),
+            ]);
+
+            return null;
+        }
+
+        $permalink = $media['data']['permalink'] ?? null;
+
+        return is_string($permalink) && str_starts_with($permalink, 'https://') ? $permalink : null;
+    }
+
+    /**
+     * The provider downloads media from these URLs, so a URL that is not reachable would fail there
+     * instead of here. Only URLs this app stored are probed; a publisher CDN is trusted as-is.
+     *
+     * @param  array<int, string>  $mediaUrls
+     */
+    private function assertMediaReachable(array $mediaUrls): void
+    {
+        foreach ($mediaUrls as $url) {
+            $path = parse_url($url, PHP_URL_PATH);
+
+            if (! is_string($path) || ! str_starts_with($path, '/storage/media/')) {
+                continue;
+            }
+
+            if (parse_url($url, PHP_URL_SCHEME) !== 'https') {
+                throw new RuntimeException("Public media must use HTTPS: {$url}");
+            }
+
+            try {
+                $response = Http::timeout(10)
+                    ->withHeaders(['Accept' => 'image/*,video/*,*/*;q=0.8'])
+                    ->head($url);
+
+                if ($response->status() === 405) {
+                    $response = Http::timeout(10)
+                        ->withHeaders(['Accept' => 'image/*,video/*,*/*;q=0.8'])
+                        ->get($url);
+                }
+            } catch (\Throwable $exception) {
+                throw new RuntimeException("Public media could not be reached: {$url} ({$exception->getMessage()})", 0, $exception);
+            }
+
+            if (! $response->successful()) {
+                throw new RuntimeException("Public media answered HTTP {$response->status()}: {$url}");
+            }
+
+            $contentType = strtolower((string) $response->header('Content-Type'));
+
+            if ($contentType !== ''
+                && ! str_starts_with($contentType, 'image/')
+                && ! str_starts_with($contentType, 'video/')) {
+                throw new RuntimeException("Public media is not an image or video ({$contentType}): {$url}");
+            }
+        }
+    }
+}

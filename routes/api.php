@@ -5,6 +5,7 @@ use App\Http\Controllers\Api\V1\ContentGenerationController;
 use App\Http\Controllers\Api\V1\ImageGenerationBatchController;
 use App\Http\Controllers\Api\V1\InstagramAccountController;
 use App\Http\Controllers\Api\V1\NewsController;
+use App\Http\Controllers\Api\V1\PublicationController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -50,4 +51,9 @@ Route::middleware(['web', 'auth', 'throttle:60,1'])->prefix('v1')->name('api.v1.
         ->name('contents.image-generations.batches.store');
     Route::get('/contents/{content}/image-generations/batches/{batch}', [ImageGenerationBatchController::class, 'show'])
         ->name('contents.image-generations.batches.show');
+
+    Route::get('/publications', [PublicationController::class, 'index'])->name('publications.index');
+    Route::get('/publications/{publication}', [PublicationController::class, 'show'])->name('publications.show');
+    Route::post('/publications/{publication}/cancel', [PublicationController::class, 'cancel'])->name('publications.cancel');
+    Route::post('/publications/{publication}/reconcile', [PublicationController::class, 'reconcile'])->name('publications.reconcile');
 });

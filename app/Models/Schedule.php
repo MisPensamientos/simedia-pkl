@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Enums\PublicationState;
 use Database\Factories\ScheduleFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -27,6 +28,8 @@ class Schedule extends Model
         return [
             'state' => PublicationState::class,
             'scheduled_at' => 'datetime',
+            'published_at' => 'datetime',
+            'cancelled_at' => 'datetime',
         ];
     }
 
@@ -63,7 +66,19 @@ class Schedule extends Model
     /** @return HasOne<PublicationAttempt, $this> */
     public function latestPublishedAttempt(): HasOne
     {
-        return $this->hasOne(PublicationAttempt::class)->latestOfMany('attempt_number')
+        return $this->hasOne(PublicationAttempt::class)->ofMany('attempt_number', 'max')
             ->where('state', PublicationState::Published->value);
+    }
+
+    /**
+     * Scope route binding to the signed-in owner.
+     *
+     * @param  Builder<static>  $query
+     * @param  mixed  $value
+     */
+    public function resolveRouteBindingQuery($query, $value, $field = null): Builder
+    {
+        return $query->where($field ?? $this->getRouteKeyName(), $value)
+            ->where('user_id', (int) auth()->id());
     }
 }

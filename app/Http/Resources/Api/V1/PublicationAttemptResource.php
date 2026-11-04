@@ -7,7 +7,7 @@ use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
 /**
- * One attempt at publishing, as the detail dialog lists it.
+ * One attempt at publishing.
  *
  * @mixin PublicationAttempt
  */
@@ -19,10 +19,10 @@ class PublicationAttemptResource extends JsonResource
     public function toArray(Request $request): array
     {
         return [
-            'id' => $this->id,
+            'id' => (int) $this->id,
             'state' => $this->state->value,
-            'at' => $this->created_at?->toIso8601String(),
-            'detail' => (string) ($this->detail ?? ''),
+            'at' => $this->attempted_at?->toIso8601String(),
+            'detail' => $this->error ?? 'Attempt '.$this->attempt_number,
             'external_container_id' => $this->external_container_id,
             'external_post_id' => $this->external_post_id,
             'publication_url' => $this->publication_url,
