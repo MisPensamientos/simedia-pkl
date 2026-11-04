@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Api\V1\ContentController;
+use App\Http\Controllers\Api\V1\ContentGenerationController;
 use App\Http\Controllers\Api\V1\InstagramAccountController;
 use App\Http\Controllers\Api\V1\NewsController;
 use Illuminate\Support\Facades\Route;
@@ -25,4 +26,9 @@ Route::middleware(['web', 'auth'])->prefix('v1')->name('api.v1.')->group(functio
     Route::delete('/contents/bulk', [ContentController::class, 'destroyMany'])->name('contents.destroy-many');
     Route::get('/contents/{content}', [ContentController::class, 'show'])->name('contents.show');
     Route::delete('/contents/{content}', [ContentController::class, 'destroy'])->name('contents.destroy');
+
+    Route::post('/contents/{content}/generations', [ContentGenerationController::class, 'store'])
+        ->name('contents.generations.store');
+    Route::get('/contents/{content}/generations/{generation}', [ContentGenerationController::class, 'show'])
+        ->name('contents.generations.show');
 });

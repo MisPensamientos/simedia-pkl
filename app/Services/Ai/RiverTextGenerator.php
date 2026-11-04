@@ -1,0 +1,116 @@
+<?php
+
+namespace App\Services\Ai;
+
+use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Support\Facades\Http;
+use RuntimeException;
+
+/**
+ * River.ai text client.
+ *
+ * Credentials are read from config only; this class never writes the key into an exception, a log
+ * line, or a response. Ported from `narvia-v1/app/Services/Ai/RiverTextGenerator.php`.
+ */
+class RiverTextGenerator
+{
+    /**
+     * @param  array<string, mixed>  $context
+     * @return array<string, mixed>
+     */
+    public function generate(array $context): array
+    {
+        $apiKey = config('services.river.api_key');
+        $model = config('services.river.model');
+        $baseUrl = config('services.river.base_url');
+
+        if (! is_string($apiKey) || trim($apiKey) === ''
+            || ! is_string($model) || trim($model) === ''
+            || ! is_string($baseUrl) || trim($baseUrl) === '') {
+            throw new RuntimeException('AI is not configured on this server.');
+        }
+
+        $payload = [
+            'model' => $model,
+            'messages' => [
+                ['role' => 'system', 'content' => $this->systemPrompt()],
+                ['role' => 'user', 'content' => json_encode($context, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)],
+            ],
+            'temperature' => 0.4,
+            'max_tokens' => 3000,
+        ];
+
+        try {
+            $response = Http::withToken(trim($apiKey))
+                ->acceptJson()
+                ->asJson()
+                ->connectTimeout((int) config('services.river.connect_timeout', 15))
+                ->timeout((int) config('services.river.timeout', 30))
+                ->post(rtrim($baseUrl, '/').'/chat/completions', $payload);
+        } catch (ConnectionException) {
+            throw new RuntimeException('The AI provider could not be reached.');
+        }
+
+        if (! $response->successful()) {
+            throw new RuntimeException('The AI provider rejected the request (HTTP '.$response->status().').');
+        }
+
+        $content = data_get($response->json(), 'choices.0.message.content');
+
+        if (! is_string($content) || trim($content) === '') {
+            throw new RuntimeException('The AI provider returned no text.');
+        }
+
+        return $this->decodeJson($content);
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    protected function decodeJson(string $content): array
+    {
+        $content = trim($content);
+
+        if (str_starts_with($content, '```')) {
+            $content = preg_replace('/^```(?:json)?\s*/i', '', $content) ?? $content;
+            $content = preg_replace('/\s*```$/', '', $content) ?? $content;
+        }
+
+        $decoded = json_decode(trim($content), true);
+
+        if (! is_array($decoded)) {
+            throw new RuntimeException('The AI provider returned invalid JSON.');
+        }
+
+        return $decoded;
+    }
+
+    protected function systemPrompt(): string
+    {
+        return <<<'PROMPT'
+You write social media copy in Indonesian for simedia.
+Write short, factual copy that a human will review.
+
+Return ONLY a valid JSON object, with no markdown and no extra explanation.
+Use these keys when the requested scope includes them:
+- headline: string
+- supporting_text: string
+- cover_category: string, at most 24 characters
+- slide_headlines: array of strings, one per slide
+- slide_bodies: array of strings, one per slide; the cover may be an empty string
+- caption: string
+- hashtags: array of strings, each starting with #
+
+Rules:
+- Fill every text field the scope asks for. Never leave headline, supporting_text, caption, or hashtags empty.
+- Do not invent facts, quotes, numbers, or source names.
+- Do not write a `Sumber:` or `(Sumber: ...)` line into the caption; the system adds attribution itself.
+- Use `news.title` and `news.summary` as the primary source; add no fact beyond that context.
+- Keep the slide count and slide roles: cover, content, then CTA.
+- Every content slide needs a non-empty headline and body.
+- The CTA slide needs a non-empty body; its headline may be an empty string.
+- Never write a caption longer than 2200 characters.
+- Add no follow request beyond the one asked for.
+PROMPT;
+    }
+}

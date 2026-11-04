@@ -1,0 +1,320 @@
+<?php
+
+namespace App\Jobs;
+
+use App\Enums\AiGenerationStatus;
+use App\Enums\ContentType;
+use App\Enums\VersionSource;
+use App\Models\ContentGeneration;
+use App\Models\ContentVersion;
+use App\Services\Ai\RiverTextGenerator;
+use Illuminate\Contracts\Queue\ShouldQueue;
+use Illuminate\Foundation\Queue\Queueable;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
+use RuntimeException;
+use Throwable;
+
+/**
+ * Runs one AI text request and stores the result as an AI version.
+ *
+ * The AI version is never selected automatically. The job only creates a candidate; the operator
+ * picks it through the wizard, exactly as `narvia-v1` does.
+ */
+class GenerateContentTextJob implements ShouldQueue
+{
+    use Queueable;
+
+    public int $tries = 1;
+
+    public int $timeout = 90;
+
+    public function __construct(public readonly int $generationId) {}
+
+    public function handle(RiverTextGenerator $generator): void
+    {
+        $generation = ContentGeneration::query()
+            ->with(['content'])
+            ->find($this->generationId);
+
+        if ($generation === null) {
+            Log::warning('GenerateContentTextJob: generation not found, skipped.', [
+                'generation_id' => $this->generationId,
+            ]);
+
+            return;
+        }
+
+        if ($generation->status !== AiGenerationStatus::Pending) {
+            return;
+        }
+
+        $generation->forceFill(['status' => AiGenerationStatus::Processing])->save();
+
+        try {
+            $source = $this->sourceVersion($generation);
+
+            $output = $generator->generate($this->context($generation, $source));
+            $fields = $this->normalizeOutput($generation, $source, $output);
+
+            DB::transaction(function () use ($generation, $source, $fields): void {
+                $content = $generation->content;
+                $count = $content->versions()->where('source', VersionSource::Ai)->count() + 1;
+
+                $version = $content->versions()->create([
+                    'label' => 'Versi AI #'.$count,
+                    'source' => VersionSource::Ai,
+                    'headline' => $fields['headline'],
+                    'caption' => $fields['caption'],
+                    'hashtags' => $fields['hashtags'],
+                    'supporting_text' => $fields['supporting_text'],
+                    'cover_category' => $fields['cover_category'],
+                    'cover_handle' => $source->cover_handle,
+                    'slide_headlines' => $fields['slide_headlines'],
+                    'slide_bodies' => $fields['slide_bodies'],
+                    'slide_media_urls' => $source->slide_media_urls,
+                    'slide_framings' => $source->slide_framings,
+                    'user_edited' => false,
+                ]);
+
+                $generation->forceFill([
+                    'status' => AiGenerationStatus::Completed,
+                    'output' => $fields,
+                    'version_id' => $version->id,
+                    'error' => null,
+                    'provider' => 'river',
+                    'model' => config('services.river.model'),
+                ])->save();
+            });
+        } catch (Throwable $exception) {
+            $generation->forceFill([
+                'status' => AiGenerationStatus::Failed,
+                'error' => $this->sanitize($exception->getMessage()),
+            ])->save();
+
+            Log::warning('GenerateContentTextJob failed', [
+                'generation_id' => $generation->id,
+                'message' => $this->sanitize($exception->getMessage()),
+            ]);
+        }
+    }
+
+    protected function sourceVersion(ContentGeneration $generation): ContentVersion
+    {
+        $versionId = $generation->input['version_id'] ?? null;
+        $source = $versionId === null
+            ? null
+            : ContentVersion::query()->where('content_id', $generation->content_id)->find($versionId);
+
+        if (! $source instanceof ContentVersion) {
+            throw new RuntimeException('The AI source version was not found.');
+        }
+
+        return $source;
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    protected function context(ContentGeneration $generation, ContentVersion $source): array
+    {
+        $content = $generation->content;
+        $slideCount = $this->slideCount($source);
+
+        return [
+            'scope' => $generation->scope,
+            'instructions' => $generation->input['instructions'] ?? null,
+            'content' => [
+                'title' => $content->title,
+                'content_type' => $content->content_type->value,
+                'aspect' => $content->aspect->value,
+                'slide_count' => $slideCount,
+                'news_source' => $content->news_source,
+                'news_url' => $content->news_url,
+            ],
+            'news' => [
+                'title' => $content->title,
+                'summary' => $source->supporting_text,
+                'source' => $content->news_source,
+                'url' => $content->news_url,
+            ],
+            'slide_roles' => $this->slideRoles($content->content_type, $slideCount),
+            'current' => [
+                'headline' => $source->headline,
+                'caption' => $source->caption,
+                'hashtags' => $source->hashtags,
+                'supporting_text' => $source->supporting_text,
+                'cover_category' => $source->cover_category,
+                'slide_headlines' => $source->slide_headlines,
+                'slide_bodies' => $source->slide_bodies,
+            ],
+        ];
+    }
+
+    /**
+     * The slide roles the model has to preserve.
+     *
+     * @return array<int, string>
+     */
+    protected function slideRoles(ContentType $type, int $count): array
+    {
+        if ($type !== ContentType::Carousel || $count < 1) {
+            return $type === ContentType::SingleImage ? ['single'] : [];
+        }
+
+        return [
+            'cover',
+            ...array_fill(0, max(0, $count - 2), 'content'),
+            'cta',
+        ];
+    }
+
+    /**
+     * @param  array<string, mixed>  $output
+     * @return array<string, mixed>
+     */
+    protected function normalizeOutput(ContentGeneration $generation, ContentVersion $source, array $output): array
+    {
+        $scope = $generation->scope;
+        $isCarousel = $generation->content->content_type === ContentType::Carousel;
+
+        $fields = [
+            'headline' => $source->headline,
+            'caption' => $source->caption,
+            'hashtags' => $source->hashtags ?? [],
+            'supporting_text' => $source->supporting_text,
+            'cover_category' => $source->cover_category,
+            'slide_headlines' => $source->slide_headlines,
+            'slide_bodies' => $source->slide_bodies,
+        ];
+
+        if ($scope === 'all' || $scope === 'caption') {
+            if (! isset($output['caption']) || ! is_string($output['caption'])) {
+                throw new RuntimeException('The AI returned no caption.');
+            }
+
+            if (mb_strlen($output['caption']) > 2200) {
+                throw new RuntimeException('The AI caption exceeds 2200 characters.');
+            }
+
+            $fields['caption'] = $output['caption'];
+
+            if (array_key_exists('hashtags', $output)) {
+                $fields['hashtags'] = $this->stringArray($output['hashtags'], 'hashtags');
+            }
+        }
+
+        if ($scope === 'all') {
+            if (! isset($output['headline']) || ! is_string($output['headline']) || trim($output['headline']) === '') {
+                throw new RuntimeException('The AI returned no headline.');
+            }
+
+            $fields['headline'] = $output['headline'];
+
+            if (! isset($output['supporting_text']) || ! is_string($output['supporting_text']) || trim($output['supporting_text']) === '') {
+                throw new RuntimeException('The AI returned no opening text.');
+            }
+
+            $fields['supporting_text'] = $output['supporting_text'];
+
+            if (! array_key_exists('hashtags', $output)) {
+                throw new RuntimeException('The AI returned no hashtags.');
+            }
+
+            $fields['hashtags'] = $this->stringArray($output['hashtags'], 'hashtags');
+
+            if ($fields['hashtags'] === []) {
+                throw new RuntimeException('The AI returned no hashtags.');
+            }
+
+            if (array_key_exists('cover_category', $output) && $output['cover_category'] !== null) {
+                if (! is_string($output['cover_category']) || mb_strlen($output['cover_category']) > 24) {
+                    throw new RuntimeException('The AI category label is invalid.');
+                }
+
+                $fields['cover_category'] = $output['cover_category'];
+            }
+        }
+
+        if (($scope === 'all' || $scope === 'slides') && $isCarousel) {
+            $expected = $this->slideCount($source);
+
+            if ($expected < 1) {
+                throw new RuntimeException('This content has no slides to generate.');
+            }
+
+            $headlines = $this->stringArray($output['slide_headlines'] ?? null, 'slide_headlines');
+            $bodies = $this->stringArray($output['slide_bodies'] ?? null, 'slide_bodies');
+
+            if (count($headlines) !== $expected || count($bodies) !== $expected) {
+                throw new RuntimeException('The AI slide count does not match the content.');
+            }
+
+            // The cover title is the shared headline and the CTA has no title of its own, so only the
+            // slides that always carry copy are checked. A blank CTA body would block the Detail step.
+            for ($index = 1; $index < $expected - 1; $index++) {
+                if (trim($headlines[$index]) === '' || trim($bodies[$index]) === '') {
+                    throw new RuntimeException('The AI left a content slide empty.');
+                }
+            }
+
+            if (trim($bodies[$expected - 1]) === '') {
+                throw new RuntimeException('The AI left the CTA slide empty.');
+            }
+
+            $fields['slide_headlines'] = $headlines;
+            $fields['slide_bodies'] = $bodies;
+        }
+
+        return $fields;
+    }
+
+    /**
+     * @return array<int, string>
+     */
+    protected function stringArray(mixed $value, string $field): array
+    {
+        if (! is_array($value)) {
+            throw new RuntimeException("The AI field {$field} is invalid.");
+        }
+
+        $result = [];
+
+        foreach ($value as $entry) {
+            if (! is_string($entry)) {
+                throw new RuntimeException("The AI field {$field} is invalid.");
+            }
+
+            $result[] = $entry;
+        }
+
+        return $result;
+    }
+
+    protected function slideCount(ContentVersion $source): int
+    {
+        // `slide_bodies` is positional and keeps the CTA slot. The frontend omits an empty CTA
+        // headline, so counting headlines first would under-count a valid carousel.
+        if (is_array($source->slide_bodies)) {
+            return count($source->slide_bodies);
+        }
+
+        if (is_array($source->slide_headlines)) {
+            return count($source->slide_headlines);
+        }
+
+        return 0;
+    }
+
+    protected function sanitize(string $message): string
+    {
+        $apiKey = config('services.river.api_key');
+
+        if (is_string($apiKey) && $apiKey !== '') {
+            $message = str_replace($apiKey, '[REDACTED]', $message);
+        }
+
+        return Str::limit($message, 2000);
+    }
+}

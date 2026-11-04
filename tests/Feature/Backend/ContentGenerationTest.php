@@ -1,0 +1,247 @@
+<?php
+
+use App\Enums\AiGenerationStatus;
+use App\Enums\ContentStatus;
+use App\Enums\ContentType;
+use App\Enums\VersionSource;
+use App\Jobs\GenerateContentTextJob;
+use App\Models\Content;
+use App\Models\ContentGeneration;
+use App\Models\User;
+use App\Services\Ai\RiverTextGenerator;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Queue;
+
+uses(RefreshDatabase::class);
+
+/**
+ * Text generation is asynchronous by design: the endpoint creates a row and dispatches a job, and
+ * the page polls. These tests run the job inline so the assertions are about the result, not the
+ * queue.
+ */
+function aiReply(array $payload): array
+{
+    return [
+        'choices' => [
+            ['message' => ['content' => json_encode($payload)]],
+        ],
+    ];
+}
+
+function carouselDraft(User $user, int $slides = 3): Content
+{
+    $content = Content::factory()->for($user)->create([
+        'title' => 'Harbour market at first light',
+        'content_type' => ContentType::Carousel,
+        'status' => ContentStatus::Draft,
+        'news_source' => 'Kompas',
+        'news_url' => 'https://regional.kompas.com/read/2026/10/25/harbour',
+        'draft_ready_at' => now(),
+    ]);
+
+    $version = $content->versions()->create([
+        'label' => 'Versi User #1',
+        'source' => VersionSource::User,
+        'headline' => 'Old headline',
+        'caption' => 'Old caption',
+        'hashtags' => ['#old'],
+        'supporting_text' => 'Old opening',
+        'cover_category' => 'NEWS',
+        'cover_handle' => 'sample.newsroom',
+        'slide_headlines' => array_fill(0, $slides, 'Old slide headline'),
+        'slide_bodies' => array_fill(0, $slides, 'Old slide body'),
+        'user_edited' => true,
+    ]);
+
+    $content->forceFill(['selected_version_id' => $version->id])->save();
+
+    return $content->refresh();
+}
+
+beforeEach(function () {
+    config([
+        'services.river.api_key' => 'test-key',
+        'services.river.base_url' => 'https://river.test/v1',
+        'services.river.model' => 'river-test-model',
+    ]);
+});
+
+test('a generation stores a pending row and returns 202 with its id', function () {
+    // The endpoint's contract is "accept and queue", so the job is faked: what the job does with the
+    // provider is covered by the tests below.
+    Queue::fake();
+    $user = User::factory()->create();
+    $content = carouselDraft($user);
+    $versionId = $content->selected_version_id;
+
+    $response = $this->actingAs($user)->postJson("/api/v1/contents/{$content->id}/generations", [
+        'version_id' => $versionId,
+        'scope' => 'all',
+    ])->assertStatus(202);
+
+    $id = $response->json('data.id');
+    $generation = ContentGeneration::query()->find($id);
+
+    expect($generation)->not->toBeNull()
+        ->and($generation->status)->toBe(AiGenerationStatus::Pending)
+        ->and($generation->user_id)->toBe($user->id);
+
+    Queue::assertPushed(GenerateContentTextJob::class, fn (GenerateContentTextJob $job): bool => $job->generationId === $generation->id);
+});
+
+test('the job writes an ai version without selecting it', function () {
+    Http::fake([
+        'river.test/*' => Http::response(aiReply([
+            'headline' => 'New headline',
+            'supporting_text' => 'New opening',
+            'cover_category' => 'MARKET',
+            'caption' => 'New caption',
+            'hashtags' => ['#harbour', '#dawn'],
+            'slide_headlines' => ['Cover title', 'Middle title', ''],
+            'slide_bodies' => ['Cover body', 'Middle body', 'Close with us'],
+        ])),
+    ]);
+
+    $user = User::factory()->create();
+    $content = carouselDraft($user, 3);
+    $originalSelected = $content->selected_version_id;
+
+    $generation = ContentGeneration::factory()->for($content)->create([
+        'status' => AiGenerationStatus::Pending,
+        'scope' => 'all',
+        'input' => ['version_id' => $originalSelected, 'scope' => 'all'],
+    ]);
+
+    (new GenerateContentTextJob($generation->id))->handle(app(RiverTextGenerator::class));
+
+    $generation->refresh();
+    $content->refresh();
+
+    expect($generation->status)->toBe(AiGenerationStatus::Completed)
+        ->and($generation->version_id)->not->toBeNull()
+        ->and($content->selected_version_id)->toBe($originalSelected)
+        ->and($content->versions()->count())->toBe(2);
+
+    $aiVersion = $content->versions()->where('source', VersionSource::Ai)->first();
+
+    expect($aiVersion->headline)->toBe('New headline')
+        ->and($aiVersion->caption)->toBe('New caption')
+        ->and($aiVersion->hashtags)->toBe(['#harbour', '#dawn'])
+        ->and($aiVersion->user_edited)->toBeFalse();
+});
+
+test('a caption scope leaves every other field alone', function () {
+    Http::fake([
+        'river.test/*' => Http::response(aiReply([
+            'caption' => 'Only the caption changed',
+            'hashtags' => ['#new'],
+        ])),
+    ]);
+
+    $user = User::factory()->create();
+    $content = carouselDraft($user, 3);
+
+    $generation = ContentGeneration::factory()->for($content)->create([
+        'status' => AiGenerationStatus::Pending,
+        'scope' => 'caption',
+        'input' => ['version_id' => $content->selected_version_id, 'scope' => 'caption'],
+    ]);
+
+    (new GenerateContentTextJob($generation->id))->handle(app(RiverTextGenerator::class));
+
+    $aiVersion = $content->versions()->where('source', VersionSource::Ai)->first();
+
+    expect($aiVersion->caption)->toBe('Only the caption changed')
+        ->and($aiVersion->hashtags)->toBe(['#new'])
+        ->and($aiVersion->headline)->toBe('Old headline')
+        ->and($aiVersion->supporting_text)->toBe('Old opening');
+});
+
+test('a slide count that does not match fails the generation honestly', function () {
+    Http::fake([
+        'river.test/*' => Http::response(aiReply([
+            'headline' => 'New headline',
+            'supporting_text' => 'New opening',
+            'caption' => 'New caption',
+            'hashtags' => ['#a'],
+            'slide_headlines' => ['one', 'two'],
+            'slide_bodies' => ['one', 'two'],
+        ])),
+    ]);
+
+    $user = User::factory()->create();
+    $content = carouselDraft($user, 3);
+
+    $generation = ContentGeneration::factory()->for($content)->create([
+        'status' => AiGenerationStatus::Pending,
+        'scope' => 'slides',
+        'input' => ['version_id' => $content->selected_version_id, 'scope' => 'slides'],
+    ]);
+
+    (new GenerateContentTextJob($generation->id))->handle(app(RiverTextGenerator::class));
+
+    expect($generation->refresh()->status)->toBe(AiGenerationStatus::Failed)
+        ->and($generation->error)->not->toBeNull()
+        ->and($content->versions()->count())->toBe(1);
+});
+
+test('the generation is pollable by its owner and a 404 for everyone else', function () {
+    Http::fake();
+    $owner = User::factory()->create();
+    $content = carouselDraft($owner);
+
+    $generation = ContentGeneration::factory()->for($content)->create([
+        'status' => AiGenerationStatus::Completed,
+        'scope' => 'all',
+        'output' => ['headline' => 'H'],
+    ]);
+
+    $this->actingAs($owner)
+        ->getJson("/api/v1/contents/{$content->id}/generations/{$generation->id}")
+        ->assertOk()
+        ->assertJsonPath('data.status', 'completed');
+
+    $this->actingAs(User::factory()->create())
+        ->getJson("/api/v1/contents/{$content->id}/generations/{$generation->id}")
+        ->assertNotFound();
+});
+
+test('a content that already has a schedule cannot generate text', function () {
+    Http::fake();
+    $user = User::factory()->create();
+    $content = carouselDraft($user);
+
+    $content->schedules()->create([
+        'user_id' => $user->id,
+        'instagram_account_id' => null,
+        'state' => 'PENDING',
+        'mode' => 'now',
+    ]);
+
+    $this->actingAs($user)->postJson("/api/v1/contents/{$content->id}/generations", [
+        'version_id' => $content->selected_version_id,
+        'scope' => 'all',
+    ])->assertStatus(409);
+});
+
+test('a missing provider key fails the generation instead of inventing a result', function () {
+    config(['services.river.api_key' => null]);
+    Http::fake();
+
+    $user = User::factory()->create();
+    $content = carouselDraft($user);
+
+    $generation = ContentGeneration::factory()->for($content)->create([
+        'status' => AiGenerationStatus::Pending,
+        'scope' => 'all',
+        'input' => ['version_id' => $content->selected_version_id, 'scope' => 'all'],
+    ]);
+
+    (new GenerateContentTextJob($generation->id))->handle(app(RiverTextGenerator::class));
+
+    expect($generation->refresh()->status)->toBe(AiGenerationStatus::Failed)
+        ->and($content->versions()->count())->toBe(1);
+
+    Http::assertNothingSent();
+});
