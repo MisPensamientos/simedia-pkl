@@ -5,16 +5,55 @@ import { router, usePage } from '@inertiajs/react'
 import { toast } from 'sonner'
 
 import { AccountDetailDialog } from '@/components/simedia/accounts/AccountDetailDialog'
+import { AccountSetupWizard } from '@/components/simedia/accounts/AccountSetupWizard'
 import { SimediaEmptyState, SimediaPageHeader } from '@/components/simedia/SimediaUi'
 import { Button } from '@/components/ui/button'
 import { Card, CardDescription, CardHeader } from '@/components/ui/card'
 import AppLayout from '@/layouts/AppLayout'
-import { type AccountRow } from '@/lib/accounts'
+import type { AccountRow } from '@/lib/accounts'
+import type { Province } from '@/types/narvia-types'
 import { cn } from '@/lib/utils'
 
 type AccountsPageProps = {
   accounts: AccountRow[]
+  provinces: Province[]
 }
+
+/** What every `/api/v1` call on this page answers: a JSON envelope, never a page. */
+type ApiPayload = {
+  ok: boolean
+  status: number
+  data?: Record<string, unknown> | null
+  message?: string
+  errors?: Record<string, string[]>
+}
+
+/**
+ * One JSON call, tagged so Laravel's CSRF middleware accepts it.
+ *
+ * These endpoints answer JSON; going through Inertia's router instead left a raw JSON error body on
+ * screen whenever a call failed, because Inertia expects a page back.
+ */
+const apiRequest = async (method: string, url: string, body?: unknown): Promise<ApiPayload> => {
+  const response = await fetch(url, {
+    method,
+    headers: {
+      Accept: 'application/json',
+      'X-Requested-With': 'XMLHttpRequest',
+      'X-XSRF-TOKEN': decodeURIComponent(document.cookie.match(/XSRF-TOKEN=([^;]+)/)?.[1] ?? ''),
+      ...(body === undefined ? {} : { 'Content-Type': 'application/json' })
+    },
+    ...(body === undefined ? {} : { body: JSON.stringify(body) })
+  })
+
+  const parsed = (await response.json().catch(() => null)) as Omit<ApiPayload, 'ok' | 'status'> | null
+
+  return { ok: response.ok, status: response.status, ...(parsed ?? {}) }
+}
+
+/** The first thing the server said went wrong, in the order a reader would look for it. */
+const apiReason = (payload: ApiPayload, fallback: string): string =>
+  Object.values(payload.errors ?? {})[0]?.[0] ?? payload.message ?? fallback
 
 /**
  * Every account this workspace can publish from, with its location and connection state.
@@ -28,12 +67,19 @@ type AccountsPageProps = {
  * shortcut: loading and error states are unreachable while the props arrive with the page.
  */
 const Accounts = () => {
-  const { accounts } = usePage<AccountsPageProps>().props
+  const { accounts, provinces } = usePage<AccountsPageProps>().props
   const [selectedId, setSelectedId] = useState<number | null>(null)
   const [busy, setBusy] = useState(false)
+  const [setupAccountId, setSetupAccountId] = useState<number | null>(null)
 
   const rows = accounts
   const selected = rows.find((row) => row.id === selectedId) ?? null
+
+  // An account the wizard ran for, or one that came back from the provider incomplete. `location`
+  // is the raw column: empty until step one is saved, so it separates "not set up yet" from
+  // "deliberately chose the default template".
+  const setupAccount =
+    rows.find((row) => row.id === setupAccountId) ?? rows.find((row) => row.connected && row.location === '') ?? null
 
   /**
    * Send the operator to Composio's Connect Link.
@@ -48,53 +94,50 @@ const Accounts = () => {
     setBusy(true)
 
     try {
-      const response = await fetch('/api/v1/instagram-accounts', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Accept: 'application/json',
-          'X-Requested-With': 'XMLHttpRequest',
-          'X-XSRF-TOKEN': decodeURIComponent(document.cookie.match(/XSRF-TOKEN=([^;]+)/)?.[1] ?? '')
-        },
-        body: JSON.stringify({})
-      })
+      const payload = await apiRequest('POST', '/api/v1/instagram-accounts', {})
 
-      const payload = (await response.json().catch(() => null)) as {
-        data?: { redirect_url?: string | null }
-        message?: string
-        errors?: Record<string, string[]>
-      } | null
-
-      if (!response.ok || !payload?.data?.redirect_url) {
-        const reason =
-          Object.values(payload?.errors ?? {})[0]?.[0] ??
-          payload?.message ??
-          `The account could not be connected (HTTP ${response.status}).`
-
-        toast.error(reason)
+      if (!payload.ok || !payload.data?.redirect_url) {
+        toast.error(apiReason(payload, `The account could not be connected (HTTP ${payload.status}).`))
         setBusy(false)
 
         return
       }
 
-      window.location.assign(payload.data.redirect_url)
+      window.location.assign(payload.data.redirect_url as string)
     } catch {
       toast.error('The account could not be connected. Check your connection and try again.')
       setBusy(false)
     }
   }
 
-  const toggleConnection = (id: number) => {
+  const toggleConnection = async (id: number) => {
     const row = rows.find((entry) => entry.id === id)
 
-    if (row?.connected) {
-      // Disconnecting also revokes the token at the provider, so a stale grant cannot publish.
-      router.delete(`/api/v1/instagram-accounts/${id}?revoke=1`, { preserveScroll: true })
+    if (!row?.connected) {
+      void connect()
 
       return
     }
 
-    void connect()
+    // The endpoint answers JSON. Going through Inertia's router here replaced the page with a raw
+    // JSON error body whenever the call failed, which is exactly what a failed revoke did.
+    setBusy(true)
+
+    try {
+      const payload = await apiRequest('DELETE', `/api/v1/instagram-accounts/${id}?revoke=1`)
+
+      if (!payload.ok) {
+        toast.error(apiReason(payload, 'The account could not be disconnected.'))
+
+        return
+      }
+
+      router.reload()
+    } catch {
+      toast.error('The account could not be disconnected. Check your connection and try again.')
+    } finally {
+      setBusy(false)
+    }
   }
 
   // Coming back from Composio: finish the session once, then reload so the rows reflect it.
@@ -108,37 +151,29 @@ const Accounts = () => {
     let cancelled = false
 
     const complete = async () => {
-      const response = await fetch('/api/v1/instagram-accounts/complete', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Accept: 'application/json',
-          'X-Requested-With': 'XMLHttpRequest',
-          'X-XSRF-TOKEN': decodeURIComponent(document.cookie.match(/XSRF-TOKEN=([^;]+)/)?.[1] ?? '')
-        },
-        body: JSON.stringify({ connected_account_id: reference })
+      const payload = await apiRequest('POST', '/api/v1/instagram-accounts/complete', {
+        connected_account_id: reference
       })
 
       if (cancelled) {
         return
       }
 
-      if (!response.ok) {
-        const payload = (await response.json().catch(() => null)) as {
-          message?: string
-          errors?: Record<string, string[]>
-        } | null
-
-        toast.error(
-          Object.values(payload?.errors ?? {})[0]?.[0] ??
-            payload?.message ??
-            'The account could not be saved. Try connecting again.'
-        )
+      if (!payload.ok) {
+        toast.error(apiReason(payload, 'The account could not be saved. Try connecting again.'))
 
         return
       }
 
       window.history.replaceState({}, '', window.location.pathname)
+
+      // A connection that has never been set up opens the wizard; one that has just reloads.
+      const id = Number(payload.data?.id ?? 0)
+
+      if (id > 0) {
+        setSetupAccountId(id)
+      }
+
       router.reload()
     }
 
@@ -269,6 +304,29 @@ const Accounts = () => {
           onOpenChange={(open) => !open && setSelectedId(null)}
           onToggleConnection={toggleConnection}
         />
+
+        {setupAccount ? (
+          <AccountSetupWizard
+            account={setupAccount}
+            provinces={provinces}
+            onSave={async (setup) => {
+              const payload = await apiRequest(
+                'PATCH',
+                `/api/v1/instagram-accounts/${setupAccount.id}/setup`,
+                setup
+              )
+
+              if (!payload.ok) {
+                toast.error(apiReason(payload, 'The setup could not be saved.'))
+
+                return
+              }
+
+              setSetupAccountId(null)
+              router.reload()
+            }}
+          />
+        ) : null}
       </div>
     </AppLayout>
   )

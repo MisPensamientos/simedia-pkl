@@ -444,6 +444,8 @@ export const TemplateSlide = ({
     aspectRatio: aspect,
     containerType: 'inline-size',
     fontFamily: FONT_FAMILY,
+    // Height follows the ratio when the caller gives the canvas a width (`className="w-full!"`).
+    // Inside the wizard the caller supplies the height instead and the ratio derives the width.
     height: '100%',
     width: 'auto',
     // The template's palette, written on the canvas itself so the tag, footer and CTA read from

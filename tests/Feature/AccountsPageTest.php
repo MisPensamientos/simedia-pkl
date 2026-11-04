@@ -174,3 +174,38 @@ test('the templates are named after their design, not their ratio', function () 
         ->and($templates)->not->toContain("name: 'Carousel'")
         ->and($templates)->not->toContain("name: 'Square'");
 });
+
+test('a newly connected account opens the setup wizard', function () {
+    $page = file_get_contents(resource_path('js/pages/accounts.tsx'));
+    $wizard = file_get_contents(resource_path('js/components/simedia/accounts/AccountSetupWizard.tsx'));
+
+    // The wizard opens off `location`: it is the raw column, null until step one is saved, so it can
+    // tell "not set up" apart from "chose the default template".
+    expect($page)->toContain('AccountSetupWizard')
+        ->and($page)->toContain('setupAccountId')
+        ->and($page)->toContain("row.location === ''")
+        ->and($page)->toContain('/setup')
+        ->and($wizard)->toContain('disablePointerDismissal')
+        ->and($wizard)->toContain('AccountLocationStep')
+        ->and($wizard)->toContain('AccountTemplateStep');
+});
+
+test('the location step searches the whole province catalogue', function () {
+    $step = file_get_contents(resource_path('js/components/simedia/accounts/AccountLocationStep.tsx'));
+
+    // 38 entries need a search box, not a scroll; the Command primitive already provides filtering.
+    // Grouping happens on the client because the provinces arrive as one flat list from the server.
+    expect($step)->toContain('CommandInput')
+        ->and($step)->toContain('CommandGroup')
+        ->and($step)->toContain('province.island')
+        ->and($step)->toContain('aria-selected');
+});
+
+test('the template step previews each template on its own backdrop', function () {
+    $step = file_get_contents(resource_path('js/components/simedia/accounts/AccountTemplateStep.tsx'));
+
+    expect($step)->toContain('TemplateSlide')
+        ->and($step)->toContain('template.backdrop')
+        ->and($step)->toContain('template.accent')
+        ->and($step)->toContain('imageUrl={null}');
+});

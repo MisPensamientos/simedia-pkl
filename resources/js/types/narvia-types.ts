@@ -172,6 +172,13 @@ export type InstagramPost = {
   scope: 'national' | 'local'
 }
 
+/** One province the account setup wizard offers, grouped by island in the picker. */
+export type Province = {
+  id: string
+  name: string
+  island: string
+}
+
 export type TemplateLayout = 'narvia-default'
 
 /**

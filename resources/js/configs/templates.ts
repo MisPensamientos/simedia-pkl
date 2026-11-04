@@ -128,3 +128,17 @@ export const TEMPLATES: NarviaTemplate[] = [
     backdrop: syntheticBackdrop(303.9)
   }
 ]
+
+/**
+ * The ids that only exist so stored rows keep resolving.
+ *
+ * `simedia-single-portal` is what `AccountRowResource`, the factories, and older content rows still
+ * carry. It is the same design as Pine, so offering both in the picker would show the operator two
+ * identical cards with different names.
+ */
+export const COMPATIBILITY_TEMPLATE_IDS = ['simedia-single-portal']
+
+/** What the pickers offer, which is every template a person can meaningfully choose. */
+export const PICKABLE_TEMPLATES = TEMPLATES.filter(
+  (template) => !COMPATIBILITY_TEMPLATE_IDS.includes(template.id)
+)

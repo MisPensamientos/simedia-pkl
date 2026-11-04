@@ -31,10 +31,19 @@ test('media portal clean has three variants with different accents', function ()
 
 test('the original portal id stays as a compatibility alias', function () {
     $templates = file_get_contents(resource_path('js/configs/templates.ts'));
+    $wizard = file_get_contents(resource_path('js/components/simedia/accounts/AccountSetupWizard.tsx'));
 
     // AccountRowResource, the factory, and ContentTargetFactory all still write this id.
     expect($templates)->toContain("id: 'simedia-single-portal'")
         ->and($templates)->toContain("name: 'Media Portal Clean'");
+
+    // The alias is the same design as Pine, so the picker offers the eight real choices only: two
+    // identical cards under different names is a decision the operator cannot make.
+    expect($templates)->toContain("COMPATIBILITY_TEMPLATE_IDS = ['simedia-single-portal']")
+        ->and($wizard)->toContain('PICKABLE_TEMPLATES')
+        // An account still carrying the alias has not chosen a template, so the step starts empty
+        // rather than letting Save pass the inherited default through.
+        ->and($wizard)->toContain('PICKABLE_TEMPLATES.find((template) => template.id === account.templateId)?.id ?? null');
 });
 
 test('every template carries the two canvas backgrounds its accent needs', function () {

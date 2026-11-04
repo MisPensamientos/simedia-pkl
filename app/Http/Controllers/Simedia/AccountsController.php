@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Simedia;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\Api\V1\AccountRowResource;
 use App\Models\InstagramAccount;
+use App\Support\Provinces;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -14,6 +15,9 @@ use Inertia\Response;
  *
  * Only the rows come from the server. Templates are static design definitions the client already
  * carries, so sending them back would be a second source of truth for the same list.
+ *
+ * Provinces do travel from the server: the setup wizard's picker and the API's validation rule must
+ * offer exactly the same list, and `config/regions.php` is where it lives.
  */
 class AccountsController extends Controller
 {
@@ -26,6 +30,7 @@ class AccountsController extends Controller
 
         return Inertia::render('accounts', [
             'accounts' => AccountRowResource::collection($accounts)->resolve(),
+            'provinces' => Provinces::all(),
         ]);
     }
 }
