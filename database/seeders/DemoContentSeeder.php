@@ -57,7 +57,8 @@ class DemoContentSeeder extends Seeder
             $account = $accounts[$index % $accounts->count()];
             $content = $this->content($user, $account->id, $title, $type, $slides, $at, ContentStatus::Published);
 
-            Schedule::query()->create([
+            $schedule = new Schedule;
+            $schedule->forceFill([
                 'user_id' => $user->id,
                 'content_id' => $content->id,
                 'instagram_account_id' => $account->id,
@@ -65,7 +66,7 @@ class DemoContentSeeder extends Seeder
                 'mode' => 'now',
                 'created_at' => $at,
                 'updated_at' => $at,
-            ]);
+            ])->save();
         }
 
         $drafts = [

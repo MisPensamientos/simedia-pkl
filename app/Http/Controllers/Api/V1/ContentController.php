@@ -197,13 +197,15 @@ class ContentController extends Controller
 
             $target = $content->targets()->first();
 
-            Schedule::query()->create([
+            // Ownership is server-owned and therefore not fillable; it is set here.
+            $schedule = new Schedule;
+            $schedule->forceFill([
                 'user_id' => $userId,
                 'content_id' => $content->id,
                 'instagram_account_id' => $target?->instagram_account_id,
                 'state' => PublicationState::Pending,
                 'mode' => 'now',
-            ]);
+            ])->save();
 
             $queued[] = $content->id;
         }

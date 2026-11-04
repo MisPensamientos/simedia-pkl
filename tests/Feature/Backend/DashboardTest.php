@@ -14,8 +14,7 @@ test('the dashboard receives the same collections the content page builds from',
     $user = User::factory()->create();
     $account = InstagramAccount::factory()->for($user)->create();
     $content = Content::factory()->for($user)->create(['draft_ready_at' => now()]);
-    Schedule::create([
-        'user_id' => $user->id,
+    Schedule::factory()->for($user)->create([
         'content_id' => $content->id,
         'instagram_account_id' => $account->id,
         'state' => PublicationState::Published,

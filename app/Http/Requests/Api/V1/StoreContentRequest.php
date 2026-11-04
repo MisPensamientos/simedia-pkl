@@ -76,10 +76,13 @@ class StoreContentRequest extends FormRequest
             'targets.*.media_urls' => ['sometimes', 'nullable', 'array', 'max:10'],
             'targets.*.media_urls.*' => ['string', 'starts_with:https://', 'url', 'max:2048'],
             'draft_ready' => ['sometimes', 'boolean'],
+            // Server-owned keys are rejected, not ignored: a client that sends one should learn it
+            // did not take effect rather than believe it set it.
             'status' => ['prohibited'],
             'user_id' => ['prohibited'],
             'owner_id' => ['prohibited'],
             'selected_version_id' => ['prohibited'],
+            'draft_ready_at' => ['prohibited'],
             'id' => ['prohibited'],
             'created_at' => ['prohibited'],
             'updated_at' => ['prohibited'],

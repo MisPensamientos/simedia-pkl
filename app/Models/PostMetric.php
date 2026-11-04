@@ -10,7 +10,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /** One day of performance for one published post. */
 #[Fillable([
-    'user_id', 'content_id', 'instagram_account_id', 'date', 'likes', 'comments', 'views',
+    'content_id', 'instagram_account_id', 'date', 'likes', 'comments', 'views',
 ])]
 class PostMetric extends Model
 {

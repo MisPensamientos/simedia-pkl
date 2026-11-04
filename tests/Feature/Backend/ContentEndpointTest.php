@@ -21,8 +21,7 @@ test('the content page receives contents, publications and accounts', function (
         'content_id' => $content->id,
         'instagram_account_id' => $account->id,
     ]);
-    Schedule::create([
-        'user_id' => $user->id,
+    Schedule::factory()->for($user)->create([
         'content_id' => $content->id,
         'instagram_account_id' => $account->id,
         'state' => PublicationState::Published,

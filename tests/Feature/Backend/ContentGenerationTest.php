@@ -7,6 +7,7 @@ use App\Enums\VersionSource;
 use App\Jobs\GenerateContentTextJob;
 use App\Models\Content;
 use App\Models\ContentGeneration;
+use App\Models\Schedule;
 use App\Models\User;
 use App\Services\Ai\RiverTextGenerator;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -212,12 +213,16 @@ test('a content that already has a schedule cannot generate text', function () {
     $user = User::factory()->create();
     $content = carouselDraft($user);
 
-    $content->schedules()->create([
+    // A schedule already exists, so the content is locked for publication. Ownership is server-owned
+    // and not fillable, so it is set the same way the controller sets it.
+    $schedule = new Schedule;
+    $schedule->forceFill([
         'user_id' => $user->id,
+        'content_id' => $content->id,
         'instagram_account_id' => null,
         'state' => 'PENDING',
         'mode' => 'now',
-    ]);
+    ])->save();
 
     $this->actingAs($user)->postJson("/api/v1/contents/{$content->id}/generations", [
         'version_id' => $content->selected_version_id,
