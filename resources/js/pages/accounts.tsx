@@ -1,7 +1,8 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 
 import { UsersThreeIcon } from '@phosphor-icons/react'
 import { router, usePage } from '@inertiajs/react'
+import { toast } from 'sonner'
 
 import { AccountDetailDialog } from '@/components/simedia/accounts/AccountDetailDialog'
 import { SimediaEmptyState, SimediaPageHeader } from '@/components/simedia/SimediaUi'
@@ -29,13 +30,124 @@ type AccountsPageProps = {
 const Accounts = () => {
   const { accounts } = usePage<AccountsPageProps>().props
   const [selectedId, setSelectedId] = useState<number | null>(null)
+  const [busy, setBusy] = useState(false)
 
   const rows = accounts
   const selected = rows.find((row) => row.id === selectedId) ?? null
 
-  const toggleConnection = (id: number) => {
-    router.post(`/api/v1/instagram-accounts/${id}/connection`, {}, { preserveScroll: true })
+  /**
+   * Send the operator to Composio's Connect Link.
+   *
+   * The session reference comes back first; only after the operator authorises the account does the
+   * browser return here with `?connected_account_id=`, which is what `complete` consumes.
+   *
+   * A server that cannot reach the provider answers 422 with the reason. It is shown as it came, so
+   * a missing API key is never mistaken for a click that did nothing.
+   */
+  const connect = async () => {
+    setBusy(true)
+
+    try {
+      const response = await fetch('/api/v1/instagram-accounts', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Accept: 'application/json',
+          'X-Requested-With': 'XMLHttpRequest',
+          'X-XSRF-TOKEN': decodeURIComponent(document.cookie.match(/XSRF-TOKEN=([^;]+)/)?.[1] ?? '')
+        },
+        body: JSON.stringify({})
+      })
+
+      const payload = (await response.json().catch(() => null)) as {
+        data?: { redirect_url?: string | null }
+        message?: string
+        errors?: Record<string, string[]>
+      } | null
+
+      if (!response.ok || !payload?.data?.redirect_url) {
+        const reason =
+          Object.values(payload?.errors ?? {})[0]?.[0] ??
+          payload?.message ??
+          `The account could not be connected (HTTP ${response.status}).`
+
+        toast.error(reason)
+        setBusy(false)
+
+        return
+      }
+
+      window.location.assign(payload.data.redirect_url)
+    } catch {
+      toast.error('The account could not be connected. Check your connection and try again.')
+      setBusy(false)
+    }
   }
+
+  const toggleConnection = (id: number) => {
+    const row = rows.find((entry) => entry.id === id)
+
+    if (row?.connected) {
+      // Disconnecting also revokes the token at the provider, so a stale grant cannot publish.
+      router.delete(`/api/v1/instagram-accounts/${id}?revoke=1`, { preserveScroll: true })
+
+      return
+    }
+
+    void connect()
+  }
+
+  // Coming back from Composio: finish the session once, then reload so the rows reflect it.
+  useEffect(() => {
+    const reference = new URLSearchParams(window.location.search).get('connected_account_id')
+
+    if (!reference) {
+      return
+    }
+
+    let cancelled = false
+
+    const complete = async () => {
+      const response = await fetch('/api/v1/instagram-accounts/complete', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Accept: 'application/json',
+          'X-Requested-With': 'XMLHttpRequest',
+          'X-XSRF-TOKEN': decodeURIComponent(document.cookie.match(/XSRF-TOKEN=([^;]+)/)?.[1] ?? '')
+        },
+        body: JSON.stringify({ connected_account_id: reference })
+      })
+
+      if (cancelled) {
+        return
+      }
+
+      if (!response.ok) {
+        const payload = (await response.json().catch(() => null)) as {
+          message?: string
+          errors?: Record<string, string[]>
+        } | null
+
+        toast.error(
+          Object.values(payload?.errors ?? {})[0]?.[0] ??
+            payload?.message ??
+            'The account could not be saved. Try connecting again.'
+        )
+
+        return
+      }
+
+      window.history.replaceState({}, '', window.location.pathname)
+      router.reload()
+    }
+
+    void complete()
+
+    return () => {
+      cancelled = true
+    }
+  }, [])
 
   const connected = rows.filter((row) => row.connected).length
   const kpis = [
@@ -50,7 +162,11 @@ const Accounts = () => {
         <SimediaPageHeader
           title='Accounts'
           description='Connect the social accounts you publish from and check their status.'
-          actions={<Button disabled>Connect account</Button>}
+          actions={
+          <Button disabled={busy} onClick={() => void connect()}>
+            Connect account
+          </Button>
+        }
         />
 
         <div className='flex flex-col gap-3 sm:flex-row'>

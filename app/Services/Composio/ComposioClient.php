@@ -48,7 +48,7 @@ class ComposioClient
         string $userId,
     ): array {
         if ($this->apiKey === '') {
-            throw new ComposioExecutionException('COMPOSIO_API_KEY is not configured.');
+            throw new ComposioExecutionException('Publishing is not configured on this server.');
         }
 
         if ($connectedAccountId === '' || $userId === '') {
@@ -244,7 +244,7 @@ class ComposioClient
     private function send(string $method, string $path, array $query = [], ?array $payload = null): array
     {
         if ($this->apiKey === '') {
-            throw new ComposioConnectionException('COMPOSIO_API_KEY is not configured.');
+            throw new ComposioConnectionException('Connecting an account is not configured on this server.');
         }
 
         $url = $this->baseUrl.$path;
