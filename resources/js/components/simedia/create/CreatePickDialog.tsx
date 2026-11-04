@@ -50,6 +50,7 @@ const postItems = (posts: InstagramPost[]): PickItem[] =>
 export const CreatePickDialog = ({
   kind,
   scope,
+  location,
   news,
   posts,
   onConfirm,
@@ -58,6 +59,8 @@ export const CreatePickDialog = ({
 }: {
   kind: ReferenceKind
   scope: 'national' | 'local'
+  /** The province the chosen account publishes from; a local edition only exists for it. */
+  location: string | null
   news: NewsItem[]
   posts: InstagramPost[]
   onConfirm: (reference: WizardReference) => void
@@ -65,14 +68,32 @@ export const CreatePickDialog = ({
   onClose: () => void
 }) => {
   const [selectedId, setSelectedId] = useState<string | null>(null)
-  // Both kinds carry a scope now, so the list is always narrowed to the one chosen above.
+  // Both kinds carry a scope now, so the list is always narrowed to the one chosen above. A local
+  // news list is the account's own province: the refresh only builds an edition per province an
+  // account publishes from, and files it under that province's name.
+  const localMissing = kind === 'news' && scope === 'local' && !location
+  const newsForScope = news.filter((item) => {
+    if (item.scope !== scope) {
+      return false
+    }
+
+    return scope === 'national' || item.category === location
+  })
   const items =
-    kind === 'news'
-      ? newsItems(news.filter((item) => item.scope === scope))
-      : postItems(posts.filter((item) => item.scope === scope))
+    kind === 'news' ? newsItems(newsForScope) : postItems(posts.filter((item) => item.scope === scope))
+
   const noun = kind === 'news' ? 'article' : 'post'
-  const emptyTitle = kind === 'news' ? `No ${scope} stories yet` : `No ${scope} posts yet`
-  const emptyDescription = 'Choose the other scope in the previous step, or start from scratch.'
+
+  let emptyTitle = `No ${scope} ${noun}s yet`
+  let emptyDescription = 'Choose the other scope in the previous step, or start from scratch.'
+
+  if (localMissing) {
+    emptyTitle = 'No province set for this account'
+    emptyDescription = 'Finish the account setup first: the local edition follows its province.'
+  } else if (kind === 'news' && scope === 'local') {
+    emptyTitle = `No stories from ${location} yet`
+    emptyDescription = `The local edition follows ${location}. Choose the other scope in the previous step, or start from scratch.`
+  }
 
   return (
     <Dialog open disablePointerDismissal onOpenChange={(open) => !open && onClose()}>

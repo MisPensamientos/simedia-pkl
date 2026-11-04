@@ -21,7 +21,26 @@ final class NewsSourceNormalizer
     private const TRACKING_PARAMS = ['fbclid', 'gclid', 'igshid', 'mc_cid', 'mc_eid', 'ref', 'source'];
 
     /** Hosts whose images the browser can display without downloading them first. */
-    public const IMAGE_HOSTS = ['kompas.com', 'detik.net.id', 'detik.com', 'kumparan.com', 'narasi.tv'];
+    public const IMAGE_HOSTS = [
+        'kompas.com', 'detik.net.id', 'detik.com', 'kumparan.com', 'narasi.tv',
+        'antaranews.com', 'cnnindonesia.com', 'cnbcindonesia.com',
+    ];
+
+    /**
+     * Publisher domains and their label.
+     *
+     * Longest domain first: `cnbcindonesia.com` ends with `indonesia.com`, and a shorter entry
+     * matching first would label the wrong publisher.
+     */
+    private const SOURCES = [
+        'cnbcindonesia.com' => 'CNBC Indonesia',
+        'cnnindonesia.com' => 'CNN Indonesia',
+        'antaranews.com' => 'Antara',
+        'kompas.com' => 'Kompas',
+        'detik.com' => 'Detik',
+        'kumparan.com' => 'Kumparan',
+        'narasi.tv' => 'Narasi TV',
+    ];
 
     private const KUMPARAN_IMAGE_TRANSFORM = 'fl_progressive,fl_lossy,c_fill,f_auto,q_auto:best,w_512';
 
@@ -36,7 +55,7 @@ final class NewsSourceNormalizer
             return null;
         }
 
-        foreach (['kompas.com' => 'Kompas', 'detik.com' => 'Detik', 'kumparan.com' => 'Kumparan', 'narasi.tv' => 'Narasi TV'] as $domain => $label) {
+        foreach (self::SOURCES as $domain => $label) {
             if ($host === $domain || str_ends_with($host, '.'.$domain)) {
                 return $label;
             }
@@ -83,6 +102,17 @@ final class NewsSourceNormalizer
             }
 
             return false;
+        }
+
+        // Antara: `/berita/<numeric id>/<slug>`.
+        if ($source === 'Antara') {
+            return ($segments[0] ?? null) === 'berita' && ctype_digit($segments[1] ?? '');
+        }
+
+        // CNN and CNBC share a shape: `<section>/<stamp>-<channel>-<id>/<slug>`, where the stamp is
+        // a 14-digit `YmdHis`. Section pages stop at the first segment.
+        if ($source === 'CNN Indonesia' || $source === 'CNBC Indonesia') {
+            return count($segments) >= 3 && preg_match('/^\d{14}-\d+-\d+$/', $segments[1]) === 1;
         }
 
         // Kumparan and Narasi TV article slugs are not uniform, but their listing pages are.
@@ -222,7 +252,7 @@ final class NewsSourceNormalizer
      * Normalise one feed's candidates.
      *
      * @param  array<int, mixed>  $candidates
-     * @param  array{key: string, scope: string, location_id: string|null, category: string}  $feed
+     * @param  array{key: string, scope: string, location_id: string|null, category: string, keywords?: list<string>, fallback_keyword?: string}  $feed
      * @return array{items: array<int, array<string, mixed>>, rejected: array<int, array<string, string>>, duplicate_count: int}
      */
     public function normalize(array $candidates, array $feed, int $limit = 8, int $maxPerSource = 2): array
@@ -232,6 +262,7 @@ final class NewsSourceNormalizer
         $seen = [];
         $sourceCounts = [];
         $duplicates = 0;
+        $needles = $this->locationNeedles($feed);
 
         foreach ($candidates as $candidate) {
             if (! is_array($candidate)) {
@@ -270,6 +301,30 @@ final class NewsSourceNormalizer
                 continue;
             }
 
+            // The edition keeps a story whose headline names the province or one of its regencies.
+            // A desk also republishes the national wire (gold price, rupiah, IHSG); those name no
+            // place and are dropped instead of filling the province's edition with national news.
+            if ($feed['scope'] === 'local') {
+                // The headline only. A provincial desk's own URL carries the province name, so
+                // matching the URL would let every national wire story on that desk through.
+                $haystack = strtolower($title);
+                $matches = false;
+
+                foreach ($needles as $needle) {
+                    if (str_contains($haystack, $needle)) {
+                        $matches = true;
+
+                        break;
+                    }
+                }
+
+                if (! $matches) {
+                    $rejected[] = ['title' => $title, 'url' => $url, 'reason' => 'outside-location'];
+
+                    continue;
+                }
+            }
+
             $publishedAt = $this->parsePublishedAt($candidate['date'] ?? null);
 
             if ($publishedAt === null) {
@@ -284,6 +339,16 @@ final class NewsSourceNormalizer
                 continue;
             }
 
+            // A provincial desk and the national wire publish the same story under two URLs, so the
+            // URL alone leaves the same headline in the list twice. The headline is the second key.
+            $titleKey = mb_strtolower($title);
+
+            if (isset($seen['title:'.$titleKey])) {
+                $duplicates++;
+
+                continue;
+            }
+
             $count = $sourceCounts[$source] ?? 0;
 
             if ($count >= $maxPerSource) {
@@ -293,6 +358,7 @@ final class NewsSourceNormalizer
             }
 
             $seen[$url] = true;
+            $seen['title:'.$titleKey] = true;
             $sourceCounts[$source] = $count + 1;
 
             $items[] = [
@@ -317,6 +383,38 @@ final class NewsSourceNormalizer
             'rejected' => $rejected,
             'duplicate_count' => $duplicates,
         ];
+    }
+
+    /**
+     * The lower-case words that place an article in a feed's edition.
+     *
+     * A national feed matches nothing, so it takes every article. A local one matches its province
+     * keywords, plus the one fallback word for a province the publishers only cover under another
+     * name. Empty strings are dropped: `str_contains($haystack, '')` is always true, which would
+     * quietly turn the filter off.
+     *
+     * @param  array{scope: string, keywords?: list<string>, fallback_keyword?: string}  $feed
+     * @return list<string>
+     */
+    private function locationNeedles(array $feed): array
+    {
+        if ($feed['scope'] !== 'local') {
+            return [];
+        }
+
+        $words = $feed['keywords'] ?? [];
+        $words[] = $feed['fallback_keyword'] ?? '';
+        $needles = [];
+
+        foreach ($words as $word) {
+            $needle = strtolower(trim((string) $word));
+
+            if ($needle !== '') {
+                $needles[] = $needle;
+            }
+        }
+
+        return $needles;
     }
 
     /**

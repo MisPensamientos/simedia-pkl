@@ -3,79 +3,46 @@
 /**
  * News feeds the Create flow can draw from.
  *
- * The feed list is copied from `narvia-v1-fe/src/lib/narvia-news-source.ts` so the same cities and
- * the same national edition stay on offer. `location_id` values must match the account rows the
- * Accounts page carries.
+ * There is one fixed edition, the national one. The local edition is not a fixed list of cities:
+ * it is built from the provinces the workspace's accounts actually publish from, so a local feed
+ * always matches an account. `App\Console\Commands\RefreshNews` reads those provinces and asks
+ * `config/regions.php` for the words each one is published under.
  */
 return [
 
-    'feeds' => [
-        [
-            'key' => 'national',
-            'scope' => 'national',
-            'location_id' => null,
-            'label' => 'Nasional',
-            'category' => 'Nasional',
-            'keyword' => 'Indonesia',
-        ],
-        [
-            'key' => 'loc-jakarta',
-            'scope' => 'local',
-            'location_id' => 'loc-jakarta',
-            'label' => 'Jakarta',
-            'category' => 'Jakarta',
-            'keyword' => 'Jakarta',
-        ],
-        [
-            'key' => 'loc-bandung',
-            'scope' => 'local',
-            'location_id' => 'loc-bandung',
-            'label' => 'Bandung',
-            'category' => 'Bandung',
-            'keyword' => 'Bandung',
-        ],
-        [
-            'key' => 'loc-surabaya',
-            'scope' => 'local',
-            'location_id' => 'loc-surabaya',
-            'label' => 'Surabaya',
-            'category' => 'Surabaya',
-            'keyword' => 'Surabaya',
-        ],
-        [
-            'key' => 'loc-makassar',
-            'scope' => 'local',
-            'location_id' => 'loc-makassar',
-            'label' => 'Makassar',
-            'category' => 'Makassar',
-            'keyword' => 'Makassar',
-        ],
-        [
-            'key' => 'loc-denpasar',
-            'scope' => 'local',
-            'location_id' => 'loc-denpasar',
-            'label' => 'Denpasar',
-            'category' => 'Denpasar',
-            'keyword' => 'Denpasar',
-            'fallback_keyword' => 'Bali',
-        ],
+    'national' => [
+        'key' => 'national',
+        'scope' => 'national',
+        'location_id' => null,
+        'label' => 'Nasional',
+        'category' => 'Nasional',
     ],
 
     /**
      * Publisher RSS endpoints.
      *
-     * `narvia-v1-fe` scraped these publishers through the Python `news-watch` package. PHP cannot
-     * depend on that package, so the refresh reads the publishers' own feeds instead. The domains
-     * are the same ones the scrapers targeted; this list is also the SSRF allowlist, so a feed URL
-     * can never point somewhere else.
+     * Which feeds are listed here is decided by what the server can actually reach, not by what
+     * `narvia-v1-fe` scraped: Kompas now answers 403 (it wants an API key), Detik resets the
+     * connection, Kumparan's feed is 404, and Narasi answers Cloudflare's challenge page. All four
+     * are kept in the normalizer's vocabulary so old rows and links still resolve, but none of them
+     * can produce a row. These three answer with real RSS and a picture per item.
+     *
+     * Together with `feed_hosts` this list is the SSRF allowlist: a feed URL can never point
+     * somewhere else.
      */
     'sources' => [
-        'Kompas' => 'https://rss.kompas.com/api/feed/news',
-        'Detik' => 'https://rss.detik.com/index.php/detikcom',
-        'Kumparan' => 'https://kumparan.com/rss',
+        'Antara' => 'https://www.antaranews.com/rss/terkini.xml',
+        'CNN Indonesia' => 'https://www.cnnindonesia.com/rss',
+        'CNBC Indonesia' => 'https://www.cnbcindonesia.com/rss',
     ],
 
-    'narasi_sitemap' => 'https://narasi.tv/sitemap/news.xml',
+    /**
+     * The hosts the per-province desks live on (`config/regions.php` names one URL each).
+     *
+     * Only this suffix is allowed, so the province feed field cannot be turned into a request to an
+     * arbitrary host.
+     */
+    'feed_hosts' => ['.antaranews.com'],
 
     /** At most two items per publisher, the same cap the reference implementation uses. */
     'max_per_source' => 2,

@@ -105,7 +105,8 @@ const uploadMedia = async (
         headers: {
           Accept: 'application/json',
           'X-Requested-With': 'XMLHttpRequest',
-          'X-XSRF-TOKEN': decodeURIComponent(document.cookie.match(/XSRF-TOKEN=([^;]+)/)?.[1] ?? '')
+          // `(?:^|;\s*)` anchors the name so the logout cookie `XSRF-TOKEN-DELETED` is not read.
+          'X-XSRF-TOKEN': decodeURIComponent(document.cookie.match(/(?:^|;\s*)XSRF-TOKEN=([^;]+)/)?.[1] ?? '')
         },
         body
       })
@@ -282,6 +283,7 @@ const CreatePage = () => {
           <CreatePickDialog
             kind={kind}
             scope={scope}
+            location={account?.location ?? null}
             news={news}
             posts={INSTAGRAM_POSTS}
             onConfirm={(selected) => {

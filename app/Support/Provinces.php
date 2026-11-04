@@ -11,7 +11,7 @@ namespace App\Support;
 final class Provinces
 {
     /**
-     * @return list<array{id: string, name: string, island: string}>
+     * @return list<array{id: string, name: string, island: string, keywords?: list<string>, feed?: string}>
      */
     public static function all(): array
     {
@@ -31,9 +31,51 @@ final class Provinces
         ));
     }
 
+    /**
+     * The publisher desk that covers this province, when one exists.
+     *
+     * Antara runs a regional site per province, and its RSS is the only source found that reliably
+     * carries local stories; a province without one still gets an edition, built from the national
+     * wire by its keywords.
+     */
+    public static function feedFor(string $name): ?string
+    {
+        foreach (self::all() as $province) {
+            if ($province['name'] === $name) {
+                $feed = $province['feed'] ?? null;
+
+                return is_string($feed) && $feed !== '' ? $feed : null;
+            }
+        }
+
+        return null;
+    }
+
     public static function isValid(string $name): bool
     {
         return in_array($name, self::names(), true);
+    }
+
+    /**
+     * The words an article must carry to belong to this province's local edition.
+     *
+     * The national feeds have no province field, so the refresh matches on the headline and URL.
+     * An unknown name yields no keywords, which means no article is kept for it rather than every
+     * article being kept.
+     *
+     * @return list<string>
+     */
+    public static function keywordsFor(string $name): array
+    {
+        foreach (self::all() as $province) {
+            if ($province['name'] === $name) {
+                $keywords = $province['keywords'] ?? [];
+
+                return is_array($keywords) ? array_values(array_filter($keywords, 'is_string')) : [];
+            }
+        }
+
+        return [];
     }
 
     /**

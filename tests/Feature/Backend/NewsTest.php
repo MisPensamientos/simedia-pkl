@@ -31,13 +31,24 @@ test('the enum keeps the lowercase wire values the fixture uses', function () {
         ->and(NewsScope::Local->value)->toBe('local');
 });
 
-test('two items cannot share one url', function () {
+test('two items cannot share one url within the same edition', function () {
     $url = 'https://www.detik.com/news/d-1234567/satu-artikel';
 
-    NewsItem::factory()->create(['url' => $url]);
+    NewsItem::factory()->create(['url' => $url, 'scope' => NewsScope::National, 'location_id' => null]);
 
-    expect(fn () => NewsItem::factory()->create(['url' => $url]))
+    expect(fn () => NewsItem::factory()->create(['url' => $url, 'scope' => NewsScope::National, 'location_id' => null]))
         ->toThrow(UniqueConstraintViolationException::class);
+});
+
+test('the same url is allowed once per edition', function () {
+    $url = 'https://sumbar.antaranews.com/berita/787399/gubernur-paparkan-dua-inovasi-unggulan-sumbar';
+
+    NewsItem::factory()->create(['url' => $url, 'scope' => NewsScope::National, 'location_id' => null]);
+    NewsItem::factory()->create(['url' => $url, 'scope' => NewsScope::Local, 'location_id' => 'id-sumatera-barat']);
+
+    // A provincial desk publishes some of the same stories as the national wire; both editions
+    // are wanted, so the identity includes the edition.
+    expect(NewsItem::query()->where('url', $url)->count())->toBe(2);
 });
 
 test('server owned columns stay out of the fillable list', function () {
