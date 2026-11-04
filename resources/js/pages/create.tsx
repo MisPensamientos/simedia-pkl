@@ -9,10 +9,19 @@ import CreateModeDialog, { type CreateMode } from '@/components/simedia/create/C
 import CreatePickDialog from '@/components/simedia/create/CreatePickDialog'
 import CreateSourceDialog, { type ReferenceKind } from '@/components/simedia/create/CreateSourceDialog'
 import CreateWizard from '@/components/simedia/wizard/CreateWizard'
-import { buildSavePayload, draftSeedForReference } from '@/lib/wizard'
-import { MOCK_INSTAGRAM_POSTS, MOCK_TEMPLATES, aiSeedForReference } from '@/mock/wizard'
+import {
+  DEFAULT_FRAMING,
+  buildSavePayload,
+  carouselSlideCount,
+  draftSeedForReference,
+  formatForMediaCount,
+  slidesFor
+} from '@/lib/wizard'
+import { useAiGeneration } from '@/lib/use-ai-generation'
+import { INSTAGRAM_POSTS } from '@/configs/instagram-posts'
+import { TEMPLATES } from '@/configs/templates'
 import type { InstagramAccount, NewsItem } from '@/types/narvia-types'
-import type { WizardDraft, WizardReference } from '@/types/wizard'
+import type { WizardDraft, WizardMedia, WizardReference, WizardSavePayload } from '@/types/wizard'
 
 type CreatePageProps = {
   accounts: InstagramAccount[]
@@ -20,6 +29,114 @@ type CreatePageProps = {
 }
 
 type Stage = 'account' | 'mode' | 'source' | 'pick' | 'ai-process' | 'wizard'
+
+/** The drawn slides as wizard media, in their original positions, skipping any the provider failed. */
+const mediaFromGenerated = (urls: (string | null)[]): WizardMedia[] =>
+  urls.flatMap((url, index) =>
+    url === null
+      ? []
+      : [
+          {
+            id: `ai-${index}-${Date.now()}`,
+            name: `generated-${index + 1}`,
+            size: 0,
+            mime: 'image/jpeg',
+            url,
+            source: 'ai' as const,
+            framing: DEFAULT_FRAMING
+          }
+        ]
+  )
+
+/**
+ * A local picture as a file the server accepts.
+ *
+ * Everything the wizard holds locally is already a photograph, except the seeded sample art, which
+ * is SVG. SVG is refused by the upload endpoint because it runs script on this origin, so it is
+ * drawn to a canvas and sent as JPEG instead.
+ */
+const blobForUpload = async (url: string, name: string): Promise<Blob> => {
+  const blob = await (await fetch(url)).blob()
+
+  if (blob.type !== 'image/svg+xml') {
+    return blob
+  }
+
+  const image = new Image()
+  image.src = url
+  await image.decode()
+
+  const canvas = document.createElement('canvas')
+  canvas.width = image.naturalWidth
+  canvas.height = image.naturalHeight
+  canvas.getContext('2d')?.drawImage(image, 0, 0)
+
+  return new Promise((resolve, reject) =>
+    canvas.toBlob(
+      (jpeg) => (jpeg ? resolve(jpeg) : reject(new Error(`${name} could not be converted.`))),
+      'image/jpeg',
+      0.9
+    )
+  )
+}
+
+/**
+ * Send every locally held picture to the server and answer with the URLs the payload may carry.
+ *
+ * A photo the operator dropped in is a `blob:` preview and a seeded one may be a relative path; the
+ * save request accepts neither, so both are uploaded here. A URL that is already absolute https —
+ * a drawn slide, a publisher's photo — is passed through untouched.
+ */
+const uploadMedia = async (
+  draft: WizardDraft
+): Promise<Pick<WizardSavePayload, 'media_url' | 'slide_media_urls'>> => {
+  const urls = await Promise.all(
+    draft.media.map(async (item) => {
+      if (item.url.startsWith('https://')) {
+        return item.url
+      }
+
+      const body = new FormData()
+
+      body.append('file', await blobForUpload(item.url, item.name), `${item.name}.jpg`)
+
+      const uploaded = await fetch('/api/v1/media', {
+        method: 'POST',
+        headers: {
+          Accept: 'application/json',
+          'X-Requested-With': 'XMLHttpRequest',
+          'X-XSRF-TOKEN': decodeURIComponent(document.cookie.match(/XSRF-TOKEN=([^;]+)/)?.[1] ?? '')
+        },
+        body
+      })
+
+      if (!uploaded.ok) {
+        throw new Error('The photo could not be uploaded.')
+      }
+
+      return ((await uploaded.json()) as { data: { url: string } }).data.url
+    })
+  )
+
+  return { media_url: urls[0] ?? null, slide_media_urls: urls }
+}
+
+/**
+ * Overlay the model's slide copy onto the seeded slides.
+ *
+ * The seed already has the right number of slides and their media; only the words change, and the
+ * closing slide keeps its call to action when the model left it blank.
+ */
+const slidesFromSeed = (
+  seed: Partial<WizardDraft>,
+  headlines: string[],
+  bodies: string[] | null | undefined
+): WizardDraft['slides'] =>
+  (seed.slides ?? []).map((slide, index) => ({
+    ...slide,
+    headline: headlines[index]?.trim() === '' ? slide.headline : (headlines[index] ?? slide.headline),
+    body: bodies?.[index] ?? slide.body
+  }))
 
 /**
  * Create page.
@@ -60,6 +177,7 @@ const CreatePage = () => {
   const [slideCount, setSlideCount] = useState(1)
   const [scope, setScope] = useState<'national' | 'local'>('national')
   const [generated, setGenerated] = useState<Partial<WizardDraft> | null>(initialDraft)
+  const [draftContentId, setDraftContentId] = useState<number | null>(null)
 
   const leave = () => {
     window.history.back()
@@ -68,7 +186,50 @@ const CreatePage = () => {
   const sourceTitle =
     (reference?.kind === 'news'
       ? news.find((item) => String(item.id) === reference.id)?.title
-      : MOCK_INSTAGRAM_POSTS.find((post) => post.id === reference?.id)?.headline) ?? ''
+      : INSTAGRAM_POSTS.find((post) => post.id === reference?.id)?.headline) ?? ''
+
+  // The generated draft comes from the server: the dialog polls a real request, and the seed below
+  // fills the wizard from what the model actually wrote and the image batch drew.
+  const generation = useAiGeneration({
+    accountId: account === null ? null : Number(account.id),
+    news,
+    reference,
+    slideCount,
+    onContentCreated: setDraftContentId,
+    onGenerated: (draft) => {
+      const seed = draftSeedForReference(reference, news, INSTAGRAM_POSTS)
+      const ai = draft as {
+        headline?: string
+        opening?: string
+        caption?: string
+        hashtags?: string
+        slideHeadlines?: string[] | null
+        slideBodies?: string[] | null
+        category?: string | null
+        mediaUrls?: (string | null)[]
+      }
+
+      // Drawn slides win; a provider outage leaves the reference's own picture in place, so the
+      // wizard still opens with something to look at.
+      const drawn = mediaFromGenerated(ai.mediaUrls ?? [])
+      const media = drawn.length > 0 ? drawn : (seed.media ?? [])
+      const format = formatForMediaCount(media.length)
+      const slides = slidesFor(media.length, [], carouselSlideCount({ format, slideCount: media.length, media }))
+
+      setGenerated({
+        ...seed,
+        media,
+        format,
+        slideCount: Math.max(1, media.length),
+        slides: slidesFromSeed({ slides }, ai.slideHeadlines ?? [], ai.slideBodies),
+        headline: ai.headline ?? seed.headline,
+        opening: ai.opening ?? seed.opening,
+        caption: ai.caption ?? seed.caption,
+        hashtags: ai.hashtags ?? seed.hashtags,
+        category: ai.category ?? seed.category
+      })
+    }
+  })
 
   return (
     <main className='bg-muted/40 flex min-h-svh flex-col px-4 py-6'>
@@ -122,9 +283,10 @@ const CreatePage = () => {
             kind={kind}
             scope={scope}
             news={news}
-            posts={MOCK_INSTAGRAM_POSTS}
+            posts={INSTAGRAM_POSTS}
             onConfirm={(selected) => {
               setReference(selected)
+              generation.reset()
 
               if (!selected) {
                 setGenerated(null)
@@ -134,6 +296,7 @@ const CreatePage = () => {
               }
 
               setStage('ai-process')
+              void generation.start(selected)
             }}
             onBack={() => setStage('source')}
             onClose={leave}
@@ -143,11 +306,14 @@ const CreatePage = () => {
         {stage === 'ai-process' && (
           <CreateAiProcessDialog
             sourceTitle={sourceTitle}
-            onDone={() => {
-              setGenerated(aiSeedForReference(reference, news, MOCK_INSTAGRAM_POSTS, slideCount))
-              setStage('wizard')
-            }}
+            status={generation.status}
+            error={generation.error}
+            onDone={() => setStage('wizard')}
             onCancel={() => setStage('pick')}
+            onRetry={() => {
+              generation.reset()
+              void generation.start(reference)
+            }}
           />
         )}
 
@@ -155,30 +321,37 @@ const CreatePage = () => {
           <CreateWizard
             accounts={accounts}
             account={account}
-            initialDraft={generated ?? draftSeedForReference(reference, news, MOCK_INSTAGRAM_POSTS)}
+            initialDraft={generated ?? draftSeedForReference(reference, news, INSTAGRAM_POSTS)}
             // An edited draft already has its pictures, so it opens on Detail and can step back to
             // Media; a fresh draft starts wherever its seed puts it.
             startAt={generated ? (initialDraft ? 1 : 0) : undefined}
-            templates={MOCK_TEMPLATES}
+            templates={TEMPLATES}
             news={news}
             onClose={leave}
             onBack={() => setStage(reference ? 'pick' : 'mode')}
-            onSave={(draft) => {
+            onSave={async (draft) => {
+              // The wizard's own finish: the media it collected (an upload preview, a news photo) is
+              // sent to the server first, because the save payload only accepts public https URLs.
               const payload = buildSavePayload(draft, null)
+              const media = await uploadMedia(draft)
 
-              // The wizard knows which account it publishes to; the payload builder does not carry
-              // targets, so the destination is attached here. Scheduling is not wired yet, so the
-              // action is recorded as a draft regardless of which button was pressed.
-              router.post(
-                '/api/v1/contents',
-                {
-                  ...payload,
-                  targets: account
-                    ? [{ account_id: Number(account.id), template_id: draft.templateId }]
-                    : []
-                },
-                { onSuccess: leave }
-              )
+              // A generated draft already exists on the server; the wizard fills that row rather than
+              // leaving the seed behind as a second, invisible draft.
+              const body = {
+                ...payload,
+                ...media,
+                targets: account
+                  ? [{ account_id: Number(account.id), template_id: draft.templateId }]
+                  : []
+              }
+
+              if (draftContentId === null) {
+                router.post('/api/v1/contents', body, { onSuccess: leave })
+
+                return
+              }
+
+              router.patch(`/api/v1/contents/${draftContentId}`, body, { onSuccess: leave })
             }}
           />
         )}

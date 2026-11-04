@@ -183,30 +183,51 @@ export type NarviaTemplate = {
   accent: string
 }
 
+/** Progress of one AI text request, as the server reports it. */
+export type AiGenerationStatus = 'pending' | 'processing' | 'completed' | 'failed'
+
+/** What the model returned, with the same names the text version uses. */
+export type ContentGenerationOutput = {
+  headline: string
+  caption: string
+  hashtags: string[]
+  supporting_text: string | null
+  cover_category: string | null
+  slide_headlines: string[] | null
+  slide_bodies: string[] | null
+}
+
 export type ContentGeneration = {
-  id: string
-  status: 'pending' | 'processing' | 'completed' | 'failed'
-  version?: {
-    headline: string
-    opening: string
-    caption: string
-    hashtags: string[]
-    slideHeadlines: string[]
-    slideBodies: string[]
-  }
-  error?: string
+  id: number
+  status: AiGenerationStatus
+  scope: 'all' | 'slides' | 'caption'
+  version_id: number | null
+  output: ContentGenerationOutput | null
+  error: string | null
+  created_at: string | null
+  updated_at: string | null
 }
 
 export type ImageGenerationImage = {
-  id: string
-  url: string
+  id: number
+  slide_index: number
+  status: 'pending' | 'processing' | 'completed' | 'failed'
+  url: string | null
+  width: number | null
+  height: number | null
+  error: string | null
+  duration_ms: number | null
 }
 
 export type ImageGenerationBatch = {
-  id: string
-  status: 'pending' | 'processing' | 'completed' | 'failed'
-  images: ImageGenerationImage[]
-  error?: string
+  id: number
+  content_id: number
+  version_id: number | null
+  status: 'pending' | 'processing' | 'waiting' | 'completed' | 'partial' | 'failed'
+  total_count: number
+  generated_count: number
+  error: string | null
+  items: ImageGenerationImage[]
 }
 
 /** One day of the chart series; `date` is `yyyy-mm-dd` so string sorting is chronological. */

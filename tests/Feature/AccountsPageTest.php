@@ -124,13 +124,13 @@ test('the template preview fills the left column with dots and arrows', function
 });
 
 test('templates carry no ratio, so every template renders at every ratio', function () {
-    $mock = file_get_contents(resource_path('js/mock/wizard.ts'));
+    $templates = file_get_contents(resource_path('js/configs/templates.ts'));
     $types = file_get_contents(resource_path('js/types/narvia-types.ts'));
     $dialog = file_get_contents(resource_path('js/components/simedia/accounts/AccountDetailDialog.tsx'));
 
     // A template is a design system: the draft owns the ratio and the same template draws whatever
     // shape it is given. Baking a ratio into the template was what grouped them by shape.
-    expect(substr_count($mock, 'aspect:'))->toBe(0)
+    expect(substr_count($templates, 'aspect:'))->toBe(0)
         ->and($types)->not->toContain("aspect: '4/5' | '1/1'")
         ->and($dialog)->not->toContain('template.aspect')
         // The default preview ratio is the wizard's default too.
@@ -152,13 +152,13 @@ test('the info tab can disconnect and connect the account again', function () {
 });
 
 test('the templates are named after their design, not their ratio', function () {
-    $mock = file_get_contents(resource_path('js/mock/wizard.ts'));
+    $templates = file_get_contents(resource_path('js/configs/templates.ts'));
 
     foreach (['Media Portal Clean', 'Economy Halftone', 'Quiet Editorial', 'Newsroom Carousel', 'Warm Broadcast', 'Evening Feature'] as $name) {
-        expect($mock)->toContain("name: '{$name}'");
+        expect($templates)->toContain("name: '{$name}'");
     }
 
-    expect($mock)->not->toContain("name: 'Portrait'")
-        ->and($mock)->not->toContain("name: 'Carousel'")
-        ->and($mock)->not->toContain("name: 'Square'");
+    expect($templates)->not->toContain("name: 'Portrait'")
+        ->and($templates)->not->toContain("name: 'Carousel'")
+        ->and($templates)->not->toContain("name: 'Square'");
 });

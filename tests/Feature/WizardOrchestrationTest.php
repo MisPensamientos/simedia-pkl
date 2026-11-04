@@ -123,7 +123,10 @@ test('create page saves through the api with the server accounts', function () {
         // client definitions.
         ->and($file)->toContain('news: NewsItem[]')
         ->and($file)->not->toContain('MOCK_NEWS')
-        ->and($file)->toContain("router.post(\n                '/api/v1/contents'")
+        // A generated draft is patched into the row the AI flow already saved; a manual one is new.
+        ->and($file)->toContain("router.post('/api/v1/contents', body")
+        ->and($file)->toContain('router.patch(`/api/v1/contents/${draftContentId}`')
+        ->and($file)->toContain("'/api/v1/media'")
         ->and($file)->toContain('targets: account')
         ->and($file)->not->toContain('MOCK_ACCOUNTS')
         ->and($file)->not->toContain('/api/v1/contents/generate');
@@ -133,7 +136,7 @@ test('create page runs account, mode, then the reference pickers before the wiza
     $file = file_get_contents(resource_path('js/pages/create.tsx'));
     $source = file_get_contents(resource_path('js/components/simedia/create/CreateSourceDialog.tsx'));
     $pick = file_get_contents(resource_path('js/components/simedia/create/CreatePickDialog.tsx'));
-    $mock = file_get_contents(resource_path('js/mock/wizard.ts'));
+    $posts = file_get_contents(resource_path('js/configs/instagram-posts.ts'));
 
     expect($file)->toContain("useState<Stage>(initialDraft ? 'wizard' : 'account')")
         ->and($file)->toContain("setStage(mode === 'ai' ? 'source' : 'wizard')")
@@ -143,7 +146,8 @@ test('create page runs account, mode, then the reference pickers before the wiza
         ->and($pick)->toContain('w-[770px]!')
         ->and($pick)->toContain('overflow-x-auto')
         ->and($pick)->toContain('snap-x')
-        ->and($mock)->toContain('MOCK_INSTAGRAM_POSTS');
+        // Instagram posts have no server list, so the catalogue is a client definition.
+        ->and($posts)->toContain('export const INSTAGRAM_POSTS');
 });
 
 test('media step blocks Next without a photo and can go back a stage', function () {
@@ -177,13 +181,18 @@ test('generated draft runs a process dialog and lands on media', function () {
     $rules = file_get_contents(resource_path('js/lib/ai-process.ts'));
     $wizard = file_get_contents(resource_path('js/components/simedia/wizard/CreateWizard.tsx'));
 
+    // The dialog reads the generation's server status; nothing here may advance on a timer.
     expect($page)->toContain('ai-process')
-        ->and($page)->toContain('aiSeedForReference')
+        ->and($page)->toContain('status={generation.status}')
+        ->and($page)->toContain('error={generation.error}')
+        ->and($page)->toContain('void generation.start(selected)')
         // A generated draft opens on Media (`0`); an edited draft opens on Detail (`1`).
         ->and($page)->toContain('startAt={generated ? (initialDraft ? 1 : 0) : undefined}')
         ->and($process)->toContain('w-[770px]!')
         ->and($process)->toContain('motion-reduce:animate-none')
         ->and($process)->not->toContain('bg-gradient')
+        ->and($process)->not->toContain('setInterval')
+        ->and($process)->toContain('onRetry')
         ->and($rules)->toContain("'Drawing the slide images'")
         ->and($wizard)->toContain('startAt');
 });
@@ -208,13 +217,15 @@ test('pick strip keeps its left padding when the first card takes focus', functi
 });
 
 test('generated draft fills a field on every slide, including the closing one', function () {
-    $mock = file_get_contents(resource_path('js/mock/wizard.ts'));
+    $page = file_get_contents(resource_path('js/pages/create.tsx'));
 
-    // One sample point per possible slide, so a five-slide draft never falls back to empty copy.
-    expect(substr_count($mock, 'AI point'))->toBe(5)
-        ->and($mock)->toContain("category: item ? 'NEWS' : 'INSTAGRAM'")
-        ->and($mock)->toContain('AI_CLOSING_CALL')
-        ->and($mock)->toContain('mockAiVersion(1, title, count)');
+    // The draft is assembled from one slide per picture, and the model's copy is overlaid index by
+    // index, so a five-slide draft never falls back to empty copy — the closing slide keeps its
+    // call to action when the model wrote nothing for it.
+    expect($page)->toContain('(seed.slides ?? []).map((slide, index)')
+        ->and($page)->toContain('headlines[index]')
+        ->and($page)->toContain('bodies?.[index] ?? slide.body')
+        ->and($page)->toContain('slidesFromSeed({ slides }, ai.slideHeadlines ?? [], ai.slideBodies)');
 });
 
 test('create dialogs close only from their own controls', function () {

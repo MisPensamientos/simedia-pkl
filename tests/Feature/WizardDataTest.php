@@ -1,5 +1,12 @@
 <?php
 
+use App\Models\NewsItem;
+use Database\Seeders\DemoNewsSeeder;
+use Database\Seeders\DemoUserSeeder;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+
+uses(RefreshDatabase::class);
+
 test('wizard rules library exposes the three step names in english', function () {
     $file = file_get_contents(resource_path('js/lib/wizard.ts'));
 
@@ -27,23 +34,21 @@ test('text style fields are labelled in english with a percent range', function 
         ->and($file)->toContain('maxPercent: 100');
 });
 
-test('mock wizard data uses english copy and local assets', function () {
-    $file = file_get_contents(resource_path('js/mock/wizard.ts'));
+test('the client catalogue uses english copy and local assets', function () {
+    $file = file_get_contents(resource_path('js/configs/instagram-posts.ts'));
 
     expect($file)->not->toContain('Berita')
         ->and($file)->not->toContain('Versi AI')
-        ->and($file)->toContain("'/mock/news-1-a.svg'")
+        ->and($file)->toContain("'/mock/")
         ->and($file)->not->toContain('https://contoh.invalid');
 });
 
-test('every news item declares a scope and both scopes have rows', function () {
-    $mock = file_get_contents(resource_path('js/mock/wizard.ts'));
-    // Slice per array: the Instagram posts carry scopes too, so counting the whole file would
-    // let a missing news row hide behind a post.
-    $news = substr($mock, strpos($mock, 'MOCK_NEWS'), strpos($mock, 'MOCK_INSTAGRAM_POSTS') - strpos($mock, 'MOCK_NEWS'));
+test('the demo news seed fills both scopes', function () {
+    $this->seed([DemoUserSeeder::class, DemoNewsSeeder::class]);
 
-    expect(substr_count($news, "scope: 'national'"))->toBe(6)
-        ->and(substr_count($news, "scope: 'local'"))->toBe(6);
+    // News is a server list now, so its sample rows live in the seeder rather than a client fixture.
+    expect(NewsItem::query()->where('scope', 'national')->count())->toBe(6)
+        ->and(NewsItem::query()->where('scope', 'local')->count())->toBe(6);
 
     $types = file_get_contents(resource_path('js/types/narvia-types.ts'));
 

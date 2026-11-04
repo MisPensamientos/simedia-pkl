@@ -14,7 +14,7 @@ import {
 import { platforms } from '@/configs/platforms'
 import { formatDate, maskSecret, templateFor } from '@/lib/accounts'
 import type { AccountRow } from '@/lib/accounts'
-import { MOCK_TEMPLATES } from '@/mock/wizard'
+import { TEMPLATES } from '@/configs/templates'
 import { cn } from '@/lib/utils'
 
 /**
@@ -46,7 +46,7 @@ export const AccountDetailDialog = ({
   }
 
   const platform = platforms.find((entry) => entry.value === account.platform)
-  const template = templateFor(account, MOCK_TEMPLATES)
+  const template = templateFor(account, TEMPLATES)
 
   // One shape for every account: the preview is always the default 4:5, so the dialog's height and
   // width never change with the template. The preview gets the height it can have, and the panel

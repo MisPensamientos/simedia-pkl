@@ -19,12 +19,12 @@ test('the source dialog selects first and advances with next', function () {
 test('instagram posts carry a scope and are filtered like articles', function () {
     $types = file_get_contents(resource_path('js/types/narvia-types.ts'));
     $pick = file_get_contents(resource_path('js/components/simedia/create/CreatePickDialog.tsx'));
-    $mock = file_get_contents(resource_path('js/mock/wizard.ts'));
+    $posts = file_get_contents(resource_path('js/configs/instagram-posts.ts'));
 
-    // 6 national + 2 national posts; 6 local + 3 local posts.
+    // The client catalogue keeps both editions; news is a server list now and is filtered the same way.
     expect($types)->toContain("scope: 'national' | 'local'")
         ->and($pick)->toContain('posts.filter((item) => item.scope === scope)')
         ->and($pick)->not->toContain('Instagram posts are never filtered')
-        ->and(substr_count($mock, "scope: 'national'"))->toBe(8)
-        ->and(substr_count($mock, "scope: 'local'"))->toBe(9);
+        ->and(substr_count($posts, "scope: 'national'"))->toBe(2)
+        ->and(substr_count($posts, "scope: 'local'"))->toBe(3);
 });
