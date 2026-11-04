@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Api\V1\ContentController;
 use App\Http\Controllers\Api\V1\InstagramAccountController;
+use App\Http\Controllers\Api\V1\NewsController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -14,6 +15,8 @@ use Illuminate\Support\Facades\Route;
 Route::middleware(['web', 'auth'])->prefix('v1')->name('api.v1.')->group(function (): void {
     Route::post('/instagram-accounts/{instagramAccount}/connection', [InstagramAccountController::class, 'connection'])
         ->name('instagram-accounts.connection');
+
+    Route::get('/news', [NewsController::class, 'index'])->name('news.index');
 
     Route::post('/contents', [ContentController::class, 'store'])->name('contents.store');
     // Registered before `/contents/{content}`, otherwise the literals "publish" and "bulk" are

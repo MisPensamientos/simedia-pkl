@@ -10,9 +10,14 @@ import CreatePickDialog from '@/components/simedia/create/CreatePickDialog'
 import CreateSourceDialog, { type ReferenceKind } from '@/components/simedia/create/CreateSourceDialog'
 import CreateWizard from '@/components/simedia/wizard/CreateWizard'
 import { buildSavePayload, draftSeedForReference } from '@/lib/wizard'
-import { MOCK_INSTAGRAM_POSTS, MOCK_NEWS, MOCK_TEMPLATES, aiSeedForReference } from '@/mock/wizard'
-import type { InstagramAccount } from '@/types/narvia-types'
+import { MOCK_INSTAGRAM_POSTS, MOCK_TEMPLATES, aiSeedForReference } from '@/mock/wizard'
+import type { InstagramAccount, NewsItem } from '@/types/narvia-types'
 import type { WizardDraft, WizardReference } from '@/types/wizard'
+
+type CreatePageProps = {
+  accounts: InstagramAccount[]
+  news: NewsItem[]
+}
 
 type Stage = 'account' | 'mode' | 'source' | 'pick' | 'ai-process' | 'wizard'
 
@@ -24,7 +29,7 @@ type Stage = 'account' | 'mode' | 'source' | 'pick' | 'ai-process' | 'wizard'
  * opens the wizard on Media. A manual draft goes straight to the wizard.
  */
 const CreatePage = () => {
-  const { accounts } = usePage<{ accounts: InstagramAccount[] }>().props
+  const { accounts, news } = usePage<CreatePageProps>().props
   // Editing an existing draft: the Content page stashed it under this id and sent the operator here
   // with `?draft=<id>`. Read once, so a later visit that only changes state does not re-seed.
   const editId = useMemo(() => new URLSearchParams(window.location.search).get('draft'), [])
@@ -62,7 +67,7 @@ const CreatePage = () => {
 
   const sourceTitle =
     (reference?.kind === 'news'
-      ? MOCK_NEWS.find((item) => String(item.id) === reference.id)?.title
+      ? news.find((item) => String(item.id) === reference.id)?.title
       : MOCK_INSTAGRAM_POSTS.find((post) => post.id === reference?.id)?.headline) ?? ''
 
   return (
@@ -116,7 +121,7 @@ const CreatePage = () => {
           <CreatePickDialog
             kind={kind}
             scope={scope}
-            news={MOCK_NEWS}
+            news={news}
             posts={MOCK_INSTAGRAM_POSTS}
             onConfirm={(selected) => {
               setReference(selected)
@@ -139,7 +144,7 @@ const CreatePage = () => {
           <CreateAiProcessDialog
             sourceTitle={sourceTitle}
             onDone={() => {
-              setGenerated(aiSeedForReference(reference, MOCK_NEWS, MOCK_INSTAGRAM_POSTS, slideCount))
+              setGenerated(aiSeedForReference(reference, news, MOCK_INSTAGRAM_POSTS, slideCount))
               setStage('wizard')
             }}
             onCancel={() => setStage('pick')}
@@ -150,12 +155,12 @@ const CreatePage = () => {
           <CreateWizard
             accounts={accounts}
             account={account}
-            initialDraft={generated ?? draftSeedForReference(reference, MOCK_NEWS, MOCK_INSTAGRAM_POSTS)}
+            initialDraft={generated ?? draftSeedForReference(reference, news, MOCK_INSTAGRAM_POSTS)}
             // An edited draft already has its pictures, so it opens on Detail and can step back to
             // Media; a fresh draft starts wherever its seed puts it.
             startAt={generated ? (initialDraft ? 1 : 0) : undefined}
             templates={MOCK_TEMPLATES}
-            news={MOCK_NEWS}
+            news={news}
             onClose={leave}
             onBack={() => setStage(reference ? 'pick' : 'mode')}
             onSave={(draft) => {

@@ -4,7 +4,9 @@ namespace App\Http\Controllers\Simedia;
 
 use App\Http\Controllers\Controller;
 use App\Http\Resources\Api\V1\InstagramAccountResource;
+use App\Http\Resources\Api\V1\NewsItemResource;
 use App\Models\InstagramAccount;
+use App\Models\NewsItem;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -12,8 +14,9 @@ use Inertia\Response;
 /**
  * The Create page.
  *
- * It only needs the accounts to publish from: templates, news, and reference posts are still client
- * definitions, and sending them back would be a second source of truth for lists the client owns.
+ * It needs the accounts to publish from and the articles to start from. Templates and sample
+ * Instagram posts are still client definitions: the server owns neither list, so sending them back
+ * would only create a second source of truth.
  */
 class CreateController extends Controller
 {
@@ -25,8 +28,14 @@ class CreateController extends Controller
             ->orderBy('id')
             ->get();
 
+        $news = NewsItem::query()
+            ->orderByDesc('published_at')
+            ->limit(60)
+            ->get();
+
         return Inertia::render('create', [
             'accounts' => InstagramAccountResource::collection($accounts)->resolve(),
+            'news' => NewsItemResource::collection($news)->resolve(),
         ]);
     }
 }

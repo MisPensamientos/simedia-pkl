@@ -118,7 +118,11 @@ test('create page saves through the api with the server accounts', function () {
 
     expect($file)->toContain('CreateWizard')
         ->and($file)->toContain('buildSavePayload')
-        ->and($file)->toContain('usePage<{ accounts: InstagramAccount[] }>')
+        ->and($file)->toContain('usePage<CreatePageProps>')
+        // News arrives as a prop now; only the templates and sample Instagram posts are still
+        // client definitions.
+        ->and($file)->toContain('news: NewsItem[]')
+        ->and($file)->not->toContain('MOCK_NEWS')
         ->and($file)->toContain("router.post(\n                '/api/v1/contents'")
         ->and($file)->toContain('targets: account')
         ->and($file)->not->toContain('MOCK_ACCOUNTS')
