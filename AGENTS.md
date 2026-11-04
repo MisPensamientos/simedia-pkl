@@ -79,7 +79,7 @@ Hanya tiga plugin yang dipakai: superpowers untuk perencanaan dan TDD, impeccabl
 | Build frontend | `npm run build` |
 | Aset dev | `npm run dev` |
 
-PHP yang dipakai adalah PHP 8.6 dari Herd.
+PHP yang dipakai adalah PHP 8.4 dari Herd.
 
 **Pola TypeScript.** Proyek memakai TypeScript 7 untuk pemeriksaan tipe lewat `tsc`, dan TypeScript 6 khusus untuk `typescript-eslint` yang belum mendukung TS 7. Keduanya dipasang dengan alias npm: `typescript` menunjuk ke `@typescript/typescript6`, dan `@typescript/native` menunjuk ke `typescript@7`. Jangan menghapus alias atau mengganti versinya sampai `typescript-eslint` mendukung TypeScript 7; ESLint akan gagal keras tanpa itu.
 
@@ -103,7 +103,7 @@ Laporan memuat status, perubahan, bukti perintah, alamat audit, dokumen yang dip
 
 ## Foundational Context
 
-This application is a Laravel application running on PHP 8.6. Always use the APIs that match the installed major version of each package — do not assume a version.
+This application is a Laravel application running on PHP 8.4. Always use the APIs that match the installed major version of each package — do not assume a version.
 
 Before relying on a package's API, confirm its installed version:
 - PHP packages: run `composer show --direct` to list direct dependencies with versions, or `composer show <vendor/package>` for a single package.

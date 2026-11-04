@@ -183,7 +183,7 @@ Setiap laporan modul memuat:
 
 | Hal | Nilai |
 | --- | --- |
-| PHP | 8.6 dari Herd |
+| PHP | 8.4 dari Herd |
 | Node | 26 |
 | PostgreSQL | 18 lewat docker compose |
 | Cache | 8 lewat docker compose |

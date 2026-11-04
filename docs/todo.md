@@ -171,7 +171,8 @@ Diurutkan dari yang paling menghalangi.
 | --- | --- | --- |
 | Aplikasi berjalan | [x] | `artisan serve` di 127.0.0.1:8010 |
 | Aset Vite | [x] | Build lulus; dev server dijalankan `npm run dev` |
-| Database | [x] | SQLite |
+| Database | [x] | PostgreSQL 18.6 lewat compose simedia (`simedia-postgres`, 127.0.0.1:5432); SQLite hanya untuk test |
+| Cache | [x] | Redis 8.2.10 lewat compose simedia (`simedia-redis`, 127.0.0.1:6379), `CACHE_STORE=redis`; sesi dan antrean tetap `database` |
 | Worker antrean | [ ] | Tidak ada proses `queue:work`/`queue:listen` |
 | Penjadwal | [ ] | `schedule:run` tidak berjalan. `routes/console.php` hanya menjadwalkan `publications:process-scheduled` |
 | Gateway AI | [x] | 9router di `http://localhost:20128/v1`, 44 model, generasi ±1 detik |

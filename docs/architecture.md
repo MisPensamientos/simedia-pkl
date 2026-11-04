@@ -20,7 +20,7 @@ API `/api/v1` tetap ada untuk pemanggilan dari JavaScript dan pengujian kontrak,
 
 | Area | Nilai |
 | --- | --- |
-| Bahasa backend | PHP 8.6 |
+| Bahasa backend | PHP 8.4 |
 | Kerangka backend | Laravel 13 |
 | Autentikasi | Sesi Laravel, satu asal, tanpa CORS lintas asal |
 | Jembatan frontend | Inertia.js versi Laravel dan React |
@@ -257,8 +257,8 @@ Halaman tidak pernah mengambil data sendiri saat dirender. Data datang dari peng
 
 | Layanan | Alamat |
 | --- | --- |
-| PostgreSQL | 127.0.0.1:5432 lewat compose |
-| Cache | 127.0.0.1:6379 lewat compose |
+| PostgreSQL | 127.0.0.1:5432 lewat compose simedia (`simedia-postgres`) |
+| Cache | 127.0.0.1:6379 lewat compose simedia (`simedia-redis`) |
 | Aplikasi | 127.0.0.1:8010 |
 | Aset | Vite dev server, dimuat lewat aplikasi |
 | Media publik | Terowongan bernama, HTTPS |
@@ -273,6 +273,7 @@ Satu pekerja antrean saja yang boleh berjalan untuk publikasi, agar tidak ada te
 | Basis data | DB_CONNECTION, DB_HOST, DB_PORT, DB_DATABASE, DB_USERNAME, DB_PASSWORD |
 | Sesi | SESSION_DRIVER, SESSION_LIFETIME, SESSION_SECURE_COOKIE |
 | Cache | CACHE_STORE, READ_CACHE_ENABLED, READ_CACHE_TTL |
+| Redis | REDIS_CLIENT, REDIS_HOST, REDIS_PORT, REDIS_PASSWORD |
 | Media | MEDIA_DISK, MEDIA_PUBLIC_URL, NEWS_IMAGE_HOSTS |
 | Composio | COMPOSIO_API_KEY, COMPOSIO_BASE_URL, COMPOSIO_AUTH_CONFIG_ID |
 | Teks AI | RIVER_API_KEY, RIVER_MODEL |
