@@ -16,7 +16,7 @@ import type { WizardAspect } from '@/types/wizard'
  */
 export const ContentPreview = ({
   content,
-  slideIndex = 1,
+  slideIndex = 0,
   className
 }: {
   content: Content

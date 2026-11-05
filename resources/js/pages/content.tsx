@@ -60,13 +60,14 @@ const deleteDrafts = async (ids: number[]): Promise<void> => {
 }
 
 /**
- * Publish the listed drafts now.
+ * Publish the listed drafts now, and report the ids the server left behind.
  *
  * Same reason as `deleteDrafts`: the endpoint answers JSON, so the router would show that JSON in
  * an error dialog instead of running `onSuccess`. The page reloads its props after the call, so a
- * draft that moved to `Published` leaves the draft list.
+ * draft that moved to `Published` leaves the draft list. A 200 can still skip ids — not a draft, or
+ * not the caller's — so the skipped list comes back for the caller to say out loud.
  */
-const publishDrafts = async (ids: number[]): Promise<void> => {
+const publishDrafts = async (ids: number[]): Promise<number[]> => {
   const response = await fetch('/api/v1/contents/publish', {
     method: 'POST',
     headers: {
@@ -91,6 +92,10 @@ const publishDrafts = async (ids: number[]): Promise<void> => {
         `The drafts could not be published (HTTP ${response.status}).`
     )
   }
+
+  const payload = (await response.json().catch(() => null)) as { data?: { skipped?: number[] } } | null
+
+  return payload?.data?.skipped ?? []
 }
 
 /**
@@ -292,9 +297,15 @@ const Content = () => {
 
   const publishSelected = () => {
     publishDrafts(selectedDrafts)
-      .then(() => {
+      .then((skipped) => {
         leaveSelecting()
         router.reload()
+
+        if (skipped.length > 0) {
+          toast.error(
+            `${skipped.length} draft(s) stayed a draft: only drafts you own can be published.`
+          )
+        }
       })
       .catch((error: Error) => toast.error(error.message))
   }

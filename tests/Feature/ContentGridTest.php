@@ -255,11 +255,31 @@ test('slide urls fall back to the version a draft was written with', function ()
         ->and($model)->toContain('selected_version_id')
         // Padded slots at the end are not slides, so the badge states the real count.
         ->and($model)->toContain('untilLastFilled')
-        // Frozen target media wins when it exists; the version is only the fallback.
-        ->and(strpos($model, 'targetSlides.length > 0'))->toBeLessThan(strpos($model, 'versionSlides'))
+        // The whole precedence block, not two offsets: the early return of the target's list must
+        // sit before the version is even read, or a target with frozen media would lose to it.
+        // Compared with whitespace collapsed, because the file's line endings are not the subject.
+        ->and(preg_replace('/\s+/', ' ', $model))->toContain(
+            'const targetSlides = untilLastFilled(content.targets?.[0]?.media_urls ?? []) if (targetSlides.length > 0) { return targetSlides }'
+        )
         // The preview inside each slide reads the same ordered list, or slide 2 shows slide 1 again.
         ->and($preview)->toContain('slideUrls')
         ->and($preview)->not->toContain('contentTargetImage')
         // Editing drops empty slots, so the wizard never gets a media entry with no picture.
         ->and($wizard)->toContain('flatMap');
+});
+
+test('a content with no media yields no slides at all', function () {
+    $model = file_get_contents(resource_path('js/lib/content-grid.ts'));
+
+    // `[null]` would make the dialog draw one blank slide and count "Slides: 1"; a content with no
+    // picture anywhere has no slides, which is what its "No media" state says.
+    expect($model)->toContain('versionSlides.length > 0 ? versionSlides : content.media_url ? [content.media_url] : []');
+});
+
+test('the card preview draws the cover, not the second slide', function () {
+    $preview = file_get_contents(resource_path('js/components/simedia/content/ContentPreview.tsx'));
+
+    // `DraftStrip` renders the preview without a slide index; defaulting to 1 made every card show
+    // slide two while the dialog opened on slide one.
+    expect($preview)->toContain('slideIndex = 0');
 });

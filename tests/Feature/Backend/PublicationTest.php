@@ -103,6 +103,9 @@ test('publishing a draft marks the content published once the provider confirms'
     expect($schedule)->not->toBeNull()
         ->and($schedule->state)->toBe(PublicationState::Pending);
 
+    // The job is sent after the batch commits; a success that queued nothing would never publish.
+    Queue::assertPushed(PublishPublicationJob::class, 1);
+
     (new PublishPublicationJob($schedule->id))->handle(app(InstagramPublisher::class));
 
     $schedule->refresh();

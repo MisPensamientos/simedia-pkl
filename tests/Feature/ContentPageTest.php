@@ -180,9 +180,21 @@ test('publishing selected drafts posts json and reloads instead of visiting', fu
     $page = file_get_contents(resource_path('js/pages/content.tsx'));
 
     // The endpoint answers JSON; Inertia's router expects a page and shows that JSON in an error
-    // dialog instead of running onSuccess.
-    expect($page)->toContain("'/api/v1/contents/publish'")
-        ->and($page)->toContain('publishDrafts')
+    // dialog instead of running onSuccess. The call itself has to be a `fetch` POST, and the reload
+    // has to happen in the success branch — a stub that never calls anything would pass the rest.
+    expect($page)->toContain("fetch('/api/v1/contents/publish'")
+        ->and($page)->toContain("method: 'POST'")
+        ->and($page)->toContain('publishDrafts(selectedDrafts)')
         ->and($page)->toContain('router.reload()')
         ->and($page)->not->toContain('router.post(');
+});
+
+test('a publish that skipped drafts tells the operator which ones stayed', function () {
+    $page = file_get_contents(resource_path('js/pages/content.tsx'));
+
+    // A 200 can still carry `skipped`: ids that were not drafts, or not the caller's. The selection
+    // clears on success, so without reading the body those drafts vanish from view with no message.
+    expect($page)->toContain('skipped')
+        ->and($page)->toContain('Promise<number[]>')
+        ->and($page)->toContain('draft(s) stayed a draft');
 });

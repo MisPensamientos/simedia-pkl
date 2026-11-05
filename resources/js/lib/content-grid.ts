@@ -77,7 +77,7 @@ export const slideUrls = (content: Content): (string | null)[] => {
     content.versions?.find((entry) => entry.id === content.selected_version_id) ?? content.versions?.[0]
   const versionSlides = untilLastFilled(version?.slide_media_urls ?? [])
 
-  return versionSlides.length > 0 ? versionSlides : [content.media_url]
+  return versionSlides.length > 0 ? versionSlides : content.media_url ? [content.media_url] : []
 }
 
 /**
