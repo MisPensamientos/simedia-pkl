@@ -15,6 +15,11 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
+        // Cloudflare Tunnel terminates TLS and forwards plain HTTP with X-Forwarded-* headers. Without
+        // trusting them, Laravel builds http:// URLs and reads the request as insecure, which breaks
+        // route() output and the session cookie behind the tunnel.
+        $middleware->trustProxies(at: '*');
+
         $middleware->web(append: [
             HandleInertiaRequests::class,
         ]);

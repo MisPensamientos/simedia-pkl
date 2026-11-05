@@ -41,7 +41,10 @@ return [
         'public' => [
             'driver' => 'local',
             'root' => storage_path('app/public'),
-            'url' => rtrim(env('APP_URL', 'http://localhost'), '/').'/storage',
+            // Media is published to Instagram, which downloads it from the internet, so the URL this
+            // disk hands out has to be reachable from outside. `MEDIA_PUBLIC_URL` is that origin: a
+            // tunnel in development, the public host in production. Without it, fall back to APP_URL.
+            'url' => rtrim(env('MEDIA_PUBLIC_URL', env('APP_URL', 'http://localhost')), '/').'/storage',
             'visibility' => 'public',
             'throw' => false,
             'report' => false,
