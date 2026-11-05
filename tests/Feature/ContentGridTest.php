@@ -244,3 +244,22 @@ test('the draft strip shows that it continues past its right edge', function () 
         ->and($file)->toContain('scrollLeft')
         ->and($file)->toContain('scrollWidth');
 });
+
+test('slide urls fall back to the version a draft was written with', function () {
+    $model = file_get_contents(resource_path('js/lib/content-grid.ts'));
+    $preview = file_get_contents(resource_path('js/components/simedia/content/ContentPreview.tsx'));
+    $wizard = file_get_contents(resource_path('js/lib/wizard.ts'));
+
+    // A draft saved by the wizard has no frozen target media yet; its slides live on the version.
+    expect($model)->toContain('slide_media_urls')
+        ->and($model)->toContain('selected_version_id')
+        // Padded slots at the end are not slides, so the badge states the real count.
+        ->and($model)->toContain('untilLastFilled')
+        // Frozen target media wins when it exists; the version is only the fallback.
+        ->and(strpos($model, 'targetSlides.length > 0'))->toBeLessThan(strpos($model, 'versionSlides'))
+        // The preview inside each slide reads the same ordered list, or slide 2 shows slide 1 again.
+        ->and($preview)->toContain('slideUrls')
+        ->and($preview)->not->toContain('contentTargetImage')
+        // Editing drops empty slots, so the wizard never gets a media entry with no picture.
+        ->and($wizard)->toContain('flatMap');
+});

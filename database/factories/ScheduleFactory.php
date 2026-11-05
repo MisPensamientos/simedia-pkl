@@ -7,6 +7,7 @@ use App\Models\Content;
 use App\Models\InstagramAccount;
 use App\Models\Schedule;
 use App\Models\User;
+use App\Services\Publishing\PublicationService;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
 /**
@@ -27,7 +28,7 @@ class ScheduleFactory extends Factory
             'instagram_account_id' => InstagramAccount::factory(),
             'state' => PublicationState::Pending,
             'scheduled_at' => null,
-            'mode' => 'now',
+            'mode' => PublicationService::MODE_MANUAL,
         ];
     }
 

@@ -1,5 +1,6 @@
 import TemplateSlide from '@/components/simedia/wizard/TemplateSlide'
 import { TEMPLATES } from '@/configs/templates'
+import { slideUrls } from '@/lib/content-grid'
 import { DEFAULT_TEXT_STYLE } from '@/lib/text-style'
 import { DEFAULT_FRAMING, displayAccountHandle } from '@/lib/wizard'
 import type { Content } from '@/types/narvia-types'
@@ -27,7 +28,7 @@ export const ContentPreview = ({
   const template = templateId === null ? null : (TEMPLATES.find((entry) => entry.id === templateId) ?? null)
   const version =
     content.versions?.find((entry) => entry.id === content.selected_version_id) ?? content.versions?.[0]
-  const imageUrl = contentTargetImage(content, slideIndex)
+  const imageUrl = slideUrls(content)[slideIndex] ?? content.media_url
 
   if (template === null) {
     return <img src={imageUrl ?? content.media_url ?? ''} alt='' decoding='async' className={className} />
@@ -52,14 +53,6 @@ export const ContentPreview = ({
       className={className}
     />
   )
-}
-
-/** The picture for one slide, falling back to the content's cover. */
-const contentTargetImage = (content: Content, index: number): string | null => {
-  const slides = content.targets?.[0]?.media_urls ?? []
-  const slide = slides[index]
-
-  return slide !== undefined && slide !== '' ? slide : content.media_url
 }
 
 const slideHeadline = (content: Content, index: number): string => {

@@ -60,6 +60,40 @@ const deleteDrafts = async (ids: number[]): Promise<void> => {
 }
 
 /**
+ * Publish the listed drafts now.
+ *
+ * Same reason as `deleteDrafts`: the endpoint answers JSON, so the router would show that JSON in
+ * an error dialog instead of running `onSuccess`. The page reloads its props after the call, so a
+ * draft that moved to `Published` leaves the draft list.
+ */
+const publishDrafts = async (ids: number[]): Promise<void> => {
+  const response = await fetch('/api/v1/contents/publish', {
+    method: 'POST',
+    headers: {
+      Accept: 'application/json',
+      'Content-Type': 'application/json',
+      'X-Requested-With': 'XMLHttpRequest',
+      // `(?:^|;\s*)` anchors the name so the logout cookie `XSRF-TOKEN-DELETED` is not read instead.
+      'X-XSRF-TOKEN': decodeURIComponent(document.cookie.match(/(?:^|;\s*)XSRF-TOKEN=([^;]+)/)?.[1] ?? '')
+    },
+    body: JSON.stringify({ ids })
+  })
+
+  if (!response.ok) {
+    const payload = (await response.json().catch(() => null)) as {
+      message?: string
+      errors?: Record<string, string[]>
+    } | null
+
+    throw new Error(
+      Object.values(payload?.errors ?? {})[0]?.[0] ??
+        payload?.message ??
+        `The drafts could not be published (HTTP ${response.status}).`
+    )
+  }
+}
+
+/**
  * One Content page with three tabs, because the three lists are the same grid over different rows:
  * `All` adds the draft strip above the published grid, and `Published`/`Drafts` are that grid alone.
  *
@@ -257,11 +291,12 @@ const Content = () => {
   }
 
   const publishSelected = () => {
-    router.post(
-      '/api/v1/contents/publish',
-      { ids: selectedDrafts },
-      { preserveScroll: true, onSuccess: () => leaveSelecting() }
-    )
+    publishDrafts(selectedDrafts)
+      .then(() => {
+        leaveSelecting()
+        router.reload()
+      })
+      .catch((error: Error) => toast.error(error.message))
   }
 
   const isEmpty = grid.drafts.length === 0 && grid.published.length === 0

@@ -4,20 +4,20 @@ Dokumen ini adalah sumber kebenaran status. Setiap baris harus bisa dibuktikan: 
 
 Keterangan status: `[x]` selesai dengan bukti, `[ ]` belum, `[!]` terhambat menunggu keputusan atau sumber daya, `[-]` di luar cakupan.
 
-Terakhir diperbarui: 2026-11-04, pada commit `d007373`.
+Terakhir diperbarui: 2026-11-05, pada commit `48757c4`.
 
 ## 1. Ringkasan
 
 | Hal | Keadaan |
 | --- | --- |
-| Test | `php artisan test --compact`: **286 lulus**, 1.976 assertion |
+| Test | `php artisan test --compact`: **330 lulus**, 2.108 assertion |
 | Type check, lint, build | `tsc --noEmit`, `eslint resources/js`, `npm run build` — bersih |
-| Berkas test / berkas frontend | 55 berkas test, 99 berkas `.ts`/`.tsx` |
+| Berkas test / berkas frontend | 56 berkas test, 99 berkas `.ts`/`.tsx` |
 | Halaman | Lima: Dashboard, Content, Create, Accounts, Analytics, plus login |
-| Rute API | 20 rute `api/v1`, semuanya di balik `auth` |
-| Cabang | `main` |
-| Tag | `v0.1.0` (lama). Tidak ada tag untuk pekerjaan hari ini |
-| Sinkronisasi remote | **`main` 64 commit di depan `origin/main`; belum pernah di-push** |
+| Rute API | 26 rute `api/v1`, semuanya di balik `auth` |
+| Cabang | `main`, sama dengan `origin/main` |
+| Tag | `v0.1.0` (lama). Tidak ada tag untuk pekerjaan terbaru |
+| Sinkronisasi remote | **Bersih**: `main` dan `origin/main` sama-sama di `48757c4` |
 | Worker antrean | **Tidak berjalan** — lihat §6 |
 | Penjadwal | **Tidak berjalan** — lihat §6 |
 
@@ -57,12 +57,16 @@ Berlaku untuk semua pekerjaan, termasuk agen.
 | Wizard tiga langkah terkunci | [x] | `CreateWizard`, `WizardStepNav`, `stepComplete` |
 | Kanvas template dengan aksen per template | [x] | `TemplateSlide` menulis `--template-accent`, `--template-tag-bg`, `--template-footer-bg` |
 | Latar sintetis berlabel pada pratinjau | [x] | `syntheticBackdrop`, label `Synthetic backdrop` |
-| Simpan draf lewat API | [x] | `apiRequest` lalu `router.visit('/simedia/content')` |
+| Simpan draf lewat API | [x] | `apiRequest` lalu `router.visit('/simedia/content')`; target membawa `media_urls`; sumber berita ikut tersimpan |
+| Publish now dan Schedule dari wizard | [x] | `POST /api/v1/contents/{id}/schedule`; `pages/create.tsx` memanggil publish atau schedule setelah simpan; test `the wizard can schedule a draft for a future time`, `a publish action publishes the saved draft after saving it`, `the create page acts on the action the wizard reported`; galat tanpa akun menunjuk `instagram_account_id` |
+| Edit draf memulihkan seluruh teks | [x] | `draftFromContent` membaca `supporting_text`, `cover_category`, `slide_headlines`, `slide_bodies`, `text_style`; test `editing a saved draft restores its opening, category, slide copy and text sizes` |
+| Batal generasi tidak menimpa wizard | [x] | `run` ref di `use-ai-generation.ts`; retry memakai PATCH draf yang sama |
+| Karosel 2–5 slide | [x] | Server dan wizard menerima 2–5; test `a two slide carousel can be saved as ready`, `a two slide carousel can be published` |
 | Generasi teks AI | [x] | `useAiGeneration`, `GenerateContentTextJob`, gateway 9router |
 | Generasi gambar AI | [x] | `GenerateImageBatchJob`, Cloudflare `flux-1-schnell` |
 | Batas tunggu generasi | [x] | `GENERATION_WAIT_MS` 3 menit, pesan menyebut worker antrean |
 | Draft mewarisi template akun | [x] | `emptyDraft(accountName, templateId)` |
-| Tombol refresh berita | [ ] | Lihat §5 butir 1 |
+| Tombol refresh berita | [x] | `CreatePickDialog` tombol `Refresh` → `POST /api/v1/news/refresh`; `NewsRefresher` dipakai bersama perintah terminal; test `the picker offers a refresh that stays open and reports failure`, `the refresh endpoint is not scheduled` |
 | Keadaan memuat dan galat pada alur Create | [ ] | Keadaan kosong ada; memuat dan galat belum |
 | Audit ukuran 375, 768, 1280, 1440 | [ ] | Diperiksa 390 dan 1440 |
 | Audit modul Create | [!] | Menunggu PO |
@@ -79,8 +83,10 @@ Berlaku untuk semua pekerjaan, termasuk agen.
 | Pratinjau menggambar template, bukan foto sumber | [x] | `ContentPreview`; test `ContentPreviewTest` |
 | Array bersarang pada props | [x] | `ContentResource` me-resolve `versions`/`targets`; test `nested collections reach the page as arrays` |
 | Hapus draf dan hapus massal | [x] | `DELETE /api/v1/contents/{id}`, `DELETE /api/v1/contents/bulk`; UI memanggil lewat `fetch` lalu `router.reload()` |
-| Pencarian dan filter akun | [ ] | Belum ada; tab hanya membagi draf dan terbit |
-| Aksi publish, schedule, cancel, reconcile dari UI | [!] | Rute API ada; UI belum memanggilnya |
+| Publish draf terpilih dari UI | [x] | Tombol memanggil `POST /api/v1/contents/publish` lewat `fetch`, lalu `router.reload()` supaya daftar mengikuti server |
+| Filter akun, platform, dan rentang | [x] | `ContentFilters` satu baris tiga `Select`; test `the account filter matches on the handle both collections share`, `the filters are one row of three selects` |
+| Pencarian teks di Content | [ ] | Belum ada; yang ada hanya filter tiga sumbu |
+| Aksi cancel dan reconcile dari UI | [!] | Rute API ada; UI belum memanggilnya. Publish dan schedule sudah tersambung dari wizard |
 | Audit ukuran 375, 768, 1280, 1440 | [ ] | Diperiksa 390, 640, 700, 767, 1440 |
 | Audit modul Content | [!] | Menunggu PO |
 
@@ -118,10 +124,10 @@ Berlaku untuk semua pekerjaan, termasuk agen.
 | Content | [x] | Store, update, hapus, hapus massal, pilih versi, publish |
 | Create | [x] | Draf disimpan lewat API; media diunggah ke `POST /api/v1/media` |
 | Accounts | [x] | Composio: connect, complete, verify, reconnect, setup, disconnect |
-| Berita | [x] | `news:refresh` menulis `news_items`; lihat §5 butir 1 |
+| Berita | [x] | `NewsRefresher` menulis `news_items`; dipakai `news:refresh` dan `POST /api/v1/news/refresh` dari tombol picker |
 | AI teks | [x] | `RiverTextGenerator` lewat gateway OpenAI-compatible |
 | AI gambar | [x] | `CloudflareImageGenerator`, `ImageDraftWriter`, `ImageBatchRateLimiter` |
-| Publikasi | [!] | Rute jadwal dan percobaan ada; pengiriman ke Instagram belum dibuktikan |
+| Publikasi | [!] | `InstagramPublisher` lewat Composio, diuji dengan `Http::fake` (`PublicationTest`); terbit ke Instagram nyata belum dibuktikan dan menunggu terowongan media publik |
 | Metrik | [!] | `post_metrics` ada; sumbernya masih data contoh |
 
 ### 4a. Sumber berita
@@ -130,7 +136,7 @@ Berlaku untuk semua pekerjaan, termasuk agen.
 | --- | --- | --- |
 | Antara, CNN Indonesia, CNBC Indonesia | [x] | Ketiganya menjawab RSS asli dengan gambar per item |
 | Kompas, Detik, Kumparan, Narasi | [!] | Tidak bisa dijangkau: Kompas 403 minta API key, Detik reset koneksi, Kumparan 404, Narasi halaman challenge Cloudflare. Hostnya tetap dikenali normalizer agar baris lama tetap resolve |
-| Identitas baris: url + edisi | [x] | Indeks unik `COALESCE(location_id, '')`; di SQL dua `NULL` tidak pernah sama |
+| Identitas baris: url + edisi | [x] | Indeks unik `news_items_url_scope_location_id_unique` pada `(url, scope, COALESCE(location_id, ''))`; test `a national article can be stored once but not twice` lulus di PostgreSQL dan SQLite |
 | Edisi lokal per provinsi akun | [x] | Satu edisi per provinsi tempat akun terhubung; dibaca dari desk Antara provinsi itu saja |
 | Tidak mencampur nasional dan lokal | [x] | Edisi lokal tidak pernah membaca kabel nasional |
 | Provinsi tanpa desk tidak dapat edisi lokal | [x] | `provinceCandidates()` mengembalikan `[]` |
@@ -144,26 +150,25 @@ Diurutkan dari yang paling menghalangi.
 
 | # | Butir | Kenapa | Ukuran |
 | --- | --- | --- | --- |
-| 1 | **Tombol refresh berita di wizard** | `news:refresh` hanya bisa dijalankan dari terminal. Permintaan PO: tanpa penjadwalan, cukup tombol di UI | Sedang |
-| 2 | **Worker antrean tidak berjalan** | AI hanya maju bila worker hidup. Tanpa worker, generasi berhenti di `pending` sampai batas tunggu 3 menit | Sedang, lingkungan |
-| 3 | **`main` belum di-push** | 64 commit hanya ada di mesin ini | Ringan |
-| 4 | `NarasiSitemapParser` jadi kode mati | Hanya dipakai test-nya sendiri setelah Narasi tidak terjangkau | Ringan |
-| 5 | Simpan draf lewat UI belum teruji ujung ke ujung | Jalur API dan redirect sudah diverifikasi; pengisian form penuh belum | Ringan |
-| 6 | `cover_handle` baris lama kosong | 13 draf lama tampil `@account`; draf baru benar | Ringan, data |
-| 7 | Pencarian dan filter akun di Content | Belum ada | Sedang |
-| 8 | Aksi publish, schedule, cancel, reconcile dari UI | Rute API ada, UI belum memanggil | Besar |
-| 9 | Keadaan memuat dan galat pada Content dan Create | Hanya keadaan kosong yang ada | Sedang |
-| 10 | Audit ukuran 375, 768, 1280 | Baru 390, 640, 700, 767, 1440 | Sedang |
-| 11 | Provenance Instagram pada payload | `buildSavePayload` belum punya kolom sumber Instagram | Ringan |
-| 12 | Post Instagram pada pilih referensi | Masih contoh statis dari `configs/instagram-posts.ts` | Sedang |
-| 13 | Skrip tema sebelum tampilan pertama | Ditunda | Ringan |
-| 14 | `CommandDialog` di `ui/command.tsx` | Primitif tidak merender akar `Command` | Ringan |
-| 15 | Catatan kaki login 4,46:1 | Di bawah ambang 4,5:1 pada tema terang | Ringan |
-| 16 | Pilihan tema `system` | Hanya terang dan gelap | Ringan |
-| 17 | Pengguna yang sudah masuk membuka `/login` | Memantul lewat `/` | Ringan |
-| 18 | Footer shell tanpa atribusi lisensi | Butuh keputusan PO | Ringan |
-| 19 | Metrik Analytics belum dari API | Menunggu sumber metrik | Besar |
-| 20 | Audit PO seluruh modul | Menunggu Product Owner | — |
+| 1 | **Worker antrean tidak berjalan** | AI dan publikasi hanya maju bila worker hidup. Tanpa worker, generasi berhenti di `pending` sampai batas tunggu 3 menit | Sedang, lingkungan |
+| 2 | **Terowongan media publik** | Instagram menarik media dari URL publik. Tanpa terowongan, publikasi nyata gagal di `assertMediaReachable` | Sedang, lingkungan |
+| 3 | `NarasiSitemapParser` jadi kode mati | Hanya dipakai test-nya sendiri setelah Narasi tidak terjangkau | Ringan |
+| 4 | Simpan draf lewat UI belum teruji ujung ke ujung | Jalur API dan redirect sudah diverifikasi; pengisian form penuh belum | Ringan |
+| 5 | `cover_handle` baris lama kosong | 13 draf lama tampil `@account`; draf baru benar | Ringan, data |
+| 6 | Pencarian teks di Content | Filter tiga sumbu ada; pencarian teks belum | Sedang |
+| 7 | Aksi cancel dan reconcile dari UI | Rute API ada tetapi belum dipanggil UI. Terbit dari wizard sudah tersambung; pembatalan dan rekonsiliasi jadwal masih dari API | Sedang |
+| 8 | Keadaan memuat dan galat pada Content dan Create | Hanya keadaan kosong yang ada | Sedang |
+| 9 | Audit ukuran 375, 768, 1280 | Baru 390, 640, 700, 767, 1440 | Sedang |
+| 10 | Provenance Instagram pada payload | `buildSavePayload` belum punya kolom sumber Instagram | Ringan |
+| 11 | Post Instagram pada pilih referensi | Masih contoh statis dari `configs/instagram-posts.ts` | Sedang |
+| 12 | Skrip tema sebelum tampilan pertama | Ditunda; `ThemeProvider` baru menerapkan tema setelah hidrasi | Ringan |
+| 13 | `CommandDialog` di `ui/command.tsx` | Primitif tidak merender akar `Command` | Ringan |
+| 14 | Catatan kaki login 4,46:1 | Di bawah ambang 4,5:1 pada tema terang | Ringan |
+| 15 | Pilihan tema `system` | Tersedia di `ThemeProvider`, tetapi tombol header hanya menukar terang dan gelap | Ringan |
+| 16 | Pengguna yang sudah masuk membuka `/login` | Memantul lewat `/` | Ringan |
+| 17 | Footer shell tanpa atribusi lisensi | Butuh keputusan PO | Ringan |
+| 18 | Metrik Analytics belum dari API | Menunggu sumber metrik; baris `post_metrics` masih dari seeder | Besar |
+| 19 | Audit PO seluruh modul | Menunggu Product Owner | — |
 
 ## 6. Lingkungan
 
@@ -179,7 +184,7 @@ Diurutkan dari yang paling menghalangi.
 | Image provider | [x] | Cloudflare `flux-1-schnell`, ±4 detik, keluaran 1024×1024 (persegi; template yang memotong) |
 | Terowongan media publik | [ ] | Instagram menarik media dari URL publik |
 
-`composer dev` menyalakan server, `queue:listen`, dan Vite sekaligus. Menjalankan `artisan serve` saja tidak menyalakan worker.
+`composer dev` menjalankan `artisan dev`, yang menyalakan server, `queue:listen`, dan Vite sekaligus. Menjalankan `artisan serve` saja tidak menyalakan worker.
 
 ## 7. Tidak termasuk tahap ini
 
@@ -194,6 +199,7 @@ Peran admin dan alur peninjauan; situs publik dan SEO; panel Template dan CRUD t
 | Sumber modul frontend | `D:\Projects\narvia-v1-fe`, hanya dibaca |
 | Sumber dokumentasi | `D:\Projects\narvia-v2\docs`, ditulis ulang |
 | Folder `public/mock` | Tinggal empat berkas PNG merek; SVG contoh sudah dihapus |
+| `resources/js/mock` | Sudah tidak ada; halaman membaca props dari pengendali |
 | Data contoh | Seeder untuk user, akun, konten, berita, dan metrik |
 | Alat audit visual | Playwright; artefak `.impeccable` dan `.taste-skill` diabaikan git |
 | `.env` dan `.env.local` | Tidak boleh dibaca untuk dokumen, disalin, atau di-commit |

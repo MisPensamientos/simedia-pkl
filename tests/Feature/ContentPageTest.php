@@ -175,3 +175,14 @@ test('the filters are one row of three selects', function () {
         ->and($page)->toContain('activityWindow')
         ->and($page)->toContain('witaDate');
 });
+
+test('publishing selected drafts posts json and reloads instead of visiting', function () {
+    $page = file_get_contents(resource_path('js/pages/content.tsx'));
+
+    // The endpoint answers JSON; Inertia's router expects a page and shows that JSON in an error
+    // dialog instead of running onSuccess.
+    expect($page)->toContain("'/api/v1/contents/publish'")
+        ->and($page)->toContain('publishDrafts')
+        ->and($page)->toContain('router.reload()')
+        ->and($page)->not->toContain('router.post(');
+});

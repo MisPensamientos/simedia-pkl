@@ -12,9 +12,9 @@ simedia adalah satu aplikasi Laravel dengan antarmuka React lewat Inertia.js. Ti
 | Frontend | `resources/js/` | React lewat Inertia: seluruh antarmuka pengguna |
 | Templat | `resources/views/` | Satu berkas Blade akar yang memuat Inertia |
 
-Halaman menerima data lewat props dari pengendali Laravel. Pada tahap prototipe, pengendali mengembalikan data contoh. Pada tahap integrasi, isi pengendali diganti dengan query dan layanan nyata tanpa mengubah komponen tampilan.
+Halaman menerima data lewat props dari pengendali Laravel. Pengendali membaca data nyata dari basis data; data contoh hanya berasal dari seeder.
 
-API `/api/v1` tetap ada untuk pemanggilan dari JavaScript dan pengujian kontrak, tetapi halaman Inertia tidak bergantung padanya.
+API `/api/v1` dipakai halaman untuk mutasi. Isi halaman datang dari props.
 
 ## 2. Stack
 
@@ -25,7 +25,7 @@ API `/api/v1` tetap ada untuk pemanggilan dari JavaScript dan pengujian kontrak,
 | Autentikasi | Sesi Laravel, satu asal, tanpa CORS lintas asal |
 | Jembatan frontend | Inertia.js versi Laravel dan React |
 | Kerangka frontend | React 19 |
-| Bahasa frontend | TypeScript 5.9 |
+| Bahasa frontend | TypeScript 7 untuk `tsc`, TypeScript 6 untuk `typescript-eslint`, dipasang lewat alias npm |
 | Build | Vite 8 dengan plugin Laravel dan Tailwind |
 | Gaya | Tailwind 4, mode CSS-first |
 | Komponen | shadcn 4 gaya base-vega, warna dasar neutral |
@@ -33,6 +33,7 @@ API `/api/v1` tetap ada untuk pemanggilan dari JavaScript dan pengujian kontrak,
 | Ikon | Phosphor, lewat `@phosphor-icons/react` |
 | Grafik | recharts lewat pembungkus shadcn |
 | Test backend | Pest 5, SQLite di memori, cache array |
+| Runtime pengembangan | PostgreSQL 18.6 dan Redis 8.2.10 lewat `compose.yaml` |
 | Format kode | Laravel Pint |
 
 ## 3. Struktur backend
@@ -42,25 +43,31 @@ app/
   Console/Commands/       perintah artisan
   Contracts/              antarmuka untuk layanan luar
   Enums/                  kosakata status dan format
-  Exceptions/             renderer galat API
+  Exceptions/             galat penyedia gambar dan publishing
   Http/
     Controllers/Api/V1/   pengendali endpoint API
-    Controllers/          pengendali halaman Inertia
+    Controllers/Auth/     masuk dan keluar
+    Controllers/Simedia/  pengendali halaman Inertia
     Middleware/           penanganan permintaan
     Requests/Api/V1/      validasi permintaan
     Resources/Api/V1/     bentuk balasan
-  Jobs/                   pekerjaan latar
+  Jobs/                   pekerjaan latar: teks, gambar, publikasi
   Models/                 model Eloquent
   Policies/               kepemilikan data
   Providers/              konfigurasi limiter
   Services/               logika domain
+    Ai/                   teks AI lewat gateway OpenAI-compatible
+    Composio/             akun Instagram, identitas, dan siklus hidup koneksi
     Content/              kesiapan draft
-    ImageGeneration/      panggilan Cloudflare, prompt, dan pabrik penyedia
+    ImageGeneration/      panggilan Cloudflare, prompt, penyimpanan, batas laju
+    News/                 pengambil feed, normalizer, dan penyegar berita
+    Publishing/           guard, penerbitan, rekonsiliasi, dan proses terjadwal
+  Support/                katalog provinsi
 ```
 
 Aturan lapisan: pengendali hanya memvalidasi lalu memanggil layanan. Logika domain berada di `Services`. Penyedia gambar adalah antarmuka di `Contracts/ImageGeneration`, sehingga layanan tidak memanggil SDK penyedia secara langsung.
 
-Struktur yang masih berupa rencana dan belum ada: `Jobs/`, `Services/Ai`, `Services/Cache`, `Services/Composio`, `Services/Media`, dan `Services/Publishing`. Daftar itu dicatat di sini agar tidak dibaca sebagai kode yang sudah jalan.
+Struktur yang masih berupa rencana dan belum ada: `Services/Cache` dan `Services/Media`. Daftar itu dicatat di sini agar tidak dibaca sebagai kode yang sudah jalan.
 
 ## 4. Model data
 
@@ -74,10 +81,11 @@ Struktur yang masih berupa rencana dan belum ada: `Jobs/`, `Services/Ai`, `Servi
 | image_generation_batches | Batch gambar | Milik konten dan versi |
 | image_generations | Satu hasil gambar | Milik batch |
 | instagram_accounts | Akun Instagram | Milik pengguna |
-| schedules | Jadwal publikasi | Milik pengguna, konten, akun |
+| schedules | Jadwal publikasi | Milik pengguna, konten, akun; satu baris per pasangan konten+akun (indeks unik) |
 | publication_attempts | Percobaan terbit | Milik jadwal |
-| publication_state_logs | Riwayat status | Milik jadwal dan percobaan |
+| publication_state_logs | Riwayat status | Milik jadwal dan percobaan; `from_state` null pada transisi pertama |
 | post_metrics | Metrik harian per pos terbit | Milik pengguna, konten, dan akun |
+| news_items | Artikel hasil `news:refresh` | Berdiri sendiri; satu baris per URL per edisi |
 
 Id seluruh tabel berupa bigint, bukan ULID seperti di narvia-v1: frontend simedia memakai `id: number` di TypeScript, dan backend yang menyesuaikan. Kunci opsional yang kosong tidak dikirim resource, sehingga bentuk balasan cocok dengan tipe opsional di sisi klien.
 
@@ -94,66 +102,83 @@ Catatan penamaan: nama tabel memakai pola lama dan sengaja tidak diganti. Pada t
 | Status publikasi | PENDING, SUBMITTING, PUBLISHED, FAILED, UNKNOWN, CANCELLED |
 | Status teks AI | pending, processing, completed, failed |
 | Status batch gambar | pending, processing, waiting, completed, partial, failed |
-| Penyedia gambar | jerouter, cloudflare |
+| Penyedia gambar | cloudflare |
 | Gaya gambar | photo, realistic, anime, cinematic, digital, 3d, cyberpunk, fantasy |
 
 Tipe konten Reels dan Story tetap ada di kode warisan. Keduanya tidak ditawarkan di antarmuka dan tidak diterima oleh guard publikasi.
 
 ## 6. API
 
-Endpoint JSON berada di bawah `/api/v1` dan hanya dipakai untuk mutasi. Halaman membaca data lewat props Inertia dari pengendali, jadi tidak ada endpoint baca yang perlu dipanggil halaman.
+Endpoint JSON berada di bawah `/api/v1`. Halaman memakainya untuk mutasi; tiga endpoint baca (`GET /news`, `GET /publications`, `GET /publications/{id}`) terpasang dan diuji, tetapi belum dipanggil halaman mana pun. Seluruh isi halaman datang lewat props Inertia dari pengendali.
 
 | Endpoint | Tugas |
 | --- | --- |
-| POST /instagram-accounts/{id}/connection | Membalik status sambung lokal; belum menghubungi Instagram |
+| POST /instagram-accounts | Memulai sesi Connect Link Composio; belum ada baris akun |
+| POST /instagram-accounts/complete | Menyelesaikan sesi dan menyimpan identitas dari penyedia |
+| POST /instagram-accounts/{id}/connection | Membalik status sambung lokal |
+| POST /instagram-accounts/{id}/verify | Menyegarkan status verifikasi dari penyedia |
+| POST /instagram-accounts/{id}/reconnect | Memulai sesi link baru untuk akun lama |
+| PATCH /instagram-accounts/{id}/setup | Menyimpan provinsi dan template pilihan wizard |
+| DELETE /instagram-accounts/{id} | Memutuskan akun; `?revoke=1` mencabut di penyedia |
+| GET /news | Membaca artikel satu edisi, terbaru dulu |
+| POST /news/refresh | Menyegarkan edisi nasional dan provinsi milik pemanggil; dibatasi 6 panggilan per menit |
+| POST /media | Mengunggah foto dan mengembalikan URL publik |
 | POST /contents | Membuat draf baru |
 | GET /contents/{id} | Membaca satu konten milik pengguna |
+| PATCH /contents/{id} | Menyimpan ulang draf; menulis versi User baru |
 | DELETE /contents/{id} | Menghapus satu konten |
 | DELETE /contents/bulk | Menghapus beberapa konten sekaligus |
 | POST /contents/publish | Membuat jadwal `PENDING`; konten tetap Draft sampai benar-benar terkirim |
+| POST /contents/{id}/schedule | Menjadwalkan draf pada waktu pilihan pengguna (`Auto Schedule`); konten tetap Draft sampai terkirim |
+| PATCH /contents/{id}/selected-version | Memilih versi teks; job AI tidak pernah memilih sendiri |
+| POST /contents/{id}/generations | Antre job teks AI; menjawab 202 |
+| GET /contents/{id}/generations/{generation} | Status satu generasi teks |
+| POST /contents/{id}/image-generations/batches | Antre batch gambar untuk slide yang belum punya foto; menjawab 202 |
+| GET /contents/{id}/image-generations/batches/{batch} | Status satu batch gambar |
+| GET /publications | Daftar publikasi milik pengguna, terbaru dulu |
+| GET /publications/{id} | Satu publikasi beserta percobaannya |
+| POST /publications/{id}/cancel | Membatalkan publikasi yang belum dikirim |
+| POST /publications/{id}/reconcile | Menyelesaikan publikasi `UNKNOWN` secara manual |
 
-Rute bulk dan publish didaftarkan sebelum `/contents/{id}` supaya tidak terbaca sebagai id. Semua rute memakai middleware `web` dan `auth` sehingga CSRF dan sesi berlaku sama seperti halaman.
-
-Endpoint lain pada daftar rencana (versi, pratinjau, generasi teks dan gambar, media, publikasi, Analytics) belum ada. Endpoint itu dicatat di sini saat modulnya dibangun.
+Rute bulk dan publish didaftarkan sebelum `/contents/{id}` supaya tidak terbaca sebagai id. Seluruh grup memakai middleware `web` dan `auth` dengan pembatas 60 permintaan per menit; `news/refresh` menambah pembatas 6 per menit. CSRF dan sesi berlaku sama seperti halaman. Wizard memakai tiga endpoint berurutan: simpan draf, lalu `publish` untuk terbit sekarang atau `schedule` untuk waktu pilihan pengguna. Target menyimpan `media_urls` yang sama dengan slide versi terpilih, karena guard publikasi memeriksa daftar media milik target.
 
 ### Konvensi API
 
 | Hal | Ketentuan |
 | --- | --- |
-| Bentuk galat | `{ error: { code, message, fields? } }` |
-| Status galat | 400, 401, 403, 404, 409, 419, 422, 429, 500 |
-| Paginasi | `page` dan `per_page`; nilai bawaan dan batas dicatat saat modul Content dibangun |
+| Bentuk galat | `{ message, errors? }` bawaan Laravel; validasi mengirim `errors` per kolom |
+| Status galat | 401, 403, 404, 409, 422, 429, 500, 503 |
+| Paginasi | Tanpa `page`/`per_page`: daftar API dibatasi (`limit` pada `GET /news`, 100 baris pada `GET /publications`). Paginasi halaman Content berjalan di klien, delapan kartu |
 | Waktu | ISO-8601 UTC; tampilan WITA |
 | Kepemilikan | Sumber daya milik pengguna lain dijawab 404 |
-| Idempotensi | Header `Idempotency-Key` pada jadwal dan terbit |
+| Idempotensi | Tanpa header khusus. Satu konten hanya punya satu publikasi aktif per akun; state `PENDING`/`SUBMITTING`/`PUBLISHED`/`UNKNOWN` menolak pembuatan ulang |
 | Bahasa pesan | Bahasa Inggris |
 
 ## 7. Jobs dan penjadwal
 
 | Job | Tugas |
 | --- | --- |
-| GenerateContentTextJob | Membuat versi teks AI baru; tidak pernah memilih versi |
-| GenerateImageBatchJob | Membuat satu batch dan satu gambar per slide; mencoba ulang dengan jeda; beralih penyedia saat galat sementara |
-| PublishPublicationJob | Mengunci jadwal, memeriksa media publik, menerbitkan, mencatat hasil; tidak pernah diulang otomatis |
+| GenerateContentTextJob | Membuat versi teks AI baru lewat gateway; satu percobaan; tidak pernah memilih versi |
+| GenerateImageBatchJob | Membuat satu batch dan satu gambar per slide; mencoba ulang dengan jeda sampai 30 kali; satu penyedia, tanpa cadangan |
+| PublishPublicationJob | Mengunci jadwal, memeriksa media publik, menerbitkan lewat Composio, mencatat hasil; satu percobaan, tidak pernah diulang otomatis |
 
 | Perintah | Tugas |
 | --- | --- |
-| publications:process-scheduled | Menjalankan terbit yang sudah waktunya |
-| publications:backfill-urls | Memperbaiki URL publikasi lama |
-| media:backfill-thumbnails | Membuat thumbnail yang belum ada |
-| accounts:reconcile | Menyinkronkan status akun |
-| contents:purge-seed-drafts | Membersihkan draft hasil seeder |
+| publications:process-scheduled | Menjalankan terbit yang sudah waktunya; dijadwalkan tiap menit dengan `withoutOverlapping` |
+| news:refresh | Mengambil feed penerbit; hanya dari terminal, bukan dari penjadwal |
+
+Perintah `publications:backfill-urls`, `media:backfill-thumbnails`, `accounts:reconcile`, dan `contents:purge-seed-drafts` masih rencana dan belum ada.
 
 ## 8. Integrasi luar
 
 | Layanan | Dipakai untuk | Tool atau endpoint |
 | --- | --- | --- |
 | Composio | Akun Instagram dan penerbitan | INSTAGRAM_GET_USER_INFO, INSTAGRAM_POST_IG_USER_MEDIA, INSTAGRAM_CREATE_CAROUSEL_CONTAINER, INSTAGRAM_POST_IG_USER_MEDIA_PUBLISH, INSTAGRAM_GET_IG_MEDIA |
-| River | Teks AI dan perencana adegan | Endpoint gaya OpenAI |
+| River lewat gateway 9router | Teks AI | Endpoint gaya OpenAI, `<base>/chat/completions` |
 | Cloudflare Workers AI | Satu-satunya penyedia gambar | Model flux-1-schnell |
-| Penerbit berita | Impor gambar berita | Unduhan ke penyimpanan simedia |
+| Penerbit berita | Artikel dan URL gambar berita | Feed RSS Antara, CNN Indonesia, CNBC Indonesia |
 
-Jerouter sudah dibuang: gambar hanya dibuat lewat Cloudflare Workers AI, tanpa rantai cadangan. Composio dan River masih rencana, belum dipanggil kode mana pun.
+Jerouter sudah dibuang: gambar hanya dibuat lewat Cloudflare Workers AI, tanpa rantai cadangan. Composio, River, dan Cloudflare sudah dipanggil kode. Gambar berita disimpan sebagai URL penerbit, belum diunduh ke penyimpanan simedia; itu bagian dari aturan media di PRD §8 yang masih tertunda. Ketersediaan sumber berita dicatat di `todo.md`.
 
 ## 9. Frontend
 
@@ -164,39 +189,38 @@ resources/
     pages/        komponen halaman per rute
     layouts/      shell, sidebar, header, navigasi bawah
     components/
+      layout/     header, sidebar, bottom nav, footer, palet perintah
       simedia/    komposisi antarmuka simedia
       ui/         primitif shadcn
-    configs/      navigasi, tema, daftar platform
-    lib/          logika murni
+    configs/      navigasi, tema, daftar platform, katalog template dan post
+    hooks/        hook React lintas halaman
+    lib/          logika murni dan pemanggil API
     types/        tipe data mengikuti props halaman
-    actions/      fungsi pemanggil API untuk mutasi
   css/
     app.css       token Tailwind dan tema
   views/
     app.blade.php berkas Blade akar yang memuat Inertia
 ```
 
+Tidak ada folder `actions/`: pemanggil API untuk mutasi berada di `lib/` dan di halaman yang memakainya.
+
 | Rute | Modul |
 | --- | --- |
 | /simedia/home | Dashboard |
 | /simedia/content | Content |
 | /simedia/content/create | Create |
-| /simedia/accounts | Accounts |
-| /simedia/accounts/{id} | Detail akun |
-| /simedia/accounts/{id}/setup/location | Onboarding lokasi |
-| /simedia/accounts/{id}/setup/template | Onboarding template |
-| /simedia/accounts/callback | Penyelesaian penghubungan akun |
+| /simedia/accounts | Accounts, sekaligus callback penghubungan akun |
 | /simedia/analytics | Analytics |
 
 Awalan rute memakai `/simedia`, sama dengan nama sistem, sehingga kode dan alamat tidak memakai nama lama.
 
-Tabel di atas memuat seluruh rute frontend yang direncanakan. Lima rute halaman frontend yang sudah terpasang di `routes/web.php`: `home`, `content`, `content/create`, `accounts`, dan `analytics`. Empat rute akun masih rencana: detail akun, onboarding lokasi, onboarding template, dan callback. `php artisan route:list --except-vendor` melaporkan sembilan rute terpasang: lima rute halaman itu, rute `/` yang mengalihkan ke `/simedia/home`, `login` GET, `login` POST, dan `logout` POST. Tidak ada rute `/simedia/publication` maupun `/simedia/content/{id}`.
+Lima rute halaman di atas adalah seluruh rute frontend yang terpasang. Detail akun, onboarding lokasi, onboarding template, dan callback bukan rute sendiri: ketiganya dialog di halaman Accounts, dan Composio kembali ke `/simedia/accounts?connected_account_id=…`. `php artisan route:list --except-vendor` melaporkan sembilan rute: lima halaman itu, rute `/` yang mengalihkan ke `/simedia/home`, `login` GET, `login` POST, dan `logout` POST. Tidak ada rute `/simedia/publication` maupun `/simedia/content/{id}`.
 
 ### Alur Content di frontend
 
-Rute `/simedia/content` menyusun `pages/content.tsx` dari `mock/content.ts`, yang berisi dua belas baris terbit dan delapan draf. `buildPublicationGrid` di `lib/content-grid.ts` memisahkan draf dari publikasi dan memilih satu percobaan per konten; `STATE_LABEL` memberi label status. Halaman memegang tab, jumlah baris yang terlihat (`PAGE_SIZE = 8`), dan id yang sedang dibuka di dialog. Tab `All` merender `DraftStrip` di atas `ContentGrid`; tab `Published` dan `Drafts` merender `ContentGrid` yang sama. `ContentDetailDialog` menampilkan detail dari baris yang dipilih.
+Rute `/simedia/content` menerima `contents`, `publications`, `accounts`, dan `lastDay` sebagai props dari `ContentController`; tidak ada data contoh di sisi klien. `buildPublicationGrid` di `lib/content-grid.ts` memisahkan draf dari publikasi dan memilih satu percobaan per konten; `STATE_LABEL` memberi label status. Halaman memegang tab, jumlah baris yang terlihat (`PAGE_SIZE = 8`), filter akun/platform/rentang, dan id yang sedang dibuka di dialog. Tab `All` merender `DraftStrip` di atas `ContentGrid`; tab `Published` dan `Drafts` merender `ContentGrid` yang sama. `ContentDetailDialog` menampilkan detail dari baris yang dipilih.
 
-Tidak ada rute detail. Detail konten adalah dialog di halaman yang sama, sehingga tidak ada `whereNumber('id')`, dan halaman ini tidak memanggil endpoint backend apa pun. Endpoint `GET/PATCH/DELETE /contents/{id}` di §6 masih rencana.
+Tidak ada rute detail. Detail konten adalah dialog di halaman yang sama. Hapus dan terbit memanggil `DELETE /api/v1/contents/bulk` dan `POST /api/v1/contents/publish` lewat `fetch`, karena kedua endpoint membalas JSON; setelah berhasil halaman memanggil `router.reload()` sehingga daftar tidak pernah berbeda dari data server.
 
 ### Alur Create di frontend
 
@@ -213,7 +237,7 @@ Rute `/simedia/content/create` merangkai lima tahap di `pages/create.tsx`. Tahap
 
 | Aturan | Ketentuan |
 | --- | --- |
-| Data berita | `NewsItem[]` dikirim halaman dari `GET /api/v1/news` lewat props; `DemoNewsSeeder` mengisi 12 baris contoh |
+| Data berita | `NewsItem[]` dikirim `CreateController` sebagai props; `POST /api/v1/news/refresh` dari dialog menyegarkan edisi nasional dan provinsi pemanggil; `DemoNewsSeeder` mengisi 12 baris contoh |
 | Katalog klien | `configs/templates.ts` dan `configs/instagram-posts.ts`; keduanya definisi klien, bukan data server |
 | Penyambungan referensi | `draftSeedForReference` di `lib/wizard.ts` mengubah pilihan menjadi `Partial<WizardDraft>` |
 | Masuk ke wizard | `CreateWizard` menerima `initialDraft`; tanpa `startAt` draf berisi membuka tahap Detail |
@@ -221,11 +245,15 @@ Rute `/simedia/content/create` merangkai lima tahap di `pages/create.tsx`. Tahap
 | Tahapan generate | `AI_PROCESS_STAGES` dan `aiProcessProgress` di `lib/ai-process.ts`; indeks tahap dibaca dari status server, bukan timer |
 | Alur AI | `useAiGeneration` di `lib/use-ai-generation.ts`: simpan draf → `POST /contents/{id}/generations` → pilih versi → `POST /contents/{id}/image-generations/batches` |
 | Draf hasil generate | Teks dari `output` generasi, media dari batch gambar; slide tanpa hasil pakai gambar referensi |
-| Simpan draf | `POST /api/v1/contents` untuk draf manual, `PATCH /api/v1/contents/{id}` untuk draf yang dibuat alur AI |
+| Simpan draf | `POST /api/v1/contents` untuk draf manual, `PATCH /api/v1/contents/{id}` untuk draf yang dibuat alur AI; retry generasi memakai PATCH draf yang sama |
+| Simpan lalu terbit | `Publish now` menyimpan draf lalu memanggil `POST /api/v1/contents/publish`; `Schedule` menyimpan lalu memanggil `POST /api/v1/contents/{id}/schedule` dengan waktu UTC |
+| Sumber berita | `buildSavePayload` mengirim `news_source` dan `news_url` dari `newsId` draf; `PATCH` tanpa key itu mempertahankan nilai lama |
+| Edit draf | `draftFromContent` memulihkan teks pembuka, kategori, teks tiap slide, dan `text_style` dari versi terpilih |
+| Batal generasi | `reset()` menaikkan penanda jalan, sehingga jawaban dari generasi yang dibatalkan tidak membuka wizard |
 | Unggah media | Foto lokal diunggah dulu ke `POST /api/v1/media`; payload simpan hanya menerima URL `https://` |
 | Batas slide | `MAX_SLIDES = 5` dan `clampSlideCount` di `lib/ai-process.ts`; nilai dikoreksi saat diketik |
 | Kembali dari Media | `CreateWizard` menerima `onBack`; panah kiri di tahap Media kembali ke `pick` bila ada referensi, selain itu ke `mode` |
-| Gerbang tiap tahap | `stepComplete` di `lib/wizard.ts` menggerbangi ketiga tahap, termasuk Media yang mensyaratkan 1 gambar atau 3–5 untuk carousel |
+| Gerbang tiap tahap | `stepComplete` di `lib/wizard.ts` menggerbangi ketiga tahap, termasuk Media yang mensyaratkan 1 gambar atau 2–5 untuk carousel |
 | Notice validasi | `missingForStep` di `WizardValidationNotice.tsx` harus mencerminkan `stepComplete`; kolom yang wajib di kedua format disebut sebelum cabang format |
 
 Teks AI, gambar AI, dan publikasi memanggil penyedia sungguhan. Job teks (`GenerateContentTextJob`) menulis versi AI sebagai kandidat dan tidak pernah memilihnya; pemilihan adalah `PATCH /contents/{id}/selected-version`. Job gambar (`GenerateImageBatchJob`) menulis URL ke versi yang sedang dipilih. Tanpa kunci penyedia, keduanya gagal dengan pesan yang menyebut apa yang belum disiapkan, bukan mengaku berhasil.
@@ -234,9 +262,10 @@ Teks AI, gambar AI, dan publikasi memanggil penyedia sungguhan. Job teks (`Gener
 
 | Tahap | Alur |
 | --- | --- |
-| Prototipe | Pengendali Laravel mengirim data contoh sebagai props, halaman merender |
-| Integrasi | Pengendali Laravel mengirim data nyata sebagai props, halaman tidak berubah |
-| Mutasi | Halaman memanggil aksi Inertia atau `fetch` ke `/api/v1`, lalu Inertia memuat ulang props |
+| Baca | Pengendali Laravel mengirim data nyata sebagai props, halaman merender |
+| Mutasi | Halaman memanggil `fetch` ke `/api/v1` lalu memuat ulang props lewat `router.reload()` |
+| Baca sempit | `GET /news` dan `GET /publications` terpasang tetapi belum dipanggil halaman |
+| Data contoh | Hanya dari seeder; tidak ada data contoh di `resources/js` |
 
 Halaman tidak pernah mengambil data sendiri saat dirender. Data datang dari pengendali supaya satu sumber kebenaran tetap di backend.
 
@@ -261,7 +290,7 @@ Halaman tidak pernah mengambil data sendiri saat dirender. Data datang dari peng
 | Cache | 127.0.0.1:6379 lewat compose simedia (`simedia-redis`) |
 | Aplikasi | 127.0.0.1:8010 |
 | Aset | Vite dev server, dimuat lewat aplikasi |
-| Media publik | Terowongan bernama, HTTPS |
+| Media publik | Terowongan bernama, HTTPS; belum berjalan, sehingga publikasi nyata belum bisa mengunduh media |
 
 Satu pekerja antrean saja yang boleh berjalan untuk publikasi, agar tidak ada terbit ganda.
 
@@ -272,12 +301,15 @@ Satu pekerja antrean saja yang boleh berjalan untuk publikasi, agar tidak ada te
 | Aplikasi | APP_NAME, APP_URL, APP_LOCALE |
 | Basis data | DB_CONNECTION, DB_HOST, DB_PORT, DB_DATABASE, DB_USERNAME, DB_PASSWORD |
 | Sesi | SESSION_DRIVER, SESSION_LIFETIME, SESSION_SECURE_COOKIE |
-| Cache | CACHE_STORE, READ_CACHE_ENABLED, READ_CACHE_TTL |
+| Cache | CACHE_STORE |
 | Redis | REDIS_CLIENT, REDIS_HOST, REDIS_PORT, REDIS_PASSWORD |
-| Media | MEDIA_DISK, MEDIA_PUBLIC_URL, NEWS_IMAGE_HOSTS |
-| Composio | COMPOSIO_API_KEY, COMPOSIO_BASE_URL, COMPOSIO_AUTH_CONFIG_ID |
-| Teks AI | RIVER_API_KEY, RIVER_MODEL |
-| Gambar | CLOUDFLARE_ACCOUNT_ID, CLOUDFLARE_AI_API_TOKEN, CLOUDFLARE_IMAGE_MODEL, CLOUDFLARE_IMAGE_STEPS, CLOUDFLARE_IMAGE_TIMEOUT |
+| Media | FILESYSTEM_DISK. Disk media dibaca lewat `filesystems.media_disk` yang jatuh ke `public`; `MEDIA_DISK`, `MEDIA_PUBLIC_URL`, dan `NEWS_IMAGE_HOSTS` belum dibaca kode |
+| Berita | NEWS_FETCH_TIMEOUT, NEWS_FETCH_MAX_BYTES |
+| Composio | COMPOSIO_API_KEY, COMPOSIO_BASE_URL, COMPOSIO_AUTH_CONFIG_ID, COMPOSIO_TOOL_VERSION, COMPOSIO_TIMEOUT |
+| Teks AI | RIVER_API_KEY, RIVER_BASE_URL, RIVER_MODEL, RIVER_CONNECT_TIMEOUT, RIVER_TIMEOUT |
+| Gambar | IMAGE_GENERATION_ENABLED, IMAGE_GENERATION_RATE_LIMIT, CLOUDFLARE_ACCOUNT_ID, CLOUDFLARE_AI_API_TOKEN, CLOUDFLARE_IMAGE_MODEL, CLOUDFLARE_IMAGE_STEPS, CLOUDFLARE_IMAGE_TIMEOUT, CLOUDFLARE_IMAGE_CONNECT_TIMEOUT, CLOUDFLARE_IMAGE_MAX_BYTES |
+
+`CACHE_STORE` di pengembangan memakai `redis`; sesi dan antrean tetap `database`. Pembacaan kode tidak menemukan kunci cache baca terpisah: `Cache::` hanya dipakai untuk sesi koneksi sementara dan batas laju gambar.
 
 Rahasia hanya boleh berada di `.env`. Rahasia tidak boleh masuk dokumen, log, atau commit.
 

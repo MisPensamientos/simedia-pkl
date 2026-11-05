@@ -9,6 +9,7 @@ use App\Models\Content;
 use App\Models\PublicationAttempt;
 use App\Models\PublicationStateLog;
 use App\Models\Schedule;
+use App\Services\Publishing\PublicationService;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
 
@@ -31,7 +32,7 @@ class ProcessScheduledPublications extends Command
 
         $due = Schedule::query()
             ->where('state', PublicationState::Pending->value)
-            ->where('mode', 'Auto Schedule')
+            ->where('mode', PublicationService::MODE_AUTO)
             ->whereNotNull('scheduled_at')
             ->where('scheduled_at', '<=', now())
             ->orderBy('scheduled_at')
