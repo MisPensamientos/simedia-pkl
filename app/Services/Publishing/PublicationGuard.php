@@ -137,9 +137,9 @@ class PublicationGuard
         $count = count($urls);
 
         if ($content->content_type === ContentType::Carousel) {
-            if ($count < 3 || $count > 5) {
+            if ($count < 2 || $count > 5) {
                 throw ValidationException::withMessages([
-                    'content_id' => 'A carousel needs three to five final assets per target account.',
+                    'content_id' => 'A carousel needs two to five final assets per target account.',
                 ]);
             }
 

@@ -46,14 +46,38 @@ export const STATE_LABEL: Record<PublicationState, string> = {
   CANCELLED: 'Cancelled'
 }
 
-/**
- * The pictures the carousel shows: the target's media list when it has one, otherwise the single
- * cover. One definition, because the badge on the card and the slides in the dialog must agree.
- */
-export const slideUrls = (content: Content): string[] => {
-  const targetSlides = content.targets?.[0]?.media_urls ?? []
+/** Trailing empty slots are padding, not slides; a gap in the middle keeps its position. */
+const untilLastFilled = (urls: (string | null)[]): (string | null)[] => {
+  const kept = [...urls]
 
-  return targetSlides.length > 0 ? targetSlides : content.media_url ? [content.media_url] : []
+  while (kept.length > 0 && (kept[kept.length - 1] === null || kept[kept.length - 1] === '')) {
+    kept.pop()
+  }
+
+  return kept
+}
+
+/**
+ * The pictures the carousel shows: the target's frozen media list when it has one, otherwise the
+ * slides on the text version the draft was written with, otherwise the single cover.
+ *
+ * A draft the wizard saved has no target media yet, so reading the target alone made every draft
+ * carousel look like one slide — no badge, no slides in the dialog. One definition, because the
+ * badge on the card, the slides in the dialog, the preview inside each slide, and the edit hand-off
+ * must all agree.
+ */
+export const slideUrls = (content: Content): (string | null)[] => {
+  const targetSlides = untilLastFilled(content.targets?.[0]?.media_urls ?? [])
+
+  if (targetSlides.length > 0) {
+    return targetSlides
+  }
+
+  const version =
+    content.versions?.find((entry) => entry.id === content.selected_version_id) ?? content.versions?.[0]
+  const versionSlides = untilLastFilled(version?.slide_media_urls ?? [])
+
+  return versionSlides.length > 0 ? versionSlides : [content.media_url]
 }
 
 /**

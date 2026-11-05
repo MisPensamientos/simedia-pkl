@@ -83,8 +83,8 @@ class ContentDraftReadiness
     {
         $mediaCount = is_array($mediaUrls) ? count($mediaUrls) : 0;
 
-        if ($mediaCount < 3 || $mediaCount > 5) {
-            $problems['slide_media_urls'] = 'A carousel needs three to five slide images.';
+        if ($mediaCount < 2 || $mediaCount > 5) {
+            $problems['slide_media_urls'] = 'A carousel needs two to five slide images.';
 
             return $problems;
         }

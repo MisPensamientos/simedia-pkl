@@ -7,10 +7,12 @@ use App\Enums\VersionSource;
 use App\Jobs\PublishPublicationJob;
 use App\Models\Content;
 use App\Models\InstagramAccount;
+use App\Models\PublicationStateLog;
 use App\Models\Schedule;
 use App\Models\User;
 use App\Services\Publishing\InstagramPublisher;
 use App\Services\Publishing\PublicationService;
+use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
@@ -250,4 +252,199 @@ test('a scheduled publication is dispatched by the console command', function ()
     $this->artisan('publications:process-scheduled')->assertSuccessful();
 
     expect($schedule->refresh()->state)->toBe(PublicationState::Pending);
+});
+
+test('the wizard can schedule a draft for a future time', function () {
+    Queue::fake();
+    Http::fake();
+
+    $user = User::factory()->create();
+    $content = publishableContent($user);
+    $at = now()->addDay()->toIso8601String();
+
+    $this->actingAs($user)
+        ->postJson("/api/v1/contents/{$content->id}/schedule", ['scheduled_at' => $at])
+        ->assertStatus(201)
+        ->assertJsonPath('data.state', 'PENDING');
+
+    $schedule = Schedule::query()->where('content_id', $content->id)->firstOrFail();
+
+    // Stored in UTC, and the content stays a draft until the post really exists.
+    expect($schedule->mode)->toBe(PublicationService::MODE_AUTO)
+        ->and($schedule->scheduled_at->equalTo(Carbon::parse($at)->utc()))->toBeTrue()
+        ->and($content->refresh()->status)->toBe(ContentStatus::Draft);
+});
+
+test('a schedule in the past is refused', function () {
+    Queue::fake();
+    Http::fake();
+
+    $user = User::factory()->create();
+    $content = publishableContent($user);
+
+    $this->actingAs($user)
+        ->postJson("/api/v1/contents/{$content->id}/schedule", [
+            'scheduled_at' => now()->subHour()->toIso8601String(),
+        ])
+        ->assertStatus(422);
+
+    expect(Schedule::query()->count())->toBe(0);
+});
+
+test('a schedule without a time is refused', function () {
+    Queue::fake();
+    Http::fake();
+
+    $user = User::factory()->create();
+    $content = publishableContent($user);
+
+    $this->actingAs($user)
+        ->postJson("/api/v1/contents/{$content->id}/schedule", [])
+        ->assertStatus(422);
+});
+
+test('another user cannot schedule this draft', function () {
+    Queue::fake();
+    Http::fake();
+
+    $content = publishableContent(User::factory()->create());
+
+    $this->actingAs(User::factory()->create())
+        ->postJson("/api/v1/contents/{$content->id}/schedule", [
+            'scheduled_at' => now()->addDay()->toIso8601String(),
+        ])
+        ->assertNotFound();
+});
+
+test('a two slide carousel can be published', function () {
+    Queue::fake();
+    Http::fake(composioPublishOk());
+
+    $user = User::factory()->create();
+    $content = publishableContent($user);
+
+    $content->forceFill(['content_type' => ContentType::Carousel])->save();
+    $version = $content->selectedVersion;
+    $version->forceFill([
+        'slide_headlines' => ['', ''],
+        'slide_bodies' => ['', 'Follow us'],
+        'slide_media_urls' => ['https://example.test/1.jpg', 'https://example.test/2.jpg'],
+    ])->save();
+    $content->targets()->first()->forceFill([
+        'media_urls' => ['https://example.test/1.jpg', 'https://example.test/2.jpg'],
+    ])->save();
+
+    $this->actingAs($user)
+        ->postJson('/api/v1/contents/publish', ['ids' => [$content->id]])
+        ->assertOk()
+        ->assertJsonPath('data.queued', [$content->id]);
+});
+
+test('a one slide carousel is refused at publish time', function () {
+    Queue::fake();
+    Http::fake(composioPublishOk());
+
+    $user = User::factory()->create();
+    $content = publishableContent($user);
+
+    $content->forceFill(['content_type' => ContentType::Carousel])->save();
+    $content->targets()->first()->forceFill(['media_urls' => ['https://example.test/1.jpg']])->save();
+
+    $this->actingAs($user)
+        ->postJson('/api/v1/contents/publish', ['ids' => [$content->id]])
+        ->assertStatus(422);
+});
+
+test('a batch that cannot publish one draft leaves no schedule behind', function () {
+    Queue::fake();
+
+    $user = User::factory()->create();
+    $publishable = publishableContent($user);
+    // No target account, so this draft cannot go out; it is second in the request on purpose.
+    $orphan = Content::factory()->for($user)->create([
+        'content_type' => ContentType::SingleImage,
+        'status' => ContentStatus::Draft,
+        'media_url' => 'https://example.test/cover.jpg',
+        'draft_ready_at' => now(),
+    ]);
+
+    $this->actingAs($user)->postJson('/api/v1/contents/publish', [
+        'ids' => [$publishable->id, $orphan->id],
+    ])->assertStatus(422);
+
+    expect(Schedule::query()->where('content_id', $publishable->id)->exists())->toBeFalse();
+    Queue::assertNothingPushed();
+});
+
+test('the state log records where a publication came from', function () {
+    Queue::fake();
+    Http::fake();
+
+    $user = User::factory()->create();
+    $content = publishableContent($user);
+    $at = now()->addDay()->toIso8601String();
+
+    $this->actingAs($user)
+        ->postJson("/api/v1/contents/{$content->id}/schedule", ['scheduled_at' => $at])
+        ->assertStatus(201);
+
+    $schedule = Schedule::query()->where('content_id', $content->id)->firstOrFail();
+
+    $created = PublicationStateLog::query()->where('schedule_id', $schedule->id)->orderBy('id')->firstOrFail();
+
+    // A brand new schedule came from nothing, not from PENDING.
+    expect($created->from_state)->toBeNull()
+        ->and($created->to_state)->toBe(PublicationState::Pending->value);
+
+    $this->actingAs($user)->postJson("/api/v1/publications/{$schedule->id}/cancel")->assertOk();
+
+    $cancelled = PublicationStateLog::query()->where('schedule_id', $schedule->id)->orderByDesc('id')->firstOrFail();
+
+    expect($cancelled->from_state)->toBe(PublicationState::Pending->value)
+        ->and($cancelled->to_state)->toBe(PublicationState::Cancelled->value);
+});
+
+test('a cancelled publication remembers it was cancelled when it is scheduled again', function () {
+    Queue::fake();
+    Http::fake();
+
+    $user = User::factory()->create();
+    $content = publishableContent($user);
+    $at = now()->addDay()->toIso8601String();
+
+    $this->actingAs($user)
+        ->postJson("/api/v1/contents/{$content->id}/schedule", ['scheduled_at' => $at])
+        ->assertStatus(201);
+
+    $schedule = Schedule::query()->where('content_id', $content->id)->firstOrFail();
+
+    $this->actingAs($user)->postJson("/api/v1/publications/{$schedule->id}/cancel")->assertOk();
+
+    $this->actingAs($user)
+        ->postJson("/api/v1/contents/{$content->id}/schedule", ['scheduled_at' => $at])
+        ->assertStatus(201);
+
+    $retried = PublicationStateLog::query()->where('schedule_id', $schedule->id)->orderByDesc('id')->firstOrFail();
+
+    expect($retried->from_state)->toBe(PublicationState::Cancelled->value)
+        ->and($retried->to_state)->toBe(PublicationState::Pending->value);
+});
+
+test('scheduling the same draft twice keeps one row and explains the second', function () {
+    Queue::fake();
+    Http::fake();
+
+    $user = User::factory()->create();
+    $content = publishableContent($user);
+    $at = now()->addDay()->toIso8601String();
+
+    $this->actingAs($user)
+        ->postJson("/api/v1/contents/{$content->id}/schedule", ['scheduled_at' => $at])
+        ->assertStatus(201);
+
+    $this->actingAs($user)
+        ->postJson("/api/v1/contents/{$content->id}/schedule", ['scheduled_at' => $at])
+        ->assertStatus(422);
+
+    expect(Schedule::query()->where('content_id', $content->id)->count())->toBe(1);
 });

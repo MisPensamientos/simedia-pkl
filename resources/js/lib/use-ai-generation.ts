@@ -34,7 +34,7 @@ type GeneratedDraft = {
 }
 
 /** The wire shape of a saved content, cut down to what this flow needs. */
-type SavedContent = { id: number; versions: { id: number }[] }
+type SavedContent = { id: number; selected_version_id: number | null }
 
 /**
  * One JSON call, tagged so Laravel's CSRF middleware accepts it.
@@ -98,10 +98,15 @@ export const useAiGeneration = ({
   const [status, setStatus] = useState<AiGenerationStatus | 'idle'>('idle')
   const [error, setError] = useState<string | null>(null)
   const running = useRef(false)
+  // Bumped by `reset`, so a run the operator cancelled cannot write its result into the wizard.
+  const run = useRef(0)
 
   // The caller starts the flow in the same handler that picked the reference, so state has not
   // committed yet; the picked value is passed in rather than read from the stale closure.
-  const start = useCallback(async (picked?: { kind: 'news' | 'instagram'; id: string } | null) => {
+  const start = useCallback(async (
+    picked?: { kind: 'news' | 'instagram'; id: string } | null,
+    existingContentId?: number | null
+  ) => {
     const chosen = picked ?? reference
 
     if (running.current) {
@@ -112,25 +117,30 @@ export const useAiGeneration = ({
     setStatus('pending')
     setError(null)
 
+    const runId = run.current
+    const cancelled = () => runId !== run.current
+
     const article = chosen?.kind === 'news' ? news.find((item) => String(item.id) === chosen.id) ?? null : null
     const title = article?.title ?? 'Untitled draft'
     const isCarousel = slideCount > 1
-    // The save validator wants three to five slide slots on a carousel, so a two-slide request is
-    // padded to the smallest draft the rest of the app accepts; the model fills every slot it gets.
-    const slides = isCarousel ? Math.max(3, slideCount) : 1
+    // The save validator accepts two to five slides on a carousel; every slot gets a placeholder
+    // the model fills, so the request never has to be padded up.
+    const slides = isCarousel ? Math.max(2, slideCount) : 1
     // Only an absolute https picture may reach the save payload; a seeded relative asset is not one,
     // so a single-image draft opens on Media asking for the photo the way a manual draft does.
     const seedMedia = article?.imageUrl?.startsWith('https://') ? [article.imageUrl] : []
 
     try {
       // 1. A draft to hang the AI version from. The slide arrays are placeholders: the model
-      //    rewrites them, but the server needs the slot count before it is asked.
-      const created = await request<{ data: SavedContent }>('POST', '/api/v1/contents', {
+      //    rewrites them, but the server needs the slot count before it is asked. A retry reuses
+      //    the draft an earlier attempt already saved instead of leaving it behind as an orphan.
+      const seed = {
         title,
         content_type: isCarousel ? 'Carousel' : 'Single Image',
         aspect: '4/5',
         headline: title,
-        caption: article?.summary ?? '',
+        // An Instagram reference has no article summary and the save endpoint requires a caption.
+        caption: article?.summary || title,
         hashtags: [],
         media_url: seedMedia[0] ?? null,
         news_source: article?.source ?? null,
@@ -140,12 +150,26 @@ export const useAiGeneration = ({
         slide_headlines: isCarousel ? Array.from({ length: slides }, () => '') : [],
         slide_bodies: isCarousel ? Array.from({ length: slides }, () => '') : [],
         slide_media_urls: isCarousel ? Array.from({ length: slides }, (_, index) => seedMedia[index] ?? '') : [],
-        targets: accountId === null ? [] : [{ account_id: accountId, template_id: templateId }],
+        targets:
+          accountId === null
+            ? []
+            : [{ account_id: accountId, template_id: templateId, media_urls: seedMedia }],
         draft_ready: false
-      })
+      }
+      const created = await request<{ data: SavedContent }>(
+        existingContentId === null || existingContentId === undefined ? 'POST' : 'PATCH',
+        existingContentId === null || existingContentId === undefined
+          ? '/api/v1/contents'
+          : `/api/v1/contents/${existingContentId}`,
+        seed
+      )
+
+      if (cancelled()) {
+        return
+      }
 
       const contentId = created.data.id
-      const versionId = created.data.versions[0]?.id
+      const versionId = created.data.selected_version_id ?? undefined
 
       onContentCreated(contentId)
 
@@ -166,6 +190,10 @@ export const useAiGeneration = ({
       const deadline = Date.now() + GENERATION_WAIT_MS
 
       while (generation.status === 'pending' || generation.status === 'processing') {
+        if (cancelled()) {
+          return
+        }
+
         const timedOut = Date.now() >= deadline
 
         if (timedOut) {
@@ -208,6 +236,10 @@ export const useAiGeneration = ({
           let batch = startedBatch.data
 
           while (batch.status !== 'completed' && batch.status !== 'partial' && batch.status !== 'failed') {
+            if (cancelled()) {
+              return
+            }
+
             await sleep(POLL_MS)
             batch = (
               await request<{ data: ImageGenerationBatch }>(
@@ -225,6 +257,10 @@ export const useAiGeneration = ({
         } catch {
           // The text is already written and saved; a picture provider outage must not discard it.
         }
+      }
+
+      if (cancelled()) {
+        return
       }
 
       const output = generation.output
@@ -246,7 +282,11 @@ export const useAiGeneration = ({
       setStatus('failed')
       setError(caught instanceof Error ? caught.message : 'The draft could not be generated.')
     } finally {
-      running.current = false
+      // Only the current run releases the guard; a cancelled run that finishes late must not let a
+      // third start run beside the one already in flight.
+      if (run.current === runId) {
+        running.current = false
+      }
     }
   }, [accountId, templateId, news, reference, slideCount, onGenerated, onContentCreated])
 
@@ -258,7 +298,11 @@ export const useAiGeneration = ({
     }
   }, [])
 
+  // Cancels the active run: the dialog's Cancel and a retry both call this, so a late answer from
+  // the run the operator abandoned never opens the wizard on the wrong article.
   const reset = useCallback(() => {
+    run.current += 1
+    running.current = false
     setStatus('idle')
     setError(null)
   }, [])

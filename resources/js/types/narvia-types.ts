@@ -56,7 +56,7 @@ export type Content = {
   media_url: string | null
   news_source: string | null
   news_url: string | null
-  text_style: string | null
+  text_style: { cover_title: number; cover_opening: number; slide_title: number; slide_body: number; cta_text: number } | null
   image_style: string | null
   draft_ready: boolean
   selected_version_id: number | null

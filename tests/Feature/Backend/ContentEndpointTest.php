@@ -134,3 +134,41 @@ test('nested collections reach the page as arrays and not resource objects', fun
         ->and($props['contents'][0]['targets'])->toBeArray()
         ->and($props['contents'][0]['versions'][0]['headline'])->toBe('Headline');
 });
+
+test('the wizard save keeps the slide media on the target account', function () {
+    $user = User::factory()->create();
+    $account = InstagramAccount::factory()->for($user)->create();
+
+    // Publishing checks the target's own media list, so a save without it leaves a draft that can
+    // never go out even though its slides are all there.
+    $this->actingAs($user)
+        ->postJson('/api/v1/contents', [
+            'title' => 'Carousel with media',
+            'content_type' => 'Carousel',
+            'headline' => 'h',
+            'caption' => 'c',
+            'hashtags' => [],
+            'slide_headlines' => ['', 'Point', ''],
+            'slide_bodies' => ['', 'Body', 'Follow us'],
+            'slide_media_urls' => [
+                'https://example.test/1.jpg',
+                'https://example.test/2.jpg',
+                'https://example.test/3.jpg',
+            ],
+            'targets' => [[
+                'account_id' => $account->id,
+                'template_id' => 't',
+                'media_urls' => [
+                    'https://example.test/1.jpg',
+                    'https://example.test/2.jpg',
+                    'https://example.test/3.jpg',
+                ],
+            ]],
+            'draft_ready' => false,
+        ])
+        ->assertCreated()
+        ->assertJsonPath('data.targets.0.media_urls.1', 'https://example.test/2.jpg');
+
+    expect(ContentTarget::query()->first()->media_urls)
+        ->toBe(['https://example.test/1.jpg', 'https://example.test/2.jpg', 'https://example.test/3.jpg']);
+});

@@ -129,7 +129,7 @@ const uploadMedia = async (
  * These endpoints answer JSON, never a page. Going through Inertia's router left a raw JSON body on
  * screen whenever a call failed, because the router expects a page back.
  */
-const apiRequest = async (method: string, url: string, body: unknown): Promise<void> => {
+const apiRequest = async <T,>(method: string, url: string, body: unknown): Promise<T> => {
   const response = await fetch(url, {
     method,
     headers: {
@@ -154,6 +154,8 @@ const apiRequest = async (method: string, url: string, body: unknown): Promise<v
         `The draft could not be saved (HTTP ${response.status}).`
     )
   }
+
+  return (await response.json()) as T
 }
 
 /**
@@ -336,7 +338,9 @@ const CreatePage = () => {
               }
 
               setStage('ai-process')
-              void generation.start(selected)
+              // A retry for the same reference reuses the draft it already saved; only a different
+              // pick starts a new seed. Otherwise every retry leaves a second, empty draft behind.
+              void generation.start(selected, draftContentId)
             }}
             onBack={() => setStage('source')}
             onClose={leave}
@@ -352,10 +356,13 @@ const CreatePage = () => {
             status={generation.status}
             error={generation.error}
             onDone={() => setStage('wizard')}
-            onCancel={() => setStage('pick')}
+            onCancel={() => {
+              generation.reset()
+              setStage('pick')
+            }}
             onRetry={() => {
               generation.reset()
-              void generation.start(reference)
+              void generation.start(reference, draftContentId)
             }}
           />
         )}
@@ -372,19 +379,30 @@ const CreatePage = () => {
             news={news}
             onClose={leave}
             onBack={() => setStage(reference ? 'pick' : 'mode')}
-            onSave={async (draft) => {
+            onSave={async (draft, submission) => {
               // The wizard's own finish: the media it collected (an upload preview, a news photo) is
               // sent to the server first, because the save payload only accepts public https URLs.
-              const payload = buildSavePayload(draft, null)
+              const newsItem = news.find((item) => String(item.id) === draft.newsId) ?? null
+              const payload = buildSavePayload(
+                draft,
+                newsItem ? { source: newsItem.source, url: newsItem.url } : null
+              )
               const media = await uploadMedia(draft)
 
               // A generated draft already exists on the server; the wizard fills that row rather than
-              // leaving the seed behind as a second, invisible draft.
+              // leaving the seed behind as a second, invisible draft. The target carries the same
+              // links the version holds: publishing checks the target's own media list.
               const body = {
                 ...payload,
                 ...media,
                 targets: account
-                  ? [{ account_id: Number(account.id), template_id: draft.templateId }]
+                  ? [
+                      {
+                        account_id: Number(account.id),
+                        template_id: draft.templateId,
+                        media_urls: media.slide_media_urls
+                      }
+                    ]
                   : []
               }
 
@@ -392,14 +410,30 @@ const CreatePage = () => {
               // JSON body when one fails. The draft is saved, then the operator lands on Content
               // with the new row among the drafts, which is where they would go to find it anyway.
               try {
-                await apiRequest(
+                const saved = await apiRequest<{ data: { id: number } }>(
                   draftContentId === null ? 'POST' : 'PATCH',
                   draftContentId === null ? '/api/v1/contents' : `/api/v1/contents/${draftContentId}`,
                   body
                 )
+                const contentId = draftContentId ?? saved.data.id
+
+                // Saving and going out are two steps: the row has to exist (and be ready) before
+                // the server can queue a publication for it.
+                if (submission.action === 'publish') {
+                  await apiRequest('POST', '/api/v1/contents/publish', { ids: [contentId] })
+                }
+
+                if (submission.action === 'schedule' && submission.scheduledAt) {
+                  // The picker's value is wall-clock time in the operator's zone; the server stores UTC.
+                  await apiRequest('POST', `/api/v1/contents/${contentId}/schedule`, {
+                    scheduled_at: new Date(submission.scheduledAt).toISOString()
+                  })
+                }
 
                 router.visit('/simedia/content')
               } catch (caught) {
+                // The draft is already saved, so a failed publication still leaves the operator
+                // with their text instead of sending them back to an empty wizard.
                 toast.error(caught instanceof Error ? caught.message : 'The draft could not be saved.')
               }
             }}

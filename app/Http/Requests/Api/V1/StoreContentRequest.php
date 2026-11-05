@@ -44,11 +44,11 @@ class StoreContentRequest extends FormRequest
             'news_source' => ['sometimes', 'nullable', 'string', 'max:100'],
             'news_url' => ['sometimes', 'nullable', 'string', 'starts_with:https://', 'url', 'max:2048'],
             'text_style' => ['sometimes', 'nullable', 'array:cover_title,cover_opening,slide_title,slide_body,cta_text'],
-            'text_style.cover_title' => ['sometimes', 'integer', 'min:85', 'max:120'],
-            'text_style.cover_opening' => ['sometimes', 'integer', 'min:85', 'max:120'],
-            'text_style.slide_title' => ['sometimes', 'integer', 'min:85', 'max:120'],
-            'text_style.slide_body' => ['sometimes', 'integer', 'min:85', 'max:120'],
-            'text_style.cta_text' => ['sometimes', 'integer', 'min:85', 'max:120'],
+            'text_style.cover_title' => ['sometimes', 'integer', 'min:1', 'max:100'],
+            'text_style.cover_opening' => ['sometimes', 'integer', 'min:1', 'max:100'],
+            'text_style.slide_title' => ['sometimes', 'integer', 'min:1', 'max:100'],
+            'text_style.slide_body' => ['sometimes', 'integer', 'min:1', 'max:100'],
+            'text_style.cta_text' => ['sometimes', 'integer', 'min:1', 'max:100'],
             'image_style' => ['sometimes', 'nullable', 'string', Rule::enum(ImageStyle::class)],
             'supporting_text' => ['sometimes', 'nullable', 'string'],
             'cover_category' => ['sometimes', 'nullable', 'string', 'max:24'],
@@ -104,8 +104,8 @@ class StoreContentRequest extends FormRequest
 
             $bodies = $this->input('slide_bodies');
 
-            if (is_array($bodies) && (count($bodies) < 3 || count($bodies) > 5)) {
-                $validator->errors()->add('slide_bodies', 'A carousel needs three to five slide bodies.');
+            if (is_array($bodies) && (count($bodies) < 2 || count($bodies) > 5)) {
+                $validator->errors()->add('slide_bodies', 'A carousel needs two to five slide bodies.');
 
                 return;
             }

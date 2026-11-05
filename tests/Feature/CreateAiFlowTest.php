@@ -68,3 +68,11 @@ test('the create page maps the generated media onto the wizard draft', function 
     expect($page)->toContain('mediaUrls')
         ->and($page)->toContain('slidesFromSeed');
 });
+
+test('the seed draft never sends an empty caption', function () {
+    $hook = file_get_contents(resource_path('js/lib/use-ai-generation.ts'));
+
+    // An Instagram reference has no article summary, and the save endpoint requires a caption; an
+    // empty one is turned into null by the request pipeline and rejected before the model is asked.
+    expect($hook)->toContain('caption: article?.summary || title');
+});

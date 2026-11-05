@@ -162,7 +162,7 @@ class PublicationService
 
             $schedule->latestAttempt?->forceFill(['state' => PublicationState::Cancelled])->save();
 
-            $this->log($schedule, PublicationState::Cancelled, 'Cancelled before submission.');
+            $this->log($schedule, PublicationState::Cancelled, 'Cancelled before submission.', PublicationState::Pending);
         });
 
         return $schedule->fresh();
@@ -199,7 +199,7 @@ class PublicationService
                 ])->save();
             }
 
-            $this->log($schedule, $state, 'Manual reconciliation: '.$resolution.'.');
+            $this->log($schedule, $state, 'Manual reconciliation: '.$resolution.'.', PublicationState::Unknown);
 
             if ($state === PublicationState::Published) {
                 Content::query()->whereKey($schedule->content_id)
@@ -210,14 +210,18 @@ class PublicationService
         return $schedule->fresh();
     }
 
-    public function log(Schedule $schedule, PublicationState $state, string $detail): void
+    /**
+     * Write one audit row.
+     *
+     * `$from` is passed rather than read back: a caller logs after `save()`, and the saved model
+     * has already synced its original state, so reading it would record the new state twice.
+     */
+    public function log(Schedule $schedule, PublicationState $state, string $detail, ?PublicationState $from = null): void
     {
         PublicationStateLog::query()->create([
             'schedule_id' => $schedule->id,
             'publication_attempt_id' => $schedule->latestAttempt?->id,
-            'from_state' => $schedule->getOriginal('state') instanceof PublicationState
-                ? $schedule->getOriginal('state')->value
-                : null,
+            'from_state' => $from?->value,
             'to_state' => $state->value,
             'note' => $detail,
         ]);
@@ -239,6 +243,8 @@ class PublicationService
             ]);
         }
 
+        $from = $existing->state;
+
         $existing->forceFill([
             'mode' => $mode,
             'scheduled_at' => $scheduled,
@@ -256,7 +262,7 @@ class PublicationService
             'attempted_at' => now(),
         ]);
 
-        $this->log($existing, PublicationState::Pending, 'Publication retried.');
+        $this->log($existing, PublicationState::Pending, 'Publication retried.', $from);
 
         return $existing;
     }

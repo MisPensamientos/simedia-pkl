@@ -102,3 +102,44 @@ test('another user cannot edit this content', function () {
         ])
         ->assertNotFound();
 });
+
+test('an edit that does not mention the news source keeps it', function () {
+    $user = User::factory()->create();
+    $content = seedDraft($user);
+    $content->forceFill([
+        'news_source' => 'Antara',
+        'news_url' => 'https://www.antaranews.com/berita/1/a',
+    ])->save();
+
+    // The wizard's PATCH may leave the provenance out; an absent key must not erase what a save
+    // already recorded, or every edit loses the attribution the caption and the UI rely on.
+    $this->actingAs($user)
+        ->patchJson("/api/v1/contents/{$content->id}", [
+            'title' => 'Edited', 'content_type' => 'Single Image', 'headline' => 'h',
+            'caption' => 'c', 'hashtags' => [],
+        ])
+        ->assertOk();
+
+    expect($content->refresh()->news_source)->toBe('Antara')
+        ->and($content->news_url)->toBe('https://www.antaranews.com/berita/1/a');
+});
+
+test('an edit can clear the news source on purpose', function () {
+    $user = User::factory()->create();
+    $content = seedDraft($user);
+    $content->forceFill([
+        'news_source' => 'Antara',
+        'news_url' => 'https://www.antaranews.com/berita/1/a',
+    ])->save();
+
+    $this->actingAs($user)
+        ->patchJson("/api/v1/contents/{$content->id}", [
+            'title' => 'Edited', 'content_type' => 'Single Image', 'headline' => 'h',
+            'caption' => 'c', 'hashtags' => [],
+            'news_source' => null, 'news_url' => null,
+        ])
+        ->assertOk();
+
+    expect($content->refresh()->news_source)->toBeNull()
+        ->and($content->news_url)->toBeNull();
+});

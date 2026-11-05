@@ -24,7 +24,7 @@ export type WizardSchedule = {
   time: string
 }
 
-/** What the last step asked for; the page logs it until a schedule endpoint exists. */
+/** What the last step asked for: keep a draft, schedule it, or publish it now. */
 export type WizardSubmission = {
   action: 'draft' | 'schedule' | 'publish'
 

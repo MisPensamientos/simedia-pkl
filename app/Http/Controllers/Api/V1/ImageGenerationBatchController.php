@@ -63,7 +63,7 @@ class ImageGenerationBatchController extends Controller
         )));
         sort($indexes);
 
-        $slideCount = max(3, min(5, count($version->slide_bodies ?? $version->slide_headlines ?? [])));
+        $slideCount = max(2, min(5, count($version->slide_bodies ?? $version->slide_headlines ?? [])));
         $urls = is_array($version->slide_media_urls) ? $version->slide_media_urls : [];
 
         foreach ($indexes as $index) {

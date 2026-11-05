@@ -77,8 +77,8 @@ Urutan tampil di navigasi mengikuti tabel di atas. Urutan pembangunan berbeda da
 | Versi AI | Tidak pernah menggantikan versi pengguna secara diam-diam |
 | Regenerasi | Membuat kandidat baru, bukan menimpa versi lama |
 | Pemilihan versi | Hanya pengguna yang memilih versi aktif; sistem tidak pernah memilih |
-| Batas teks | CTA maksimal 60 karakter, kategori maksimal 24 karakter |
-| Ukuran teks | Lima kontrol: judul cover, teks pembuka, judul poin, penjelasan, CTA. Rentang 85 sampai 120 persen |
+| Batas teks | Tidak ada batas karakter untuk CTA; kategori maksimal 24 karakter |
+| Ukuran teks | Lima kontrol: judul cover, teks pembuka, judul poin, penjelasan, CTA. Rentang 1 sampai 100 persen |
 | Perataan teks | Paragraf isi template rata kanan kiri; judul, tag, CTA, dan handle rata kiri |
 | Kanvas template | Lebar 1080 piksel; rasio 4:5 dan 1:1; tidak mengikuti tema gelap aplikasi |
 

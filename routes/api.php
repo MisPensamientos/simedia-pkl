@@ -50,6 +50,7 @@ Route::middleware(['web', 'auth', 'throttle:60,1'])->prefix('v1')->name('api.v1.
     // Registered before `/contents/{content}`, otherwise the literals "publish" and "bulk" are
     // bound as ids.
     Route::post('/contents/publish', [ContentController::class, 'publish'])->name('contents.publish');
+    Route::post('/contents/{content}/schedule', [ContentController::class, 'schedule'])->name('contents.schedule');
     Route::delete('/contents/bulk', [ContentController::class, 'destroyMany'])->name('contents.destroy-many');
     Route::get('/contents/{content}', [ContentController::class, 'show'])->name('contents.show');
     Route::patch('/contents/{content}', [ContentController::class, 'update'])->name('contents.update');

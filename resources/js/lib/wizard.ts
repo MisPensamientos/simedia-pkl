@@ -67,7 +67,7 @@ export const formatForMediaCount = (count: number): WizardFormat => (count <= 1 
 /** Media counts that may continue: one for a single image, three to five for a carousel. */
 export const isValidMediaCount = (count: number): boolean => count === 1 || (count >= 2 && count <= 5)
 
-/** Slides the wizard renders; two media is an incomplete carousel, so it still reserves three. */
+/** Slides the wizard renders: one per picture, and a carousel never drops below its smallest size. */
 export const carouselSlideCount = (draft: Pick<WizardDraft, 'format' | 'slideCount' | 'media'>): number =>
   draft.format === 'Carousel' ? Math.max(2, draft.media.length) : 1
 
@@ -250,35 +250,49 @@ export const draftSeedForReference = (
  * lives on the content's selected version, which is the one the detail dialog shows.
  */
 export const draftFromContent = (content: Content, accountHandle: string): Partial<WizardDraft> => {
-  const media: WizardDraft['media'] = slideUrls(content).map((url, index) => ({
-    id: `content-${content.id}-media-${index}`,
-    name: `slide-${index + 1}`,
-    size: 0,
-    mime: 'image/svg+xml',
-    url,
-    source: content.news_source ? 'news' : 'upload',
-    framing: DEFAULT_FRAMING
-  }))
+  const media: WizardDraft['media'] = slideUrls(content).flatMap((url, index) =>
+    typeof url === 'string' && url !== ''
+      ? [{
+          id: `content-${content.id}-media-${index}`,
+          name: `slide-${index + 1}`,
+          size: 0,
+          mime: 'image/svg+xml',
+          url,
+          source: content.news_source ? ('news' as const) : ('upload' as const),
+          framing: DEFAULT_FRAMING
+        }]
+      : []
+  )
   const version =
     content.versions?.find((entry) => entry.id === content.selected_version_id) ?? content.versions?.[0]
   const total = Math.max(1, media.length)
   const format = content.content_type === 'Carousel' ? 'Carousel' : 'Single Image'
+  // The saved copy lives on the selected version; a slide keeps its own words so editing never
+  // replaces the operator's text with blanks.
+  const seeds = slidesFor(total, [], carouselSlideCount({ format, slideCount: total, media }))
 
   return {
     sourceMode: content.news_source ? 'news' : 'manual',
     newsId: null,
     accountName: accountHandle,
     title: content.title,
+    category: version?.cover_category ?? '',
     headline: version?.headline?.trim() || content.title,
-    opening: '',
+    opening: version?.supporting_text ?? '',
     caption: version?.caption ?? '',
     hashtags: version?.hashtags?.join(' ') ?? '',
     format,
     aspect: content.aspect,
     slideCount: total,
     media,
-    slides: slidesFor(total, [], carouselSlideCount({ format, slideCount: total, media })),
-    templateId: content.targets?.[0]?.template_id ?? null
+    slides: seeds.map((slide, index) => ({
+      ...slide,
+      headline: version?.slide_headlines?.[index]?.trim() || slide.headline,
+      body: version?.slide_bodies?.[index]?.trim() || slide.body
+    })),
+    templateId: content.targets?.[0]?.template_id ?? null,
+    textStyle: normalizeTextStyle(content.text_style),
+    imageStyle: content.image_style
   }
 }
 

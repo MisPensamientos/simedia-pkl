@@ -192,7 +192,8 @@ test('generated draft runs a process dialog and lands on media', function () {
     expect($page)->toContain('ai-process')
         ->and($page)->toContain('status={generation.status}')
         ->and($page)->toContain('error={generation.error}')
-        ->and($page)->toContain('void generation.start(selected)')
+        // A retry reuses the draft an earlier attempt saved, so the id travels with the pick.
+        ->and($page)->toContain('void generation.start(selected, draftContentId)')
         // A generated draft opens on Media (`0`); an edited draft opens on Detail (`1`).
         ->and($page)->toContain('startAt={generated ? (initialDraft ? 1 : 0) : undefined}')
         ->and($process)->toContain('w-[770px]!')
@@ -278,4 +279,33 @@ test('reference cards keep one image ratio and one footer baseline', function ()
         ->and($pick)->toContain('relativeTime')
         ->and($pick)->not->toContain('aspect-[16/9]')
         ->and($pick)->not->toContain('aspect-[4/5]');
+});
+
+test('the save payload carries the target media list', function () {
+    $page = file_get_contents(resource_path('js/pages/create.tsx'));
+
+    // Publishing checks the target's own media list; a save without it leaves a draft that can
+    // never go out even though its slides are all uploaded.
+    expect($page)->toContain('media_urls: media.slide_media_urls');
+});
+
+test('the wizard save sends the news source for a draft started from an article', function () {
+    $page = file_get_contents(resource_path('js/pages/create.tsx'));
+
+    expect($page)->toContain('news.find((item) => String(item.id) === draft.newsId)');
+});
+
+test('a publish action publishes the saved draft after saving it', function () {
+    $page = file_get_contents(resource_path('js/pages/create.tsx'));
+
+    expect($page)->toContain('/api/v1/contents/publish')
+        ->and($page)->toContain("submission.action === 'publish'");
+});
+
+test('a schedule action saves the draft and opens a schedule', function () {
+    $page = file_get_contents(resource_path('js/pages/create.tsx'));
+
+    expect($page)->toContain('/schedule')
+        ->and($page)->toContain('scheduled_at')
+        ->and($page)->toContain('toISOString');
 });

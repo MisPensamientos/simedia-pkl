@@ -7,7 +7,9 @@ use App\Enums\PublicationState;
 use App\Enums\VersionSource;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\V1\StoreContentRequest;
+use App\Http\Requests\Api\V1\StoreScheduleRequest;
 use App\Http\Resources\Api\V1\ContentResource;
+use App\Http\Resources\Api\V1\PublicationResource;
 use App\Models\Content;
 use App\Models\InstagramAccount;
 use App\Models\Schedule;
@@ -70,14 +72,16 @@ class ContentController extends Controller
             // The selected version is server-owned: it points at the version just created.
             $content->forceFill(['selected_version_id' => $version->id])->save();
 
+            // Inside the transaction: a draft that fails the readiness check must not stay saved,
+            // or the client is told it failed while the row already exists.
+            if (($validated['draft_ready'] ?? false) === true) {
+                $content->load(['selectedVersion']);
+                $this->draftReadiness->assertReady($content);
+                $content->forceFill(['draft_ready_at' => now()])->save();
+            }
+
             return $content;
         });
-
-        if (($validated['draft_ready'] ?? false) === true) {
-            $content->load(['selectedVersion']);
-            $this->draftReadiness->assertReady($content);
-            $content->forceFill(['draft_ready_at' => now()])->save();
-        }
 
         return response()->json([
             'data' => ContentResource::make($content->load(['versions', 'targets']))->resolve(),
@@ -103,8 +107,9 @@ class ContentController extends Controller
                 'content_type' => $validated['content_type'],
                 'aspect' => $validated['aspect'] ?? $content->aspect->value,
                 'media_url' => $validated['media_url'] ?? null,
-                'news_source' => $validated['news_source'] ?? null,
-                'news_url' => $validated['news_url'] ?? null,
+                // An absent key means "not managed by this edit"; only an explicit null clears it.
+                'news_source' => array_key_exists('news_source', $validated) ? $validated['news_source'] : $content->news_source,
+                'news_url' => array_key_exists('news_url', $validated) ? $validated['news_url'] : $content->news_url,
                 'text_style' => $validated['text_style'] ?? null,
                 'image_style' => $validated['image_style'] ?? null,
             ])->save();
@@ -125,13 +130,14 @@ class ContentController extends Controller
             }
 
             $content->forceFill(['selected_version_id' => $version->id])->save();
-        });
 
-        if (($validated['draft_ready'] ?? false) === true) {
-            $content->load(['selectedVersion']);
-            $this->draftReadiness->assertReady($content);
-            $content->forceFill(['draft_ready_at' => now()])->save();
-        }
+            // Inside the transaction, so a rejected edit leaves the previous text selected.
+            if (($validated['draft_ready'] ?? false) === true) {
+                $content->load(['selectedVersion']);
+                $this->draftReadiness->assertReady($content);
+                $content->forceFill(['draft_ready_at' => now()])->save();
+            }
+        });
 
         return response()->json([
             'data' => ContentResource::make($content->load(['versions', 'targets']))->resolve(),
@@ -262,22 +268,37 @@ class ContentController extends Controller
             ->whereIn('id', $validated['ids'])
             ->where('status', ContentStatus::Draft->value)
             ->with(['targets', 'selectedVersion'])
+            // Ascending so the response's `queued` order matches the row order created below.
+            ->orderBy('id')
             ->get();
 
-        $queued = [];
+        // One transaction for the batch: a draft that cannot go out rolls back the schedules that
+        // would have been created ahead of it, and the client learns the request failed as a whole.
+        [$schedules, $queued] = DB::transaction(function () use ($user, $contents): array {
+            $schedules = [];
+            $queued = [];
 
-        foreach ($contents as $content) {
-            $account = $this->publishAccount($content);
+            foreach ($contents as $content) {
+                $account = $this->publishAccount($content);
 
-            if ($account === null) {
-                throw ValidationException::withMessages([
-                    'ids' => "Content {$content->id} has no connected target account.",
-                ]);
+                if ($account === null) {
+                    throw ValidationException::withMessages([
+                        'ids' => "Content {$content->id} has no connected target account.",
+                    ]);
+                }
+
+                $schedules[] = $this->publications->create(
+                    $user, $content, $account, PublicationService::MODE_MANUAL, dispatch: false,
+                );
+                $queued[] = $content->id;
             }
 
-            $this->publications->create($user, $content, $account, PublicationService::MODE_MANUAL);
+            return [$schedules, $queued];
+        });
 
-            $queued[] = $content->id;
+        // Dispatched only after the batch committed, so a request that fails queues nothing.
+        foreach ($schedules as $schedule) {
+            $this->publications->dispatchIfManual($schedule);
         }
 
         return response()->json([
@@ -286,6 +307,38 @@ class ContentController extends Controller
                 'skipped' => array_values(array_diff($validated['ids'], $queued)),
             ],
         ]);
+    }
+
+    /**
+     * Schedule a draft instead of publishing it now.
+     *
+     * The wizard's last step offers both actions; this one stores the operator's chosen time and
+     * leaves the content a draft until the queued job reports a real post.
+     */
+    public function schedule(StoreScheduleRequest $request, Content $content): JsonResponse
+    {
+        abort_unless($content->status === ContentStatus::Draft, 409, 'Only a draft can be scheduled.');
+
+        $account = $this->publishAccount($content);
+
+        if ($account === null) {
+            throw ValidationException::withMessages([
+                'instagram_account_id' => 'This content has no connected target account.',
+            ]);
+        }
+
+        $schedule = $this->publications->create(
+            $request->user(),
+            $content,
+            $account,
+            PublicationService::MODE_AUTO,
+            (string) $request->validated('scheduled_at'),
+            false,
+        );
+
+        return response()->json([
+            'data' => PublicationResource::make($schedule->load(['latestAttempt'])),
+        ], 201);
     }
 
     /**

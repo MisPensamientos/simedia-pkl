@@ -171,9 +171,12 @@ Satu daftar konfigurasi menjadi sumber label, ikon, dan status platform. Label R
 | Tampilan | card, badge, separator, skeleton |
 | Data | chart dengan recharts |
 | Komposisi simedia | SimediaPageHeader, SimediaSection, SimediaEmptyState, SimediaErrorBanner, SimediaBadgeRow |
-| Wizard | ContentWizard, WizardStepNav, ContentSummary, MediaPicker, MediaCarousel, ImageFramingPicker, VersionSelector, TextSizeStepper |
+| Wizard | CreateWizard, WizardStepNav, WizardTopBar, WizardValidationNotice, MediaStep, MediaCropScreen, MediaUpload, DetailStep, PublicationStep, TemplateSlide |
 | Create | CreateModeDialog, CreateAccountDialog, CreateSourceDialog, CreatePickDialog, CreateAiProcessDialog |
-| Content | MediaTile, DraftStrip, ContentGrid, ContentTabs, ContentDetailDialog |
+| Content | ContentFilters, ContentPreview, MediaTile, DraftStrip, ContentGrid, ContentTabs, ContentDetailDialog |
+| Accounts | AccountDetailDialog, AccountSetupWizard, AccountLocationStep, AccountTemplateStep, AccountTemplateCarousel |
+| Analytics | AnalyticsKpiRow, AnalyticsChart, AnalyticsViewsChart |
+| Dashboard | DashboardAttentionStrip, DashboardKpiRow, ContentCompositionChart, PublishingActivityChart, RecentPublications |
 
 Aturan komponen:
 
@@ -247,7 +250,7 @@ Create dibuka sebagai rangkaian dialog berurutan, bukan satu layar panjang. Seti
 | 1 | Accounts | 420px | Daftar akun Instagram, cek di baris terpilih, status tertulis |
 | 2 | Create content | 420px | Dua baris mode: Manual dan Generate with AI |
 | 3 | Choose a source | 510px | Baris `Slides` (1–5) selebar konten, label kiri dan input menempel tepi kanan; di atas dua baris From an article dan From Instagram; hanya pada jalur Generate with AI |
-| 4 | Pick an article / Pick an post | 770px | Kotak gulir horizontal kartu ala feed: gambar 4:3, judul tiga baris, waktu relatif, sumber dengan inisial dan titik tiga; cek di pojok saat terpilih; baris Start from scratch |
+| 4 | Pick an article / Pick an post | 770px | Kotak gulir horizontal kartu ala feed: gambar 4:3, judul tiga baris, waktu relatif, sumber dengan inisial dan titik tiga; cek di pojok saat terpilih; baris Start from scratch; tombol `Refresh` di kaki dialog |
 | 5 | Generate with AI | 770px | Lima tahap berurutan dengan bar progres datar, lalu wizard terbuka |
 | 6 | CreateWizard | 510px dan 770px | Media, Detail, Publication; lebar mengikuti tahap |
 
@@ -259,6 +262,7 @@ Aturan alur Create:
 - Kartu terpilih ditandai cek di pojok dan garis tepi `border-ring`; latar kartu tidak berubah, sama dengan baris akun.
 - Kartu referensi berbentuk kartu feed: gambar `4:3` di atas, judul maksimal tiga baris, lalu waktu relatif dan nama sumber di kaki. Tiga baris judul selalu dicadangkan dan kaki kartu memakai `mt-auto`, sehingga waktu dan nama sumber sejajar di semua kartu.
 - Baris `Start from scratch` selalu ada agar jalur Generate with AI tidak terjebak bila tidak ada referensi yang dipilih.
+- Tombol `Refresh` di kaki dialog pemilih meminta server mengambil artikel baru lalu memuat ulang props `news`, tanpa menutup dialog: operator sedang memilih, dan menutupnya membuang referensi yang hampir dipilih. Selama berjalan ikon berputar dan tombol nonaktif; kegagalan tampil sebagai baris `role="alert"` di atas kaki, bukan tombol yang diam.
 - Draf yang terisi dari referensi langsung membuka tahap Detail.
 - `Manual` melewati tahap 3 dan 4 sepenuhnya.
 - Panah kiri di tahap Media meninggalkan wizard dan kembali ke tahap pembuka; bila draf sudah berubah, muncul dialog konfirmasi yang sama dengan tombol tutup.
@@ -266,7 +270,7 @@ Aturan alur Create:
 - `Cover title`, `Opening text`, dan `Hashtags` wajib pada Single Image maupun Carousel, karena kanvas menggambar ketiganya di kedua format. Notice harus menyebut kolom yang kosong sebelum cabang format, bukan setelahnya.
 - Langkah Publication menutup kolom fakta dengan switch `Schedule content`, dan switch itu memilih satu aksi terminal per keadaan. Saat tertutup muncul tombol `Publish now`; saat terbuka muncul kolom `Date` dan `Time` tanpa tombol. Kolomnya dirender bersyarat, bukan disembunyikan, sehingga tab tidak pernah berhenti di kolom yang tidak terlihat.
 - Switch yang sama mengganti aksi tombol di bilah atas: `Save draft` menjadi `Schedule`. Bilah atas merender aksi bernama apa pun sebagai teks, dan aksi generik `Next` tetap berupa panah. Tiga aksi memanggil `onSave` dengan `submission.action` berisi `draft`, `schedule`, atau `publish`.
-- `Publish now` tidak boleh tampil bersama `Schedule`: dua tombol terminal dalam satu layar saling bertentangan dan terbit ke Instagram sulit ditarik. `Schedule` mati sampai `Date` dan `Time` terisi, dan `Date` memakai `min` hari ini sehingga jadwal tidak bisa jatuh ke masa lalu. `Publish now` menyimpan draf sekaligus menandai terbit, jadi tidak perlu menekan `Schedule` lebih dulu.
+- `Publish now` tidak boleh tampil bersama `Schedule`: dua tombol terminal dalam satu layar saling bertentangan dan terbit ke Instagram sulit ditarik. `Schedule` mati sampai `Date` dan `Time` terisi, dan `Date` memakai `min` hari ini sehingga jadwal tidak bisa jatuh ke masa lalu. `Publish now` menyimpan draf lalu memanggil `POST /api/v1/contents/publish` untuk draf itu, sehingga tidak perlu menekan `Schedule` lebih dulu; `Schedule` menyimpan draf lalu memanggil `POST /api/v1/contents/{id}/schedule` dengan waktu UTC.
 - Kolom fakta Publication bergulir dengan scrollbar tersembunyi; dengan jadwal terbuka isinya lebih tinggi dari panel, dan tombol `Publish now` serta catatan penutup tetap terjangkau lewat gulir.
 - Jumlah slide diisi di tahap pemilihan sumber, bukan di dalam wizard. Nilai di atas lima dikoreksi saat diketik, sehingga kolom tidak pernah menampilkan angka yang tidak bisa ditampung draf.
 - Baris Slides memakai lebar penuh konten dengan label di kiri dan input di tepi kanan, supaya tidak ada bidang kosong di samping input dan tepi kanannya sejajar baris sumber di bawahnya.
@@ -309,16 +313,16 @@ Aturan alur Content:
 - Escape dan tombol tutup menutup dialog dan mengembalikan fokus ke kartu yang membukanya.
 - Tidak ada kolom prompt di dialog detail. Teks ditulis di wizard Create.
 - Tautan `Open in Instagram` hanya muncul bila pos terbit punya `publication_url`. Draf tidak menampilkan aksi apa pun.
-- Keadaan kosong ada untuk strip draf dan kisi. Keadaan memuat dan galat belum bisa muncul tanpa backend.
+- Keadaan kosong ada untuk strip draf dan kisi. Keadaan memuat belum punya tampilan karena props tiba bersama halaman; galat permintaan mutasi tampil sebagai toast Sonner.
 - Judul `Drafts` dan `Published` tidak membawa angka. Jumlah sudah dibaca di tab, dan dua hitungan bisa berselisih begitu filter menyala.
 - Filter adalah satu baris tiga `Select`, bukan satu menu gabungan: tiap sumbu menyaring sendiri dan keadaannya terbaca tanpa membuka apa pun. `Clear` hanya muncul saat ada filter aktif, sehingga daftar yang menyempit tidak pernah tampak seperti daftar yang memang pendek.
-- Opsi `Platform` hanya berisi platform yang benar-benar dipakai akun sampel. Opsi tanpa data tidak ditawarkan.
+- Opsi `Platform` hanya berisi platform yang benar-benar dipakai akun. Opsi tanpa data tidak ditawarkan.
 - Rentang waktu memakai `activityWindow` dan `witaDate` yang sama dengan Analytics, jadi "7 hari" berarti jendela yang sama di kedua halaman. Baris tanpa tanggal hanya lolos saat `All time`.
 - Filter akun mencocokkan pada handle, satu-satunya nilai yang sama di antara baris akun dan baris konten; keduanya memakai ruang id yang berbeda, jadi pencocokan lewat id akan gagal diam-diam.
 - Mode pilih: selama aktif, hanya tab `Drafts` yang dirender, strip disembunyikan, dan kisi menampilkan draf saja. Pos terbit tidak pernah bisa dihapus atau diterbitkan ulang, jadi menawarkan dua tab lain hanya akan mengundang pilihan yang tidak bisa dijalankan. `Cancel` mengembalikan tab yang dibuka sebelumnya.
 - Selama memilih, seluruh kartu menjadi area pilih: menekan gambar memilih kartu itu dan tidak membuka dialog. Kotak centang di pojok kiri atas adalah penanda, bukan satu-satunya sasaran klik. Kartu menyembunyikan pil status dan chip tengahnya karena tugasnya sedang memilih.
 - `Select all` hanya memilih kartu yang sedang terlihat, tidak menyentuh baris yang masih di balik `Load more`, sehingga angkanya selalu sama dengan yang bisa dihitung pembaca.
-- `Delete` dan `Publish {n} drafts now` bekerja pada irisan draf dan nonaktif bila tidak ada draf terpilih. Hapus massal memakai dialog konfirmasi yang sama dengan judul menyesuaikan jumlah. `Publish now` hanya mengirim toast, karena belum ada endpoint untuk memindahkan draf.
+- `Delete` dan `Publish {n} drafts now` bekerja pada irisan draf dan nonaktif bila tidak ada draf terpilih. Hapus massal memakai dialog konfirmasi yang sama dengan judul menyesuaikan jumlah. Hapus dan terbit memanggil endpoint JSON lewat `fetch`, lalu memuat ulang props, sehingga daftar tidak pernah berbeda dari data server.
 
 ## 11. Status dan lencana
 
@@ -374,7 +378,7 @@ Menekan kartu membuka dialog detail yang sama dengan modul Content, ditambah blo
 | Lebar | 1080 piksel tetap |
 | Rasio | Draf yang memilih, bukan template: `4/5` adalah bawaan, `1/1` tetap tersedia dan memakai faktor 0.85. Satu template menggambar rasio apa pun |
 | Huruf | Archivo |
-| Skala teks | 85 sampai 120 persen per kolom |
+| Skala teks | 1 sampai 100 persen per kolom; 100 adalah ukuran dasar template |
 | Kolom | Judul cover, teks pembuka, judul poin, penjelasan, CTA |
 | Perataan | Isi rata kanan kiri; judul, tag, CTA, dan handle rata kiri |
 | Media | object-contain; gambar tidak dipotong |

@@ -1,5 +1,7 @@
 <?php
 
+use App\Models\Content;
+use App\Models\ContentVersion;
 use App\Models\InstagramAccount;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -77,4 +79,123 @@ test('a single image seed without slide arrays is still accepted', function () {
     ];
 
     $this->actingAs($user)->postJson('/api/v1/contents', $payload)->assertCreated();
+});
+
+test('a failed readiness check leaves no content row behind', function () {
+    $user = User::factory()->create();
+
+    // A Single Image without media cannot be marked ready. The check now runs inside the
+    // transaction, so a 422 must not leave the draft half-saved for the client to retry.
+    $this->actingAs($user)
+        ->postJson('/api/v1/contents', [
+            'title' => 'No media',
+            'content_type' => 'Single Image',
+            'headline' => 'No media',
+            'caption' => 'Caption',
+            'hashtags' => [],
+            'draft_ready' => true,
+        ])
+        ->assertStatus(422);
+
+    expect(Content::count())->toBe(0)
+        ->and(ContentVersion::count())->toBe(0);
+});
+
+test('a failed readiness check on update keeps the old version selected', function () {
+    $user = User::factory()->create();
+    $content = Content::factory()->for($user)->create([
+        'title' => 'Saved',
+        'content_type' => 'Single Image',
+        'media_url' => 'https://example.test/cover.jpg',
+    ]);
+    $version = $content->versions()->create([
+        'label' => 'Versi User #1', 'source' => 'User',
+        'headline' => 'h', 'caption' => 'c', 'hashtags' => [], 'user_edited' => true,
+    ]);
+    $content->forceFill(['selected_version_id' => $version->id])->save();
+
+    $this->actingAs($user)
+        ->patchJson("/api/v1/contents/{$content->id}", [
+            'title' => 'Broken edit',
+            'content_type' => 'Single Image',
+            'headline' => 'h2',
+            'caption' => 'c2',
+            'hashtags' => [],
+            'media_url' => null,
+            'draft_ready' => true,
+        ])
+        ->assertStatus(422);
+
+    $content->refresh();
+
+    expect($content->title)->toBe('Saved')
+        ->and($content->versions()->count())->toBe(1)
+        ->and($content->selected_version_id)->toBe($version->id);
+});
+
+test('a two slide carousel can be saved as ready', function () {
+    $user = User::factory()->create();
+
+    $this->actingAs($user)
+        ->postJson('/api/v1/contents', [
+            'title' => 'Short carousel',
+            'content_type' => 'Carousel',
+            'headline' => 'Cover',
+            'caption' => 'Caption',
+            'hashtags' => [],
+            'slide_headlines' => ['', ''],
+            'slide_bodies' => ['', 'Follow us'],
+            'slide_media_urls' => ['https://example.test/1.jpg', 'https://example.test/2.jpg'],
+            'draft_ready' => true,
+        ])
+        ->assertCreated()
+        ->assertJsonPath('data.draft_ready', true);
+});
+
+test('a one slide carousel is still refused', function () {
+    $user = User::factory()->create();
+
+    $this->actingAs($user)
+        ->postJson('/api/v1/contents', [
+            'title' => 'Too short',
+            'content_type' => 'Carousel',
+            'headline' => 'Cover',
+            'caption' => 'Caption',
+            'hashtags' => [],
+            'slide_bodies' => [''],
+            'slide_media_urls' => ['https://example.test/1.jpg'],
+            'draft_ready' => false,
+        ])
+        ->assertStatus(422);
+});
+
+test('a text size of one percent is accepted', function () {
+    $user = User::factory()->create();
+
+    $this->actingAs($user)
+        ->postJson('/api/v1/contents', [
+            'title' => 'Small text',
+            'content_type' => 'Single Image',
+            'headline' => 'Cover',
+            'caption' => 'Caption',
+            'hashtags' => [],
+            'text_style' => ['cover_title' => 1, 'cover_opening' => 100],
+        ])
+        ->assertCreated()
+        ->assertJsonPath('data.text_style.cover_title', 1);
+});
+
+test('a text size above one hundred is refused', function () {
+    $user = User::factory()->create();
+
+    $this->actingAs($user)
+        ->postJson('/api/v1/contents', [
+            'title' => 'Huge text',
+            'content_type' => 'Single Image',
+            'headline' => 'Cover',
+            'caption' => 'Caption',
+            'hashtags' => [],
+            'text_style' => ['cover_title' => 101],
+        ])
+        ->assertStatus(422);
 });

@@ -85,3 +85,15 @@ test('a new draft carries its account template instead of saving null', function
         // The save payload's target is what persists it, so it must read the draft's template.
         ->and($page)->toContain('template_id: draft.templateId');
 });
+
+test('editing a saved draft restores its opening, category, slide copy and text sizes', function () {
+    $file = file_get_contents(resource_path('js/lib/wizard.ts'));
+
+    // Without these the edit screen opens with an empty cover opening and empty slides, and saving
+    // replaces the operator's text with blanks.
+    expect($file)->toContain('version?.supporting_text')
+        ->and($file)->toContain('version?.cover_category')
+        ->and($file)->toContain('version?.slide_headlines')
+        ->and($file)->toContain('version?.slide_bodies')
+        ->and($file)->toContain('normalizeTextStyle(content.text_style)');
+});
