@@ -4,7 +4,7 @@ Dokumen ini adalah sumber kebenaran status. Setiap baris harus bisa dibuktikan: 
 
 Keterangan status: `[x]` selesai dengan bukti, `[ ]` belum, `[!]` terhambat menunggu keputusan atau sumber daya, `[-]` di luar cakupan.
 
-Terakhir diperbarui: 2026-11-05, pada commit `48757c4`.
+Terakhir diperbarui: 2026-11-05, pada commit `918c07e`.
 
 ## 1. Ringkasan
 
@@ -15,9 +15,9 @@ Terakhir diperbarui: 2026-11-05, pada commit `48757c4`.
 | Berkas test / berkas frontend | 56 berkas test, 99 berkas `.ts`/`.tsx` |
 | Halaman | Lima: Dashboard, Content, Create, Accounts, Analytics, plus login |
 | Rute API | 26 rute `api/v1`, semuanya di balik `auth` |
-| Cabang | `main`, sama dengan `origin/main` |
+| Cabang | `main` |
 | Tag | `v0.1.0` (lama). Tidak ada tag untuk pekerjaan terbaru |
-| Sinkronisasi remote | **Bersih**: `main` dan `origin/main` sama-sama di `48757c4` |
+| Sinkronisasi remote | **`main` 2 commit di depan `origin/main`** (`a449986`, `918c07e`); belum di-push |
 | Worker antrean | **Tidak berjalan** — lihat §6 |
 | Penjadwal | **Tidak berjalan** — lihat §6 |
 
