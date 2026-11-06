@@ -6,6 +6,7 @@ use App\Http\Controllers\Simedia\AnalyticsController;
 use App\Http\Controllers\Simedia\ContentController;
 use App\Http\Controllers\Simedia\CreateController;
 use App\Http\Controllers\Simedia\DashboardController;
+use App\Http\Controllers\Simedia\ScheduleController;
 use Illuminate\Support\Facades\Route;
 
 Route::redirect('/', '/simedia/home');
@@ -22,5 +23,6 @@ Route::middleware('auth')->prefix('simedia')->name('simedia.')->group(function (
     Route::get('/content', [ContentController::class, 'index'])->name('content');
     Route::get('/content/create', [CreateController::class, 'index'])->name('create');
     Route::get('/accounts', [AccountsController::class, 'index'])->name('accounts');
+    Route::get('/schedule', [ScheduleController::class, 'index'])->name('schedule');
     Route::get('/analytics', [AnalyticsController::class, 'index'])->name('analytics');
 });
