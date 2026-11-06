@@ -145,6 +145,12 @@ Endpoint JSON berada di bawah `/api/v1`. Halaman memakainya untuk mutasi; tiga e
 
 Rute bulk dan publish didaftarkan sebelum `/contents/{id}` supaya tidak terbaca sebagai id. Seluruh grup memakai middleware `web` dan `auth` dengan pembatas 60 permintaan per menit; `news/refresh` menambah pembatas 6 per menit. CSRF dan sesi berlaku sama seperti halaman. Wizard memakai tiga endpoint berurutan: simpan draf, lalu `publish` untuk terbit sekarang atau `schedule` untuk waktu pilihan pengguna. Target menyimpan `media_urls` yang sama dengan slide versi terpilih, karena guard publikasi memeriksa daftar media milik target.
 
+Halaman Schedule memanggil `POST /contents/{id}/schedule` sekali per draf dalam antrean, dengan `scheduled_at` ISO-8601 UTC yang dihitung dari jarak antrean di klien. `POST /publications/{id}/cancel` menjadi satu-satunya aksi pada kartu jadwal.
+
+| Halaman | Rute | Props |
+| --- | --- | --- |
+| Schedule | `GET /simedia/schedule` | `contents`, `publications`, `accounts`, `lastDay` — sama dengan Content |
+
 ### Konvensi API
 
 | Hal | Ketentuan |

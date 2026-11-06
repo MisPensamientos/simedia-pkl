@@ -324,6 +324,29 @@ Aturan alur Content:
 - `Select all` hanya memilih kartu yang sedang terlihat, tidak menyentuh baris yang masih di balik `Load more`, sehingga angkanya selalu sama dengan yang bisa dihitung pembaca.
 - `Delete` dan `Publish {n} drafts now` bekerja pada irisan draf dan nonaktif bila tidak ada draf terpilih. Hapus massal memakai dialog konfirmasi yang sama dengan judul menyesuaikan jumlah. Hapus dan terbit memanggil endpoint JSON lewat `fetch`, lalu memuat ulang props, sehingga daftar tidak pernah berbeda dari data server.
 
+### Alur Schedule
+
+Schedule menempatkan draf pada satu minggu. Kalender adalah layarnya; drawer hanya memasoknya.
+
+| Bagian | Ketentuan |
+| --- | --- |
+| Drawer | Kolom `18rem` di kiri (di atas kalender pada layar sempit) berisi draf yang belum menempati hari mana pun di minggu ini |
+| Kalender | Tujuh kolom Senin–Minggu, satu kotak per hari, `min-h-40` |
+| Hari ini | Garis tepi `border-brand` dan angka tanggal berwarna `text-brand`; tidak pernah kartu terisi warna |
+| Dialog waktu | Date, Time, dan `Spacing between posts` di antara dua dan tiga puluh menit |
+| Banner | Tidak ada banner paket dan tidak ada banner akun di halaman ini |
+
+Aturan alur Schedule:
+
+- Setiap kartu draf di drawer adalah sumber seret (`draggable`) sekaligus dua tombol: judulnya membuka halaman Content, dan tombol `Schedule` membuka dialog waktu. Jalur papan ketik tidak boleh bergantung pada seret.
+- Setiap kotak hari adalah sasaran lepas (`onDragOver`, `onDragLeave`, `onDrop`). Saat kursor membawa kartu di atasnya, garis putus-putusnya berubah ke `border-brand`.
+- Draf yang sudah punya publikasi `PENDING`, `SUBMITTING`, `PUBLISHED`, atau `UNKNOWN` tidak bisa diseret. Kartunya tetap tampil dengan opasitas 60 persen dan satu kalimat alasan, bukan menghilang.
+- Menjatuhkan kartu membuka dialog waktu dengan tanggal hari itu sudah terisi. Menekan kotak kosong membuka dialog yang sama dengan seluruh draf di drawer sebagai satu antrean.
+- `Spacing between posts` menentukan jarak antar-konten dalam satu antrean: `Together` mengirim semuanya pada jam yang sama, pilihan lain menggeser tiap item sebesar menit itu. Dialog menampilkan daftar jam hasilnya sebelum dikirim.
+- Jam yang sudah lewat ditolak di dialog (`role="alert"`) dan tidak pernah sampai ke server.
+- Kartu jadwal di dalam kotak hari membawa tombol `Cancel` yang memanggil `POST /api/v1/publications/{id}/cancel`; kegagalan tampil sebagai toast.
+- Kalender punya keadaan memuat (dua kerangka per kolom) dan galat (`role="alert"` dengan satu kalimat), di samping keadaan kosong per kolom (`Add`) dan keadaan halaman kosong saat belum ada draf maupun jadwal.
+
 ## 11. Status dan lencana
 
 | Status | Tampilan |

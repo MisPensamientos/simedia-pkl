@@ -10,10 +10,10 @@ Terakhir diperbarui: 2026-11-05, pada commit `918c07e`.
 
 | Hal | Keadaan |
 | --- | --- |
-| Test | `php artisan test --compact`: **374 lulus**, 2.244 assertion |
+| Test | `php artisan test --compact`: **397 lulus**, 2.344 assertion |
 | Type check, lint, build | `tsc --noEmit`, `eslint resources/js`, `npm run build` — bersih |
-| Berkas test / berkas frontend | 56 berkas test, 99 berkas `.ts`/`.tsx` |
-| Halaman | Lima: Dashboard, Content, Create, Accounts, Analytics, plus login |
+| Berkas test / berkas frontend | 66 berkas test, 105 berkas `.ts`/`.tsx` |
+| Halaman | Enam: Dashboard, Content, Create, Schedule, Accounts, Analytics, plus login |
 | Rute API | 27 rute `api/v1`, semuanya di balik `auth` |
 | Cabang | `main` |
 | Tag | `v0.1.0` (lama). Tidak ada tag untuk pekerjaan terbaru |
@@ -43,6 +43,7 @@ Berlaku untuk semua pekerjaan, termasuk agen.
 | Dashboard | [x] | Strip perhatian, empat KPI, donut, bar 14 hari, daftar terbit terbaru |
 | Content | [x] | Kisi 4:5, tab, paginasi, dialog detail, aksi hapus |
 | Create | [x] | Mode, sumber, pilih referensi, wizard tiga langkah, AI |
+| Schedule | [x] | Kalender mingguan, drawer draf, seret-lepas, dialog jam dan jeda antrean; test `SchedulePageTest` |
 | Accounts | [x] | Tabel, KPI, dialog detail, wizard setup |
 | Analytics | [x] | Empat KPI, dua grafik, kisi pos terverifikasi |
 | Audit PO per modul | [!] | Menunggu Product Owner |
@@ -87,7 +88,8 @@ Berlaku untuk semua pekerjaan, termasuk agen.
 | Publish draf terpilih dari UI | [x] | Tombol memanggil `POST /api/v1/contents/publish` lewat `fetch`, lalu `router.reload()` supaya daftar mengikuti server |
 | Filter akun, platform, dan rentang | [x] | `ContentFilters` satu baris tiga `Select`; test `the account filter matches on the handle both collections share`, `the filters are one row of three selects` |
 | Pencarian teks di Content | [ ] | Belum ada; yang ada hanya filter tiga sumbu |
-| Aksi cancel dan reconcile dari UI | [!] | Rute API ada; UI belum memanggilnya. Publish dan schedule sudah tersambung dari wizard |
+| Aksi cancel dari UI | [x] | Kartu jadwal di halaman Schedule memanggil `POST /api/v1/publications/{id}/cancel` |
+| Aksi reconcile dari UI | [!] | Rute API ada; UI belum memanggilnya |
 | Audit ukuran 375, 768, 1280, 1440 | [ ] | Diperiksa 390, 640, 700, 767, 1440 |
 | Audit modul Content | [!] | Menunggu PO |
 
