@@ -64,3 +64,27 @@ test('the calendar shows its empty, loading and error states', function () {
         ->and($calendar)->toContain('Skeleton')
         ->and($calendar)->toContain("role='alert'");
 });
+
+test('the drawer makes every draggable card a drag source too', function () {
+    $drawer = file_get_contents(resource_path('js/components/simedia/schedule/ScheduleDrawer.tsx'));
+
+    expect($drawer)->toContain('draggable')
+        ->and($drawer)->toContain('onDragStart')
+        ->and($drawer)->toContain('dataTransfer.setData')
+        // The same card must be schedulable from the keyboard.
+        ->and($drawer)->toContain('aria-label');
+});
+
+test('the drawer keeps its frame when there is nothing to drag', function () {
+    $drawer = file_get_contents(resource_path('js/components/simedia/schedule/ScheduleDrawer.tsx'));
+
+    expect($drawer)->toContain('No drafts waiting')
+        ->and($drawer)->toContain('disabled');
+});
+
+test('a draft that cannot be dropped explains why in place', function () {
+    $drawer = file_get_contents(resource_path('js/components/simedia/schedule/ScheduleDrawer.tsx'));
+
+    expect($drawer)->toContain('canDrop')
+        ->and($drawer)->toContain('reason');
+});
