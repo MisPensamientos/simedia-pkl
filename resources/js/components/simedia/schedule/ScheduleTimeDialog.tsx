@@ -4,7 +4,7 @@ import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { queueSpacing } from '@/lib/schedule'
+import { queueMoments } from '@/lib/schedule'
 import type { ScheduleDraft } from '@/types/schedule'
 
 const SPACING_CHOICES = [0, 5, 15, 30, 60]
@@ -32,7 +32,8 @@ export const ScheduleTimeDialog = ({
 
   useEffect(() => setValue(draft), [draft, open])
 
-  const times = queueSpacing(value.contentIds.length, value.time, value.spacingMinutes)
+  // The preview and the request read the same function, so the times shown are the times sent.
+  const moments = queueMoments(value.date, value.contentIds.length, value.time, value.spacingMinutes)
   const moment = value.date && value.time ? new Date(`${value.date}T${value.time}`) : null
   const past = moment !== null && moment.getTime() < Date.now()
 
@@ -88,8 +89,10 @@ export const ScheduleTimeDialog = ({
             </div>
           </div>
 
-          {times.length > 1 ? (
-            <p className='text-muted-foreground text-xs tabular-nums'>Times: {times.join(' · ')}</p>
+          {moments.length > 1 ? (
+            <p className='text-muted-foreground text-xs tabular-nums'>
+              Times: {moments.map((entry) => entry.time).join(' · ')}
+            </p>
           ) : null}
 
           {past ? (

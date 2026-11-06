@@ -85,13 +85,32 @@ export const drawerContents = (columns: DayColumn[], contents: Content[]): Conte
   return contents.filter((content) => content.status === 'Draft' && !placed.has(content.id))
 }
 
-/** `HH:mm` for each item in a queue, `minutes` apart, starting at `time`. */
-export const queueSpacing = (count: number, time: string, minutes: number): string[] => {
-  const [hours, mins] = time.split(':').map(Number)
+/**
+ * The absolute moment of each item in a queue.
+ *
+ * `minutes` apart from `time` on `date`, carrying the day forward when the queue runs past
+ * midnight: a 23:50 queue spaced 30 minutes puts its second item on the next date, not at 00:20 of
+ * the same one, which would be in the past.
+ */
+export const queueMoments = (
+  date: string,
+  count: number,
+  time: string,
+  minutes: number
+): { date: string; time: string }[] => {
+  if (date === '' || !/^\d{2}:\d{2}$/.test(time)) {
+    return []
+  }
+
+  const start = new Date(`${date}T${time}:00`)
 
   return Array.from({ length: count }, (_, index) => {
-    const total = hours * 60 + mins + index * minutes
+    const moment = new Date(start.getTime() + index * minutes * 60_000)
 
-    return `${pad(Math.floor((total % 1440) / 60))}:${pad(total % 60)}`
+    return { date: isoDate(moment), time: `${pad(moment.getHours())}:${pad(moment.getMinutes())}` }
   })
 }
+
+/** `HH:mm` for each item in a queue, `minutes` apart, starting at `time`. */
+export const queueSpacing = (count: number, time: string, minutes: number): string[] =>
+  queueMoments('2000-01-01', count, time, minutes).map((moment) => moment.time)

@@ -96,7 +96,7 @@ test('the time dialog sets a date, a time and a queue spacing', function () {
         ->and($dialog)->toContain("type='time'")
         ->and($dialog)->toContain('Spacing')
         // The spacing is what "every so many minutes" means on this screen.
-        ->and($dialog)->toContain('queueSpacing')
+        ->and($dialog)->toContain('queueMoments')
         ->and($dialog)->toContain('minutes');
 });
 
@@ -134,4 +134,17 @@ test('the page offers no package banner and no connect banner', function () {
     expect($page)->not->toContain('See plans')
         ->and($page)->not->toContain('Connect an account')
         ->and($page)->not->toContain('Basic');
+});
+
+test('a queue that runs past midnight moves its later items to the next day', function () {
+    $lib = file_get_contents(resource_path('js/lib/schedule.ts'));
+    $page = file_get_contents(resource_path('js/pages/schedule.tsx'));
+
+    // Times alone would put a 23:50 queue's second item at 00:20 on the same date — the past.
+    expect($lib)->toContain('export const queueMoments')
+        // Each moment carries its own date, so the request is built from the moment, not the request.
+        ->and($lib)->toContain('date: isoDate(moment)')
+        ->and($page)->toContain('moment.date')
+        // The old time-only helper may stay, but the page must not use it for the request.
+        ->and($page)->not->toContain('queueSpacing');
 });

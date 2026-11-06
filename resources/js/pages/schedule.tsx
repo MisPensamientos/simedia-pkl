@@ -10,7 +10,7 @@ import ScheduleTimeDialog from '@/components/simedia/schedule/ScheduleTimeDialog
 import { SimediaEmptyState, SimediaPageHeader } from '@/components/simedia/SimediaUi'
 import { Button } from '@/components/ui/button'
 import AppLayout from '@/layouts/AppLayout'
-import { canDrop, drawerContents, groupsFor, queueSpacing, weekDays } from '@/lib/schedule'
+import { canDrop, drawerContents, groupsFor, queueMoments, weekDays } from '@/lib/schedule'
 import type { Content, InstagramAccount, Publication } from '@/types/narvia-types'
 import type { ScheduleDraft } from '@/types/schedule'
 
@@ -71,7 +71,7 @@ const Schedule = () => {
 
   /** One request per draft, spaced by the queue's minutes; a refusal names the draft it stopped on. */
   const submit = async (request: ScheduleDraft) => {
-    const times = queueSpacing(request.contentIds.length, request.time, request.spacingMinutes)
+    const moments = queueMoments(request.date, request.contentIds.length, request.time, request.spacingMinutes)
 
     for (const [index, contentId] of request.contentIds.entries()) {
       const content = contents.find((entry) => entry.id === contentId)
@@ -90,9 +90,17 @@ const Schedule = () => {
         return
       }
 
+      const moment = moments[index]
+
+      if (!moment) {
+        toast.error('That time could not be read. Pick another one.')
+
+        return
+      }
+
       try {
         await apiRequest('POST', `/api/v1/contents/${contentId}/schedule`, {
-          scheduled_at: new Date(`${request.date}T${times[index]}`).toISOString()
+          scheduled_at: new Date(`${moment.date}T${moment.time}`).toISOString()
         })
       } catch (caught) {
         toast.error(caught instanceof Error ? caught.message : 'The draft could not be scheduled.')
