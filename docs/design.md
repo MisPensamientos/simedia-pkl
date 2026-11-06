@@ -127,7 +127,7 @@ Jarak antar bagian harus lebih besar daripada jarak di dalam bagian. Skala Tailw
 
 | Hal | Ketentuan |
 | --- | --- |
-| Sidebar desktop | Lima tujuan berlabel bahasa Inggris |
+| Sidebar desktop | Enam tujuan berlabel bahasa Inggris |
 | Keadaan diam | Rel ikon yang menyatu dengan latar halaman |
 | Saat kursor masuk | Rel melebar sebagai lapisan di atas konten, dengan latar dan bayangan sendiri |
 | Penanda aktif | Ikon tujuan aktif memakai berat fill; latar baris tidak diwarnai |
@@ -143,7 +143,7 @@ Jarak antar bagian harus lebih besar daripada jarak di dalam bagian. Skala Tailw
 | Tombol tema | Di header; pilihan diingat dan diterapkan sebelum tampilan pertama |
 | Judul halaman | Lewat `SimediaPageHeader` berisi judul, deskripsi, dan aksi |
 
-Urutan tujuan: Dashboard, Content, Create, Accounts, Analytics. Create tetap menjadi tujuan di sidebar dan membuka menu platform. Di ponsel, Create pindah ke ujung kiri header dan bottom nav memuat empat tujuan sisanya.
+Urutan tujuan: Dashboard, Content, Create, Schedule, Accounts, Analytics. Create tetap menjadi tujuan di sidebar dan membuka menu platform. Di ponsel, Create pindah ke ujung kiri header dan bottom nav memuat empat tujuan: Dashboard, Content, Schedule, Accounts; Analytics dibuka dari sheet menu.
 
 Menu platform dirender di dalam rail, bukan sebagai kartu mengambang: panelnya turun tepat di bawah baris Create, rata kiri dengan baris itu, dan label tujuan ikut terbuka selama menu aktif karena daftar platform adalah konteks untuk memilih. Popover Base UI tetap memakai `Portal`, tetapi `container` diarahkan ke rail itu sendiri sehingga panel masuk ke dalam sidebar. Karena `open` dimiliki sidebar, klik di luar yang ditangani popover sekaligus mengembalikan rail ke ikon — itu sebabnya tidak ada overlay: overlay yang cukup lebar untuk menangkap semua klik di luar akan menutupi rail dan memblokir tujuannya.
 

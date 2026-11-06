@@ -58,3 +58,13 @@ test('shell renders for a signed in user', function () {
         ->assertOk()
         ->assertSee('data-page', false);
 });
+
+test('the sidebar lists schedule between content and accounts', function () {
+    $nav = file_get_contents(resource_path('js/configs/navConfig.ts'));
+
+    expect($nav)->toContain("label: 'Schedule'")
+        ->and($nav)->toContain("href: '/simedia/schedule'")
+        // Order is what the sidebar, the bottom bar and the palette all read.
+        ->and(strpos($nav, "label: 'Content'"))->toBeLessThan(strpos($nav, "label: 'Schedule'"))
+        ->and(strpos($nav, "label: 'Schedule'"))->toBeLessThan(strpos($nav, "label: 'Accounts'"));
+});

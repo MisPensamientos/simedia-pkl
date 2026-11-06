@@ -1,5 +1,5 @@
 import type { Icon as PhosphorIcon } from '@phosphor-icons/react'
-import { ChartBarIcon, HouseIcon, PlusIcon, FileTextIcon, UsersThreeIcon } from '@phosphor-icons/react'
+import { ChartBarIcon, HouseIcon, PlusIcon, FileTextIcon, CalendarDotsIcon, UsersThreeIcon } from '@phosphor-icons/react'
 
 export type NavItem = {
   icon: PhosphorIcon
@@ -11,23 +11,26 @@ export type NavItem = {
 }
 
 /**
- * The five destinations, in sidebar order. Sidebar, bottom navigation, and command palette all read
+ * The six destinations, in sidebar order. Sidebar, bottom navigation, and command palette all read
  * this list, so the three can never disagree.
  */
 export const navItems: NavItem[] = [
   { icon: HouseIcon, label: 'Dashboard', href: '/simedia/home' },
   { icon: FileTextIcon, label: 'Content', href: '/simedia/content', activePath: '/simedia/content' },
   { icon: PlusIcon, label: 'Create', href: '/simedia/content/create' },
+  { icon: CalendarDotsIcon, label: 'Schedule', href: '/simedia/schedule', activePath: '/simedia/schedule' },
   { icon: UsersThreeIcon, label: 'Accounts', href: '/simedia/accounts' },
   { icon: ChartBarIcon, label: 'Analytics', href: '/simedia/analytics' }
 ]
 
 /**
- * On a phone Create lives in the header, so the bottom bar holds the other four. Both bars read
- * this list rather than slicing `navItems`, so removing a destination from one never silently
- * moves it into the other.
+ * On a phone Create lives in the header and Analytics is reached from the sheet, so the bottom bar
+ * holds the other four. Both bars read this list rather than slicing `navItems`, so removing a
+ * destination from one never silently moves it into the other.
  */
-export const bottomNavItems: NavItem[] = navItems.filter((item) => item.href !== '/simedia/content/create')
+export const bottomNavItems: NavItem[] = navItems.filter(
+  (item) => item.href !== '/simedia/content/create' && item.href !== '/simedia/analytics'
+)
 
 /**
  * Create draws a `+`, a stroke glyph with nothing to fill: the filled weight other destinations use
