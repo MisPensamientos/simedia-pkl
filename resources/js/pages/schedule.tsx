@@ -58,13 +58,18 @@ const apiRequest = async (method: string, url: string, body: unknown): Promise<v
  * open the same dialog, so the mouse and the keyboard take one path from here.
  */
 const Schedule = () => {
-  const { contents, publications, accounts, lastDay } = usePage<SchedulePageProps>().props
+  const { contents, publications, lastDay } = usePage<SchedulePageProps>().props
   const [anchor] = useState(lastDay)
+  const [drawerOpen, setDrawerOpen] = useState(false)
   const [dialog, setDialog] = useState<ScheduleDraft | null>(null)
 
   const days = weekDays(anchor)
   const columns = groupsFor(days, publications, contents)
   const waiting = drawerContents(columns, contents)
+
+  // A card scheduled from the drawer without a drop has no day of its own yet; the dialog opens on
+  // today rather than on the week's Monday, which is usually already behind the operator.
+  const today = days.includes(lastDay) ? lastDay : days[0]
 
   const openFor = (contentIds: number[], date: string) =>
     setDialog({ ...EMPTY_DRAFT, contentIds, date })
@@ -131,11 +136,9 @@ const Schedule = () => {
           title='Schedule'
           description='Drag a draft onto a day, then set the time it goes out.'
           actions={
-            accounts.length === 0 ? undefined : (
-              <Button type='button' variant='outline' size='sm' onClick={() => router.visit('/simedia/accounts')}>
-                Accounts
-              </Button>
-            )
+            <Button type='button' size='sm' onClick={() => setDrawerOpen(true)}>
+              Schedule drafts
+            </Button>
           }
         />
 
@@ -148,15 +151,7 @@ const Schedule = () => {
             />
           </div>
         ) : (
-          <div className='flex flex-col gap-4 lg:flex-row lg:items-start'>
-            <ScheduleDrawer
-              contents={waiting}
-              publications={publications}
-              onDragStart={() => undefined}
-              onOpen={() => router.visit('/simedia/content')}
-              onSchedule={(contentId) => openFor([contentId], days[0])}
-            />
-
+          <div className='flex flex-col gap-4'>
             <div className='min-w-0 flex-1'>
               <ScheduleCalendar
                 columns={columns}
@@ -169,6 +164,18 @@ const Schedule = () => {
             </div>
           </div>
         )}
+
+        <ScheduleDrawer
+          open={drawerOpen}
+          onOpenChange={setDrawerOpen}
+          contents={waiting}
+          publications={publications}
+          onDragStart={() => undefined}
+          onSchedule={(contentId) => {
+            setDrawerOpen(false)
+            openFor([contentId], today)
+          }}
+        />
 
         <ScheduleTimeDialog
           open={dialog !== null}

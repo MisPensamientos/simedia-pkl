@@ -1,88 +1,124 @@
-import { DotsSixVerticalIcon } from '@phosphor-icons/react'
+import { DotsSixVerticalIcon, XIcon } from '@phosphor-icons/react'
 
+import ContentPreview from '@/components/simedia/content/ContentPreview'
 import { Button } from '@/components/ui/button'
+import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet'
 import { canDrop } from '@/lib/schedule'
 import { cn } from '@/lib/utils'
 import type { Content, Publication } from '@/types/narvia-types'
 
 /**
- * The queue of drafts waiting to be placed.
+ * The drafts waiting to be placed, as a sheet from the left.
  *
- * A card is a drag source and a button: a mouse drags it onto a day, a keyboard opens the same
- * picker from its `Schedule` button. A draft that cannot go out keeps its place and states why, so
- * the operator is not left wondering why one card refuses to move.
+ * Each card is the post itself — the account's template at 4:5 with the draft's own copy, the same
+ * drawing the Content page shows — because the operator recognises a post by its design, not by a
+ * thumbnail. The sheet is non-modal on purpose: it has to stay open while a card is dragged past
+ * it onto a day, and a backdrop would swallow both the drag and the calendar behind it.
  */
 export const ScheduleDrawer = ({
+  open,
+  onOpenChange,
   contents,
   publications,
   onDragStart,
-  onOpen,
   onSchedule
 }: {
+  open: boolean
+  onOpenChange: (open: boolean) => void
   contents: Content[]
   publications: Publication[]
   onDragStart: (contentId: number) => void
-  onOpen: (contentId: number) => void
   onSchedule: (contentId: number) => void
 }) => (
-  <aside className='border-border flex w-full shrink-0 flex-col gap-2 rounded-lg border p-3 lg:w-72'>
-    <div className='flex items-baseline justify-between gap-2'>
-      <h2 className='text-sm font-medium'>Drafts</h2>
-      <span className='text-muted-foreground text-xs tabular-nums'>{contents.length}</span>
-    </div>
+  <Sheet open={open} onOpenChange={onOpenChange} modal={false}>
+    {/* A sheet still names itself for a screen reader even when it draws no visible header. */}
+    <SheetContent
+      side='left'
+      showCloseButton={false}
+      aria-describedby={undefined}
+      className='w-[22rem]! gap-0! p-0! sm:max-w-none!'
+    >
+      <div className='border-border flex items-start justify-between gap-3 border-b px-4 py-3'>
+        <div className='flex min-w-0 flex-col'>
+          <SheetTitle className='text-sm font-medium'>Drafts</SheetTitle>
+          <SheetDescription className='text-muted-foreground text-xs'>
+            Drag a card onto a day, or use its Schedule button.
+          </SheetDescription>
+        </div>
 
-    {contents.length === 0 ? (
-      <p className='text-muted-foreground rounded-md border border-dashed p-4 text-xs'>
-        No drafts waiting. Everything is either placed or published.
-      </p>
-    ) : (
-      <ul className='flex flex-col gap-1.5'>
-        {contents.map((content) => {
-          const verdict = canDrop(content, publications)
+        <div className='flex items-center gap-1'>
+          <span className='text-muted-foreground text-xs tabular-nums'>{contents.length}</span>
+          <Button
+            type='button'
+            variant='ghost'
+            size='icon-sm'
+            aria-label='Close drafts'
+            onClick={() => onOpenChange(false)}
+          >
+            <XIcon aria-hidden='true' className='size-4' />
+          </Button>
+        </div>
+      </div>
 
-          return (
-            <li
-              key={content.id}
-              draggable={verdict.ok}
-              onDragStart={(event) => {
-                event.dataTransfer.setData('text/plain', String(content.id))
-                event.dataTransfer.effectAllowed = 'copy'
-                onDragStart(content.id)
-              }}
-              className={cn(
-                'border-border bg-card flex items-center gap-2 rounded-md border p-1.5',
-                verdict.ok ? 'cursor-grab' : 'opacity-60'
-              )}
-            >
-              <DotsSixVerticalIcon aria-hidden='true' className='text-muted-foreground size-4 shrink-0' />
+      <div className='min-h-0 flex-1 overflow-y-auto px-4 py-3'>
+        {contents.length === 0 ? (
+          <p className='text-muted-foreground rounded-md border border-dashed p-4 text-xs'>
+            No drafts waiting. Everything is either placed or published.
+          </p>
+        ) : (
+          <ul className='grid grid-cols-2 gap-3'>
+            {contents.map((content) => {
+              const verdict = canDrop(content, publications)
 
-              <button
-                type='button'
-                onClick={() => onOpen(content.id)}
-                className='flex min-w-0 flex-1 flex-col text-left'
-              >
-                <span className='truncate text-sm font-medium'>{content.title}</span>
-                <span className='text-muted-foreground truncate text-xs'>
-                  {verdict.ok ? 'Drag onto a day' : verdict.reason}
-                </span>
-              </button>
+              return (
+                <li
+                  key={content.id}
+                  draggable={verdict.ok}
+                  onDragStart={(event) => {
+                    event.dataTransfer.setData('text/plain', String(content.id))
+                    event.dataTransfer.effectAllowed = 'copy'
+                    onDragStart(content.id)
+                  }}
+                  className={cn('group flex min-w-0 flex-col gap-1.5', verdict.ok ? 'cursor-grab' : 'opacity-60')}
+                >
+                  <div
+                    className={cn(
+                      'bg-card ring-foreground/10 relative isolate aspect-[4/5] w-full overflow-hidden rounded-md ring-1',
+                      !verdict.ok && 'grayscale'
+                    )}
+                  >
+                    <ContentPreview content={content} className='h-full! w-full!' />
 
-              <Button
-                type='button'
-                variant='outline'
-                size='sm'
-                disabled={!verdict.ok}
-                aria-label={`Schedule ${content.title}`}
-                onClick={() => onSchedule(content.id)}
-              >
-                Schedule
-              </Button>
-            </li>
-          )
-        })}
-      </ul>
-    )}
-  </aside>
+                    <span className='bg-foreground/60 text-background absolute top-1.5 left-1.5 flex items-center rounded-full p-1'>
+                      <DotsSixVerticalIcon aria-hidden='true' className='size-3' />
+                    </span>
+                  </div>
+
+                  <span className='truncate text-xs font-medium'>{content.title}</span>
+
+                  <span className='text-muted-foreground line-clamp-2 min-h-8 text-xs'>
+                    {verdict.ok ? 'Drag onto a day' : verdict.reason}
+                  </span>
+
+                  <Button
+                    type='button'
+                    variant='outline'
+                    size='sm'
+                    className='w-full'
+                    disabled={!verdict.ok}
+                    aria-label={`Schedule ${content.title}`}
+                    onClick={() => onSchedule(content.id)}
+                  >
+                    Schedule
+                  </Button>
+                </li>
+              )
+            })}
+          </ul>
+        )}
+      </div>
+    </SheetContent>
+  </Sheet>
 )
 
 export default ScheduleDrawer

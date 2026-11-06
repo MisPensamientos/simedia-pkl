@@ -148,3 +148,32 @@ test('a queue that runs past midnight moves its later items to the next day', fu
         // The old time-only helper may stay, but the page must not use it for the request.
         ->and($page)->not->toContain('queueSpacing');
 });
+
+test('the drafts open in a sheet from the left', function () {
+    $drawer = file_get_contents(resource_path('js/components/simedia/schedule/ScheduleDrawer.tsx'));
+    $page = file_get_contents(resource_path('js/pages/schedule.tsx'));
+
+    expect($drawer)->toContain("from '@/components/ui/sheet'")
+        ->and($drawer)->toContain("side='left'")
+        // Non-modal: a backdrop would swallow the drag and the calendar behind it.
+        ->and($drawer)->toContain('modal={false}')
+        ->and($page)->toContain('Schedule drafts')
+        ->and($page)->toContain('setDrawerOpen(true)');
+});
+
+test('a draft in the sheet is drawn as its template, not a thumbnail', function () {
+    $drawer = file_get_contents(resource_path('js/components/simedia/schedule/ScheduleDrawer.tsx'));
+
+    // The Content page draws the post itself; a flat photo would not be recognisable beside it.
+    expect($drawer)->toContain('ContentPreview')
+        ->and($drawer)->toContain('aspect-[4/5]')
+        ->and($drawer)->not->toContain('<img');
+});
+
+test('scheduling from the sheet opens today, never the week monday', function () {
+    $page = file_get_contents(resource_path('js/pages/schedule.tsx'));
+
+    // days[0] is Monday of the shown week, which is usually already past and always refused.
+    expect($page)->toContain('days.includes(lastDay) ? lastDay : days[0]')
+        ->and($page)->not->toContain('openFor([contentId], days[0])');
+});
