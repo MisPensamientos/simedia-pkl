@@ -149,12 +149,12 @@ test('a queue that runs past midnight moves its later items to the next day', fu
         ->and($page)->not->toContain('queueSpacing');
 });
 
-test('the drafts open in a sheet from the left', function () {
+test('the drafts open in a sheet from the right', function () {
     $drawer = file_get_contents(resource_path('js/components/simedia/schedule/ScheduleDrawer.tsx'));
     $page = file_get_contents(resource_path('js/pages/schedule.tsx'));
 
     expect($drawer)->toContain("from '@/components/ui/sheet'")
-        ->and($drawer)->toContain("side='left'")
+        ->and($drawer)->toContain("side='right'")
         // Non-modal: a backdrop would swallow the drag and the calendar behind it.
         ->and($drawer)->toContain('modal={false}')
         ->and($page)->toContain('Schedule drafts')
@@ -176,4 +176,18 @@ test('scheduling from the sheet opens today, never the week monday', function ()
     // days[0] is Monday of the shown week, which is usually already past and always refused.
     expect($page)->toContain('days.includes(lastDay) ? lastDay : days[0]')
         ->and($page)->not->toContain('openFor([contentId], days[0])');
+});
+
+test('the sheet steps aside so a card can reach a day', function () {
+    $drawer = file_get_contents(resource_path('js/components/simedia/schedule/ScheduleDrawer.tsx'));
+    $page = file_get_contents(resource_path('js/pages/schedule.tsx'));
+
+    // A backdrop, or a sheet that closes on outside press, would end the drag before the drop.
+    expect($drawer)->toContain('showOverlay={false}')
+        ->and($drawer)->toContain('disablePointerDismissal')
+        ->and($drawer)->toContain('onDragEnd')
+        // Carrying a card hides the sheet; a cancelled drag brings it back.
+        ->and($page)->toContain('setDrawerOpen(contentId === -1)')
+        // A real drop closes it for the time dialog.
+        ->and($page)->toContain('setDrawerOpen(false)');
 });

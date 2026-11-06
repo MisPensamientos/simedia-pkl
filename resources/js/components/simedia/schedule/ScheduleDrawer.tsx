@@ -8,7 +8,7 @@ import { cn } from '@/lib/utils'
 import type { Content, Publication } from '@/types/narvia-types'
 
 /**
- * The drafts waiting to be placed, as a sheet from the left.
+ * The drafts waiting to be placed, as a sheet from the right.
  *
  * Each card is the post itself — the account's template at 4:5 with the draft's own copy, the same
  * drawing the Content page shows — because the operator recognises a post by its design, not by a
@@ -30,13 +30,21 @@ export const ScheduleDrawer = ({
   onDragStart: (contentId: number) => void
   onSchedule: (contentId: number) => void
 }) => (
-  <Sheet open={open} onOpenChange={onOpenChange} modal={false}>
+  <Sheet open={open} onOpenChange={onOpenChange} modal={false} disablePointerDismissal>
     {/* A sheet still names itself for a screen reader even when it draws no visible header. */}
     <SheetContent
-      side='left'
+      side='right'
       showCloseButton={false}
+      showOverlay={false}
       aria-describedby={undefined}
       className='w-[22rem]! gap-0! p-0! sm:max-w-none!'
+      // A drop that lands on the sheet instead of a day is a cancelled drag, never a silent no-op:
+      // the card is put back and the operator sees the calendar again.
+      onDrop={(event) => {
+        event.preventDefault()
+        onDragStart(-1)
+      }}
+      onDragOver={(event) => event.preventDefault()}
     >
       <div className='border-border flex items-start justify-between gap-3 border-b px-4 py-3'>
         <div className='flex min-w-0 flex-col'>
@@ -71,20 +79,20 @@ export const ScheduleDrawer = ({
               const verdict = canDrop(content, publications)
 
               return (
-                <li
-                  key={content.id}
-                  draggable={verdict.ok}
-                  onDragStart={(event) => {
-                    event.dataTransfer.setData('text/plain', String(content.id))
-                    event.dataTransfer.effectAllowed = 'copy'
-                    onDragStart(content.id)
-                  }}
-                  className={cn('group flex min-w-0 flex-col gap-1.5', verdict.ok ? 'cursor-grab' : 'opacity-60')}
-                >
+                <li key={content.id} className='flex min-w-0 flex-col gap-1.5'>
                   <div
+                    draggable={verdict.ok}
+                    onDragStart={(event) => {
+                      event.dataTransfer.setData('text/plain', String(content.id))
+                      event.dataTransfer.effectAllowed = 'copy'
+                      // Out of the way while the card is carried, or the sheet covers the days it
+                      // could land on. A cancelled drag brings it back from the page.
+                      onDragStart(content.id)
+                    }}
+                    onDragEnd={() => onDragStart(-1)}
                     className={cn(
                       'bg-card ring-foreground/10 relative isolate aspect-[4/5] w-full overflow-hidden rounded-md ring-1',
-                      !verdict.ok && 'grayscale'
+                      verdict.ok ? 'cursor-grab active:cursor-grabbing' : 'cursor-not-allowed opacity-60 grayscale'
                     )}
                   >
                     <ContentPreview content={content} className='h-full! w-full!' />

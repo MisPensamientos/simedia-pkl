@@ -156,7 +156,11 @@ const Schedule = () => {
               <ScheduleCalendar
                 columns={columns}
                 today={lastDay}
-                onDrop={(date, contentId) => openFor([contentId], date)}
+                onDrop={(date, contentId) => {
+                  // The drop is the end of the drag, so the sheet steps aside for the time dialog.
+                  setDrawerOpen(false)
+                  openFor([contentId], date)
+                }}
                 onOpenDay={(date) => openFor(waiting.map((content) => content.id), date)}
                 onOpenItem={() => router.visit('/simedia/content')}
                 onCancel={(publicationId) => void cancel(publicationId)}
@@ -170,7 +174,11 @@ const Schedule = () => {
           onOpenChange={setDrawerOpen}
           contents={waiting}
           publications={publications}
-          onDragStart={() => undefined}
+          onDragStart={(contentId) => {
+            // Carrying a card: step aside so the days are reachable. Ending anywhere but a day is a
+            // cancelled drag, so the sheet comes back rather than leaving the operator without it.
+            setDrawerOpen(contentId === -1)
+          }}
           onSchedule={(contentId) => {
             setDrawerOpen(false)
             openFor([contentId], today)
