@@ -60,7 +60,7 @@ test('today is marked by the brand line, not by a filled card', function () {
 test('the calendar shows its empty, loading and error states', function () {
     $calendar = file_get_contents(resource_path('js/components/simedia/schedule/ScheduleCalendar.tsx'));
 
-    expect($calendar)->toContain("state")
+    expect($calendar)->toContain('state')
         ->and($calendar)->toContain('Skeleton')
         ->and($calendar)->toContain("role='alert'");
 });
@@ -87,4 +87,22 @@ test('a draft that cannot be dropped explains why in place', function () {
 
     expect($drawer)->toContain('canDrop')
         ->and($drawer)->toContain('reason');
+});
+
+test('the time dialog sets a date, a time and a queue spacing', function () {
+    $dialog = file_get_contents(resource_path('js/components/simedia/schedule/ScheduleTimeDialog.tsx'));
+
+    expect($dialog)->toContain("type='date'")
+        ->and($dialog)->toContain("type='time'")
+        ->and($dialog)->toContain('Spacing')
+        // The spacing is what "every so many minutes" means on this screen.
+        ->and($dialog)->toContain('queueSpacing')
+        ->and($dialog)->toContain('minutes');
+});
+
+test('the dialog refuses a time in the past before it is sent', function () {
+    $dialog = file_get_contents(resource_path('js/components/simedia/schedule/ScheduleTimeDialog.tsx'));
+
+    expect($dialog)->toContain('disabled')
+        ->and($dialog)->toContain('in the past');
 });
