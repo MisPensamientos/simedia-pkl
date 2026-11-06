@@ -21,21 +21,6 @@ export const analyticsSummary = (
   posts: rows.length
 })
 
-/**
- * The same four totals, restricted to the days the period covers.
- *
- * The page's KPI row, both charts, and the grid all read one period, so a total can never describe
- * a different set of posts from the cards underneath it.
- */
-export const summaryForPeriod = (
-  rows: { likes: number; comments: number; views: number; date: string }[],
-  dates: string[]
-): { likes: number; comments: number; views: number; posts: number } => {
-  const inRange = new Set(dates)
-
-  return analyticsSummary(rows.filter((row) => inRange.has(row.date)))
-}
-
 export const formatCount = (value: number): string => new Intl.NumberFormat('en-US').format(value)
 
 /**

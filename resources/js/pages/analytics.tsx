@@ -15,7 +15,7 @@ import ContentFilters, {
 import ContentGrid from '@/components/simedia/content/ContentGrid'
 import { SimediaEmptyState, SimediaPageHeader } from '@/components/simedia/SimediaUi'
 import { activityWindow, witaDate } from '@/lib/dashboard'
-import { seriesForDays, summaryForPeriod } from '@/lib/analytics'
+import { analyticsSummary, seriesForDays } from '@/lib/analytics'
 import { STATE_LABEL, buildPublicationGrid, findPublicationRow, publishedAt, slideUrls, type GridRow } from '@/lib/content-grid'
 import { relativeTime } from '@/lib/relative-time'
 import AppLayout from '@/layouts/AppLayout'
@@ -81,6 +81,11 @@ const Analytics = () => {
       return false
     }
 
+    // `rows` is the one set the KPI row and the grid both read; the chart window never narrows it.
+    if (days === null) {
+      return true
+    }
+
     // A publication without a date cannot be shown to fall inside a window.
     const at = publishedAt(row.publication)
 
@@ -108,16 +113,10 @@ const Analytics = () => {
     }
   })
 
-  const summary = summaryForPeriod(
-    rows.map((row) => {
-      const at = publishedAt(row.publication)
-
-      return {
-        ...(metricsById.get(row.content.id) ?? { likes: 0, comments: 0, views: 0 }),
-        date: at !== null ? witaDate(at) : ''
-      }
-    }),
-    dates
+  // Under All time `rows` holds every published post, and the KPI row reads that same set rather than
+  // re-filtering by a window the grid never applied.
+  const summary = analyticsSummary(
+    rows.map((row) => metricsById.get(row.content.id) ?? { likes: 0, comments: 0, views: 0 })
   )
 
   // The series is the whole account history, sliced to the window's length. A platform filter does
