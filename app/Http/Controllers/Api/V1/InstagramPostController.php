@@ -1,0 +1,64 @@
+<?php
+
+namespace App\Http\Controllers\Api\V1;
+
+use App\Http\Controllers\Controller;
+use App\Models\InstagramAccount;
+use App\Services\Instagram\PostRefresher;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Validation\ValidationException;
+
+/**
+ * Refreshing the reference posts the picker offers.
+ *
+ * There is no schedule: the picker's refresh button and the console command are the only triggers,
+ * so the Apify spend happens when an operator asks for it. The provinces are always the caller's
+ * own, taken from their accounts — one operator's refresh never fetches another's province.
+ */
+class InstagramPostController extends Controller
+{
+    public function refresh(Request $request, PostRefresher $refresher): JsonResponse
+    {
+        $provinces = $this->provincesFor($request);
+
+        if ($provinces === []) {
+            throw ValidationException::withMessages([
+                'location' => 'Set a province on an Instagram account before refreshing posts.',
+            ]);
+        }
+
+        $stored = 0;
+        $warnings = [];
+
+        foreach ($provinces as $province) {
+            $result = $refresher->refresh($province);
+            $stored += $result['stored'];
+
+            if ($result['warning'] !== null) {
+                $warnings[] = $result['warning'];
+            }
+        }
+
+        return response()->json([
+            'data' => ['stored' => $stored, 'provinces' => $provinces, 'warnings' => $warnings],
+        ], 201);
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function provincesFor(Request $request): array
+    {
+        return InstagramAccount::query()
+            ->where('user_id', $request->user()->id)
+            ->whereNotNull('location')
+            ->where('location', '<>', '')
+            ->distinct()
+            ->orderBy('location')
+            ->pluck('location')
+            ->map(static fn ($location): string => (string) $location)
+            ->values()
+            ->all();
+    }
+}

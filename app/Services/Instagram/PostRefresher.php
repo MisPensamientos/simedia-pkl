@@ -1,0 +1,189 @@
+<?php
+
+namespace App\Services\Instagram;
+
+use App\Models\InstagramPost;
+use Illuminate\Support\Facades\DB;
+use Throwable;
+
+/**
+ * Refreshes one province's reference posts.
+ *
+ * The pipeline runs in rounds: each round searches a few more hashtags, keeps only posts that name
+ * a place in the province, asks the model what is usable, and stops as soon as the quota is met.
+ * That spends Apify credit on the provinces that can fill ten and stops early everywhere else.
+ *
+ * When the rounds still leave the quota short, the remaining slots are filled with the
+ * highest-engagement posts the rounds found, whatever the model said: the operator asked for ten
+ * references, and a reference is still usable material even when it is not newsworthy. A round that
+ * learns nothing leaves the previous rows in place, and the result says so in `warning`.
+ */
+class PostRefresher
+{
+    /** How many references the picker offers per province. */
+    public const KEEP = 10;
+
+    /** How many searches one province may spend per refresh. */
+    public const ROUNDS = 2;
+
+    /** How many hashtags one round searches. */
+    public const TAGS_PER_ROUND = 3;
+
+    public function __construct(
+        private readonly ApifyInstagramClient $client,
+        private readonly PostNormalizer $normalizer,
+        private readonly PostClassifier $classifier,
+        private readonly PostImageStore $images,
+    ) {}
+
+    /**
+     * @return array{stored: int, warning: ?string}
+     */
+    public function refresh(string $province): array
+    {
+        if (PostSearchTerms::keywords($province) === []) {
+            return $this->failed("{$province} is not in the province catalogue.");
+        }
+
+        $accepted = [];
+        $pool = [];
+        $warnings = [];
+        $rounds = 0;
+
+        for ($round = 0; $round < self::ROUNDS; $round++) {
+            $hashtags = PostSearchTerms::hashtags($province, $round * self::TAGS_PER_ROUND, self::TAGS_PER_ROUND);
+
+            if ($hashtags === []) {
+                break;
+            }
+
+            $rounds++;
+
+            try {
+                $items = $this->client->fetchPosts($hashtags);
+            } catch (Throwable $exception) {
+                $warnings[] = trim($exception->getMessage());
+
+                continue;
+            }
+
+            $candidates = [];
+
+            foreach ($this->normalizer->normalize($items) as $post) {
+                $code = $post['short_code'];
+
+                // A post can carry several of the province's tags, and a later round can return a
+                // post an earlier one already ranked; only the first sighting is judged.
+                if (isset($accepted[$code]) || isset($pool[$code])) {
+                    continue;
+                }
+
+                if (! PostSearchTerms::matches($province, $post['caption'] ?? null, $post['hashtags'] ?? [])) {
+                    continue;
+                }
+
+                $pool[$code] = $post;
+                $candidates[] = $post;
+            }
+
+            if ($candidates === []) {
+                continue;
+            }
+
+            try {
+                $kept = $this->classifier->keep($candidates);
+            } catch (Throwable $exception) {
+                $warnings[] = 'the classifier refused one round ('.trim($exception->getMessage()).')';
+
+                continue;
+            }
+
+            foreach ($candidates as $post) {
+                if (in_array($post['short_code'], $kept, true)) {
+                    $accepted[$post['short_code']] = $post;
+                }
+            }
+
+            if (count($accepted) >= self::KEEP) {
+                break;
+            }
+        }
+
+        if ($accepted === [] && $pool === []) {
+            return $this->failed($warnings === []
+                ? "{$province}: no post names a place in the province, previous rows kept."
+                : "{$province}: ".implode('; ', array_unique($warnings)).', previous rows kept.');
+        }
+
+        // Acceptable first, then the fill-up: with fewer than ten accepted posts, the rest of the
+        // quota comes from the pool by engagement, so the picker still offers what the search found.
+        $selected = $this->rank($accepted);
+
+        if (count($selected) < self::KEEP) {
+            $fill = array_filter($pool, static fn (array $post): bool => ! isset($accepted[$post['short_code']]));
+            $selected = array_merge($selected, array_slice($this->rank($fill), 0, self::KEEP - count($selected)));
+        }
+
+        $rows = [];
+
+        foreach (array_slice($selected, 0, self::KEEP) as $post) {
+            $rows[] = [
+                'short_code' => $post['short_code'],
+                'owner_username' => $post['owner_username'],
+                'caption' => $post['caption'],
+                'hashtags' => $post['hashtags'],
+                'likes' => $post['likes'],
+                'comments' => $post['comments'],
+                'type' => $post['type'],
+                'slide_count' => $post['slide_count'],
+                'image_urls' => $this->images->download($post['image_urls']),
+                'published_at' => $post['published_at'],
+                'synced_at' => now(),
+            ];
+        }
+
+        DB::transaction(function () use ($province, $rows): void {
+            InstagramPost::query()->where('location', $province)->delete();
+
+            foreach ($rows as $row) {
+                InstagramPost::query()->create(['location' => $province, ...$row]);
+            }
+        });
+
+        $warning = null;
+
+        if (count($rows) < self::KEEP) {
+            $warning = "{$province}: only ".count($rows).' posts were found in '.$rounds.' '.($rounds === 1 ? 'round' : 'rounds').'.';
+        } elseif (count($accepted) < count($rows)) {
+            $warning = "{$province}: ".(count($rows) - count($accepted)).' of '.count($rows).' references were filled by engagement, not by the classifier.';
+        }
+
+        if ($warnings !== []) {
+            $notice = implode('; ', array_unique($warnings));
+            $warning = $warning === null ? "{$province}: {$notice}." : $warning.' '.$notice.'.';
+        }
+
+        return ['stored' => count($rows), 'warning' => $warning];
+    }
+
+    /**
+     * @param  array<string, array<string, mixed>>  $posts
+     * @return list<array<string, mixed>>
+     */
+    private function rank(array $posts): array
+    {
+        $posts = array_values($posts);
+
+        usort($posts, static fn (array $a, array $b): int => [($b['likes'] + $b['comments']), $b['published_at']] <=> [($a['likes'] + $a['comments']), $a['published_at']]);
+
+        return $posts;
+    }
+
+    /**
+     * @return array{stored: 0, warning: string}
+     */
+    private function failed(string $warning): array
+    {
+        return ['stored' => 0, 'warning' => $warning];
+    }
+}

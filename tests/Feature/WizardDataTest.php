@@ -34,16 +34,14 @@ test('text style fields are labelled in english with a percent range', function 
         ->and($file)->toContain('maxPercent: 100');
 });
 
-test('the client catalogue uses english copy and no sample files', function () {
-    $file = file_get_contents(resource_path('js/configs/instagram-posts.ts'));
+test('reference posts come from the server, not a sample catalogue', function () {
+    // The client catalogue is gone: posts are scraped per province and shipped as a page prop.
+    expect(file_exists(resource_path('js/configs/instagram-posts.ts')))->toBeFalse();
 
-    // The picker shows a text card per post, so the catalogue carries no image path and nothing
-    // that would point at a sample file which no longer exists.
-    expect($file)->not->toContain('Berita')
-        ->and($file)->not->toContain('Versi AI')
-        ->and($file)->not->toContain('/mock/')
-        ->and($file)->not->toContain('https://contoh.invalid')
-        ->and(substr_count($file, 'imageUrls: []'))->toBe(5);
+    $page = file_get_contents(resource_path('js/pages/create.tsx'));
+
+    expect($page)->toContain('instagramPosts: InstagramPost[]')
+        ->and($page)->not->toContain('/mock/');
 });
 
 test('the demo news seed fills both scopes', function () {

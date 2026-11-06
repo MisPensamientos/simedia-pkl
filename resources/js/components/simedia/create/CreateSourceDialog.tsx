@@ -52,8 +52,10 @@ export const CreateSourceDialog = ({
   const [slides, setSlides] = useState('1')
   const [isLocal, setIsLocal] = useState(false)
   const slideCount = Number.parseInt(slides, 10)
+  // Posts have no scope switch: they follow the account's province, so the choice only exists for
+  // articles and is always sent for a post as the local edition it effectively is.
   const canNext = Boolean(selected) && slideCount > 0
-  const scope = isLocal ? 'local' : 'national'
+  const scope = isLocal || selected === 'instagram' ? 'local' : 'national'
 
   return (
     <Dialog open disablePointerDismissal onOpenChange={(open) => !open && onClose()}>
@@ -127,19 +129,21 @@ export const CreateSourceDialog = ({
                         />
                       </div>
 
-                      <div className='flex items-center gap-2 text-sm'>
-                        <span className={isLocal ? 'text-muted-foreground' : 'text-foreground'}>
-                          {SCOPE_LABELS.national}
-                        </span>
-                        <Switch
-                          checked={isLocal}
-                          onCheckedChange={(checked) => setIsLocal(checked)}
-                          aria-label={`Scope: ${SCOPE_LABELS[scope]}`}
-                        />
-                        <span className={isLocal ? 'text-foreground' : 'text-muted-foreground'}>
-                          {SCOPE_LABELS.local}
-                        </span>
-                      </div>
+                      {selected === 'news' ? (
+                        <div className='flex items-center gap-2 text-sm'>
+                          <span className={isLocal ? 'text-muted-foreground' : 'text-foreground'}>
+                            {SCOPE_LABELS.national}
+                          </span>
+                          <Switch
+                            checked={isLocal}
+                            onCheckedChange={(checked) => setIsLocal(checked)}
+                            aria-label={`Scope: ${SCOPE_LABELS[scope]}`}
+                          />
+                          <span className={isLocal ? 'text-foreground' : 'text-muted-foreground'}>
+                            {SCOPE_LABELS.local}
+                          </span>
+                        </div>
+                      ) : null}
                     </div>
                   </div>
                 )}

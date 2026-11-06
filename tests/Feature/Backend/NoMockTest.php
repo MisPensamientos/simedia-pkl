@@ -45,7 +45,7 @@ test('the create page reads news and templates from their real sources', functio
 
     expect($page)->toContain('usePage<CreatePageProps>')
         ->and($page)->toContain('news: NewsItem[]')
-        // Templates and sample Instagram posts stay client catalogues, but they live in configs now.
+        // Templates stay a client catalogue; reference posts now arrive as a page prop.
         ->and($page)->toContain("from '@/configs/templates'")
-        ->and($page)->toContain("from '@/configs/instagram-posts'");
+        ->and($page)->toContain('instagramPosts: InstagramPost[]');
 });

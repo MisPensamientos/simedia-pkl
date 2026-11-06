@@ -18,7 +18,7 @@ class RiverTextGenerator
      * @param  array<string, mixed>  $context
      * @return array<string, mixed>
      */
-    public function generate(array $context): array
+    public function generate(array $context, ?string $systemPrompt = null): array
     {
         $apiKey = config('services.river.api_key');
         $model = config('services.river.model');
@@ -33,7 +33,9 @@ class RiverTextGenerator
         $payload = [
             'model' => $model,
             'messages' => [
-                ['role' => 'system', 'content' => $this->systemPrompt()],
+                // A caller with its own instructions (the post classifier) passes them; writing copy
+                // is the default so every existing caller is unchanged.
+                ['role' => 'system', 'content' => $systemPrompt ?? $this->systemPrompt()],
                 ['role' => 'user', 'content' => json_encode($context, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)],
             ],
             'temperature' => 0.4,

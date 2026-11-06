@@ -16,15 +16,15 @@ test('the source dialog selects first and advances with next', function () {
         ->and($file)->not->toContain('onClick={() => onSelect(source.value');
 });
 
-test('instagram posts carry a scope and are filtered like articles', function () {
+test('instagram posts follow the account province and have no scope switch', function () {
     $types = file_get_contents(resource_path('js/types/narvia-types.ts'));
     $pick = file_get_contents(resource_path('js/components/simedia/create/CreatePickDialog.tsx'));
-    $posts = file_get_contents(resource_path('js/configs/instagram-posts.ts'));
+    $source = file_get_contents(resource_path('js/components/simedia/create/CreateSourceDialog.tsx'));
 
-    // The client catalogue keeps both editions; news is a server list now and is filtered the same way.
-    expect($types)->toContain("scope: 'national' | 'local'")
-        ->and($pick)->toContain('posts.filter((item) => item.scope === scope)')
-        ->and($pick)->not->toContain('Instagram posts are never filtered')
-        ->and(substr_count($posts, "scope: 'national'"))->toBe(2)
-        ->and(substr_count($posts, "scope: 'local'"))->toBe(3);
+    // The server scrapes per province, so a post carries its location and no national/local edition.
+    expect($types)->toContain('location: string')
+        ->and($pick)->toContain('post.location === location')
+        ->and($pick)->toContain('postItems(posts, location)')
+        ->and($source)->toContain("selected === 'news' ?")
+        ->and(file_exists(resource_path('js/configs/instagram-posts.ts')))->toBeFalse();
 });

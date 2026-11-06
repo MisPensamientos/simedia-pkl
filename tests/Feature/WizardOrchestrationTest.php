@@ -143,7 +143,6 @@ test('create page runs account, mode, then the reference pickers before the wiza
     $file = file_get_contents(resource_path('js/pages/create.tsx'));
     $source = file_get_contents(resource_path('js/components/simedia/create/CreateSourceDialog.tsx'));
     $pick = file_get_contents(resource_path('js/components/simedia/create/CreatePickDialog.tsx'));
-    $posts = file_get_contents(resource_path('js/configs/instagram-posts.ts'));
 
     expect($file)->toContain("useState<Stage>(initialDraft ? 'wizard' : 'account')")
         ->and($file)->toContain("setStage(mode === 'ai' ? 'source' : 'wizard')")
@@ -153,8 +152,8 @@ test('create page runs account, mode, then the reference pickers before the wiza
         ->and($pick)->toContain('w-[770px]!')
         ->and($pick)->toContain('overflow-x-auto')
         ->and($pick)->toContain('snap-x')
-        // Instagram posts have no server list, so the catalogue is a client definition.
-        ->and($posts)->toContain('export const INSTAGRAM_POSTS');
+        // Instagram posts come from the server now (scraped per province), not a client catalogue.
+        ->and($pick)->toContain('postItems(posts, location)');
 });
 
 test('media step blocks Next without a photo and can go back a stage', function () {
@@ -254,9 +253,11 @@ test('create dialogs close only from their own controls', function () {
 test('the pick dialog filters articles by scope', function () {
     $file = file_get_contents(resource_path('js/components/simedia/create/CreatePickDialog.tsx'));
 
+    // Articles keep the scope filter; posts are narrowed by the account's province instead.
     expect($file)->toContain('scope')
         ->and($file)->toContain('SimediaEmptyState')
-        ->and($file)->toContain('item.scope === scope');
+        ->and($file)->toContain('item.scope !== scope')
+        ->and($file)->toContain('post.location === location');
 });
 
 test('the page consumes the scope the source dialog reports', function () {

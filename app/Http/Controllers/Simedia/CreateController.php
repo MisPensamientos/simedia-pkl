@@ -4,8 +4,10 @@ namespace App\Http\Controllers\Simedia;
 
 use App\Http\Controllers\Controller;
 use App\Http\Resources\Api\V1\InstagramAccountResource;
+use App\Http\Resources\Api\V1\InstagramPostResource;
 use App\Http\Resources\Api\V1\NewsItemResource;
 use App\Models\InstagramAccount;
+use App\Models\InstagramPost;
 use App\Models\NewsItem;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -33,9 +35,20 @@ class CreateController extends Controller
             ->limit(60)
             ->get();
 
+        // Reference posts follow the accounts' provinces: the picker shows what the last refresh
+        // stored, and the Apify call happens only when the operator presses Refresh.
+        $provinces = $accounts->pluck('location')->filter()->unique()->values()->all();
+
+        $posts = InstagramPost::query()
+            ->whereIn('location', $provinces)
+            ->orderByDesc('likes')
+            ->orderByDesc('published_at')
+            ->get();
+
         return Inertia::render('create', [
             'accounts' => InstagramAccountResource::collection($accounts)->resolve(),
             'news' => NewsItemResource::collection($news)->resolve(),
+            'instagramPosts' => InstagramPostResource::collection($posts)->resolve(),
         ]);
     }
 }

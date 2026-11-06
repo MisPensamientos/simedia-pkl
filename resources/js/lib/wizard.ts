@@ -214,19 +214,19 @@ export const draftSeedForReference = (
   }
 
   if (reference?.kind === 'instagram') {
-    const post = posts.find((entry) => entry.id === reference.id)
+    const post = posts.find((entry) => String(entry.id) === reference.id)
 
     if (!post) {
       return {}
     }
 
-    const media = mediaFrom(post.imageUrls, 'instagram')
+    const media = mediaFrom(post.image_urls, 'instagram')
     const format = formatForMediaCount(media.length)
 
     return {
       sourceMode: 'instagram',
       newsId: null,
-      accountName: post.handle.replace(/^@/, ''),
+      accountName: (post.handle ?? '').replace(/^@/, ''),
       title: post.headline,
       headline: post.headline,
       opening: post.opening,

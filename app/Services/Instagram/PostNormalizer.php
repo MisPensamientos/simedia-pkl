@@ -1,0 +1,130 @@
+<?php
+
+namespace App\Services\Instagram;
+
+/**
+ * Turns the actor's raw items into the shape the rest of the flow reads.
+ *
+ * Video is dropped because the wizard only offers Single Image and Carousel; a Reel has no template
+ * and cannot be republished through this app. A caption with no letters or digits is dropped too:
+ * emoji-only captions carry nothing an operator could rewrite, and the classifier would have to
+ * guess. A repeated short code keeps its first occurrence, so the unique index is never asked to
+ * reject what two hashtags both returned.
+ */
+final class PostNormalizer
+{
+    /**
+     * @param  array<int, array<string, mixed>>  $items
+     * @return list<array<string, mixed>>
+     */
+    public function normalize(array $items): array
+    {
+        $seen = [];
+        $posts = [];
+
+        foreach ($items as $item) {
+            $code = $item['shortCode'] ?? null;
+
+            if (! is_string($code) || $code === '' || isset($seen[$code])) {
+                continue;
+            }
+
+            $type = $this->type($item);
+            $caption = is_string($item['caption'] ?? null) ? trim($item['caption']) : '';
+
+            if ($type === null || preg_match('/[\p{L}\p{N}]/u', $caption) !== 1) {
+                continue;
+            }
+
+            $seen[$code] = true;
+
+            $images = $this->images($item);
+            $posts[] = [
+                'short_code' => $code,
+                'owner_username' => is_string($item['ownerUsername'] ?? null) ? $item['ownerUsername'] : null,
+                'caption' => $caption,
+                'hashtags' => $this->hashtags($item),
+                'likes' => max(0, (int) ($item['likesCount'] ?? 0)),
+                'comments' => max(0, (int) ($item['commentsCount'] ?? 0)),
+                'type' => $type,
+                'slide_count' => max(1, count($images)),
+                'image_urls' => $images,
+                'published_at' => $this->timestamp($item),
+            ];
+        }
+
+        return $posts;
+    }
+
+    /**
+     * The two formats the wizard supports, or null for anything else.
+     *
+     * @param  array<string, mixed>  $item
+     */
+    private function type(array $item): ?string
+    {
+        return match ($item['type'] ?? null) {
+            'Image' => 'Single Image',
+            'Sidecar' => 'Carousel',
+            default => null,
+        };
+    }
+
+    /**
+     * @param  array<string, mixed>  $item
+     * @return list<string>
+     */
+    private function images(array $item): array
+    {
+        $children = $item['childPosts'] ?? null;
+
+        if (is_array($children) && $children !== []) {
+            $urls = [];
+
+            foreach ($children as $child) {
+                $url = is_array($child) ? ($child['displayUrl'] ?? null) : null;
+
+                if (is_string($url) && str_starts_with($url, 'https://')) {
+                    $urls[] = $url;
+                }
+            }
+
+            if ($urls !== []) {
+                return array_slice($urls, 0, 5);
+            }
+        }
+
+        $cover = $item['displayUrl'] ?? null;
+
+        return is_string($cover) && str_starts_with($cover, 'https://') ? [$cover] : [];
+    }
+
+    /**
+     * @param  array<string, mixed>  $item
+     * @return list<string>
+     */
+    private function hashtags(array $item): array
+    {
+        $tags = $item['hashtags'] ?? null;
+
+        if (! is_array($tags)) {
+            return [];
+        }
+
+        return array_values(array_filter($tags, 'is_string'));
+    }
+
+    /**
+     * @param  array<string, mixed>  $item
+     */
+    private function timestamp(array $item): string
+    {
+        $value = $item['timestamp'] ?? null;
+
+        if (is_string($value) && trim($value) !== '') {
+            return $value;
+        }
+
+        return now()->toIso8601String();
+    }
+}

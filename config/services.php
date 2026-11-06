@@ -55,6 +55,17 @@ return [
         'timeout' => (int) env('RIVER_TIMEOUT', 120),
     ],
 
+    'apify' => [
+        // Instagram reference posts. The token is only ever read from here; a failure names the
+        // HTTP status, never the credential.
+        'token' => env('APIFY_TOKEN'),
+        'base_url' => env('APIFY_BASE_URL', 'https://api.apify.com/v2'),
+        'actor' => env('APIFY_INSTAGRAM_ACTOR', 'apify~instagram-scraper'),
+        'timeout' => (int) env('APIFY_TIMEOUT', 120),
+        // Results older than this are not fetched, so a quiet province keeps its last good rows.
+        'newer_than' => env('APIFY_POSTS_NEWER_THAN', '30 days'),
+    ],
+
     'composio' => [
         // The platform API key; it never reaches a log line or a response body.
         'api_key' => env('COMPOSIO_API_KEY'),

@@ -170,19 +170,23 @@ export type NewsItem = {
 }
 
 /** A post already published by one of the operator's accounts, used as a reference. */
+/** One scraped reference post, as `InstagramPostResource` sends it. */
 export type InstagramPost = {
-  id: string
-  handle: string
+  id: number
+  short_code: string
+  handle: string | null
   type: 'Single Image' | 'Carousel'
-  slideCount: number
+  slide_count: number
   headline: string
   opening: string
   caption: string
   hashtags: string[]
-  publishedAt: string
-  imageUrls: string[]
-  /** Which edition the post belongs to; the source picker filters on it. */
-  scope: 'national' | 'local'
+  likes: number
+  comments: number
+  image_urls: string[]
+  published_at: string | null
+  /** The province the post was scraped for; the picker filters on it. */
+  location: string
 }
 
 /** One province the account setup wizard offers, grouped by island in the picker. */

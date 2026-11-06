@@ -19,14 +19,14 @@ import {
   slidesFor
 } from '@/lib/wizard'
 import { useAiGeneration } from '@/lib/use-ai-generation'
-import { INSTAGRAM_POSTS } from '@/configs/instagram-posts'
 import { TEMPLATES } from '@/configs/templates'
-import type { InstagramAccount, NewsItem } from '@/types/narvia-types'
+import type { InstagramAccount, InstagramPost, NewsItem } from '@/types/narvia-types'
 import type { WizardDraft, WizardMedia, WizardReference, WizardSavePayload } from '@/types/wizard'
 
 type CreatePageProps = {
   accounts: InstagramAccount[]
   news: NewsItem[]
+  instagramPosts: InstagramPost[]
 }
 
 type Stage = 'account' | 'mode' | 'source' | 'pick' | 'ai-process' | 'wizard'
@@ -183,7 +183,7 @@ const slidesFromSeed = (
  * opens the wizard on Media. A manual draft goes straight to the wizard.
  */
 const CreatePage = () => {
-  const { accounts, news } = usePage<CreatePageProps>().props
+  const { accounts, news, instagramPosts } = usePage<CreatePageProps>().props
   // Editing an existing draft: the Content page stashed it under this id and sent the operator here
   // with `?draft=<id>`. Read once, so a later visit that only changes state does not re-seed.
   const editId = useMemo(() => new URLSearchParams(window.location.search).get('draft'), [])
@@ -223,7 +223,7 @@ const CreatePage = () => {
   const sourceTitle =
     (reference?.kind === 'news'
       ? news.find((item) => String(item.id) === reference.id)?.title
-      : INSTAGRAM_POSTS.find((post) => post.id === reference?.id)?.headline) ?? ''
+      : instagramPosts.find((post) => String(post.id) === reference?.id)?.headline) ?? ''
 
   // The generated draft comes from the server: the dialog polls a real request, and the seed below
   // fills the wizard from what the model actually wrote and the image batch drew.
@@ -235,7 +235,7 @@ const CreatePage = () => {
     slideCount,
     onContentCreated: setDraftContentId,
     onGenerated: (draft) => {
-      const seed = draftSeedForReference(reference, news, INSTAGRAM_POSTS)
+      const seed = draftSeedForReference(reference, news, instagramPosts)
       const ai = draft as {
         headline?: string
         opening?: string
@@ -325,7 +325,7 @@ const CreatePage = () => {
             scope={scope}
             location={account?.location ?? null}
             news={news}
-            posts={INSTAGRAM_POSTS}
+            posts={instagramPosts}
             onConfirm={(selected) => {
               setReference(selected)
               generation.reset()
@@ -346,7 +346,7 @@ const CreatePage = () => {
             onClose={leave}
             // Reload the page props in place, without leaving the stage: the picker must stay open
             // while the operator is choosing. `only` keeps it to the news list.
-            onRefreshed={() => router.reload({ only: ['news'] })}
+            onRefreshed={() => router.reload({ only: kind === 'news' ? ['news'] : ['instagramPosts'] })}
           />
         )}
 
@@ -371,7 +371,7 @@ const CreatePage = () => {
           <CreateWizard
             accounts={accounts}
             account={account}
-            initialDraft={generated ?? draftSeedForReference(reference, news, INSTAGRAM_POSTS)}
+            initialDraft={generated ?? draftSeedForReference(reference, news, instagramPosts)}
             // An edited draft already has its pictures, so it opens on Detail and can step back to
             // Media; a fresh draft starts wherever its seed puts it.
             startAt={generated ? (initialDraft ? 1 : 0) : undefined}

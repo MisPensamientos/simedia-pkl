@@ -4,6 +4,7 @@ use App\Http\Controllers\Api\V1\ContentController;
 use App\Http\Controllers\Api\V1\ContentGenerationController;
 use App\Http\Controllers\Api\V1\ImageGenerationBatchController;
 use App\Http\Controllers\Api\V1\InstagramAccountController;
+use App\Http\Controllers\Api\V1\InstagramPostController;
 use App\Http\Controllers\Api\V1\MediaController;
 use App\Http\Controllers\Api\V1\NewsController;
 use App\Http\Controllers\Api\V1\PublicationController;
@@ -35,6 +36,12 @@ Route::middleware(['web', 'auth', 'throttle:60,1'])->prefix('v1')->name('api.v1.
         ->name('instagram-accounts.setup');
     Route::delete('/instagram-accounts/{instagramAccount}', [InstagramAccountController::class, 'destroy'])
         ->name('instagram-accounts.destroy');
+
+    // Reference posts for the Create picker; only fetched when an operator asks, never on a page
+    // load, because every run spends Apify credit.
+    Route::post('/instagram-posts/refresh', [InstagramPostController::class, 'refresh'])
+        ->middleware('throttle:6,1')
+        ->name('instagram-posts.refresh');
 
     Route::get('/news', [NewsController::class, 'index'])->name('news.index');
     // No schedule: the article picker asks for a refresh, so the work happens when an operator

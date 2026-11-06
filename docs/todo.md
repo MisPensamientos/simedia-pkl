@@ -10,11 +10,11 @@ Terakhir diperbarui: 2026-11-05, pada commit `918c07e`.
 
 | Hal | Keadaan |
 | --- | --- |
-| Test | `php artisan test --compact`: **330 lulus**, 2.108 assertion |
+| Test | `php artisan test --compact`: **374 lulus**, 2.244 assertion |
 | Type check, lint, build | `tsc --noEmit`, `eslint resources/js`, `npm run build` — bersih |
 | Berkas test / berkas frontend | 56 berkas test, 99 berkas `.ts`/`.tsx` |
 | Halaman | Lima: Dashboard, Content, Create, Accounts, Analytics, plus login |
-| Rute API | 26 rute `api/v1`, semuanya di balik `auth` |
+| Rute API | 27 rute `api/v1`, semuanya di balik `auth` |
 | Cabang | `main` |
 | Tag | `v0.1.0` (lama). Tidak ada tag untuk pekerjaan terbaru |
 | Sinkronisasi remote | **`main` 2 commit di depan `origin/main`** (`a449986`, `918c07e`); belum di-push |
@@ -54,6 +54,7 @@ Berlaku untuk semua pekerjaan, termasuk agen.
 | Mode Manual dan Generate with AI | [x] | `CreateModeDialog` |
 | Sumber artikel dan Instagram | [x] | `CreateSourceDialog`, jumlah slide 1–5, cakupan nasional/lokal |
 | Pilih referensi berbentuk kartu feed | [x] | `CreatePickDialog`, strip gulir horizontal |
+| Post referensi dari Apify per provinsi | [x] | `PostRefresher`, `POST /api/v1/instagram-posts/refresh`, `instagram-posts:refresh`; 10 post per provinsi; test `the best ten posts replace the province rows`, `the picker filters posts by the account province and the static catalogue is gone` |
 | Wizard tiga langkah terkunci | [x] | `CreateWizard`, `WizardStepNav`, `stepComplete` |
 | Kanvas template dengan aksen per template | [x] | `TemplateSlide` menulis `--template-accent`, `--template-tag-bg`, `--template-footer-bg` |
 | Latar sintetis berlabel pada pratinjau | [x] | `syntheticBackdrop`, label `Synthetic backdrop` |
@@ -160,7 +161,7 @@ Diurutkan dari yang paling menghalangi.
 | 8 | Keadaan memuat dan galat pada Content dan Create | Hanya keadaan kosong yang ada | Sedang |
 | 9 | Audit ukuran 375, 768, 1280 | Baru 390, 640, 700, 767, 1440 | Sedang |
 | 10 | Provenance Instagram pada payload | `buildSavePayload` belum punya kolom sumber Instagram | Ringan |
-| 11 | Post Instagram pada pilih referensi | Masih contoh statis dari `configs/instagram-posts.ts` | Sedang |
+| 11 | Post Instagram pada pilih referensi | Daftar statis sudah diganti scrape Apify per provinsi; sisa: verifikasi live dengan token asli | Ringan |
 | 12 | Skrip tema sebelum tampilan pertama | Ditunda; `ThemeProvider` baru menerapkan tema setelah hidrasi | Ringan |
 | 13 | `CommandDialog` di `ui/command.tsx` | Primitif tidak merender akar `Command` | Ringan |
 | 14 | Catatan kaki login 4,46:1 | Di bawah ambang 4,5:1 pada tema terang | Ringan |

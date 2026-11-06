@@ -60,6 +60,7 @@ app/
     Composio/             akun Instagram, identitas, dan siklus hidup koneksi
     Content/              kesiapan draft
     ImageGeneration/      panggilan Cloudflare, prompt, penyimpanan, batas laju
+    Instagram/            klien Apify, normalizer, klasifikasi, re-host gambar, penyegar post
     News/                 pengambil feed, normalizer, dan penyegar berita
     Publishing/           guard, penerbitan, rekonsiliasi, dan proses terjadwal
   Support/                katalog provinsi
@@ -85,6 +86,7 @@ Struktur yang masih berupa rencana dan belum ada: `Services/Cache` dan `Services
 | publication_attempts | Percobaan terbit | Milik jadwal |
 | publication_state_logs | Riwayat status | Milik jadwal dan percobaan; `from_state` null pada transisi pertama |
 | post_metrics | Metrik harian per pos terbit | Milik pengguna, konten, dan akun |
+| instagram_posts | Post referensi hasil scrape per provinsi | Berdiri sendiri; diganti tiap refresh; satu baris per `location` + `short_code` |
 | news_items | Artikel hasil `news:refresh` | Berdiri sendiri; satu baris per URL per edisi |
 
 Id seluruh tabel berupa bigint, bukan ULID seperti di narvia-v1: frontend simedia memakai `id: number` di TypeScript, dan backend yang menyesuaikan. Kunci opsional yang kosong tidak dikirim resource, sehingga bentuk balasan cocok dengan tipe opsional di sisi klien.
@@ -122,6 +124,7 @@ Endpoint JSON berada di bawah `/api/v1`. Halaman memakainya untuk mutasi; tiga e
 | DELETE /instagram-accounts/{id} | Memutuskan akun; `?revoke=1` mencabut di penyedia |
 | GET /news | Membaca artikel satu edisi, terbaru dulu |
 | POST /news/refresh | Menyegarkan edisi nasional dan provinsi milik pemanggil; dibatasi 6 panggilan per menit |
+| POST /instagram-posts/refresh | Mengambil ulang post referensi untuk provinsi akun pemanggil lewat Apify; dibatasi 6 panggilan per menit |
 | POST /media | Mengunggah foto dan mengembalikan URL publik |
 | POST /contents | Membuat draf baru |
 | GET /contents/{id} | Membaca satu konten milik pengguna |
@@ -176,6 +179,7 @@ Perintah `publications:backfill-urls`, `media:backfill-thumbnails`, `accounts:re
 | Composio | Akun Instagram dan penerbitan | INSTAGRAM_GET_USER_INFO, INSTAGRAM_POST_IG_USER_MEDIA, INSTAGRAM_CREATE_CAROUSEL_CONTAINER, INSTAGRAM_POST_IG_USER_MEDIA_PUBLISH, INSTAGRAM_GET_IG_MEDIA |
 | River lewat gateway 9router | Teks AI | Endpoint gaya OpenAI, `<base>/chat/completions` |
 | Cloudflare Workers AI | Satu-satunya penyedia gambar | Model flux-1-schnell |
+| Apify `apify/instagram-scraper` | Post referensi Pick a post; hashtag provinsi dari `config/regions.php` | `run-sync-get-dataset-items`, `resultsType: posts`, pencarian hashtag saja |
 | Penerbit berita | Artikel dan URL gambar berita | Feed RSS Antara, CNN Indonesia, CNBC Indonesia |
 
 Jerouter sudah dibuang: gambar hanya dibuat lewat Cloudflare Workers AI, tanpa rantai cadangan. Composio, River, dan Cloudflare sudah dipanggil kode. Gambar berita disimpan sebagai URL penerbit, belum diunduh ke penyimpanan simedia; itu bagian dari aturan media di PRD §8 yang masih tertunda. Ketersediaan sumber berita dicatat di `todo.md`.
@@ -306,6 +310,7 @@ Satu pekerja antrean saja yang boleh berjalan untuk publikasi, agar tidak ada te
 | Media | FILESYSTEM_DISK. Disk media dibaca lewat `filesystems.media_disk` yang jatuh ke `public`; `MEDIA_DISK`, `MEDIA_PUBLIC_URL`, dan `NEWS_IMAGE_HOSTS` belum dibaca kode |
 | Berita | NEWS_FETCH_TIMEOUT, NEWS_FETCH_MAX_BYTES |
 | Composio | COMPOSIO_API_KEY, COMPOSIO_BASE_URL, COMPOSIO_AUTH_CONFIG_ID, COMPOSIO_TOOL_VERSION, COMPOSIO_TIMEOUT |
+| Apify | APIFY_TOKEN, APIFY_BASE_URL, APIFY_INSTAGRAM_ACTOR, APIFY_TIMEOUT, APIFY_POSTS_NEWER_THAN |
 | Teks AI | RIVER_API_KEY, RIVER_BASE_URL, RIVER_MODEL, RIVER_CONNECT_TIMEOUT, RIVER_TIMEOUT |
 | Gambar | IMAGE_GENERATION_ENABLED, IMAGE_GENERATION_RATE_LIMIT, CLOUDFLARE_ACCOUNT_ID, CLOUDFLARE_AI_API_TOKEN, CLOUDFLARE_IMAGE_MODEL, CLOUDFLARE_IMAGE_STEPS, CLOUDFLARE_IMAGE_TIMEOUT, CLOUDFLARE_IMAGE_CONNECT_TIMEOUT, CLOUDFLARE_IMAGE_MAX_BYTES |
 

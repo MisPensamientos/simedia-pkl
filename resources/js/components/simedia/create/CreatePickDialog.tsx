@@ -30,14 +30,22 @@ const newsItems = (news: NewsItem[]): PickItem[] =>
     imageUrl: item.imageUrl
   }))
 
-const postItems = (posts: InstagramPost[]): PickItem[] =>
-  posts.map((post) => ({
-    id: post.id,
-    title: post.headline,
-    source: post.handle,
-    ago: relativeTime(post.publishedAt),
-    imageUrl: post.imageUrls[0] ?? null
-  }))
+/**
+ * Reference posts, narrowed to the account's own province.
+ *
+ * There is no national list: a post only means something for the place it was scraped from. A post
+ * with no handle still shows its engagement, so the card is never blank.
+ */
+const postItems = (posts: InstagramPost[], location: string | null): PickItem[] =>
+  posts
+    .filter((post) => location !== null && post.location === location)
+    .map((post) => ({
+      id: String(post.id),
+      title: post.headline,
+      source: `${post.handle ?? 'Instagram'} · ${post.likes + post.comments} interactions`,
+      ago: post.published_at === null ? '' : relativeTime(post.published_at),
+      imageUrl: post.image_urls[0] ?? null
+    }))
 
 /**
  * Reference picker, one dialog for both sources.
@@ -73,9 +81,8 @@ export const CreatePickDialog = ({
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [refreshing, setRefreshing] = useState(false)
   const [refreshError, setRefreshError] = useState<string | null>(null)
-  // Both kinds carry a scope now, so the list is always narrowed to the one chosen above. A local
-  // news list is the account's own province: the refresh only builds an edition per province an
-  // account publishes from, and files it under that province's name.
+  // Articles keep the national/local choice made one step earlier. Posts have no scope switch: they
+  // follow the account's province alone, because that is the place the refresh searched.
   const localMissing = kind === 'news' && scope === 'local' && !location
   const newsForScope = news.filter((item) => {
     if (item.scope !== scope) {
@@ -84,8 +91,7 @@ export const CreatePickDialog = ({
 
     return scope === 'national' || item.category === location
   })
-  const items =
-    kind === 'news' ? newsItems(newsForScope) : postItems(posts.filter((item) => item.scope === scope))
+  const items = kind === 'news' ? newsItems(newsForScope) : postItems(posts, location)
 
   const noun = kind === 'news' ? 'article' : 'post'
 
@@ -98,20 +104,28 @@ export const CreatePickDialog = ({
   } else if (kind === 'news' && scope === 'local') {
     emptyTitle = `No stories from ${location} yet`
     emptyDescription = `The local edition follows ${location}. Choose the other scope in the previous step, or start from scratch.`
+  } else if (kind === 'instagram') {
+    emptyTitle = location ? `No posts from ${location} yet` : 'No province set for this account'
+    emptyDescription = location
+      ? `Press Refresh to search Instagram for posts about ${location}.`
+      : 'Finish the account setup first: reference posts follow its province.'
   }
 
   /**
-   * Ask the server for fresh articles, then let the page reload the rows underneath.
+   * Ask the server for fresh rows, then let the page reload the list underneath.
    *
-   * The dialog stays open on purpose: the operator is in the middle of choosing, and closing it
-   * would throw away the reference they were about to pick.
+   * Each source has its own endpoint: articles come from the publisher feeds, posts from the Apify
+   * scrape of the account's province. The dialog stays open on purpose: the operator is in the
+   * middle of choosing, and closing it would throw away the reference they were about to pick.
    */
   const refresh = async () => {
     setRefreshing(true)
     setRefreshError(null)
 
+    const isPost = kind === 'instagram'
+
     try {
-      const response = await fetch('/api/v1/news/refresh', {
+      const response = await fetch(isPost ? '/api/v1/instagram-posts/refresh' : '/api/v1/news/refresh', {
         method: 'POST',
         headers: {
           Accept: 'application/json',
@@ -122,16 +136,33 @@ export const CreatePickDialog = ({
       })
 
       if (!response.ok) {
+        const payload = (await response.json().catch(() => null)) as {
+          message?: string
+          errors?: Record<string, string[]>
+        } | null
+
         throw new Error(
           response.status === 429
             ? 'Refreshed too often. Wait a minute and try again.'
-            : `The articles could not be refreshed (HTTP ${response.status}).`
+            : (Object.values(payload?.errors ?? {})[0]?.[0] ??
+              payload?.message ??
+              `The list could not be refreshed (HTTP ${response.status}).`)
         )
+      }
+
+      if (isPost) {
+        // A scrape that learned nothing answers its reason instead of an empty list, so the
+        // operator does not read a quiet province as a broken button.
+        const { data } = (await response.json()) as { data: { warnings: string[] } }
+
+        if (data.warnings.length > 0) {
+          setRefreshError(data.warnings[0])
+        }
       }
 
       onRefreshed?.()
     } catch (caught) {
-      setRefreshError(caught instanceof Error ? caught.message : 'The articles could not be refreshed.')
+      setRefreshError(caught instanceof Error ? caught.message : 'The list could not be refreshed.')
     } finally {
       setRefreshing(false)
     }

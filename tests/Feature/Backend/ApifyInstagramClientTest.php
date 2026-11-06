@@ -1,0 +1,76 @@
+<?php
+
+use App\Services\Instagram\ApifyInstagramClient;
+use App\Services\Instagram\PostNormalizer;
+use Illuminate\Support\Facades\Http;
+
+test('the client sends hashtag urls and returns the dataset items', function () {
+    Http::fake(['api.apify.com/*' => Http::response([['shortCode' => 'A'], ['shortCode' => 'B']])]);
+    config(['services.apify.token' => 'test-token']);
+
+    $items = app(ApifyInstagramClient::class)->fetchPosts(['#aceh']);
+
+    expect($items)->toHaveCount(2);
+    Http::assertSent(fn ($request) => str_contains($request->url(), 'apify~instagram-scraper')
+        && str_contains($request->url(), 'run-sync-get-dataset-items')
+        && $request['directUrls'] === ['https://www.instagram.com/explore/tags/aceh/']
+        && $request['resultsType'] === 'posts'
+        // Ten per hashtag: a round spends less credit and the rounds top up only when needed.
+        && $request['resultsLimit'] === 10);
+});
+
+test('a missing token fails instead of calling out', function () {
+    Http::fake();
+    config(['services.apify.token' => null]);
+
+    expect(fn () => app(ApifyInstagramClient::class)->fetchPosts(['#aceh']))
+        ->toThrow(RuntimeException::class);
+
+    Http::assertNothingSent();
+});
+
+test('a provider error never leaks the token into its message', function () {
+    Http::fake(['api.apify.com/*' => Http::response(['error' => ['type' => 'forbidden']], 403)]);
+    config(['services.apify.token' => 'super-secret-token']);
+
+    try {
+        app(ApifyInstagramClient::class)->fetchPosts(['#aceh']);
+        $this->fail('The client answered instead of failing.');
+    } catch (RuntimeException $exception) {
+        expect($exception->getMessage())->not->toContain('super-secret-token');
+    }
+});
+
+test('the normalizer drops reels, empty captions, and duplicates', function () {
+    $items = [
+        ['shortCode' => 'A', 'type' => 'Image', 'caption' => 'Pasar di Banda Aceh', 'likesCount' => 5, 'commentsCount' => 1, 'timestamp' => '2026-11-01T00:00:00Z', 'displayUrl' => 'https://cdn.test/a.jpg'],
+        ['shortCode' => 'A', 'type' => 'Image', 'caption' => 'Pasar di Banda Aceh', 'likesCount' => 5, 'commentsCount' => 1, 'timestamp' => '2026-11-01T00:00:00Z'],
+        ['shortCode' => 'B', 'type' => 'Video', 'caption' => 'Video aceh', 'timestamp' => '2026-11-01T00:00:00Z'],
+        ['shortCode' => 'C', 'type' => 'Image', 'caption' => '🔥🔥', 'timestamp' => '2026-11-01T00:00:00Z'],
+    ];
+
+    $normalized = app(PostNormalizer::class)->normalize($items);
+
+    expect($normalized)->toHaveCount(1)
+        ->and($normalized[0]['short_code'])->toBe('A')
+        ->and($normalized[0]['likes'])->toBe(5);
+});
+
+test('a carousel keeps its children as slide images', function () {
+    $items = [[
+        'shortCode' => 'S', 'type' => 'Sidecar', 'caption' => 'Tiga gambar dari Aceh',
+        'likesCount' => 1, 'commentsCount' => 0, 'timestamp' => '2026-11-01T00:00:00Z',
+        'displayUrl' => 'https://cdn.test/cover.jpg',
+        'childPosts' => [
+            ['displayUrl' => 'https://cdn.test/1.jpg'],
+            ['displayUrl' => 'https://cdn.test/2.jpg'],
+            ['displayUrl' => 'https://cdn.test/3.jpg'],
+        ],
+    ]];
+
+    $post = app(PostNormalizer::class)->normalize($items)[0];
+
+    expect($post['type'])->toBe('Carousel')
+        ->and($post['slide_count'])->toBe(3)
+        ->and($post['image_urls'])->toBe(['https://cdn.test/1.jpg', 'https://cdn.test/2.jpg', 'https://cdn.test/3.jpg']);
+});
