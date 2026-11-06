@@ -46,8 +46,16 @@ export const STATE_LABEL: Record<PublicationState, string> = {
   CANCELLED: 'Cancelled'
 }
 
-/** Trailing empty slots are padding, not slides; a gap in the middle keeps its position. */
-const untilLastFilled = (urls: (string | null)[]): (string | null)[] => {
+/**
+ * When a post went out: the latest attempt's time, else when the row last changed.
+ *
+ * One definition because the Dashboard's activity bars and the Analytics window must agree; reading
+ * `updated_at` alone put a retried post on a different day on the two pages.
+ */
+export const publishedAt = (publication: Publication): string | null =>
+  publication.latest_attempt?.at ?? publication.updated_at
+
+/** Trailing empty slots are padding, not slides; a gap in the middle keeps its position. */const untilLastFilled = (urls: (string | null)[]): (string | null)[] => {
   const kept = [...urls]
 
   while (kept.length > 0 && (kept[kept.length - 1] === null || kept[kept.length - 1] === '')) {

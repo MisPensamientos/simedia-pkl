@@ -16,7 +16,7 @@ import ContentGrid from '@/components/simedia/content/ContentGrid'
 import { SimediaEmptyState, SimediaPageHeader } from '@/components/simedia/SimediaUi'
 import { activityWindow, witaDate } from '@/lib/dashboard'
 import { seriesForDays, summaryForPeriod } from '@/lib/analytics'
-import { STATE_LABEL, buildPublicationGrid, findPublicationRow, slideUrls, type GridRow } from '@/lib/content-grid'
+import { STATE_LABEL, buildPublicationGrid, findPublicationRow, publishedAt, slideUrls, type GridRow } from '@/lib/content-grid'
 import { relativeTime } from '@/lib/relative-time'
 import AppLayout from '@/layouts/AppLayout'
 import type { Platform } from '@/configs/platforms'
@@ -82,7 +82,9 @@ const Analytics = () => {
     }
 
     // A publication without a date cannot be shown to fall inside a window.
-    return row.publication.updated_at !== null && inRange.has(witaDate(row.publication.updated_at))
+    const at = publishedAt(row.publication)
+
+    return at !== null && inRange.has(witaDate(at))
   })
 
   // The tile promises a dialog, so it opens the same detail the Content page opens rather than
@@ -90,23 +92,31 @@ const Analytics = () => {
   const selected = selectedId === null ? null : findPublicationRow(grid, String(selectedId))
   const selectedMetrics = selectedId === null ? undefined : metricsById.get(selectedId)
 
-  const postRows: GridRow[] = rows.map((row) => ({
-    id: row.content.id,
-    title: row.content.title,
-    imageUrl: row.content.media_url ?? row.content.targets?.[0]?.preview_url ?? null,
-    stateLabel: STATE_LABEL[row.publication.state],
-    time: row.publication.updated_at ? relativeTime(row.publication.updated_at) : '',
-    meta: row.account?.handle ?? '',
-    platform: 'instagram',
-    slideCount: slideUrls(row.content).length,
-    stats: metricsById.get(row.content.id)
-  }))
+  const postRows: GridRow[] = rows.map((row) => {
+    const at = publishedAt(row.publication)
+
+    return {
+      id: row.content.id,
+      title: row.content.title,
+      imageUrl: row.content.media_url ?? row.content.targets?.[0]?.preview_url ?? null,
+      stateLabel: STATE_LABEL[row.publication.state],
+      time: at !== null ? relativeTime(at) : '',
+      meta: row.account?.handle ?? '',
+      platform: 'instagram',
+      slideCount: slideUrls(row.content).length,
+      stats: metricsById.get(row.content.id)
+    }
+  })
 
   const summary = summaryForPeriod(
-    rows.map((row) => ({
-      ...(metricsById.get(row.content.id) ?? { likes: 0, comments: 0, views: 0 }),
-      date: row.publication.updated_at ? witaDate(row.publication.updated_at) : ''
-    })),
+    rows.map((row) => {
+      const at = publishedAt(row.publication)
+
+      return {
+        ...(metricsById.get(row.content.id) ?? { likes: 0, comments: 0, views: 0 }),
+        date: at !== null ? witaDate(at) : ''
+      }
+    }),
     dates
   )
 

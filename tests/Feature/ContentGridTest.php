@@ -283,3 +283,17 @@ test('the card preview draws the cover, not the second slide', function () {
     // slide two while the dialog opened on slide one.
     expect($preview)->toContain('slideIndex = 0');
 });
+
+test('one rule decides when a post was published', function () {
+    $model = file_get_contents(resource_path('js/lib/content-grid.ts'));
+    $dashboard = file_get_contents(resource_path('js/lib/dashboard.ts'));
+    $page = file_get_contents(resource_path('js/pages/analytics.tsx'));
+
+    // Dashboard and Analytics must answer "when did it go out" with the same rule.
+    expect($model)->toContain('export const publishedAt')
+        ->and($model)->toContain('latest_attempt?.at ?? publication.updated_at')
+        ->and($dashboard)->toContain('publishedAt(')
+        ->and($dashboard)->not->toContain('latest_attempt?.at')
+        ->and($page)->toContain('publishedAt(')
+        ->and($page)->not->toContain('row.publication.updated_at');
+});

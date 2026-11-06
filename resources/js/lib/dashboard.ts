@@ -7,6 +7,7 @@
  * disagree about what is published.
  */
 
+import { publishedAt } from '@/lib/content-grid'
 import type { PublishedRow, PublicationGrid } from '@/lib/content-grid'
 
 export const ACTIVITY_DAYS = 14
@@ -61,7 +62,7 @@ export const dashboardSnapshot = (
   const byDate = new Map(window.map((date) => [date, { date, published: 0, failed: 0 }]))
 
   for (const row of grid.published) {
-    const at = row.publication.latest_attempt?.at ?? row.publication.updated_at
+    const at = publishedAt(row.publication)
 
     if (!at) {
       continue
