@@ -113,6 +113,9 @@ Berlaku untuk semua pekerjaan, termasuk agen.
 | Empat KPI, dua grafik, pemilih akun | [x] | `AnalyticsKpiRow`, `AnalyticsChart`, `AnalyticsViewsChart` |
 | Kisi pos dengan metrik saat hover | [x] | `MediaTile` dengan prop `stats` |
 | Metrik tidak tersedia ditandai, bukan nol | [!] | Menunggu sumber metrik nyata (PRD §11) |
+| Seri harian penuh 90 hari, hari kosong nol | [x] | `AnalyticsController`, test jendela |
+| Satu aturan tanggal terbit | [x] | `publishedAt` di `lib/content-grid.ts` |
+| Grafik kosong memakai keadaan kosong | [x] | `AnalyticsChart`, `AnalyticsViewsChart` |
 | Dashboard satu snapshot | [x] | `lib/dashboard.ts` |
 | Strip perhatian hanya saat ada kegagalan | [x] | Mengembalikan `null` saat `count === 0` |
 | Audit PO Analytics dan Dashboard | [!] | Menunggu PO |

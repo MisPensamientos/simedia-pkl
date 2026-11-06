@@ -363,6 +363,8 @@ Views punya kartu grafik sendiri, bukan seri ketiga di grafik likes dan komentar
 
 Grafik tidak lagi punya kontrol periode sendiri. Rentang waktu dimiliki baris filter, jadi kedua kartu tidak mungkin menampilkan rentang yang berbeda, dan "7 hari" berarti jendela yang sama seperti di halaman Content. Kartu hanya menulis rentangnya di deskripsi. Karena grafik selalu memplot sejumlah hari tetap, `All time` menggambar 90 hari terakhir dan kartunya menulis demikian — bukan "all time", yang akan menjanjikan lebih dari yang digambar. Grafiknya monokrom: seri Likes `--color-foreground`, Comments `--color-muted-foreground`, tanpa warna chart.
 
+Dengan `All time`, kisi dan KPI memuat seluruh pos terbit, sedangkan kedua grafik tetap menggambar 90 hari terakhir dan kartunya menulis rentang itu. Jendela tanpa metrik menampilkan keadaan kosong, bukan sumbu kosong: recharts menggambar bidang kosong untuk data kosong, dan pesan lebih jujur.
+
 ### Tab
 
 Setiap tab di sistem memakai `Tabs`, `TabsList`, `TabsTrigger`, dan `TabsContent` dari `resources/js/components/ui/tabs.tsx`, bukan `Button` dengan `role='tab'` buatan sendiri. Varian `line` dipakai untuk tab halaman dan dialog; `TabsList` memakai `min-h-14` dengan `p-1` sehingga setiap `TabsTrigger` setinggi 44 piksel, target sentuh minimum. Daftar yang ada: tab Content (`All`, `Published`, `Drafts`) dan tab Detail di wizard (`Text`, `Caption`). Kontrol periode Analytics sudah tidak ada, dan tab `Info`/`Template` di detail Accounts sudah digantikan dua kolom.
