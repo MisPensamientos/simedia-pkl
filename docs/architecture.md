@@ -220,6 +220,10 @@ Awalan rute memakai `/simedia`, sama dengan nama sistem, sehingga kode dan alama
 
 Lima rute halaman di atas adalah seluruh rute frontend yang terpasang. Detail akun, onboarding lokasi, onboarding template, dan callback bukan rute sendiri: ketiganya dialog di halaman Accounts, dan Composio kembali ke `/simedia/accounts?connected_account_id=…`. `php artisan route:list --except-vendor` melaporkan sembilan rute: lima halaman itu, rute `/` yang mengalihkan ke `/simedia/home`, `login` GET, `login` POST, dan `logout` POST. Tidak ada rute `/simedia/publication` maupun `/simedia/content/{id}`.
 
+### Prop Analytics
+
+Halaman Analytics menerima prop `series` berupa peta akun ke titik harian, ditambah kunci `all` untuk gabungan. Setiap seri berisi tepat 90 titik, berakhir pada `lastDay`; hari tanpa metrik bernilai nol, bukan hilang, supaya grafik memegang slotnya dan `All time` tidak menarik hari dari luar jendela. Metrik yang lebih lama dari 90 hari tidak dikirim. Akun yang belum punya metrik tidak mendapat kunci, sehingga kartu grafik menampilkan keadaan kosong.
+
 ### Alur Content di frontend
 
 Rute `/simedia/content` menerima `contents`, `publications`, `accounts`, dan `lastDay` sebagai props dari `ContentController`; tidak ada data contoh di sisi klien. `buildPublicationGrid` di `lib/content-grid.ts` memisahkan draf dari publikasi dan memilih satu percobaan per konten; `STATE_LABEL` memberi label status. Halaman memegang tab, jumlah baris yang terlihat (`PAGE_SIZE = 8`), filter akun/platform/rentang, dan id yang sedang dibuka di dialog. Tab `All` merender `DraftStrip` di atas `ContentGrid`; tab `Published` dan `Drafts` merender `ContentGrid` yang sama. `ContentDetailDialog` menampilkan detail dari baris yang dipilih.
