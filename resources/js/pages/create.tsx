@@ -231,6 +231,7 @@ const CreatePage = () => {
     accountId: account === null ? null : Number(account.id),
     templateId: account?.template_id ?? null,
     news,
+    posts: instagramPosts,
     reference,
     slideCount,
     onContentCreated: setDraftContentId,

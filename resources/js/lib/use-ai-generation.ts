@@ -4,6 +4,7 @@ import type {
   AiGenerationStatus,
   ContentGeneration,
   ImageGenerationBatch,
+  InstagramPost,
   NewsItem
 } from '@/types/narvia-types'
 
@@ -81,6 +82,7 @@ export const useAiGeneration = ({
   accountId,
   templateId,
   news,
+  posts,
   reference,
   slideCount,
   onGenerated,
@@ -90,6 +92,8 @@ export const useAiGeneration = ({
   /** The design the chosen account publishes with, saved with the seed so the draft has one. */
   templateId: string | null
   news: NewsItem[]
+  /** The reference posts the picker offers; an Instagram pick is looked up here. */
+  posts: InstagramPost[]
   reference: { kind: 'news' | 'instagram'; id: string } | null
   slideCount: number
   onGenerated: (draft: Partial<Record<string, unknown>>) => void
@@ -121,14 +125,18 @@ export const useAiGeneration = ({
     const cancelled = () => runId !== run.current
 
     const article = chosen?.kind === 'news' ? news.find((item) => String(item.id) === chosen.id) ?? null : null
-    const title = article?.title ?? 'Untitled draft'
+    // A post works like an article: its first picture is the cover. Its other pictures are drawn
+    // instead, because a reference's own slides rarely match the copy the model writes.
+    const post = chosen?.kind === 'instagram' ? posts.find((entry) => String(entry.id) === chosen.id) ?? null : null
+    const title = article?.title ?? post?.headline ?? 'Untitled draft'
     const isCarousel = slideCount > 1
     // The save validator accepts two to five slides on a carousel; every slot gets a placeholder
     // the model fills, so the request never has to be padded up.
     const slides = isCarousel ? Math.max(2, slideCount) : 1
     // Only an absolute https picture may reach the save payload; a seeded relative asset is not one,
     // so a single-image draft opens on Media asking for the photo the way a manual draft does.
-    const seedMedia = article?.imageUrl?.startsWith('https://') ? [article.imageUrl] : []
+    const cover = article?.imageUrl ?? post?.image_urls[0] ?? null
+    const seedMedia = cover !== null && cover.startsWith('https://') ? [cover] : []
 
     try {
       // 1. A draft to hang the AI version from. The slide arrays are placeholders: the model
@@ -140,12 +148,12 @@ export const useAiGeneration = ({
         aspect: '4/5',
         headline: title,
         // An Instagram reference has no article summary and the save endpoint requires a caption.
-        caption: article?.summary || title,
-        hashtags: [],
+        caption: article?.summary || post?.caption || title,
+        hashtags: post?.hashtags ?? [],
         media_url: seedMedia[0] ?? null,
         news_source: article?.source ?? null,
         news_url: article?.url ?? null,
-        supporting_text: article?.summary ?? null,
+        supporting_text: article?.summary ?? post?.opening ?? null,
         cover_handle: null,
         slide_headlines: isCarousel ? Array.from({ length: slides }, () => '') : [],
         slide_bodies: isCarousel ? Array.from({ length: slides }, () => '') : [],
@@ -288,7 +296,7 @@ export const useAiGeneration = ({
         running.current = false
       }
     }
-  }, [accountId, templateId, news, reference, slideCount, onGenerated, onContentCreated])
+  }, [accountId, templateId, news, posts, reference, slideCount, onGenerated, onContentCreated])
 
   // Starting twice for one mount is the common React reflex bug, so the ref guards it; `start` is
   // also the retry action, which is why it is returned.

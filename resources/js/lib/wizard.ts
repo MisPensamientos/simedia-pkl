@@ -220,7 +220,9 @@ export const draftSeedForReference = (
       return {}
     }
 
-    const media = mediaFrom(post.image_urls, 'instagram')
+    // A post starts from its cover only; the remaining slides are drawn from the copy the model
+    // writes, the same way an article contributes one picture.
+    const media = mediaFrom(post.image_urls.slice(0, 1), 'instagram')
     const format = formatForMediaCount(media.length)
 
     return {

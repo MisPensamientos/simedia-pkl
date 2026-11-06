@@ -4,6 +4,7 @@ use App\Models\InstagramPost;
 use App\Services\Instagram\ApifyInstagramClient;
 use App\Services\Instagram\PostClassifier;
 use App\Services\Instagram\PostImageStore;
+use App\Services\Instagram\PostNormalizer;
 use App\Services\Instagram\PostRefresher;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 
@@ -190,4 +191,29 @@ test('the fill-up never invents posts when fewer were found', function () {
     $this->mock(PostImageStore::class, fn ($mock) => $mock->shouldReceive('download')->andReturn([]));
 
     expect(app(PostRefresher::class)->refresh('Aceh')['stored'])->toBe(2);
+});
+
+test('the full carousel is kept so the cover and its other slides survive', function () {
+    // The first picture is reused as the cover and the rest are drawn, so the stored list has to
+    // hold every slide the post had, not just the first.
+    $items = [[
+        'shortCode' => 'C1',
+        'type' => 'Sidecar',
+        'caption' => 'Tiga gambar dari Banda Aceh',
+        'likesCount' => 1,
+        'commentsCount' => 0,
+        'timestamp' => '2026-11-01T00:00:00Z',
+        'displayUrl' => 'https://cdn.test/cover.jpg',
+        'hashtags' => ['#aceh'],
+        'childPosts' => [
+            ['displayUrl' => 'https://cdn.test/1.jpg'],
+            ['displayUrl' => 'https://cdn.test/2.jpg'],
+            ['displayUrl' => 'https://cdn.test/3.jpg'],
+        ],
+    ]];
+
+    $post = app(PostNormalizer::class)->normalize($items)[0];
+
+    expect($post['image_urls'])->toHaveCount(3)
+        ->and($post['slide_count'])->toBe(3);
 });

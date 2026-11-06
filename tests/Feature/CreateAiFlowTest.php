@@ -74,5 +74,24 @@ test('the seed draft never sends an empty caption', function () {
 
     // An Instagram reference has no article summary, and the save endpoint requires a caption; an
     // empty one is turned into null by the request pipeline and rejected before the model is asked.
-    expect($hook)->toContain('caption: article?.summary || title');
+    expect($hook)->toContain('caption: article?.summary || post?.caption || title');
+});
+
+test('an instagram reference keeps the post cover and draws the rest', function () {
+    $hook = file_get_contents(resource_path('js/lib/use-ai-generation.ts'));
+    $page = file_get_contents(resource_path('js/pages/create.tsx'));
+    $wizard = file_get_contents(resource_path('js/lib/wizard.ts'));
+
+    // The first picture of the chosen post becomes the cover; every later slide is drawn.
+    expect($hook)->toContain('posts.find((entry) => String(entry.id) === chosen.id)')
+        ->and($hook)->toContain('post?.image_urls[0]')
+        ->and($page)->toContain('posts: instagramPosts')
+        ->and($wizard)->toContain('post.image_urls.slice(0, 1)');
+});
+
+test('an instagram reference names the draft after the post, not Untitled draft', function () {
+    $hook = file_get_contents(resource_path('js/lib/use-ai-generation.ts'));
+
+    expect($hook)->toContain('article?.title ?? post?.headline')
+        ->and($hook)->toContain('article?.summary || post?.caption');
 });
