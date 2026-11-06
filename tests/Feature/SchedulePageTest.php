@@ -106,3 +106,32 @@ test('the dialog refuses a time in the past before it is sent', function () {
     expect($dialog)->toContain('disabled')
         ->and($dialog)->toContain('in the past');
 });
+
+test('the page composes the drawer and the calendar from the same props', function () {
+    $page = file_get_contents(resource_path('js/pages/schedule.tsx'));
+
+    expect($page)->toContain('ScheduleDrawer')
+        ->and($page)->toContain('ScheduleCalendar')
+        ->and($page)->toContain('ScheduleTimeDialog')
+        ->and($page)->toContain('weekDays')
+        ->and($page)->toContain('groupsFor')
+        ->and($page)->toContain('lastDay');
+});
+
+test('a drop schedules the draft through the existing endpoint', function () {
+    $page = file_get_contents(resource_path('js/pages/schedule.tsx'));
+
+    expect($page)->toContain('/schedule`')
+        ->and($page)->toContain('scheduled_at')
+        // The picker gives wall-clock time; the server is told an absolute instant.
+        ->and($page)->toContain('toISOString()');
+});
+
+test('the page offers no package banner and no connect banner', function () {
+    $page = file_get_contents(resource_path('js/pages/schedule.tsx'));
+
+    // The Product Owner asked for both banners to go; the calendar is the first thing under the title.
+    expect($page)->not->toContain('See plans')
+        ->and($page)->not->toContain('Connect an account')
+        ->and($page)->not->toContain('Basic');
+});
