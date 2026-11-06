@@ -35,16 +35,20 @@ class DemoMetricsSeeder extends Seeder
                 $date = now('Asia/Makassar')->subDays($dayOffset)->toDateString();
                 $wave = 0.5 + 0.5 * sin(($dayOffset + $seed * 3) / 3.1);
 
-                PostMetric::query()->updateOrCreate(
-                    ['content_id' => $schedule->content_id, 'date' => $date],
-                    [
-                        'user_id' => $user->id,
-                        'instagram_account_id' => $schedule->instagram_account_id,
-                        'likes' => (int) round(60 + 180 * $wave * (1 + ($seed % 3) * 0.4)),
-                        'comments' => (int) round(6 + 18 * $wave),
-                        'views' => (int) round(1_400 + 6_000 * $wave * (1 + ($seed % 4) * 0.3)),
-                    ]
-                );
+                $metric = PostMetric::query()->firstOrNew([
+                    'content_id' => $schedule->content_id,
+                    'date' => $date,
+                ]);
+
+                // `forceFill`: `user_id` is not fillable, and this seeder must also work when it is
+                // run directly rather than through the seed command's `Model::unguarded()` wrapper.
+                $metric->forceFill([
+                    'user_id' => $user->id,
+                    'instagram_account_id' => $schedule->instagram_account_id,
+                    'likes' => (int) round(60 + 180 * $wave * (1 + ($seed % 3) * 0.4)),
+                    'comments' => (int) round(6 + 18 * $wave),
+                    'views' => (int) round(1_400 + 6_000 * $wave * (1 + ($seed % 4) * 0.3)),
+                ])->save();
             }
         }
     }

@@ -1,9 +1,12 @@
 <?php
 
+use App\Enums\PublicationState;
 use App\Models\Content;
 use App\Models\InstagramAccount;
 use App\Models\PostMetric;
+use App\Models\Schedule;
 use App\Models\User;
+use Database\Seeders\DemoMetricsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Inertia\Testing\AssertableInertia as Assert;
 
@@ -51,4 +54,24 @@ test('analytics never leaks another users metrics', function () {
             ->has('metrics', 0)
             ->has('contents', 0)
         );
+});
+
+test('the demo metrics seeder keeps the owner when run outside the seed command', function () {
+    $user = User::factory()->create(['email' => 'demo@simedia.test']);
+    $account = InstagramAccount::factory()->for($user)->create();
+    $content = Content::factory()->for($user)->create(['draft_ready_at' => now()]);
+    Schedule::factory()->for($user)->create([
+        'content_id' => $content->id,
+        'instagram_account_id' => $account->id,
+        'state' => PublicationState::Published,
+    ]);
+
+    // Called directly, not through `$this->seed()`: the seed command wraps everything in
+    // `Model::unguarded()`, which hides the fact that `user_id` is not fillable.
+    (new DemoMetricsSeeder)->run();
+
+    $rows = PostMetric::query()->where('content_id', $content->id)->get();
+
+    expect($rows)->toHaveCount(90)
+        ->and($rows->where('user_id', $user->id))->toHaveCount(90);
 });
