@@ -3,6 +3,7 @@ import type { TooltipContentProps } from 'recharts'
 
 import { Card, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
+import { SimediaEmptyState } from '@/components/simedia/SimediaUi'
 import { axisDate, formatCount, tooltipDate } from '@/lib/analytics'
 import type { MetricPoint } from '@/types/narvia-types'
 
@@ -53,6 +54,8 @@ export const AnalyticsViewsChart = ({
   rangeLabel: string
   loading?: boolean
 }) => {
+  const peaked = points.some((point) => point.views > 0)
+
   return (
     <Card className='gap-4'>
       <CardHeader>
@@ -63,6 +66,11 @@ export const AnalyticsViewsChart = ({
       <div className='h-48 w-full px-2'>
         {loading ? (
           <Skeleton className='h-full w-full' />
+        ) : !peaked ? (
+          <SimediaEmptyState
+            title='No metrics in this period'
+            description='No post in this window has views yet. Try a longer period.'
+          />
         ) : (
           <ResponsiveContainer
             width='100%'

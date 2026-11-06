@@ -41,6 +41,8 @@ type AnalyticsPageProps = {
  * One filter row drives all of them — KPI, chart series, and grid — so the numbers on screen always
  * describe the same set of posts. The same three controls the Content page uses, because "last 7
  * days" and an account have to mean the same thing on both pages.
+ *
+ * shortcut: loading and error states are unreachable without the API, add them with the fetch.
  */
 const Analytics = () => {
   const { contents, publications, accounts: serverAccounts, accountRows, metrics, series, lastDay } =

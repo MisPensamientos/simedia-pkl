@@ -203,3 +203,26 @@ test('the chart still names the window it plots under all time', function () {
     expect($page)->toContain('const chartDays = days ?? 90')
         ->and($page)->toContain('rangeLabel');
 });
+
+test('a window without metrics shows an empty chart card, not an empty axis', function () {
+    $engagement = file_get_contents(resource_path('js/components/simedia/analytics/AnalyticsChart.tsx'));
+    $views = file_get_contents(resource_path('js/components/simedia/analytics/AnalyticsViewsChart.tsx'));
+
+    expect($engagement)->toContain('SimediaEmptyState')
+        ->and($engagement)->toContain('points.some(')
+        ->and($engagement)->toContain('point.likes > 0 || point.comments > 0')
+        ->and($views)->toContain('SimediaEmptyState')
+        ->and($views)->toContain('points.some(')
+        ->and($views)->toContain('point.views > 0')
+        // The loading state still comes first: skeleton, then empty, then the chart.
+        ->and($engagement)->toContain('loading ? (')
+        ->and($views)->toContain('loading ? (')
+        ->and($engagement)->toContain('No metrics in this period')
+        ->and($views)->toContain('No metrics in this period');
+});
+
+test('the page records the deferred loading and error states', function () {
+    $page = file_get_contents(resource_path('js/pages/analytics.tsx'));
+
+    expect($page)->toContain('shortcut: loading and error states are unreachable without the API');
+});
