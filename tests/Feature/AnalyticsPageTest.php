@@ -221,8 +221,12 @@ test('a window without metrics shows an empty chart card, not an empty axis', fu
         ->and($views)->toContain('No metrics in this period');
 });
 
-test('the page records the deferred loading and error states', function () {
-    $page = file_get_contents(resource_path('js/pages/analytics.tsx'));
+test('both chart cards take a loading flag and render a skeleton for it', function () {
+    foreach (['AnalyticsChart', 'AnalyticsViewsChart'] as $name) {
+        $file = file_get_contents(resource_path("js/components/simedia/analytics/{$name}.tsx"));
 
-    expect($page)->toContain('shortcut: loading and error states are unreachable without the API');
+        // A comment claiming the states are deferred proves nothing; the branch has to exist.
+        expect($file)->toContain('loading?: boolean')
+            ->and($file)->toContain('<Skeleton');
+    }
 });

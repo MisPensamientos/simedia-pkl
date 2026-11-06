@@ -125,3 +125,50 @@ test('metrics older than the window are not sent', function () {
             ->where('series.all', fn ($rows) => collect($rows)->sum('likes') === 0)
         );
 });
+
+test('a publication carries when it actually went out, not when it was scheduled', function () {
+    $user = User::factory()->create();
+    $account = InstagramAccount::factory()->for($user)->create();
+    $content = Content::factory()->for($user)->create(['draft_ready_at' => now()]);
+    $scheduledFor = now()->subDays(20);
+    $wentOut = now()->subDay();
+
+    Schedule::factory()->for($user)->create([
+        'content_id' => $content->id,
+        'instagram_account_id' => $account->id,
+        'state' => PublicationState::Published,
+        'published_at' => $wentOut,
+        'created_at' => $scheduledFor,
+        'updated_at' => $wentOut,
+    ]);
+
+    $this->actingAs($user)->get('/simedia/analytics')
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            // A post scheduled three weeks early belongs on the day it went out, not the day the
+            // attempt row was created.
+            ->where('publications.0.published_at', $wentOut->toIso8601String())
+        );
+});
+
+test('a schedule that never went out is not a published post', function () {
+    $user = User::factory()->create();
+    $account = InstagramAccount::factory()->for($user)->create();
+    $content = Content::factory()->for($user)->create(['draft_ready_at' => now()]);
+
+    Schedule::factory()->for($user)->create([
+        'content_id' => $content->id,
+        'instagram_account_id' => $account->id,
+        'state' => PublicationState::Pending,
+        'scheduled_at' => now()->addWeek(),
+    ]);
+
+    $this->actingAs($user)->get('/simedia/analytics')
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            // The page filters by state before it filters by date; a pending schedule must never
+            // reach the "Published posts" grid, most of all under All time.
+            ->has('publications', 1)
+            ->where('publications.0.state', 'PENDING')
+        );
+});

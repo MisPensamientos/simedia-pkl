@@ -65,11 +65,14 @@ class AnalyticsController extends Controller
         // The series is built from the window's dates, not from the rows: a day with no metrics keeps
         // its slot at zero, exactly like the Dashboard's activity chart. Without that, `slice(-days)`
         // on the client would mean "the last N recorded days", which can reach weeks back.
-        $lastDay = now('Asia/Makassar')->toDateString();
+        // The clock is read once: re-reading it inside the loop let a request that crossed WITA
+        // midnight build a window that ends a day after `lastDay`.
+        $today = now('Asia/Makassar');
+        $lastDay = $today->toDateString();
         $days = [];
 
         for ($offset = 89; $offset >= 0; $offset--) {
-            $days[] = now('Asia/Makassar')->subDays($offset)->toDateString();
+            $days[] = $today->copy()->subDays($offset)->toDateString();
         }
 
         $daily = PostMetric::query()

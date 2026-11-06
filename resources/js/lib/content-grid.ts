@@ -47,15 +47,20 @@ export const STATE_LABEL: Record<PublicationState, string> = {
 }
 
 /**
- * When a post went out: the latest attempt's time, else when the row last changed.
+ * When a post went out.
  *
- * One definition because the Dashboard's activity bars and the Analytics window must agree; reading
- * `updated_at` alone put a retried post on a different day on the two pages.
+ * `published_at` first: a scheduled post's attempt row is created at scheduling time, so reading the
+ * attempt first would put a post scheduled three weeks early three weeks early in every date-bounded
+ * view. The fallbacks cover the rows written before this column existed.
+ *
+ * One definition because the Dashboard's activity bars, its recent list, and the Analytics window
+ * must all agree on which day a post belongs to.
  */
 export const publishedAt = (publication: Publication): string | null =>
-  publication.latest_attempt?.at ?? publication.updated_at
+  publication.published_at ?? publication.latest_attempt?.at ?? publication.updated_at
 
-/** Trailing empty slots are padding, not slides; a gap in the middle keeps its position. */const untilLastFilled = (urls: (string | null)[]): (string | null)[] => {
+/** Trailing empty slots are padding, not slides; a gap in the middle keeps its position. */
+const untilLastFilled = (urls: (string | null)[]): (string | null)[] => {
   const kept = [...urls]
 
   while (kept.length > 0 && (kept[kept.length - 1] === null || kept[kept.length - 1] === '')) {

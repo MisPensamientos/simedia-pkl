@@ -287,13 +287,17 @@ test('the card preview draws the cover, not the second slide', function () {
 test('one rule decides when a post was published', function () {
     $model = file_get_contents(resource_path('js/lib/content-grid.ts'));
     $dashboard = file_get_contents(resource_path('js/lib/dashboard.ts'));
+    $recent = file_get_contents(resource_path('js/components/simedia/dashboard/RecentPublications.tsx'));
     $page = file_get_contents(resource_path('js/pages/analytics.tsx'));
 
-    // Dashboard and Analytics must answer "when did it go out" with the same rule.
+    // Every surface that says "when" reads the same helper: the activity bars, the recent list, and
+    // the Analytics window. Reading `updated_at` directly is how they drifted apart before.
     expect($model)->toContain('export const publishedAt')
-        ->and($model)->toContain('latest_attempt?.at ?? publication.updated_at')
+        ->and($model)->toContain('publication.published_at ??')
         ->and($dashboard)->toContain('publishedAt(')
         ->and($dashboard)->not->toContain('latest_attempt?.at')
+        ->and($recent)->toContain('publishedAt(')
+        ->and($recent)->not->toContain('publication.updated_at')
         ->and($page)->toContain('publishedAt(')
         ->and($page)->not->toContain('row.publication.updated_at');
 });

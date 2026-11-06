@@ -73,6 +73,12 @@ const Analytics = () => {
     accountRows.find((row) => row.handle === handle)?.platform ?? 'instagram'
 
   const rows = grid.published.filter((row) => {
+    // The heading says "Published posts", and All time removes the only other bound: without this,
+    // a post scheduled for next month or a cancelled schedule would be counted and drawn.
+    if (row.publication.state !== 'PUBLISHED') {
+      return false
+    }
+
     const handle = accountHandle(row.publication.account_id)
 
     if (selectedHandle !== null && handle !== selectedHandle) {
