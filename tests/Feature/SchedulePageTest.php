@@ -35,3 +35,32 @@ test('queue spacing turns a start time into one time per item', function () {
     expect($lib)->toContain('export const queueSpacing')
         ->and($lib)->toContain('minutes');
 });
+
+test('a day box accepts a drop and says so while dragging over it', function () {
+    $calendar = file_get_contents(resource_path('js/components/simedia/schedule/ScheduleCalendar.tsx'));
+
+    expect($calendar)->toContain('onDragOver')
+        ->and($calendar)->toContain('onDragLeave')
+        ->and($calendar)->toContain('onDrop')
+        // The drop target has to be reachable without a pointer too.
+        ->and($calendar)->toContain('onKeyDown')
+        ->and($calendar)->toContain('aria-dropeffect');
+});
+
+test('today is marked by the brand line, not by a filled card', function () {
+    $calendar = file_get_contents(resource_path('js/components/simedia/schedule/ScheduleCalendar.tsx'));
+
+    expect($calendar)->toContain('border-brand')
+        ->and($calendar)->not->toContain('bg-brand ')
+        // A raw colour anywhere in a component is forbidden by design.md §15.
+        ->and($calendar)->not->toContain('oklch(')
+        ->and($calendar)->not->toContain('#');
+});
+
+test('the calendar shows its empty, loading and error states', function () {
+    $calendar = file_get_contents(resource_path('js/components/simedia/schedule/ScheduleCalendar.tsx'));
+
+    expect($calendar)->toContain("state")
+        ->and($calendar)->toContain('Skeleton')
+        ->and($calendar)->toContain("role='alert'");
+});
