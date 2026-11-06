@@ -112,6 +112,8 @@ export type Publication = {
   account_id: string
   state: PublicationState
   scheduled_at_utc: string | null
+  /** When the post actually went out; null until it publishes. */
+  published_at?: string | null
   mode: string
   attempts_count: number
   latest_attempt: PublicationAttempt | null

@@ -37,6 +37,10 @@ class PublicationResource extends JsonResource
             'account_id' => (string) $this->instagram_account_id,
             'state' => $this->state->value,
             'scheduled_at_utc' => $this->scheduled_at?->toIso8601String(),
+            // When the post actually went out. The attempt's `at` is when the row was created, which
+            // for a scheduled post is days or weeks earlier, so the pages need this column to bucket
+            // a post on the right day.
+            'published_at' => $this->published_at?->toIso8601String(),
             'mode' => (string) $this->mode,
             'attempts_count' => $attemptsLoaded
                 ? $this->attempts->count()

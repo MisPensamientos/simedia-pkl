@@ -11,6 +11,7 @@ import type { TooltipContentProps } from 'recharts'
 
 import { Card, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
+import { SimediaEmptyState } from '@/components/simedia/SimediaUi'
 import { axisDate, formatCount, tooltipDate } from '@/lib/analytics'
 import type { MetricPoint } from '@/types/narvia-types'
 
@@ -76,6 +77,9 @@ export const AnalyticsChart = ({
   rangeLabel: string
   loading?: boolean
 }) => {
+  // Recharts draws an empty axis for an empty window; a sentence is the honest thing to show.
+  const peaked = points.some((point) => point.likes > 0 || point.comments > 0)
+
   return (
     <Card className='gap-4'>
       <CardHeader>
@@ -86,6 +90,11 @@ export const AnalyticsChart = ({
       <div className='h-64 w-full px-2 md:h-72'>
         {loading ? (
           <Skeleton className='h-full w-full' />
+        ) : !peaked ? (
+          <SimediaEmptyState
+            title='No metrics in this period'
+            description='No post in this window has likes or comments yet. Try a longer period.'
+          />
         ) : (
           <ResponsiveContainer
             width='100%'

@@ -105,7 +105,7 @@ test('the analytics page composes kpi, charts, one filter row and the post grid'
         ->and($page)->toContain('AnalyticsViewsChart')
         ->and($page)->toContain('ContentGrid')
         ->and($page)->toContain('seriesForDays')
-        ->and($page)->toContain('summaryForPeriod')
+        ->and($page)->toContain('analyticsSummary')
         // The same three controls the Content page uses, so both pages mean the same thing by a
         // range, an account, and a platform.
         ->and($page)->toContain('ContentFilters')
@@ -127,12 +127,13 @@ test('the kpi totals follow the chosen window', function () {
     $lib = file_get_contents(resource_path('js/lib/analytics.ts'));
     $row = file_get_contents(resource_path('js/components/simedia/analytics/AnalyticsKpiRow.tsx'));
 
-    expect($lib)->toContain('export const summaryForPeriod')
-        ->and($page)->toContain('summaryForPeriod')
+    expect($lib)->not->toContain('summaryForPeriod')
+        ->and($page)->toContain('analyticsSummary')
         ->and($page)->toContain('activityWindow')
         // The window comes from the filter row's range, not from a named period.
         ->and($page)->toContain('TIME_RANGES')
-        ->and($page)->not->toContain('summary = analyticsSummary')
+        // The KPI row reads the one `rows` set, so no second date filter can disagree with the grid.
+        ->and($page)->not->toContain('summary = summaryForPeriod')
         // The all-time label is gone together with the all-time numbers.
         ->and($row)->not->toContain('All time');
 });
@@ -182,4 +183,50 @@ test('the post detail shows performance only when it is given', function () {
         ->and($file)->toContain("label: 'Views'")
         ->and($file)->toContain('formatCount')
         ->and($file)->not->toContain('stats.likes &&');
+});
+
+test('all time counts every published post, not only the chart window', function () {
+    $page = file_get_contents(resource_path('js/pages/analytics.tsx'));
+    $lib = file_get_contents(resource_path('js/lib/analytics.ts'));
+
+    // One `rows` set feeds both the KPI row and the grid: under All time, no date bound applies.
+    expect($page)->toContain('days === null')
+        ->and($page)->toContain('analyticsSummary')
+        ->and($page)->not->toContain('summaryForPeriod')
+        // The old double filter only confused the two; `rows` is already windowed.
+        ->and($lib)->not->toContain('export const summaryForPeriod');
+});
+
+test('the chart still names the window it plots under all time', function () {
+    $page = file_get_contents(resource_path('js/pages/analytics.tsx'));
+
+    expect($page)->toContain('const chartDays = days ?? 90')
+        ->and($page)->toContain('rangeLabel');
+});
+
+test('a window without metrics shows an empty chart card, not an empty axis', function () {
+    $engagement = file_get_contents(resource_path('js/components/simedia/analytics/AnalyticsChart.tsx'));
+    $views = file_get_contents(resource_path('js/components/simedia/analytics/AnalyticsViewsChart.tsx'));
+
+    expect($engagement)->toContain('SimediaEmptyState')
+        ->and($engagement)->toContain('points.some(')
+        ->and($engagement)->toContain('point.likes > 0 || point.comments > 0')
+        ->and($views)->toContain('SimediaEmptyState')
+        ->and($views)->toContain('points.some(')
+        ->and($views)->toContain('point.views > 0')
+        // The loading state still comes first: skeleton, then empty, then the chart.
+        ->and($engagement)->toContain('loading ? (')
+        ->and($views)->toContain('loading ? (')
+        ->and($engagement)->toContain('No metrics in this period')
+        ->and($views)->toContain('No metrics in this period');
+});
+
+test('both chart cards take a loading flag and render a skeleton for it', function () {
+    foreach (['AnalyticsChart', 'AnalyticsViewsChart'] as $name) {
+        $file = file_get_contents(resource_path("js/components/simedia/analytics/{$name}.tsx"));
+
+        // A comment claiming the states are deferred proves nothing; the branch has to exist.
+        expect($file)->toContain('loading?: boolean')
+            ->and($file)->toContain('<Skeleton');
+    }
 });

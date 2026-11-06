@@ -15,8 +15,8 @@ import ContentFilters, {
 import ContentGrid from '@/components/simedia/content/ContentGrid'
 import { SimediaEmptyState, SimediaPageHeader } from '@/components/simedia/SimediaUi'
 import { activityWindow, witaDate } from '@/lib/dashboard'
-import { seriesForDays, summaryForPeriod } from '@/lib/analytics'
-import { STATE_LABEL, buildPublicationGrid, findPublicationRow, slideUrls, type GridRow } from '@/lib/content-grid'
+import { analyticsSummary, seriesForDays } from '@/lib/analytics'
+import { STATE_LABEL, buildPublicationGrid, findPublicationRow, publishedAt, slideUrls, type GridRow } from '@/lib/content-grid'
 import { relativeTime } from '@/lib/relative-time'
 import AppLayout from '@/layouts/AppLayout'
 import type { Platform } from '@/configs/platforms'
@@ -41,6 +41,8 @@ type AnalyticsPageProps = {
  * One filter row drives all of them — KPI, chart series, and grid — so the numbers on screen always
  * describe the same set of posts. The same three controls the Content page uses, because "last 7
  * days" and an account have to mean the same thing on both pages.
+ *
+ * shortcut: loading and error states are unreachable without the API, add them with the fetch.
  */
 const Analytics = () => {
   const { contents, publications, accounts: serverAccounts, accountRows, metrics, series, lastDay } =
@@ -71,6 +73,12 @@ const Analytics = () => {
     accountRows.find((row) => row.handle === handle)?.platform ?? 'instagram'
 
   const rows = grid.published.filter((row) => {
+    // The heading says "Published posts", and All time removes the only other bound: without this,
+    // a post scheduled for next month or a cancelled schedule would be counted and drawn.
+    if (row.publication.state !== 'PUBLISHED') {
+      return false
+    }
+
     const handle = accountHandle(row.publication.account_id)
 
     if (selectedHandle !== null && handle !== selectedHandle) {
@@ -81,8 +89,15 @@ const Analytics = () => {
       return false
     }
 
+    // `rows` is the one set the KPI row and the grid both read; the chart window never narrows it.
+    if (days === null) {
+      return true
+    }
+
     // A publication without a date cannot be shown to fall inside a window.
-    return row.publication.updated_at !== null && inRange.has(witaDate(row.publication.updated_at))
+    const at = publishedAt(row.publication)
+
+    return at !== null && inRange.has(witaDate(at))
   })
 
   // The tile promises a dialog, so it opens the same detail the Content page opens rather than
@@ -90,24 +105,26 @@ const Analytics = () => {
   const selected = selectedId === null ? null : findPublicationRow(grid, String(selectedId))
   const selectedMetrics = selectedId === null ? undefined : metricsById.get(selectedId)
 
-  const postRows: GridRow[] = rows.map((row) => ({
-    id: row.content.id,
-    title: row.content.title,
-    imageUrl: row.content.media_url ?? row.content.targets?.[0]?.preview_url ?? null,
-    stateLabel: STATE_LABEL[row.publication.state],
-    time: row.publication.updated_at ? relativeTime(row.publication.updated_at) : '',
-    meta: row.account?.handle ?? '',
-    platform: 'instagram',
-    slideCount: slideUrls(row.content).length,
-    stats: metricsById.get(row.content.id)
-  }))
+  const postRows: GridRow[] = rows.map((row) => {
+    const at = publishedAt(row.publication)
 
-  const summary = summaryForPeriod(
-    rows.map((row) => ({
-      ...(metricsById.get(row.content.id) ?? { likes: 0, comments: 0, views: 0 }),
-      date: row.publication.updated_at ? witaDate(row.publication.updated_at) : ''
-    })),
-    dates
+    return {
+      id: row.content.id,
+      title: row.content.title,
+      imageUrl: row.content.media_url ?? row.content.targets?.[0]?.preview_url ?? null,
+      stateLabel: STATE_LABEL[row.publication.state],
+      time: at !== null ? relativeTime(at) : '',
+      meta: row.account?.handle ?? '',
+      platform: 'instagram',
+      slideCount: slideUrls(row.content).length,
+      stats: metricsById.get(row.content.id)
+    }
+  })
+
+  // Under All time `rows` holds every published post, and the KPI row reads that same set rather than
+  // re-filtering by a window the grid never applied.
+  const summary = analyticsSummary(
+    rows.map((row) => metricsById.get(row.content.id) ?? { likes: 0, comments: 0, views: 0 })
   )
 
   // The series is the whole account history, sliced to the window's length. A platform filter does

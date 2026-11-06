@@ -62,41 +62,65 @@ class AnalyticsController extends Controller
             ])
             ->all();
 
-        // One daily series per account plus the combined one, keyed the way the page looks them up:
-        // the account id the publication carries, and `all` for no account chosen. Days with no
-        // rows are absent rather than zero-filled; the chart already indexes by date.
+        // The series is built from the window's dates, not from the rows: a day with no metrics keeps
+        // its slot at zero, exactly like the Dashboard's activity chart. Without that, `slice(-days)`
+        // on the client would mean "the last N recorded days", which can reach weeks back.
+        // The clock is read once: re-reading it inside the loop let a request that crossed WITA
+        // midnight build a window that ends a day after `lastDay`.
+        $today = now('Asia/Makassar');
+        $lastDay = $today->toDateString();
+        $days = [];
+
+        for ($offset = 89; $offset >= 0; $offset--) {
+            $days[] = $today->copy()->subDays($offset)->toDateString();
+        }
+
         $daily = PostMetric::query()
             ->where('user_id', $userId)
+            ->whereBetween('date', [$days[0], $lastDay])
             ->selectRaw('instagram_account_id, date, sum(likes) as likes, sum(comments) as comments, sum(views) as views')
             ->groupBy('instagram_account_id', 'date')
-            ->orderBy('date')
             ->get();
 
-        $series = [];
+        /** @var array<string, array<string, array{likes: int, comments: int, views: int}>> $byAccount */
+        $byAccount = [];
 
         foreach ($daily as $row) {
             $day = $row->date instanceof \DateTimeInterface
                 ? $row->date->format('Y-m-d')
                 : (string) $row->date;
-            $point = [
-                'date' => $day,
+            $key = (string) $row->instagram_account_id;
+
+            $byAccount[$key][$day] = [
                 'likes' => (int) $row->likes,
                 'comments' => (int) $row->comments,
                 'views' => (int) $row->views,
             ];
-            $key = (string) $row->instagram_account_id;
-
-            $series[$key][$day] = $point;
-            $series['all'][$day] ??= ['date' => $day, 'likes' => 0, 'comments' => 0, 'views' => 0];
-            $series['all'][$day]['likes'] += $point['likes'];
-            $series['all'][$day]['comments'] += $point['comments'];
-            $series['all'][$day]['views'] += $point['views'];
         }
 
-        // ksort inside each series so `slice(-days)` really means the most recent days.
-        foreach ($series as $key => $days) {
-            ksort($days);
-            $series[$key] = array_values($days);
+        $series = [];
+
+        foreach ($byAccount as $key => $readings) {
+            foreach ($days as $day) {
+                $reading = $readings[$day] ?? ['likes' => 0, 'comments' => 0, 'views' => 0];
+
+                $series[$key][] = ['date' => $day, ...$reading];
+            }
+        }
+
+        // The combined series is the sum per day, so it has a point even when no account published.
+        foreach ($days as $index => $day) {
+            $total = ['likes' => 0, 'comments' => 0, 'views' => 0];
+
+            foreach ($byAccount as $readings) {
+                $reading = $readings[$day] ?? ['likes' => 0, 'comments' => 0, 'views' => 0];
+
+                $total['likes'] += $reading['likes'];
+                $total['comments'] += $reading['comments'];
+                $total['views'] += $reading['views'];
+            }
+
+            $series['all'][$index] = ['date' => $day, ...$total];
         }
 
         return Inertia::render('analytics', [
@@ -106,7 +130,7 @@ class AnalyticsController extends Controller
             'accountRows' => AccountRowResource::collection($accounts)->resolve(),
             'metrics' => $metrics,
             'series' => $series,
-            'lastDay' => now('Asia/Makassar')->toDateString(),
+            'lastDay' => $lastDay,
         ]);
     }
 }

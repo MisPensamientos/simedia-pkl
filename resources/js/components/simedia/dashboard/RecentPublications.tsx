@@ -2,7 +2,7 @@ import { PaperPlaneTiltIcon } from '@phosphor-icons/react'
 
 import { SimediaEmptyState } from '@/components/simedia/SimediaUi'
 import { Badge } from '@/components/ui/badge'
-import { STATE_LABEL, type PublishedRow } from '@/lib/content-grid'
+import { STATE_LABEL, publishedAt, type PublishedRow } from '@/lib/content-grid'
 import { relativeTime } from '@/lib/relative-time'
 
 /**
@@ -36,7 +36,8 @@ export const RecentPublications = ({
     ) : (
       <ul className='border-border divide-border divide-y overflow-hidden rounded-lg border'>
         {rows.map((row) => {
-          const time = row.publication.updated_at ? relativeTime(row.publication.updated_at) : ''
+          const at = publishedAt(row.publication)
+          const time = at !== null ? relativeTime(at) : ''
           const stateLabel = STATE_LABEL[row.publication.state]
 
           return (
