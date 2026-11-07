@@ -1,23 +1,30 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
 import {
   CropIcon,
   ImageSquareIcon,
   MagnifyingGlassPlusIcon,
   PlusIcon,
-  SquareIcon,
   XIcon
 } from '@phosphor-icons/react'
 
 import { Button } from '@/components/ui/button'
 import { Slider } from '@/components/ui/slider'
-import { DEFAULT_FRAMING, normalizeFraming } from '@/lib/wizard'
+import { DEFAULT_FRAMING, framingStyle, framingTravelPixels, normalizeFraming } from '@/lib/wizard'
 import { cn } from '@/lib/utils'
 import type { MediaFraming, WizardAspect, WizardMedia } from '@/types/wizard'
 
 const ASPECTS: { value: WizardAspect; label: string }[] = [
   { value: '4/5', label: '4:5' },
   { value: '1/1', label: '1:1' }
+]
+
+/** Rule-of-thirds guides: two 1px lines per axis, in the canvas ink token. */
+const THIRDS: { key: string; className: string }[] = [
+  { key: 'vertical-left', className: 'left-1/3 border-l inset-y-0' },
+  { key: 'vertical-right', className: 'left-2/3 border-l inset-y-0' },
+  { key: 'horizontal-top', className: 'top-1/3 border-t inset-x-0' },
+  { key: 'horizontal-bottom', className: 'top-2/3 border-t inset-x-0' }
 ]
 
 /**
@@ -54,12 +61,37 @@ export const MediaCropScreen = ({
   const frameRef = useRef<HTMLDivElement>(null)
   const [panel, setPanel] = useState<'crop' | 'zoom' | 'photos' | null>(null)
   const [message, setMessage] = useState<string | null>(null)
+  const [dragging, setDragging] = useState(false)
+  const [naturalAspect, setNaturalAspect] = useState<number | null>(null)
 
   const total = media.length
   const safeIndex = Math.min(activeIndex, Math.max(0, total - 1))
   const active = media[safeIndex] ?? null
   const frame = active?.framing ?? DEFAULT_FRAMING
   const square = aspect === '1/1'
+  const frameAspect = square ? 1 : 4 / 5
+
+  const photo = framingStyle(frame, frameAspect, naturalAspect ?? frameAspect)
+
+  // Any press outside an open menu closes it; a press on the canvas closes it and starts a pan in
+  // the same gesture.
+  useEffect(() => {
+    if (!panel) {
+      return
+    }
+
+    const onPointerDown = (event: PointerEvent) => {
+      const target = event.target as HTMLElement
+
+      if (!target.closest('[data-crop-panel]') && !target.closest('[data-crop-trigger]')) {
+        setPanel(null)
+      }
+    }
+
+    document.addEventListener('pointerdown', onPointerDown, true)
+
+    return () => document.removeEventListener('pointerdown', onPointerDown, true)
+  }, [panel])
 
   const drag = useRef<{
     pointerId: number
@@ -79,10 +111,21 @@ export const MediaCropScreen = ({
     onFramingChange(safeIndex, normalizeFraming({ ...frame, ...changes }))
   }
 
+  /**
+   * Dragged pixels map onto the overflow the photo actually has at this zoom. Without the slack a
+   * drag moved the photo by the cropped distance only, so a zoomed photo stopped well short of its
+   * own edge.
+   */
+  const dragPercent = (pixels: number, framePixels: number, slackPixels: number) =>
+    framePixels === 0 ? 0 : (pixels / framePixels) * 100 * (framePixels / Math.max(slackPixels, 1))
+
   const handlePointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
     if (event.button !== 0 || !frameRef.current || !active) {
       return
     }
+
+    // A press on the photo closes an open menu and starts the pan in the same gesture.
+    setPanel(null)
 
     const box = frameRef.current.getBoundingClientRect()
 
@@ -96,6 +139,7 @@ export const MediaCropScreen = ({
       height: box.height
     }
 
+    setDragging(true)
     event.currentTarget.setPointerCapture(event.pointerId)
   }
 
@@ -106,15 +150,24 @@ export const MediaCropScreen = ({
       return
     }
 
+    const travel = framingTravelPixels(
+      frameAspect,
+      naturalAspect ?? frameAspect,
+      frame.zoom,
+      start.width,
+      start.height
+    )
+
     patchFrame({
-      x: start.startFrameX - ((event.clientX - start.startX) / start.width) * 100,
-      y: start.startFrameY - ((event.clientY - start.startY) / start.height) * 100
+      x: start.startFrameX - dragPercent(event.clientX - start.startX, start.width, travel.x),
+      y: start.startFrameY - dragPercent(event.clientY - start.startY, start.height, travel.y)
     })
   }
 
   const handlePointerUp = (event: React.PointerEvent<HTMLDivElement>) => {
     if (drag.current?.pointerId === event.pointerId) {
       drag.current = null
+      setDragging(false)
     }
   }
 
@@ -144,14 +197,14 @@ export const MediaCropScreen = ({
 
   return (
     <div className='relative flex h-full min-h-0 flex-col overflow-hidden rounded-lg'>
-      <div className='bg-foreground/95 relative flex min-h-0 flex-1 items-center justify-center overflow-hidden'>
+      <div className='bg-background relative flex min-h-0 flex-1 items-center justify-center overflow-hidden'>
         {active && (
           <div
             ref={frameRef}
             role='img'
             aria-label={`Photo ${safeIndex + 1} of ${total}`}
             className={cn(
-              'relative touch-none overflow-hidden shadow-lg',
+              'relative touch-none cursor-grab overflow-hidden shadow-lg active:cursor-grabbing',
               // 1:1 fills the crop area; 4:5 keeps its frame and shows the panel ground beside it, so the
               // preview is honest about what the post will cover.
               square ? 'size-full' : 'aspect-[4/5] h-full max-h-full'
@@ -161,18 +214,40 @@ export const MediaCropScreen = ({
             onPointerUp={handlePointerUp}
             onPointerCancel={handlePointerUp}
           >
-            <img
-              src={active.url}
-              alt=''
-              aria-hidden='true'
-              draggable={false}
-              className='absolute inset-0 size-full select-none object-cover'
-              style={{
-                objectPosition: `${frame.x}% ${frame.y}%`,
-                transform: `scale(${frame.zoom})`,
-                transformOrigin: 'center'
-              }}
-            />
+            {/* The wrapper is the frame's size, so its translate is a share of the frame; the
+                photo inside keeps its own ratio and is scaled by zoom. */}
+            <div
+              className='absolute inset-0 transition-transform duration-75'
+              style={{ transform: photo.wrapper }}
+            >
+              <img
+                src={active.url}
+                alt=''
+                aria-hidden='true'
+                draggable={false}
+                onLoad={(event) => {
+                  const image = event.currentTarget
+
+                  setNaturalAspect(image.naturalWidth / image.naturalHeight)
+                }}
+                className={cn('absolute top-1/2 left-1/2 select-none', photo.imageClass)}
+                style={{ transform: `translate(-50%, -50%) ${photo.image}` }}
+              />
+            </div>
+
+            {/* Rule-of-thirds guides: only while dragging, so they never sit between the operator
+                and the photo they are judging. They are drawn, not exported. */}
+            {dragging && (
+              <div data-crop-grid aria-hidden='true' className='pointer-events-none absolute inset-0'>
+                {THIRDS.map((line) => (
+                  <span
+                    key={line.key}
+                    className={cn('absolute', line.className)}
+                    style={{ borderColor: 'var(--template-ink-muted)' }}
+                  />
+                ))}
+              </div>
+            )}
           </div>
         )}
 
@@ -181,6 +256,7 @@ export const MediaCropScreen = ({
             type='button'
             aria-label='Crop'
             aria-expanded={panel === 'crop'}
+            data-crop-trigger
             onClick={() => setPanel((current) => (current === 'crop' ? null : 'crop'))}
             className={circleClass}
           >
@@ -191,6 +267,7 @@ export const MediaCropScreen = ({
             type='button'
             aria-label='Zoom'
             aria-pressed={panel === 'zoom'}
+            data-crop-trigger
             onClick={() => setPanel((current) => (current === 'zoom' ? null : 'zoom'))}
             className={circleClass}
           >
@@ -202,6 +279,7 @@ export const MediaCropScreen = ({
           type='button'
           aria-label='Photos'
           aria-expanded={panel === 'photos'}
+          data-crop-trigger
           onClick={() => setPanel((current) => (current === 'photos' ? null : 'photos'))}
           className={cn(circleClass, 'absolute right-3 bottom-3')}
         >
@@ -212,6 +290,7 @@ export const MediaCropScreen = ({
           <div
             role='menu'
             aria-label='Aspect ratio'
+            data-crop-panel
             className='bg-popover text-popover-foreground ring-foreground/10 absolute bottom-16 left-3 w-[72px] rounded-lg p-1 shadow-md ring-1'
           >
             {ASPECTS.map((item) => (
@@ -235,14 +314,25 @@ export const MediaCropScreen = ({
                 )}
               >
                 <span>{item.label}</span>
-                <SquareIcon aria-hidden='true' className='size-5' />
+                {/* The outline is the ratio itself, so the two rows no longer share one square. */}
+                <span
+                  aria-hidden='true'
+                  className={cn(
+                    'block h-5 rounded-[2px] border',
+                    item.value === '4/5' ? 'aspect-[4/5]' : 'aspect-square'
+                  )}
+                  style={{ borderColor: 'currentColor' }}
+                />
               </button>
             ))}
           </div>
         )}
 
         {panel === 'zoom' && (
-          <div className='bg-popover text-popover-foreground ring-foreground/10 absolute bottom-16 left-16 w-44 rounded-lg p-3 shadow-md ring-1'>
+          <div
+            data-crop-panel
+            className='bg-popover text-popover-foreground ring-foreground/10 absolute bottom-16 left-16 w-44 rounded-lg p-3 shadow-md ring-1'
+          >
             <div className='flex items-center gap-2'>
               <Slider
                 value={[Math.round(frame.zoom * 100)]}
@@ -267,7 +357,10 @@ export const MediaCropScreen = ({
         )}
 
         {panel === 'photos' && (
-          <div className='absolute inset-x-3 bottom-16 flex items-end gap-2 overflow-x-auto rounded-lg bg-foreground/70 p-2 backdrop-blur-sm'>
+          <div
+            data-crop-panel
+            className='absolute inset-x-3 bottom-16 flex items-end gap-2 overflow-x-auto rounded-lg bg-foreground/70 p-2 backdrop-blur-sm'
+          >
             {media.map((item, index) => (
               <div key={item.id} className='relative shrink-0'>
                 <button

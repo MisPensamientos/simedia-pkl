@@ -3,7 +3,7 @@ import type { CSSProperties } from 'react'
 
 import { ArrowRightIcon } from '@phosphor-icons/react'
 
-import { normalizeFraming } from '@/lib/wizard'
+import { framingStyle } from '@/lib/wizard'
 import { normalizeTextStyle, textStyleCqw, textStyleScale } from '@/lib/text-style'
 import { cn } from '@/lib/utils'
 import type { MediaFraming, TextStyle, WizardAspect } from '@/types/wizard'
@@ -116,13 +116,18 @@ const estimateCopyScale = ({
 const Photo = ({
   url,
   framing,
+  aspect,
   backdrop
 }: {
   url: string | null
   framing: MediaFraming
+  aspect: WizardAspect
   backdrop?: TemplateBackdrop
 }) => {
-  const normalized = normalizeFraming(framing)
+  const frameAspect = aspect === '1/1' ? 1 : 4 / 5
+  // Until the image decodes the frame's own ratio stands in; the first paint then matches what
+  // `cover` shows anyway, and the loaded ratio takes over without a jump.
+  const [naturalAspect, setNaturalAspect] = useState<number | null>(null)
 
   if (!url) {
     // A preview without a photo draws the template's own substitute and names it. The label is not
@@ -155,19 +160,24 @@ const Photo = ({
     return <div aria-hidden='true' className='absolute inset-0' style={{ backgroundColor: 'var(--template-canvas)' }} />
   }
 
+  const photo = framingStyle(framing, frameAspect, naturalAspect ?? frameAspect)
+
   return (
     <>
       <img src={url} alt='' aria-hidden='true' className='absolute inset-0 size-full scale-110 object-cover opacity-35 blur-2xl' />
-      <img
-        src={url}
-        alt=''
-        className='absolute inset-0 size-full object-cover'
-        style={{
-          objectPosition: `${normalized.x}% ${normalized.y}%`,
-          transform: `scale(${normalized.zoom})`,
-          transformOrigin: 'center'
-        }}
-      />
+      <div className='absolute inset-0' style={{ transform: photo.wrapper }}>
+        <img
+          src={url}
+          alt=''
+          onLoad={(event) => {
+            const image = event.currentTarget
+
+            setNaturalAspect(image.naturalWidth / image.naturalHeight)
+          }}
+          className={cn('absolute top-1/2 left-1/2', photo.imageClass)}
+          style={{ transform: `translate(-50%, -50%) ${photo.image}` }}
+        />
+      </div>
       <div
         aria-hidden='true'
         className='absolute inset-0'
@@ -465,7 +475,7 @@ export const TemplateSlide = ({
       role='img'
       aria-label={`Canvas ${aspect}. ${isCta ? 'CTA' : isContent ? 'Slide' : 'Cover'}: ${title || 'no title yet'}`}
     >
-      <Photo url={imageUrl} framing={framing} backdrop={backdrop} />
+      <Photo url={imageUrl} framing={framing} aspect={aspect} backdrop={backdrop} />
 
       {isCta ? (
         <CtaPanel values={{ text: body ?? '', keyword: title || undefined }} handle={handle} t={t} square={aspect === '1/1'} />
