@@ -7,19 +7,41 @@ test('the detail route and page are gone', function () {
         ->and(resource_path('js/pages/content-detail.tsx'))->not->toBeFile();
 });
 
-test('the detail is a dialog with a 24rem panel and no thumbnail rail', function () {
+test('the detail is a flip card inside the dialog shell', function () {
     $file = file_get_contents(resource_path('js/components/simedia/content/ContentDetailDialog.tsx'));
 
-    expect($file)->toContain('<Dialog open')
-        ->and($file)->toContain('24rem')
-        ->and($file)->toContain('object-cover')
+    // The post on the front, its writing on the back: one surface turned over, not a facts panel
+    // beside the picture. The dialog shell stays because it already owns Escape, focus and the
+    // returning focus to the card that opened it.
+    expect($file)->toContain('CardFlip')
+        ->and($file)->toContain('<Dialog open')
+        ->and($file)->toContain('front={front}')
+        ->and($file)->toContain('back={back}')
+        ->and($file)->toContain('onFlippedChange')
+        ->and($file)->not->toContain('24rem')
         ->and($file)->not->toContain("role='tab'")
         ->and($file)->not->toContain('<details')
         ->and($file)->not->toContain('<textarea')
         ->and($file)->not->toContain('Prompt');
 });
 
-test('carousel controls appear only with more than one slide', function () {
+test('the card turns horizontally, and a press on either face turns it', function () {
+    $page = file_get_contents(resource_path('js/components/simedia/content/ContentDetailDialog.tsx'));
+    $card = file_get_contents(resource_path('js/components/kokonutui/card-flip.tsx'));
+
+    // A coin turn (axis y) is what "horizontal flip" means here. There is no turn button: both faces
+    // are the control, and a press on the card turns it over. Buttons keep their own click because
+    // the card ignores presses that start on them.
+    expect($page)->toContain("axis='y'")
+        ->and($page)->toContain('Flip for details')
+        ->and($page)->not->toContain('Turn back')
+        ->and($page)->not->toContain('onClick={() => setFlipped')
+        ->and($card)->toContain("axis === \"y\" ? \"touch-pan-y\" : \"touch-pan-x\"")
+        ->and($card)->toContain('closest(INTERACTIVE)')
+        ->and($card)->toContain('prefers-reduced-motion');
+});
+
+test('the front face carries the post and its carousel', function () {
     $file = file_get_contents(resource_path('js/components/simedia/content/ContentDetailDialog.tsx'));
 
     expect($file)->toContain('slides.length > 1')
@@ -27,12 +49,15 @@ test('carousel controls appear only with more than one slide', function () {
         ->and($file)->toContain('aria-live')
         ->and($file)->toContain('ArrowLeftIcon')
         ->and($file)->toContain('ArrowRightIcon')
-        // The dots replace the "1 / 3" counter; the position is read out instead of printed.
+        ->and($file)->toContain('SlideTrack')
+        ->and($file)->toContain('ContentPreview')
         ->and($file)->toContain('SlideDots')
+        // A card with no media says so instead of counting a blank slide.
+        ->and($file)->toContain('No media')
         ->and($file)->not->toContain('{index + 1} / {slides.length}');
 });
 
-test('the panel shows the caption, hashtags and the three facts', function () {
+test('the back face carries the caption, hashtags and the three facts', function () {
     $file = file_get_contents(resource_path('js/components/simedia/content/ContentDetailDialog.tsx'));
 
     expect($file)->toContain('whitespace-pre-line')
@@ -42,8 +67,10 @@ test('the panel shows the caption, hashtags and the three facts', function () {
         // The card detail counts slides, not stored versions: slides is what the carousel shows.
         ->and($file)->toContain('Slides')
         ->and($file)->not->toContain('Versions')
-        ->and($file)->toContain('relativeTime');
-});
+        ->and($file)->toContain('relativeTime')
+        // The writing scrolls inside the back face; a long caption must not grow the card.
+        ->and($file)->toContain('overflow-y-auto');
+});;
 
 test('the header names the account location rather than the content type and mode', function () {
     $file = file_get_contents(resource_path('js/components/simedia/content/ContentDetailDialog.tsx'));
