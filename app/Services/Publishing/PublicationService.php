@@ -146,6 +146,36 @@ class PublicationService
         return $schedule->fresh();
     }
 
+    /**
+     * Move a pending publication to another moment.
+     *
+     * Only a pending one can move: once it is submitting, published or unknown, the provider may
+     * already hold a post, and a new local time would claim a post that does not match it.
+     */
+    public function reschedule(Schedule $schedule, string $scheduledAt): Schedule
+    {
+        if ($schedule->state !== PublicationState::Pending) {
+            throw ValidationException::withMessages([
+                'publication' => 'Only a pending publication can be rescheduled.',
+            ]);
+        }
+
+        $this->assertPublishInput(self::MODE_AUTO, $scheduledAt);
+
+        $moment = Carbon::parse($scheduledAt)->utc();
+
+        DB::transaction(function () use ($schedule, $moment): void {
+            $schedule->forceFill([
+                'mode' => self::MODE_AUTO,
+                'scheduled_at' => $moment,
+            ])->save();
+
+            $this->log($schedule, PublicationState::Pending, 'Publication rescheduled.');
+        });
+
+        return $schedule->fresh();
+    }
+
     public function cancel(Schedule $schedule): Schedule
     {
         if ($schedule->state !== PublicationState::Pending) {

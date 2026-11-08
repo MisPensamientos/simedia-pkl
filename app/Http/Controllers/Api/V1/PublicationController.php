@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\V1;
 use App\Enums\PublicationState;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\V1\ReconcilePublicationRequest;
+use App\Http\Requests\Api\V1\ReschedulePublicationRequest;
 use App\Http\Resources\Api\V1\PublicationResource;
 use App\Models\Schedule;
 use App\Services\Publishing\PublicationService;
@@ -30,6 +31,13 @@ class PublicationController extends Controller
         return PublicationResource::make($this->publications->cancel($publication))
             ->response()
             ->setStatusCode(200);
+    }
+
+    public function reschedule(ReschedulePublicationRequest $request, Schedule $publication): JsonResponse
+    {
+        return PublicationResource::make(
+            $this->publications->reschedule($publication, (string) $request->validated('scheduled_at'))
+        )->response()->setStatusCode(200);
     }
 
     public function reconcile(ReconcilePublicationRequest $request, Schedule $publication): JsonResponse

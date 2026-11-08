@@ -202,6 +202,58 @@ test('a publication can be cancelled only before it starts', function () {
         ->assertStatus(422);
 });
 
+test('a pending publication can be moved to another time', function () {
+    Http::fake();
+
+    $user = User::factory()->create();
+    $content = publishableContent($user);
+
+    $schedule = Schedule::factory()->for($user)->create([
+        'content_id' => $content->id,
+        'instagram_account_id' => null,
+        'state' => PublicationState::Pending,
+        'scheduled_at' => now()->addDay(),
+    ]);
+
+    $at = now()->addDays(3)->toIso8601String();
+
+    $this->actingAs($user)
+        ->patchJson("/api/v1/publications/{$schedule->id}/schedule", ['scheduled_at' => $at])
+        ->assertOk()
+        ->assertJsonPath('data.state', 'PENDING');
+
+    expect($schedule->refresh()->scheduled_at->equalTo(Carbon::parse($at)->utc()))->toBeTrue();
+});
+
+test('a publication cannot be moved into the past or after it starts', function () {
+    Http::fake();
+
+    $user = User::factory()->create();
+    $content = publishableContent($user);
+
+    $schedule = Schedule::factory()->for($user)->create([
+        'content_id' => $content->id,
+        'instagram_account_id' => null,
+        'state' => PublicationState::Pending,
+        'scheduled_at' => now()->addDay(),
+    ]);
+
+    // The clock rule is shared with create, so a past moment is refused the same way.
+    $this->actingAs($user)
+        ->patchJson("/api/v1/publications/{$schedule->id}/schedule", [
+            'scheduled_at' => now()->subHour()->toIso8601String(),
+        ])
+        ->assertStatus(422);
+
+    $schedule->forceFill(['state' => PublicationState::Submitting])->save();
+
+    $this->actingAs($user)
+        ->patchJson("/api/v1/publications/{$schedule->id}/schedule", [
+            'scheduled_at' => now()->addDays(2)->toIso8601String(),
+        ])
+        ->assertStatus(422);
+});
+
 test('an unknown publication can be reconciled by hand', function () {
     Http::fake();
 
@@ -234,6 +286,12 @@ test('another user cannot see or cancel this publication', function () {
 
     $this->actingAs(User::factory()->create())
         ->postJson("/api/v1/publications/{$schedule->id}/cancel")
+        ->assertNotFound();
+
+    $this->actingAs(User::factory()->create())
+        ->patchJson("/api/v1/publications/{$schedule->id}/schedule", [
+            'scheduled_at' => now()->addDay()->toIso8601String(),
+        ])
         ->assertNotFound();
 });
 
