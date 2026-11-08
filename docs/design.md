@@ -289,7 +289,7 @@ Content menggabungkan draf dan pos terbit dalam satu halaman. Tidak ada halaman 
 | Strip draf | Hanya di tab `All`; satu baris bergulir horizontal, kartu 212px, `snap-x snap-mandatory`, scrollbar tersembunyi |
 | Kisi | Kartu 4:5 penuh dengan gambar `object-cover`; dua kolom di layar kecil, empat kolom mulai `md` |
 | Paginasi | Delapan kartu per halaman; tombol `Load more` hanya muncul bila masih ada sisa baris |
-| Filter | Satu baris: `Account`, `Platform`, `Time range`, lalu `Clear` selama ada filter aktif |
+| Filter | Satu tombol `Filters`; panelnya berisi tiga sumbu `Account`, `Platform`, dan `Time range`, plus `Clear all` selama ada filter aktif |
 | Mode pilih | `Select` di ujung baris filter; selama aktif hanya tab `Drafts` yang ditawarkan |
 | Dialog detail | Media pada rasio aslinya, panel samping `24rem` berisi judul, caption, hashtag, dan fakta Ratio, Updated, Slides |
 
@@ -315,14 +315,14 @@ Aturan alur Content:
 - Tautan `Open in Instagram` hanya muncul bila pos terbit punya `publication_url`. Draf tidak menampilkan aksi apa pun.
 - Keadaan kosong ada untuk strip draf dan kisi. Keadaan memuat belum punya tampilan karena props tiba bersama halaman; galat permintaan mutasi tampil sebagai toast Sonner.
 - Judul `Drafts` dan `Published` tidak membawa angka. Jumlah sudah dibaca di tab, dan dua hitungan bisa berselisih begitu filter menyala.
-- Filter adalah satu baris tiga `Select`, bukan satu menu gabungan: tiap sumbu menyaring sendiri dan keadaannya terbaca tanpa membuka apa pun. `Clear` hanya muncul saat ada filter aktif, sehingga daftar yang menyempit tidak pernah tampak seperti daftar yang memang pendek.
+- Filter adalah satu tombol `Filters` yang membuka panel tiga sumbu, bukan tiga `Select` sejajar. Tiga kontrol memakan lebar daftar di atasnya dan menumpuk jadi tiga baris di ponsel. Label tombol memuat ringkasan pilihan aktif beserta jumlah sumbu yang menyala, jadi daftar yang menyempit tetap terbaca tanpa membuka panel. `Clear all` hanya muncul di dalam panel saat ada filter aktif. Opsi di dalam panel berupa tombol, bukan `Select`: `Select` memindahkan popup-nya ke portal `body` dan dua lapisan portal itu bertabrakan fokus dan klik-luar.
 - Opsi `Platform` hanya berisi platform yang benar-benar dipakai akun. Opsi tanpa data tidak ditawarkan.
 - Rentang waktu memakai `activityWindow` dan `witaDate` yang sama dengan Analytics, jadi "7 hari" berarti jendela yang sama di kedua halaman. Baris tanpa tanggal hanya lolos saat `All time`.
 - Filter akun mencocokkan pada handle, satu-satunya nilai yang sama di antara baris akun dan baris konten; keduanya memakai ruang id yang berbeda, jadi pencocokan lewat id akan gagal diam-diam.
 - Mode pilih: selama aktif, hanya tab `Drafts` yang dirender, strip disembunyikan, dan kisi menampilkan draf saja. Pos terbit tidak pernah bisa dihapus atau diterbitkan ulang, jadi menawarkan dua tab lain hanya akan mengundang pilihan yang tidak bisa dijalankan. `Cancel` mengembalikan tab yang dibuka sebelumnya.
 - Selama memilih, seluruh kartu menjadi area pilih: menekan gambar memilih kartu itu dan tidak membuka dialog. Kotak centang di pojok kiri atas adalah penanda, bukan satu-satunya sasaran klik. Kartu menyembunyikan pil status dan chip tengahnya karena tugasnya sedang memilih.
 - `Select all` hanya memilih kartu yang sedang terlihat, tidak menyentuh baris yang masih di balik `Load more`, sehingga angkanya selalu sama dengan yang bisa dihitung pembaca.
-- `Delete` dan `Publish {n} drafts now` bekerja pada irisan draf dan nonaktif bila tidak ada draf terpilih. Hapus massal memakai dialog konfirmasi yang sama dengan judul menyesuaikan jumlah. Hapus dan terbit memanggil endpoint JSON lewat `fetch`, lalu memuat ulang props, sehingga daftar tidak pernah berbeda dari data server.
+- `Delete selected` bekerja pada irisan draf dan nonaktif bila tidak ada draf terpilih. Tidak ada aksi terbit massal di toolbar ini: penerbitan dimulai dari Create. Hapus massal memakai dialog konfirmasi yang sama dengan judul menyesuaikan jumlah. Hapus memanggil endpoint JSON lewat `fetch`, lalu memuat ulang props, sehingga daftar tidak pernah berbeda dari data server.
 
 ### Alur Schedule
 
@@ -380,7 +380,7 @@ Aturan grafik: warna hanya dari token, bidang datar tanpa bayangan, kisi tipis m
 
 ### Alur Analytics
 
-Kepala halaman memuat judul dan deskripsi. Di bawahnya satu baris filter yang sama dengan halaman Content — akun, platform, dan rentang waktu — lalu empat KPI, dua grafik, dan kisi post. Semuanya membaca filter yang sama, sehingga angka di layar selalu menggambarkan himpunan post yang sama.
+Kepala halaman memuat judul dan deskripsi. Di bawahnya kontrol filter yang sama dengan halaman Content — satu tombol `Filters` berisi akun, platform, dan rentang waktu — lalu empat KPI, dua grafik, dan kisi post. Semuanya membaca filter yang sama, sehingga angka di layar selalu menggambarkan himpunan post yang sama.
 
 Views punya kartu grafik sendiri, bukan seri ketiga di grafik likes dan komentar: views lebih besar satu orde, jadi bila berbagi sumbu, likes dan komentar akan menempel di garis nol.
 
