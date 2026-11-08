@@ -99,6 +99,7 @@ class DemoContentSeeder extends Seeder
         ContentStatus $status
     ): Content {
         $isCarousel = $type === 'Carousel';
+        $slideUrls = array_map(fn (int $i): string => $this->picture($title, $i), range(0, $slides - 1));
 
         $content = new Content;
         $content->forceFill([
@@ -107,9 +108,9 @@ class DemoContentSeeder extends Seeder
             'content_type' => ContentType::from($type),
             'aspect' => ContentAspect::Portrait,
             'status' => $status,
-            // Sample URLs, not files: a seeded row has to look like something the operator saved,
-            // and the payload rule only accepts absolute https media.
-            'media_url' => 'https://example.test/media/sample-cover.jpg',
+            // Real photographs so the sample looks like something an operator saved; the seam in
+            // `TemplateSlide` only shows on a picture, never on a flat block.
+            'media_url' => $slideUrls[0],
             'draft_ready_at' => now(),
             'created_at' => $at,
             'updated_at' => $at,
@@ -123,9 +124,7 @@ class DemoContentSeeder extends Seeder
             'hashtags' => ['#sample', '#simedia'],
             'slide_headlines' => $isCarousel ? array_fill(0, $slides, $title) : null,
             'slide_bodies' => $isCarousel ? array_fill(0, $slides, 'A short explanation for this slide.') : null,
-            'slide_media_urls' => $isCarousel
-                ? array_map(fn (int $i): string => 'https://example.test/media/sample-'.($i + 1).'.jpg', range(0, $slides - 1))
-                : null,
+            'slide_media_urls' => $isCarousel ? $slideUrls : null,
             'user_edited' => true,
             'created_at' => $at,
             'updated_at' => $at,
@@ -136,11 +135,23 @@ class DemoContentSeeder extends Seeder
         $content->targets()->create([
             'instagram_account_id' => $accountId,
             'template_id' => $isCarousel ? 'simedia-carousel-newsroom' : 'simedia-single-portal',
-            'media_urls' => $isCarousel
-                ? array_map(fn (int $i): string => 'https://example.test/media/sample-'.($i + 1).'.jpg', range(0, $slides - 1))
-                : ['https://example.test/media/sample-cover.jpg'],
+            'media_urls' => $slideUrls,
         ]);
 
         return $content;
+    }
+
+    /**
+     * A stable 4:5 photograph per draft and slide.
+     *
+     * Picsum needs no key and returns the same picture for the same seed, so a reseed keeps the
+     * sample looking the way an audit screenshot saw it. `shortcut: needs the internet; swap for
+     * local files if the demo must work offline`.
+     */
+    private function picture(string $title, int $slide): string
+    {
+        $seed = strtolower(preg_replace('/[^a-z0-9]+/i', '-', $title));
+
+        return 'https://picsum.photos/seed/'.trim((string) $seed, '-').'-'.$slide.'/1080/1350';
     }
 }
