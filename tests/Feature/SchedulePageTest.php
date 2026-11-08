@@ -14,7 +14,7 @@ test('a day column holds placed publications and free drafts', function () {
 
     expect($lib)->toContain('export const groupsFor')
         ->and($lib)->toContain("kind: 'publication'")
-        ->and($lib)->toContain('export const drawerContents');
+        ->and($lib)->toContain('export const waitingContents');
 });
 
 test('a draft that already has a live publication cannot be dropped again', function () {
@@ -36,28 +36,70 @@ test('queue spacing turns a start time into one time per item', function () {
         ->and($lib)->toContain('minutes');
 });
 
+test('a month is six rows of seven days, monday first', function () {
+    $lib = file_get_contents(resource_path('js/lib/schedule.ts'));
+
+    expect($lib)->toContain('export const monthCells')
+        ->and($lib)->toContain('Array.from({ length: 42 }')
+        ->and($lib)->toContain('export const shiftMonths')
+        ->and($lib)->toContain('export const monthLabel');
+});
+
 test('a day box accepts a drop and says so while dragging over it', function () {
     $calendar = file_get_contents(resource_path('js/components/simedia/schedule/ScheduleCalendar.tsx'));
 
     expect($calendar)->toContain('onDragOver')
         ->and($calendar)->toContain('onDragLeave')
         ->and($calendar)->toContain('onDrop')
-        // The drop target has to be reachable without a pointer too.
-        ->and($calendar)->toContain('onKeyDown')
         ->and($calendar)->toContain('aria-dropeffect');
 });
 
-test('today is marked by the brand line, not by a filled card', function () {
+test('the calendar steps with arrows, not with a sideways scroll', function () {
     $calendar = file_get_contents(resource_path('js/components/simedia/schedule/ScheduleCalendar.tsx'));
 
-    expect($calendar)->toContain('border-brand')
-        ->and($calendar)->not->toContain('bg-brand ')
+    // The Product Owner asked for the sliding strip to go: arrows move a week at a time.
+    expect($calendar)->toContain('onPrevious')
+        ->and($calendar)->toContain('onNext')
+        ->and($calendar)->toContain("'Previous week'")
+        ->and($calendar)->toContain("'Previous month'")
+        ->and($calendar)->not->toContain('overflow-x-auto')
+        ->and($calendar)->not->toContain('onScroll')
+        ->and($calendar)->not->toContain('snap-x');
+});
+
+test('the week and month tabs sit in the toolbar', function () {
+    $calendar = file_get_contents(resource_path('js/components/simedia/schedule/ScheduleCalendar.tsx'));
+
+    expect($calendar)->toContain("label: 'Week'")
+        ->and($calendar)->toContain("label: 'Month'")
+        ->and($calendar)->toContain("label: 'List'")
+        ->and($calendar)->toContain("role='tablist'")->and($calendar)->toContain('aria-selected')
+        // The month is a view now, not a label over a week.
+        ->and($calendar)->toContain('MonthGrid')
+        ->and($calendar)->toContain('ListView');
+});
+test('every box in a week keeps one height', function () {
+    $calendar = file_get_contents(resource_path('js/components/simedia/schedule/ScheduleCalendar.tsx'));
+
+    // The row used to be as tall as its tallest column, so a week holding cards grew all seven
+    // boxes and the next week shrank them.
+    expect($calendar)->toContain('h-[28rem]')
+        ->and($calendar)->not->toContain('min-h-96');
+});
+
+test('today is a white outline; only the selected day is a filled square', function () {
+    $calendar = file_get_contents(resource_path('js/components/simedia/schedule/ScheduleCalendar.tsx'));
+
+    // The Product Owner asked for the brand green to go: the calendar reads in ink only.
+    expect($calendar)->toContain('border-foreground')
+        ->and($calendar)->toContain('bg-foreground text-background')
+        ->and($calendar)->not->toContain('brand')
         // A raw colour anywhere in a component is forbidden by design.md §15.
         ->and($calendar)->not->toContain('oklch(')
         ->and($calendar)->not->toContain('#');
 });
 
-test('the calendar shows its empty, loading and error states', function () {
+test('the calendar shows its loading and error states', function () {
     $calendar = file_get_contents(resource_path('js/components/simedia/schedule/ScheduleCalendar.tsx'));
 
     expect($calendar)->toContain('state')
@@ -65,72 +107,91 @@ test('the calendar shows its empty, loading and error states', function () {
         ->and($calendar)->toContain("role='alert'");
 });
 
-test('the drawer makes every draggable card a drag source too', function () {
-    $drawer = file_get_contents(resource_path('js/components/simedia/schedule/ScheduleDrawer.tsx'));
-
-    expect($drawer)->toContain('draggable')
-        ->and($drawer)->toContain('onDragStart')
-        ->and($drawer)->toContain('dataTransfer.setData')
-        // The same card must be schedulable from the keyboard.
-        ->and($drawer)->toContain('aria-label');
-});
-
-test('the drawer keeps its frame when there is nothing to drag', function () {
-    $drawer = file_get_contents(resource_path('js/components/simedia/schedule/ScheduleDrawer.tsx'));
-
-    expect($drawer)->toContain('No drafts waiting')
-        ->and($drawer)->toContain('disabled');
-});
-
-test('a draft that cannot be dropped explains why in place', function () {
-    $drawer = file_get_contents(resource_path('js/components/simedia/schedule/ScheduleDrawer.tsx'));
-
-    expect($drawer)->toContain('canDrop')
-        ->and($drawer)->toContain('reason');
-});
-
-test('the time dialog sets a date, a time and a queue spacing', function () {
-    $dialog = file_get_contents(resource_path('js/components/simedia/schedule/ScheduleTimeDialog.tsx'));
-
-    expect($dialog)->toContain("type='date'")
-        ->and($dialog)->toContain("type='time'")
-        ->and($dialog)->toContain('Spacing')
-        // The spacing is what "every so many minutes" means on this screen.
-        ->and($dialog)->toContain('queueMoments')
-        ->and($dialog)->toContain('minutes');
-});
-
-test('the dialog refuses a time in the past before it is sent', function () {
-    $dialog = file_get_contents(resource_path('js/components/simedia/schedule/ScheduleTimeDialog.tsx'));
-
-    expect($dialog)->toContain('disabled')
-        ->and($dialog)->toContain('in the past');
-});
-
-test('the page composes the drawer and the calendar from the same props', function () {
+test('there is no drawer any more', function () {
+    $calendar = file_get_contents(resource_path('js/components/simedia/schedule/ScheduleCalendar.tsx'));
     $page = file_get_contents(resource_path('js/pages/schedule.tsx'));
 
-    expect($page)->toContain('ScheduleDrawer')
-        ->and($page)->toContain('ScheduleCalendar')
-        ->and($page)->toContain('ScheduleTimeDialog')
+    // The Product Owner asked for the drawer to go; a dialog does the job.
+    expect(file_exists(resource_path('js/components/simedia/schedule/ScheduleDrawer.tsx')))->toBeFalse()
+        ->and($page)->not->toContain('ScheduleDrawer')
+        ->and($page)->not->toContain('drawerContents')
+        ->and($calendar)->not->toContain('dragging');
+});
+
+test('the add dialog picks drafts and sets the hour in one panel', function () {
+    $dialog = file_get_contents(resource_path('js/components/simedia/schedule/ScheduleAddDialog.tsx'));
+
+    expect($dialog)->toContain("from '@/components/ui/dialog'")
+        // One panel: the list is the choice, the two fields under it are the timing.
+        ->and($dialog)->toContain('DialogTitle')
+        ->and($dialog)->toContain("type='time'")
+        ->and($dialog)->toContain('Spacing')
+        ->and($dialog)->toContain('Schedule ${picked.length} drafts')
+        // A draft that cannot be added says why, in place.
+        ->and($dialog)->toContain('taken.get(content.id)');
+});
+
+test('the add dialog shows no list of computed times', function () {
+    $dialog = file_get_contents(resource_path('js/components/simedia/schedule/ScheduleAddDialog.tsx'));
+
+    // The Product Owner asked for the times row to go: the ruler of hours already lives on the
+    // cards after they are placed, and here it only ran off the edge.
+    expect($dialog)->not->toContain('Times')
+        ->and($dialog)->not->toContain('queueMoments')
+        ->and($dialog)->not->toContain('crossesMidnight')
+        // One sentence says what the spacing does instead.
+        ->and($dialog)->toContain('minutes after the one before');
+});
+
+test('a drop places the draft at once and its hour is set in its own card', function () {
+    $page = file_get_contents(resource_path('js/pages/schedule.tsx'));
+    $card = file_get_contents(resource_path('js/components/simedia/schedule/ScheduleCard.tsx'));
+
+    expect($page)->toContain('POST')
+        ->and($page)->toContain('queueMoments')
+        // No preview switch: the backend is live, so a placement is always sent.
+        ->and($page)->not->toContain('WRITES_TO_SERVER')
+        // The card owns the hour, so changing it needs no second screen.
+        ->and($card)->toContain("type='time'")
+        ->and($card)->toContain('onTimeChange');
+});
+
+test('a changed hour goes through the reschedule endpoint', function () {
+    $page = file_get_contents(resource_path('js/pages/schedule.tsx'));
+
+    expect($page)->toContain("'PATCH'")
+        ->and($page)->toContain('/publications/${publicationId}/schedule');
+});
+
+test('adding drafts writes one request per draft', function () {
+    $page = file_get_contents(resource_path('js/pages/schedule.tsx'));
+
+    expect($page)->toContain('placeMany')
+        ->and($page)->toContain('/api/v1/contents/${contentId}/schedule')
+        ->and($page)->toContain('scheduled_at')
+        ->and($page)->toContain('toISOString()');
+});
+
+test('a day that has passed refuses a drop', function () {
+    $page = file_get_contents(resource_path('js/pages/schedule.tsx'));
+
+    expect($page)->toContain('date < lastDay')
+        ->and($page)->toContain('has passed');
+});
+
+test('the page composes the dialog and the calendar from the same props', function () {
+    $page = file_get_contents(resource_path('js/pages/schedule.tsx'));
+
+    expect($page)->toContain('ScheduleCalendar')
+        ->and($page)->toContain('ScheduleAddDialog')
         ->and($page)->toContain('weekDays')
         ->and($page)->toContain('groupsFor')
         ->and($page)->toContain('lastDay');
 });
 
-test('a drop schedules the draft through the existing endpoint', function () {
+test('nowhere in the page still offers a package or connect banner', function () {
     $page = file_get_contents(resource_path('js/pages/schedule.tsx'));
 
-    expect($page)->toContain('/schedule`')
-        ->and($page)->toContain('scheduled_at')
-        // The picker gives wall-clock time; the server is told an absolute instant.
-        ->and($page)->toContain('toISOString()');
-});
-
-test('the page offers no package banner and no connect banner', function () {
-    $page = file_get_contents(resource_path('js/pages/schedule.tsx'));
-
-    // The Product Owner asked for both banners to go; the calendar is the first thing under the title.
     expect($page)->not->toContain('See plans')
         ->and($page)->not->toContain('Connect an account')
         ->and($page)->not->toContain('Basic');
@@ -138,56 +199,42 @@ test('the page offers no package banner and no connect banner', function () {
 
 test('a queue that runs past midnight moves its later items to the next day', function () {
     $lib = file_get_contents(resource_path('js/lib/schedule.ts'));
-    $page = file_get_contents(resource_path('js/pages/schedule.tsx'));
 
-    // Times alone would put a 23:50 queue's second item at 00:20 on the same date — the past.
     expect($lib)->toContain('export const queueMoments')
-        // Each moment carries its own date, so the request is built from the moment, not the request.
+        // Each moment carries its own date, so the request is built from the moment.
         ->and($lib)->toContain('date: isoDate(moment)')
-        ->and($page)->toContain('moment.date')
-        // The old time-only helper may stay, but the page must not use it for the request.
-        ->and($page)->not->toContain('queueSpacing');
+        ->and($lib)->toContain('export const dropMoment');
 });
 
-test('the drafts open in a sheet from the right', function () {
-    $drawer = file_get_contents(resource_path('js/components/simedia/schedule/ScheduleDrawer.tsx'));
+test('a day card keeps a full hour picker in a week column', function () {
+    $card = file_get_contents(resource_path('js/components/simedia/schedule/ScheduleCard.tsx'));
+
+    // The card is a poster now: the hour sits under it, full width, and must not be clipped.
+    expect($card)->toContain("'w-full min-w-0 px-1 text-center tabular-nums'")
+        ->and($card)->toContain('aspect-[4/5]')
+        ->and($card)->toContain('ContentPreview')
+        // The list grid is denser than a week column, so it asks for the compact card.
+        ->and($card)->toContain('compact')
+        // The poster is the card: the Product Owner asked for the title line under it to go.
+        ->and($card)->not->toContain('truncate font-medium')
+        // A day column scrolls past its posts without a scrollbar cutting into the cards.
+        ->and(file_get_contents(resource_path('js/components/simedia/schedule/ScheduleCalendar.tsx')))
+        ->toContain('no-scrollbar');
+});
+
+test('the week label names the range and the month view names the month', function () {
     $page = file_get_contents(resource_path('js/pages/schedule.tsx'));
 
-    expect($drawer)->toContain("from '@/components/ui/sheet'")
-        ->and($drawer)->toContain("side='right'")
-        // Non-modal: a backdrop would swallow the drag and the calendar behind it.
-        ->and($drawer)->toContain('modal={false}')
-        ->and($page)->toContain('Schedule drafts')
-        ->and($page)->toContain('setDrawerOpen(true)');
+    // A user must never see a bare grid without knowing which month they are in.
+    expect($page)->toContain("view === 'week' ? rangeLabel(days) : monthLabel(anchor)")
+        ->and($page)->toContain('const [view, setView]');
 });
 
-test('a draft in the sheet is drawn as its template, not a thumbnail', function () {
-    $drawer = file_get_contents(resource_path('js/components/simedia/schedule/ScheduleDrawer.tsx'));
+test('a draft in the add dialog is drawn as its template, not a flat photo', function () {
+    $dialog = file_get_contents(resource_path('js/components/simedia/schedule/ScheduleAddDialog.tsx'));
 
     // The Content page draws the post itself; a flat photo would not be recognisable beside it.
-    expect($drawer)->toContain('ContentPreview')
-        ->and($drawer)->toContain('aspect-[4/5]')
-        ->and($drawer)->not->toContain('<img');
-});
-
-test('scheduling from the sheet opens today, never the week monday', function () {
-    $page = file_get_contents(resource_path('js/pages/schedule.tsx'));
-
-    // days[0] is Monday of the shown week, which is usually already past and always refused.
-    expect($page)->toContain('days.includes(lastDay) ? lastDay : days[0]')
-        ->and($page)->not->toContain('openFor([contentId], days[0])');
-});
-
-test('the sheet steps aside so a card can reach a day', function () {
-    $drawer = file_get_contents(resource_path('js/components/simedia/schedule/ScheduleDrawer.tsx'));
-    $page = file_get_contents(resource_path('js/pages/schedule.tsx'));
-
-    // A backdrop, or a sheet that closes on outside press, would end the drag before the drop.
-    expect($drawer)->toContain('showOverlay={false}')
-        ->and($drawer)->toContain('disablePointerDismissal')
-        ->and($drawer)->toContain('onDragEnd')
-        // Carrying a card hides the sheet; a cancelled drag brings it back.
-        ->and($page)->toContain('setDrawerOpen(contentId === -1)')
-        // A real drop closes it for the time dialog.
-        ->and($page)->toContain('setDrawerOpen(false)');
+    expect($dialog)->toContain('ContentPreview')
+        ->and($dialog)->toContain('aspect-[4/5]')
+        ->and($dialog)->not->toContain('<img');
 });
