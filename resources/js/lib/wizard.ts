@@ -37,6 +37,59 @@ export const normalizeFraming = (value?: Partial<MediaFraming> | null): MediaFra
   )
 })
 
+/**
+ * How far a photo can travel inside a frame, in frame widths and heights.
+ *
+ * The photo keeps its own aspect ratio and overflows the frame instead of being crop-fitted into
+ * it: `object-cover` clips the photo to the element box, so no translate could ever reveal the
+ * photo's own edge.
+ */
+const framingTravel = (frameAspect: number, naturalAspect: number, zoom: number) => {
+  const wide = naturalAspect >= frameAspect
+  const coverX = wide ? naturalAspect / frameAspect : 1
+  const coverY = wide ? 1 : frameAspect / naturalAspect
+
+  return { wide, x: zoom * coverX - 1, y: zoom * coverY - 1 }
+}
+
+/**
+ * Draws a photo the same way in the crop screen and on the canvas.
+ *
+ * The photo lives in a wrapper the size of the frame, so the wrapper's translate is measured in
+ * frame percentages. `x` and `y` run 0..100 across what the photo can travel at this zoom, so 0 and
+ * 100 always reach the photo's own edge and 50 is the centred view.
+ */
+export const framingStyle = (
+  framing: MediaFraming,
+  frameAspect: number,
+  naturalAspect: number
+): { wrapper: string; image: string; imageClass: string } => {
+  const { x, y, zoom } = normalizeFraming(framing)
+  const travel = framingTravel(frameAspect, naturalAspect, zoom)
+  // The photo follows the pointer: a lower x (dragged right) shifts it right.
+  const shiftX = (0.5 - x / 100) * travel.x * 100
+  const shiftY = (0.5 - y / 100) * travel.y * 100
+
+  return {
+    wrapper: `translate(${shiftX.toFixed(3)}%, ${shiftY.toFixed(3)}%)`,
+    image: `scale(${zoom})`,
+    imageClass: travel.wide ? 'h-full w-auto max-w-none' : 'w-full h-auto max-w-none'
+  }
+}
+
+/** Pointer pixels needed to cross the whole travel, in frame pixels. Zero means locked. */
+export const framingTravelPixels = (
+  frameAspect: number,
+  naturalAspect: number,
+  zoom: number,
+  frameWidth: number,
+  frameHeight: number
+): { x: number; y: number } => {
+  const travel = framingTravel(frameAspect, naturalAspect, zoom)
+
+  return { x: travel.x * frameWidth, y: travel.y * frameHeight }
+}
+
 export const SUPPORTED_FORMATS: WizardFormat[] = ['Single Image', 'Carousel']
 
 /** Handle ready for display; exactly one leading @. */
