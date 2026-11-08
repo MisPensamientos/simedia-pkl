@@ -147,7 +147,7 @@ test('the post grid shows only posts from the chosen window', function () {
         ->and($page)->toContain('No posts in this period');
 });
 
-test('analytics filters by account, platform and range in one row', function () {
+test('analytics filters through the same single control as content', function () {
     $page = file_get_contents(resource_path('js/pages/analytics.tsx'));
     $filters = file_get_contents(resource_path('js/components/simedia/content/ContentFilters.tsx'));
 
@@ -156,9 +156,12 @@ test('analytics filters by account, platform and range in one row', function () 
         ->and($page)->toContain('filterActive')
         // Filtering by platform needs the handle-to-platform map the account rows carry.
         ->and($page)->toContain('accountRows')
+        // One trigger on the page; the three axes are groups inside its panel.
+        ->and($filters)->toContain('PopoverTrigger')
+        ->and($filters)->toContain('All accounts')
         ->and($filters)->toContain('All platforms')
         ->and($filters)->toContain('All time')
-        ->and($filters)->toContain('Clear');
+        ->and($filters)->toContain('Clear all');
 });
 
 test('an analytics tile opens the same post detail with its metrics', function () {

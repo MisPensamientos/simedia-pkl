@@ -85,8 +85,8 @@ Berlaku untuk semua pekerjaan, termasuk agen.
 | Pratinjau menggambar template, bukan foto sumber | [x] | `ContentPreview`; test `ContentPreviewTest` |
 | Array bersarang pada props | [x] | `ContentResource` me-resolve `versions`/`targets`; test `nested collections reach the page as arrays` |
 | Hapus draf dan hapus massal | [x] | `DELETE /api/v1/contents/{id}`, `DELETE /api/v1/contents/bulk`; UI memanggil lewat `fetch` lalu `router.reload()` |
-| Publish draf terpilih dari UI | [x] | Tombol memanggil `POST /api/v1/contents/publish` lewat `fetch`, lalu `router.reload()` supaya daftar mengikuti server |
-| Filter akun, platform, dan rentang | [x] | `ContentFilters` satu baris tiga `Select`; test `the account filter matches on the handle both collections share`, `the filters are one row of three selects` |
+| Publish draf dari UI (massal) | [-] | Aksi terbit massal di toolbar mode pilih dihapus; penerbitan dimulai dari wizard Create. `POST /api/v1/contents/publish` tetap ada dan dipakai `pages/create.tsx` |
+| Filter akun, platform, dan rentang | [x] | `ContentFilters` satu tombol `Filters` dengan panel tiga sumbu; test `the account filter matches on the handle both collections share`, `the filters are one control that opens three axes` |
 | Pencarian teks di Content | [ ] | Belum ada; yang ada hanya filter tiga sumbu |
 | Aksi cancel dari UI | [x] | Kartu jadwal di halaman Schedule memanggil `POST /api/v1/publications/{id}/cancel` |
 | Aksi reconcile dari UI | [!] | Rute API ada; UI belum memanggilnya |
