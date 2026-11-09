@@ -197,7 +197,7 @@ export const MediaCropScreen = ({
 
   return (
     <div className='relative flex h-full min-h-0 flex-col overflow-hidden rounded-lg'>
-      <div className='bg-background relative flex min-h-0 flex-1 items-center justify-center overflow-hidden'>
+      <div className='bg-background relative flex min-h-0 flex-1 items-center justify-center overflow-hidden [container-type:size]'>
         {active && (
           <div
             ref={frameRef}
@@ -205,10 +205,12 @@ export const MediaCropScreen = ({
             aria-label={`Photo ${safeIndex + 1} of ${total}`}
             className={cn(
               'relative touch-none cursor-grab overflow-hidden shadow-lg active:cursor-grabbing',
-              // 1:1 fills the crop area; 4:5 keeps its frame and shows the panel ground beside it, so the
-              // preview is honest about what the post will cover.
-              square ? 'size-full' : 'aspect-[4/5] h-full max-h-full'
+              // The frame fits the crop area at its ratio: whichever dimension runs out first caps
+              // the width, and the ratio derives the rest. `size-full` and `h-full` both overrode
+              // the ratio, so both choices measured the same on a phone.
+              'aspect-[var(--crop-aspect)] w-[min(100cqw,calc(100cqh*var(--crop-aspect)))] shrink-0'
             )}
+            style={{ '--crop-aspect': square ? '1 / 1' : '4 / 5' } as React.CSSProperties}
             onPointerDown={handlePointerDown}
             onPointerMove={handlePointerMove}
             onPointerUp={handlePointerUp}

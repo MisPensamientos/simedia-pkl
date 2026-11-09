@@ -216,7 +216,7 @@ test('editing a draft reopens the wizard with that draft already filled in', fun
         ->and($lib)->toContain('selected_version_id')
         ->and($page)->toContain('/simedia/content/create?draft=')
         ->and($create)->toContain("get('draft')")
-        ->and($create)->toContain("initialDraft ? 'wizard' : 'account'");
+        ->and($create)->toContain("initialDraft ? 'wizard' : 'setup'");
 });
 
 test('the draft strip scrolls horizontally', function () {

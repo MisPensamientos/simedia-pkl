@@ -1,10 +1,15 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
-import { ArrowsClockwiseIcon, CheckIcon, DotsThreeVerticalIcon, NewspaperIcon } from '@phosphor-icons/react'
+import {
+  ArrowsClockwiseIcon,
+  CaretLeftIcon,
+  CaretRightIcon,
+  CheckIcon,
+  NewspaperIcon
+} from '@phosphor-icons/react'
 
 import { SimediaEmptyState } from '@/components/simedia/SimediaUi'
 import { Button } from '@/components/ui/button'
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
 import { relativeTime } from '@/lib/relative-time'
 import { cn } from '@/lib/utils'
 import type { InstagramPost, NewsItem } from '@/types/narvia-types'
@@ -47,13 +52,46 @@ const postItems = (posts: InstagramPost[], location: string | null): PickItem[] 
       imageUrl: post.image_urls[0] ?? null
     }))
 
+const SCOPES: { value: 'national' | 'local'; label: string }[] = [
+  { value: 'national', label: 'Nasional' },
+  { value: 'local', label: 'Lokal' }
+]
+
+/** How far the mask stays fully opaque before it starts fading, in px. */
+const FADE_GATE = 24
+
+/** How long the soft part of the ramp is, in px. */
+const FADE_RAMP = 64
+
 /**
- * Reference picker, one dialog for both sources.
+ * The strip's edge fade, as a mask value.
  *
- * Cards take the shape of a feed card — picture, headline, time since publication, then who
- * published it — because that is how the operator already recognises a story worth reusing. They
- * run in a scrolling strip so the dialog height stays fixed. "Start from scratch" is a full row,
- * not a card, because it is not a reference.
+ * A side that has nothing left past it gets no ramp at all, so a finished strip reads as finished.
+ * The opaque gate in front of each ramp is what keeps a clipped card from showing through: the card
+ * edge sits within the gutter, well inside the gate, so even a one-pixel drift is masked.
+ */
+const edgeMask = (atStart: boolean, atEnd: boolean): string => {
+  const inner = FADE_GATE + FADE_RAMP
+  const stops = ['black 0']
+
+  if (!atStart) {
+    stops.push(`transparent 0`, `black ${FADE_GATE}px`, `black ${inner}px`)
+  }
+
+  if (!atEnd) {
+    stops.push(`black calc(100% - ${inner}px)`, `black calc(100% - ${FADE_GATE}px)`, 'transparent 100%')
+  }
+
+  return `linear-gradient(to right, ${stops.join(', ')})`
+}
+
+/**
+ * Reference step of the setup.
+ *
+ * Cards are posters: the picture is the card, and the headline sits on a dark scrim over its
+ * bottom, the way the reference flow shows a story. They run in a scrolling strip so the dialog
+ * height stays fixed, with small chevrons and a wheel that both move it. "Start from scratch" is a
+ * full row, not a card, because it is not a reference.
  */
 export const CreatePickDialog = ({
   kind,
@@ -61,9 +99,9 @@ export const CreatePickDialog = ({
   location,
   news,
   posts,
-  onConfirm,
-  onBack,
-  onClose,
+  selectedId,
+  onSelect,
+  onScopeChange,
   onRefreshed
 }: {
   kind: ReferenceKind
@@ -72,16 +110,44 @@ export const CreatePickDialog = ({
   location: string | null
   news: NewsItem[]
   posts: InstagramPost[]
-  onConfirm: (reference: WizardReference) => void
-  onBack: () => void
-  onClose: () => void
-  /** Called after a refresh so the page can reload the new rows; the dialog stays open. */
+  /** The reference the setup already holds, so coming back to this step shows the current pick. */
+  selectedId: string | null
+  onSelect: (reference: WizardReference) => void
+  /** Reported when the operator flips the scope radio; the page clears the pick it replaces. */
+  onScopeChange: (scope: 'national' | 'local') => void
+  /** Called after a refresh so the page can reload the new rows; the step stays open. */
   onRefreshed?: () => void
 }) => {
-  const [selectedId, setSelectedId] = useState<string | null>(null)
   const [refreshing, setRefreshing] = useState(false)
   const [refreshError, setRefreshError] = useState<string | null>(null)
-  // Articles keep the national/local choice made one step earlier. Posts have no scope switch: they
+  const [atStart, setAtStart] = useState(true)
+  const [atEnd, setAtEnd] = useState(false)
+  const strip = useRef<HTMLUListElement | null>(null)
+
+  // Native scrolling, the same as the draft strip on the Content page: a horizontal wheel or a
+  // swipe moves it, a vertical wheel leaves it to the dialog. A listener that took every wheel
+  // tick and wrote `scrollLeft` itself made the strip feel stuck, so there is none.
+  const syncEdges = (element: HTMLUListElement) => {
+    const max = element.scrollWidth - element.clientWidth
+
+    setAtStart(element.scrollLeft <= 1)
+    setAtEnd(element.scrollLeft >= max - 1)
+  }
+
+  /** One card per press: the strip's own snap point decides where it lands. */
+  const nudge = (direction: 1 | -1) => {
+    const element = strip.current
+    const card = element?.querySelector('li')
+
+    if (!element || !card) {
+      return
+    }
+
+    element.scrollBy({ left: direction * (card.offsetWidth + 12), behavior: 'smooth' })
+  }
+
+
+  // Articles keep the national/local choice the radio above makes. Posts have no scope radio: they
   // follow the account's province alone, because that is the place the refresh searched.
   const localMissing = kind === 'news' && scope === 'local' && !location
   const newsForScope = news.filter((item) => {
@@ -95,15 +161,31 @@ export const CreatePickDialog = ({
 
   const noun = kind === 'news' ? 'article' : 'post'
 
+  // A scope flip can leave fewer cards than before, so the edge flags are re-read after the list
+  // changes rather than only on scroll.
+  useEffect(() => {
+    const element = strip.current
+
+    if (!element) {
+      return
+    }
+
+    const max = element.scrollWidth - element.clientWidth
+
+    setAtStart(element.scrollLeft <= 1)
+    setAtEnd(element.scrollLeft >= max - 1)
+  }, [items.length])
+
+
   let emptyTitle = `No ${scope} ${noun}s yet`
-  let emptyDescription = 'Choose the other scope in the previous step, or start from scratch.'
+  let emptyDescription = 'Switch the scope above, press Refresh, or start from scratch.'
 
   if (localMissing) {
     emptyTitle = 'No province set for this account'
     emptyDescription = 'Finish the account setup first: the local edition follows its province.'
   } else if (kind === 'news' && scope === 'local') {
     emptyTitle = `No stories from ${location} yet`
-    emptyDescription = `The local edition follows ${location}. Choose the other scope in the previous step, or start from scratch.`
+    emptyDescription = `The local edition follows ${location}. Switch the scope above, press Refresh, or start from scratch.`
   } else if (kind === 'instagram') {
     emptyTitle = location ? `No posts from ${location} yet` : 'No province set for this account'
     emptyDescription = location
@@ -115,7 +197,7 @@ export const CreatePickDialog = ({
    * Ask the server for fresh rows, then let the page reload the list underneath.
    *
    * Each source has its own endpoint: articles come from the publisher feeds, posts from the Apify
-   * scrape of the account's province. The dialog stays open on purpose: the operator is in the
+   * scrape of the account's province. The section stays open on purpose: the operator is in the
    * middle of choosing, and closing it would throw away the reference they were about to pick.
    */
   const refresh = async () => {
@@ -169,152 +251,183 @@ export const CreatePickDialog = ({
   }
 
   return (
-    <Dialog open disablePointerDismissal onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className='w-[770px]! max-w-[calc(100vw-2rem)]! max-h-[calc(100dvh-2rem)] gap-0 overflow-hidden p-0'>
-        <div className='flex flex-col gap-1 px-5 pt-5 pb-4'>
-          <DialogTitle className='font-heading text-2xl leading-8 font-semibold'>
-            Pick {kind === 'news' ? 'an' : 'a'} {noun}
-          </DialogTitle>
-          <DialogDescription className='text-muted-foreground text-sm'>
-            {kind === 'news'
-              ? 'Choose the story this post will work from.'
-              : 'Choose the post this draft will work from.'}
-          </DialogDescription>
-        </div>
-
-        {items.length === 0 ? (
-          <div className='border-border border-t'>
-            <SimediaEmptyState
-              icon={<NewspaperIcon aria-hidden='true' className='size-5' />}
-              title={emptyTitle}
-              description={emptyDescription}
-            />
-          </div>
+    <div className='flex min-h-0 flex-1 flex-col'>
+      <div className='border-border flex flex-wrap items-center justify-between gap-x-2 gap-y-1 border-b px-4 py-2 md:px-5'>
+        {/* The scope lives here, beside the rows it filters. Flipping it only re-reads what the page
+            already holds; only Refresh asks the server for new rows. */}
+        {kind === 'news' ? (
+          <fieldset className='flex min-w-0 items-center gap-3 text-sm md:gap-4'>
+            <legend className='sr-only'>Scope</legend>
+            {SCOPES.map((option) => (
+              <label key={option.value} className='flex min-h-11 items-center gap-2 md:min-h-0'>
+                <input
+                  type='radio'
+                  name='reference-scope'
+                  value={option.value}
+                  checked={scope === option.value}
+                  onChange={() => onScopeChange(option.value)}
+                  className='accent-primary size-4'
+                />
+                <span className={scope === option.value ? 'text-foreground' : 'text-muted-foreground'}>
+                  {option.label}
+                </span>
+              </label>
+            ))}
+          </fieldset>
         ) : (
+          <span className='text-muted-foreground min-w-0 truncate text-xs'>Follows the account province</span>
+        )}
+
+        <div className='ml-auto flex items-center gap-2'>
+          <span className='text-muted-foreground hidden text-xs sm:inline'>
+            {items.length} {noun}
+            {items.length === 1 ? '' : 's'}
+          </span>
+
+          {/* There is no schedule for the news refresh, so this is the only way to ask for it.
+              It reads the publishers now and re-renders the caller's list from the new rows. */}
+          <Button
+            type='button'
+            variant='ghost'
+            size='sm'
+            className='h-8 gap-1.5 px-2 text-sm'
+            disabled={refreshing}
+            onClick={() => void refresh()}
+          >
+            <ArrowsClockwiseIcon
+              aria-hidden='true'
+              className={cn('size-4', refreshing && 'animate-spin motion-reduce:animate-none')}
+            />
+            {refreshing ? 'Refreshing…' : 'Refresh'}
+          </Button>
+        </div>
+      </div>
+
+      {items.length === 0 ? (
+        <SimediaEmptyState
+          icon={<NewspaperIcon aria-hidden='true' className='size-5' />}
+          title={emptyTitle}
+          description={emptyDescription}
+        />
+      ) : (
+        // A phone gets a two-column grid that flows down the page: a horizontal strip hides most of
+        // the list behind a gesture on a screen that has vertical room to spare. Desktop keeps the
+        // strip, where the dialog is a fixed height and sideways is the only direction left. One
+        // markup serves both — the `md:` rules restore the strip's flex row, widths and snap points.
+        <div className='relative flex min-h-0 flex-1 flex-col px-4 py-3 md:block md:shrink-0 md:px-0 md:py-0'>
           <ul
-            // Scroll padding keeps the focus ring from eating the strip's left padding when Base UI
-            // focuses the first card on open.
-            className='no-scrollbar border-border flex scroll-pl-5 snap-x snap-mandatory gap-3 overflow-x-auto border-t px-5 py-4'
+            ref={(element) => {
+              strip.current = element
+
+              if (element) {
+                syncEdges(element)
+              }
+            }}
+            onScroll={(event) => syncEdges(event.currentTarget)}
+            style={
+              {
+                // The mask is the strip's edge cue; on a phone the grid has no sideways edge to
+                // fade, so the `md:` arbitrary property is what turns it on.
+                '--strip-mask': edgeMask(atStart, atEnd)
+              } as React.CSSProperties
+            }
+            className='no-scrollbar grid min-h-0 flex-1 grid-cols-2 content-start gap-3 overflow-y-auto md:flex md:snap-x md:snap-mandatory md:touch-pan-x md:flex-row md:gap-3 md:overflow-x-auto md:overflow-y-hidden md:px-5 md:py-4 md:[mask-image:var(--strip-mask)] md:[-webkit-mask-image:var(--strip-mask)]'
             aria-label={`Available ${noun}s`}
           >
             {items.map((item) => {
               const active = item.id === selectedId
+              const meta = [item.source, item.ago].filter(Boolean).join(' · ')
 
               return (
-                <li key={item.id} className='w-[208px] shrink-0 snap-start'>
+                <li key={item.id} className='min-w-0 md:w-[208px] md:shrink-0 md:snap-start'>
                   <button
                     type='button'
                     aria-pressed={active}
-                    onClick={() => setSelectedId(item.id)}
+                    onClick={() => onSelect({ kind, id: item.id })}
                     className={cn(
-                      'focus-visible:ring-ring bg-card group flex h-full w-full flex-col overflow-hidden rounded-lg border text-left transition-colors focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none',
-                      active ? 'border-ring' : 'border-border hover:border-ring/60'
+                      // The selection ring is drawn *inside* the card, as an inset ring on a
+                      // pseudo-element. `ring-2 ring-offset-2` drew it outside the card's box, so a
+                      // selected card clipped at the strip's edge showed its ring as a hard line
+                      // over the fade.
+                      'focus-visible:ring-ring group relative block aspect-[3/4] w-full overflow-hidden rounded-lg text-left focus-visible:ring-2 focus-visible:outline-none',
+                      active
+                        ? 'ring-primary ring-2 ring-inset'
+                        : 'ring-foreground/10 ring-1 ring-inset'
                     )}
                   >
-                    <span className='relative block'>
-                      {item.imageUrl ? (
-                        <img
-                          src={item.imageUrl}
-                          alt=''
-                          decoding='async'
-                          className='aspect-[4/3] w-full object-cover transition-opacity group-hover:opacity-95'
-                        />
-                      ) : (
-                        <span className='bg-muted block aspect-[4/3] w-full' />
-                      )}
+                    {item.imageUrl ? (
+                      <img
+                        src={item.imageUrl}
+                        alt=''
+                        decoding='async'
+                        className='absolute inset-0 size-full object-cover transition-transform duration-200 group-hover:scale-[1.02] motion-reduce:transition-none'
+                      />
+                    ) : (
+                      <span className='bg-muted absolute inset-0 block' />
+                    )}
 
-                      {active ? (
-                        <span className='bg-primary text-primary-foreground absolute top-1.5 right-1.5 flex size-5 items-center justify-center rounded-full'>
-                          <CheckIcon aria-hidden='true' className='size-3' weight='bold' />
-                        </span>
+                    {/* The poster scrim: white type over an arbitrary photo needs its own dark
+                        ground, and it must not follow the app theme the way app chrome does. */}
+                    <span
+                      aria-hidden='true'
+                      className='absolute inset-x-0 bottom-0 h-1/2 bg-[linear-gradient(to_top,var(--scrim),transparent)]'
+                    />
+
+                    <span className='absolute inset-x-0 bottom-0 flex flex-col gap-0.5 p-3'>
+                      <span className='line-clamp-3 text-sm leading-5 font-semibold text-white'>{item.title}</span>
+                      {meta ? (
+                        <span className='truncate text-xs text-white/75'>{meta}</span>
                       ) : null}
                     </span>
 
-                    {/* Feed shape: headline, then the time and publisher pinned to the foot, so
-                        cards with two-line and three-line headlines still line up. */}
-                    <span className='flex flex-1 flex-col px-3 py-2.5'>
-                      {/* Three lines are reserved even for a one-line headline: the time and the
-                          publisher then sit on the same baseline in every card. */}
-                      <span className='text-foreground line-clamp-3 min-h-[3.75rem] text-sm leading-5 font-medium'>
-                        {item.title}
+                    {active ? (
+                      <span className='bg-primary text-primary-foreground absolute top-2 right-2 flex size-6 items-center justify-center rounded-full'>
+                        <CheckIcon aria-hidden='true' className='size-3.5' weight='bold' />
                       </span>
-
-                      <span className='mt-auto flex flex-col gap-1.5'>
-                        <span className='text-muted-foreground text-xs'>{item.ago}</span>
-
-                        <span className='flex items-center gap-1.5'>
-                          <span
-                            aria-hidden='true'
-                            className='bg-muted text-muted-foreground flex size-4 shrink-0 items-center justify-center rounded-full text-[9px] leading-none font-semibold'
-                          >
-                            {item.source.replace(/^@/, '').charAt(0).toUpperCase()}
-                          </span>
-                          <span className='text-foreground min-w-0 flex-1 truncate text-xs font-medium'>{item.source}</span>
-                          <DotsThreeVerticalIcon aria-hidden='true' className='text-muted-foreground size-4 shrink-0' />
-                        </span>
-                      </span>
-                    </span>
+                    ) : null}
                   </button>
                 </li>
               )
             })}
           </ul>
-        )}
 
-        {refreshError ? (
-          <p role='alert' className='text-destructive border-border border-t px-5 py-2 text-xs'>
-            {refreshError}
-          </p>
-        ) : null}
+          {/* Small chevrons at the strip's edges, the same affordance the slide carousels use.
+              They float over the cards rather than take a column, so the strip keeps its width.
 
-        <div className='border-border flex items-center justify-between border-t px-5 py-3'>
-          <div className='flex items-center gap-1'>
-            <Button type='button' variant='ghost' size='sm' className='h-8 px-2 text-sm' onClick={onBack}>
-              Prev
-            </Button>
+              The ink is the surface's opposite, not white: an edge fades *towards* the dialog
+              surface, so a white chevron on a white fade disappeared. Only one side is ever
+              faded into view, so one colour serves both.
 
-            {/* There is no schedule for the news refresh, so this is the only way to ask for it.
-                It reads the publishers now and re-renders the caller's list from the new rows. */}
-            <Button
-              type='button'
-              variant='ghost'
-              size='sm'
-              className='h-8 gap-1.5 px-2 text-sm'
-              disabled={refreshing}
-              onClick={() => void refresh()}
-            >
-              <ArrowsClockwiseIcon
-                aria-hidden='true'
-                className={cn('size-4', refreshing && 'animate-spin motion-reduce:animate-none')}
-              />
-              {refreshing ? 'Refreshing…' : 'Refresh'}
-            </Button>
-          </div>
+              They sit outside the masked box, so they never fade with the strip, and they are
+              desktop-only: the phone layout is a grid that scrolls down, with no sideways edge. */}
+          <button
+            type='button'
+            aria-label={`Previous ${noun}s`}
+            disabled={atStart}
+            onClick={() => nudge(-1)}
+            className='text-foreground absolute top-1/2 left-1 z-20 hidden size-8 -translate-y-1/2 items-center justify-center rounded-full transition-opacity disabled:pointer-events-none disabled:opacity-0 md:flex'
+          >
+            <CaretLeftIcon aria-hidden='true' className='size-6' weight='bold' />
+          </button>
 
-          <div className='flex items-center gap-2'>
-            <Button
-              type='button'
-              variant='ghost'
-              size='sm'
-              className='h-8 px-2 text-sm'
-              onClick={() => onConfirm(null)}
-            >
-              Start from scratch
-            </Button>
-
-            <Button
-              type='button'
-              size='sm'
-              className='h-8 px-3 text-sm font-semibold'
-              disabled={!selectedId}
-              onClick={() => selectedId && onConfirm({ kind, id: selectedId })}
-            >
-              Next
-            </Button>
-          </div>
+          <button
+            type='button'
+            aria-label={`More ${noun}s`}
+            disabled={atEnd}
+            onClick={() => nudge(1)}
+            className='text-foreground absolute top-1/2 right-1 z-20 hidden size-8 -translate-y-1/2 items-center justify-center rounded-full transition-opacity disabled:pointer-events-none disabled:opacity-0 md:flex'
+          >
+            <CaretRightIcon aria-hidden='true' className='size-6' weight='bold' />
+          </button>
         </div>
-      </DialogContent>
-    </Dialog>
+      )}
+
+      {refreshError ? (
+        <p role='alert' className='text-destructive border-border shrink-0 border-t px-5 py-2 text-xs'>
+          {refreshError}
+        </p>
+      ) : null}
+    </div>
   )
 }
 

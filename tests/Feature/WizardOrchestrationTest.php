@@ -139,21 +139,175 @@ test('create page saves through the api with the server accounts', function () {
         ->and($file)->not->toContain('/api/v1/contents/generate');
 });
 
-test('create page runs account, mode, then the reference pickers before the wizard', function () {
+test('create page opens one setup screen before the wizard', function () {
     $file = file_get_contents(resource_path('js/pages/create.tsx'));
-    $source = file_get_contents(resource_path('js/components/simedia/create/CreateSourceDialog.tsx'));
+    $setup = file_get_contents(resource_path('js/components/simedia/create/CreateSetupDialog.tsx'));
     $pick = file_get_contents(resource_path('js/components/simedia/create/CreatePickDialog.tsx'));
 
-    expect($file)->toContain("useState<Stage>(initialDraft ? 'wizard' : 'account')")
-        ->and($file)->toContain("setStage(mode === 'ai' ? 'source' : 'wizard')")
+    expect($file)->toContain("useState<Stage>(initialDraft ? 'wizard' : 'setup')")
+        // The four entry questions are steps of one dialog, in the order the operator answers them.
+        ->and($setup)->toContain("'account'")
+        ->and($setup)->toContain("'how'")
+        ->and($setup)->toContain("'source'")
+        ->and($setup)->toContain("'reference'")
+        ->and($setup)->toContain('w-[510px]!')
+        ->and($setup)->toContain('CreateAccountDialog')
+        ->and($setup)->toContain('CreateModeDialog')
+        ->and($setup)->toContain('CreateSourceDialog')
+        ->and($setup)->toContain('CreatePickDialog')
         ->and($file)->toContain('draftSeedForReference')
-        ->and($source)->toContain('w-[510px]!')
-        ->and($source)->toContain('InstagramLogoIcon')
-        ->and($pick)->toContain('w-[770px]!')
         ->and($pick)->toContain('overflow-x-auto')
         ->and($pick)->toContain('snap-x')
         // Instagram posts come from the server now (scraped per province), not a client catalogue.
         ->and($pick)->toContain('postItems(posts, location)');
+});
+
+test('the setup asks one question per screen and advances with next', function () {
+    $setup = file_get_contents(resource_path('js/components/simedia/create/CreateSetupDialog.tsx'));
+
+    // One question on screen at a time, with the same thin progress bar the phone header carries.
+    // The numbered pipeline was removed: it named one step out of seven and the title above the
+    // bar already names it.
+    expect($setup)->toContain("useState<SetupStep>('account')")
+        ->and($setup)->not->toContain('WizardStepNav')
+        ->and($setup)->toContain('STEP_ORDER')
+        ->and($setup)->toContain('setStep')
+        // The footer is the only way forward; a row click only chooses a value.
+        ->and($setup)->toContain('Back')
+        ->and($setup)->toContain('Next')
+        // Progress is the bar, measured over the whole flow rather than the setup's own steps.
+        ->and($setup)->toContain('(index + 1) / flow.length');
+});
+
+test('manual shrinks the setup to two steps and starts from the how step', function () {
+    $setup = file_get_contents(resource_path('js/components/simedia/create/CreateSetupDialog.tsx'));
+
+    // A manual draft never needs a source or a reference, so those steps are not part of its path at
+    // all; the button on the how step finishes the setup instead of advancing to a step that is not
+    // there.
+    expect($setup)->toContain('manualSteps')
+        ->and($setup)->toContain("const manualSteps: SetupStep[] = ['account', 'how']")
+        ->and($setup)->toContain("mode === 'manual' ? manualSteps : STEP_ORDER");
+});
+
+test('the active step names itself at both widths, without a numbered pipeline', function () {
+    $setup = file_get_contents(resource_path('js/components/simedia/create/CreateSetupDialog.tsx'));
+    $wizard = file_get_contents(resource_path('js/components/simedia/wizard/CreateWizard.tsx'));
+
+    // The numbered pipeline is gone from both. The step being answered names itself in a header at
+    // every width, and the thin bar under it carries the progress.
+    expect($wizard)->not->toContain('WizardStepNav')
+        ->and($wizard)->toContain('(flowLabels ?? WIZARD_STEPS)[step + flowOffset]')
+        ->and($wizard)->toContain('((step + flowOffset + 1) / (flowLabels ?? WIZARD_STEPS).length)')
+        // The setup names its step with the dialog title, so it needs no extra label beside the bar.
+        ->and($setup)->toContain('{copy.title}')
+        ->and($setup)->toContain('(index + 1) / flow.length');
+});
+
+test('the phone canvas leaves room for the fields', function () {
+    $detail = file_get_contents(resource_path('js/components/simedia/wizard/DetailStep.tsx'));
+    $publication = file_get_contents(resource_path('js/components/simedia/wizard/PublicationStep.tsx'));
+
+    // A thumbnail preview on a phone, so the copy and the facts under it stay reachable without
+    // scrolling. The desktop canvas is unchanged, which is what `md:h-full` keeps.
+    foreach ([$detail, $publication] as $source) {
+        expect($source)->toContain('h-[180px]')
+            ->and($source)->toContain('max-h-[180px]')
+            ->and($source)->toContain('md:h-full')
+            ->and($source)->not->toContain('h-[34dvh]');
+    }
+});
+
+test('the setup rows stay at their natural height', function () {
+    $account = file_get_contents(resource_path('js/components/simedia/create/CreateAccountDialog.tsx'));
+    $mode = file_get_contents(resource_path('js/components/simedia/create/CreateModeDialog.tsx'));
+    $source = file_get_contents(resource_path('js/components/simedia/create/CreateSourceDialog.tsx'));
+
+    // These steps hold two or three choices, so the card is sized to them rather than stretched.
+    // Rows keep their own padding and each list still centres itself with `my-auto`, which costs
+    // nothing when the list already fills its box.
+    foreach ([$account, $mode, $source] as $file) {
+        expect($file)->not->toContain('min-h-[4.5rem]')
+            ->and($file)->not->toContain('min-h-[5.5rem]')
+            ->and($file)->not->toContain('max-md:my-auto')
+            ->and($file)->toContain('my-auto');
+    }
+});
+
+test('the wizard is a full screen on a phone, the setup steps are cards', function () {
+    $setup = file_get_contents(resource_path('js/components/simedia/create/CreateSetupDialog.tsx'));
+    $wizard = file_get_contents(resource_path('js/components/simedia/wizard/CreateWizard.tsx'));
+
+    // The wizard's three steps fill a screen, so they keep the full-screen shell. The setup steps
+    // are a few rows, so they became floating cards — except Reference, whose two-column grid does
+    // fill the screen and still needs the edge-to-edge shell.
+    expect($wizard)->toContain('max-md:h-dvh')
+        ->and($wizard)->toContain('max-md:p-0!')
+        ->and($setup)->toContain("current === 'reference' &&")
+        ->and($setup)->toContain("'max-md:h-dvh! max-md:max-h-dvh! max-md:w-full! max-md:max-w-none! max-md:rounded-none! max-md:p-0!'")
+        // The phone header is kept at every width below `md`, so the compact card still has
+        // Prev, Close and Next in the header rather than the desktop footer.
+        ->and($setup)->toContain('max-md:flex! max-md:flex-col!')
+        ->and($setup)->toContain('md:hidden');
+
+    // Reference is judged from its pictures, so on desktop it is as wide as the wizard's Detail
+    // step; the other setup steps stay at the setup's own width.
+    expect($setup)->toContain("current === 'reference' ? 'w-[770px]!' : 'w-[510px]!'")
+        ->and($wizard)->toContain('(flowLabels ?? WIZARD_STEPS)[step + flowOffset]');
+});
+
+test('the phone header is the only place the actions live', function () {
+    $setup = file_get_contents(resource_path('js/components/simedia/create/CreateSetupDialog.tsx'));
+    $wizard = file_get_contents(resource_path('js/components/simedia/wizard/CreateWizard.tsx'));
+
+    // The footer and the desktop top bar are hidden on a phone; without that the phone would show
+    // two Next buttons and the old header as well.
+    expect($setup)->toContain('max-md:hidden')
+        ->and($wizard)->toContain('max-md:hidden');
+});
+
+test('the whole create flow reads as one progress bar', function () {
+    $setup = file_get_contents(resource_path('js/components/simedia/create/CreateSetupDialog.tsx'));
+    $wizard = file_get_contents(resource_path('js/components/simedia/wizard/CreateWizard.tsx'));
+    $rules = file_get_contents(resource_path('js/lib/wizard.ts'));
+
+    // Setup and wizard share one list of step labels, so the operator measures progress against a
+    // single journey rather than two bars that restart at Media.
+    expect($rules)->toContain('SETUP_STEPS')
+        ->and($rules)->toContain('flowSteps')
+        ->and($setup)->toContain('flowSteps')
+        ->and($wizard)->toContain('flowLabels')
+        ->and($wizard)->toContain('flowOffset');
+});
+
+test('the slides input sits beside the AI mode row and only when it is chosen', function () {
+    $mode = file_get_contents(resource_path('js/components/simedia/create/CreateModeDialog.tsx'));
+    $source = file_get_contents(resource_path('js/components/simedia/create/CreateSourceDialog.tsx'));
+    $rules = file_get_contents(resource_path('js/lib/ai-process.ts'));
+
+    // The count describes the generated draft, so the source step no longer owns it and manual work
+    // never shows a field it does not need.
+    expect($mode)->toContain('slideCount')
+        ->and($mode)->toContain('onSlideCountChange')
+        ->and($mode)->toContain('clampSlideCount')
+        ->and($mode)->toContain('MAX_SLIDES')
+        ->and($mode)->toContain("mode.value === 'ai'")
+        ->and($source)->not->toContain('source-slide-count')
+        ->and($source)->not->toContain('Switch')
+        ->and($rules)->toContain('export const MAX_SLIDES = 5');
+});
+
+test('the reference step owns the scope radio and filters without a request', function () {
+    $pick = file_get_contents(resource_path('js/components/simedia/create/CreatePickDialog.tsx'));
+    $page = file_get_contents(resource_path('js/pages/create.tsx'));
+
+    // Two radio buttons replace the switch that used to sit a step earlier. Changing one only
+    // re-filters rows already on the page; only Refresh asks the server for new ones.
+    expect($pick)->toContain("type='radio'")
+        ->and($pick)->toContain('onScopeChange')
+        ->and($pick)->toContain("kind === 'news'")
+        ->and($pick)->toContain('item.scope !== scope')
+        ->and($page)->toContain('onScopeChange');
 });
 
 test('media step blocks Next without a photo and can go back a stage', function () {
@@ -164,7 +318,8 @@ test('media step blocks Next without a photo and can go back a stage', function 
     expect($wizard)->not->toContain('step !== 0')
         ->and($upload)->toContain("id='media-upload'")
         ->and($wizard)->toContain('onBack')
-        ->and($page)->toContain("setStage(reference ? 'pick' : 'mode')");
+        // Leaving the wizard from its first step lands back on the setup, not out of Create.
+        ->and($page)->toContain("setStage('setup')");
 });
 
 test('cover title is required in both formats and named when missing', function () {
@@ -181,45 +336,49 @@ test('cover title is required in both formats and named when missing', function 
         ->and(substr_count($notice, "label: 'Hashtags'"))->toBe(1);
 });
 
-test('generated draft runs a process dialog and lands on media', function () {
+test('generated draft runs a process view and lands on media', function () {
     $page = file_get_contents(resource_path('js/pages/create.tsx'));
-    $process = file_get_contents(resource_path('js/components/simedia/create/CreateAiProcessDialog.tsx'));
+    $process = file_get_contents(resource_path('js/components/simedia/create/AiProcessView.tsx'));
     $rules = file_get_contents(resource_path('js/lib/ai-process.ts'));
     $wizard = file_get_contents(resource_path('js/components/simedia/wizard/CreateWizard.tsx'));
 
-    // The dialog reads the generation's server status; nothing here may advance on a timer.
+    // The view reads the generation's server status; nothing here may advance on a timer. It shares
+    // the setup's dialog instead of opening one of its own.
     expect($page)->toContain('ai-process')
         ->and($page)->toContain('status={generation.status}')
         ->and($page)->toContain('error={generation.error}')
         // A retry reuses the draft an earlier attempt saved, so the id travels with the pick.
-        ->and($page)->toContain('void generation.start(selected, draftContentId)')
+        ->and($page)->toContain('void generation.start(result.reference, draftContentId)')
         // A generated draft opens on Media (`0`); an edited draft opens on Detail (`1`).
         ->and($page)->toContain('startAt={generated ? (initialDraft ? 1 : 0) : undefined}')
-        ->and($process)->toContain('w-[770px]!')
         ->and($process)->toContain('motion-reduce:animate-none')
         ->and($process)->not->toContain('bg-gradient')
         ->and($process)->not->toContain('setInterval')
+        ->and($process)->not->toContain('<Dialog')
         ->and($process)->toContain('onRetry')
         ->and($rules)->toContain("'Drawing the slide images'")
         ->and($wizard)->toContain('startAt');
 });
 
-test('source step caps the slide count at five', function () {
-    $source = file_get_contents(resource_path('js/components/simedia/create/CreateSourceDialog.tsx'));
+test('the how step caps the slide count at five', function () {
+    $mode = file_get_contents(resource_path('js/components/simedia/create/CreateModeDialog.tsx'));
     $rules = file_get_contents(resource_path('js/lib/ai-process.ts'));
 
-    expect($source)->toContain('source-slide-count')
-        ->and($source)->toContain('clampSlideCount')
-        ->and($source)->toContain('onSelect(selected, slideCount')
-        ->and($source)->toContain('justify-between')
-        ->and($source)->not->toContain('source-slide-count-hint')
+    // The count moved next to the mode that owns it; the source step no longer has a field of its
+    // own to cap.
+    expect($mode)->toContain('clampSlideCount')
+        ->and($mode)->toContain('MAX_SLIDES')
         ->and($rules)->toContain('export const MAX_SLIDES = 5');
 });
 
-test('pick strip keeps its left padding when the first card takes focus', function () {
+test('pick strip keeps its gutter off the scroll box', function () {
     $pick = file_get_contents(resource_path('js/components/simedia/create/CreatePickDialog.tsx'));
 
-    expect($pick)->toContain('scroll-pl-5')
+    // The gutter is on the wrapper, never on the scroll container: padding inside it scrolls away
+    // with the cards, which left a half-scrolled card flush against the clip edge and painted a
+    // hard line through the fade. The grid layout has its own gutter on the same wrapper.
+    expect($pick)->toContain('relative flex min-h-0 flex-1 flex-col px-4 py-3 md:block md:shrink-0 md:px-0 md:py-0')
+        ->and($pick)->not->toContain('scroll-pl-5')
         ->and($pick)->not->toContain('slide-count');
 });
 
@@ -236,12 +395,9 @@ test('generated draft fills a field on every slide, including the closing one', 
 });
 
 test('create dialogs close only from their own controls', function () {
+    // The entry flow is one dialog now; the wizard shares it, so only these two own a dismissal.
     $dialogs = [
-        'js/components/simedia/create/CreateAccountDialog.tsx',
-        'js/components/simedia/create/CreateModeDialog.tsx',
-        'js/components/simedia/create/CreateSourceDialog.tsx',
-        'js/components/simedia/create/CreatePickDialog.tsx',
-        'js/components/simedia/create/CreateAiProcessDialog.tsx',
+        'js/components/simedia/create/CreateSetupDialog.tsx',
         'js/components/simedia/wizard/CreateWizard.tsx',
     ];
 
@@ -260,26 +416,28 @@ test('the pick dialog filters articles by scope', function () {
         ->and($file)->toContain('post.location === location');
 });
 
-test('the page consumes the scope the source dialog reports', function () {
+test('the page consumes the scope the reference step reports', function () {
     $page = file_get_contents(resource_path('js/pages/create.tsx'));
+    $setup = file_get_contents(resource_path('js/components/simedia/create/CreateSetupDialog.tsx'));
 
-    // `setScope(nextScope)` names the third argument, so a callback that drops it fails here.
-    expect($page)->toContain('onSelect={(selected, count, nextScope)')
-        ->and($page)->toContain('setScope(nextScope)')
-        ->and($page)->toContain('scope={scope}');
+    // The picker reports the scope it shows; the page clears the old pick because an article from
+    // the other edition is no longer on screen.
+    expect($page)->toContain('setScope(nextScope)')
+        ->and($page)->toContain('setReference(null)')
+        ->and($setup)->toContain('onScopeChange');
 });
 
-test('reference cards keep one image ratio and one footer baseline', function () {
+test('reference cards are posters with one ratio and one scrim', function () {
     $pick = file_get_contents(resource_path('js/components/simedia/create/CreatePickDialog.tsx'));
 
-    // Every card shares the crop and reserves three lines of headline, so the time and publisher
-    // sit on the same baseline whether the headline runs to one line or three.
-    expect($pick)->toContain('aspect-[4/3]')
-        ->and($pick)->toContain('min-h-[3.75rem]')
-        ->and($pick)->toContain('mt-auto flex flex-col gap-1.5')
+    // Every card is the same 3:4 poster: the picture fills it and the headline sits on a dark
+    // scrim at the bottom, so no card reserves empty lines to line its footer up with another.
+    expect($pick)->toContain('aspect-[3/4]')
+        ->and($pick)->toContain('var(--scrim)')
         ->and($pick)->toContain('relativeTime')
-        ->and($pick)->not->toContain('aspect-[16/9]')
-        ->and($pick)->not->toContain('aspect-[4/5]');
+        ->and($pick)->not->toContain('aspect-[4/3]')
+        ->and($pick)->not->toContain('aspect-[4/5]')
+        ->and($pick)->not->toContain('min-h-[3.75rem]');
 });
 
 test('the save payload carries the target media list', function () {

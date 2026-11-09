@@ -21,6 +21,21 @@ import { normalizeTextStyle } from '@/lib/text-style'
 
 export const WIZARD_STEPS = ['Media', 'Detail', 'Publication'] as const
 
+/** The questions answered before the wizard opens, in the order the setup asks them. */
+export const SETUP_STEPS = ['Account', 'How', 'Source', 'Reference'] as const
+
+/**
+ * Every step of Create in one list.
+ *
+ * Setup and wizard share it so the operator sees a single journey: a manual draft skips the two
+ * questions its path never asks instead of showing them as crossed out.
+ */
+export const flowSteps = (ai: boolean): string[] =>
+  ai ? [...SETUP_STEPS, ...WIZARD_STEPS] : ['Account', 'How', ...WIZARD_STEPS]
+
+/** How many of those steps belong to the setup, which is what the wizard's offset needs. */
+export const flowSetupCount = (ai: boolean): number => (ai ? SETUP_STEPS.length : 2)
+
 export const DEFAULT_FRAMING: MediaFraming = { fit: 'cover', x: 50, y: 50, zoom: 1 }
 
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value))
