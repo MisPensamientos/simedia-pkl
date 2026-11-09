@@ -173,6 +173,10 @@ test('the filters are one control that opens three axes', function () {
         ->and($filters)->toContain('All platforms')
         ->and($filters)->toContain('All time')
         ->and($filters)->toContain('Clear all')
+        // Three axes stacked made a ~530px panel that filled a short screen; one tab per axis
+        // keeps it about one axis tall, and the cap keeps it inside a phone.
+        ->and($filters)->toContain('TabsContent')
+        ->and($filters)->toContain('maxHeight')
         ->and($filters)->not->toContain('SelectTrigger')
         ->and($filters)->not->toContain('flex flex-wrap items-center gap-2">\n      <Select')
         ->and($page)->toContain('ContentFilters')
