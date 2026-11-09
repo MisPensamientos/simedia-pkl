@@ -8,6 +8,7 @@ import AiProcessView from '@/components/simedia/create/AiProcessView'
 import CreateSetupDialog, { type SetupResult } from '@/components/simedia/create/CreateSetupDialog'
 import CreateWizard from '@/components/simedia/wizard/CreateWizard'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
+import { Toaster } from '@/components/ui/sonner'
 import type { CreateMode } from '@/components/simedia/create/CreateModeDialog'
 import type { ReferenceKind } from '@/components/simedia/create/CreateSourceDialog'
 import {
@@ -321,7 +322,13 @@ const CreatePage = () => {
   const [slideCount, setSlideCount] = useState(1)
   const [scope, setScope] = useState<'national' | 'local'>('national')
   const [generated, setGenerated] = useState<Partial<WizardDraft> | null>(initialDraft)
-  const [draftContentId, setDraftContentId] = useState<number | null>(null)
+  // The row being edited. Seeded from `?draft=`, or every save fell through to POST and left a
+  // second identical draft behind — the pile on the Content page.
+  const [draftContentId, setDraftContentId] = useState<number | null>(() => {
+    const id = Number(editId)
+
+    return Number.isInteger(id) && id > 0 ? id : null
+  })
 
   const leave = () => {
     window.history.back()
@@ -382,6 +389,9 @@ const CreatePage = () => {
 
   return (
     <main className='bg-muted/40 flex min-h-svh flex-col px-4 py-6'>
+      {/* This page draws its own shell instead of `AppLayout`, and the Toaster lives in that
+          layout: without this, every `toast` here was silent. */}
+      <Toaster />
       <div className='mx-auto mb-4 flex w-full max-w-4xl items-center gap-2'>
         <Link href='/simedia/content' className='text-muted-foreground hover:text-foreground flex items-center gap-1 text-sm'>
           <ArrowLeftIcon aria-hidden='true' className='size-4' />

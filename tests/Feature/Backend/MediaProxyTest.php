@@ -64,3 +64,16 @@ test('a picture already on the media disk is answered as a path on this origin',
     // Nothing was fetched: the own disk is not reached over the network.
     Http::assertNothingSent();
 });
+
+test('a proxied picture is answered as a path on this origin', function () {
+    Storage::fake('public');
+    Http::fake(['93.184.216.34/*' => Http::response('PNGDATA', 200, ['Content-Type' => 'image/png'])]);
+
+    $response = $this->actingAs(User::factory()->create())
+        ->postJson('/api/v1/media/proxy', ['url' => 'https://93.184.216.34/photo.png'])
+        ->assertCreated();
+
+    // A host-based URL would be cross-origin in the browser, so the canvas could not read it and
+    // the export failed with a CORS error. The path is same-origin by construction.
+    expect((string) $response->json('data.url'))->toStartWith('/storage/');
+});

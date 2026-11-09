@@ -123,10 +123,13 @@ class MediaController extends Controller
 
         Storage::disk($disk)->put($path, $bytes);
 
+        // A path, not the disk's URL: that URL is built from `MEDIA_PUBLIC_URL`, which in development
+        // is a different host from the one the browser is on. A cross-origin picture taints the
+        // export canvas and the render fails with a CORS error, which is exactly what happened.
         return response()->json([
             'data' => [
                 'path' => $path,
-                'url' => Storage::disk($disk)->url($path),
+                'url' => '/storage/'.$path,
             ],
         ], 201);
     }
