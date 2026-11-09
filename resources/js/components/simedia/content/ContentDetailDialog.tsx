@@ -26,8 +26,9 @@ import type { Content, ContentAspect, InstagramAccount, Publication } from '@/ty
  * The detail is a flip card, not a panel beside a picture.
  *
  * A post is two-sided: the side the audience sees (the template canvas, the carousel) and the side
- * the operator writes (caption, hashtags, facts, performance). The dialog still frames it, because
- * the frame already owns Escape, focus trapping and returning focus to the card that opened it.
+ * the operator writes (caption, hashtags, facts, performance). The dialog still owns Escape, focus
+ * trapping and returning focus to the card that opened it, but its panel is transparent: the card
+ * is the only surface, and a turn never exposes a frame behind it.
  *
  * The card turns horizontally, like a coin. A press anywhere on either face turns it over; buttons
  * and links keep their own click because the card ignores presses that start on them, so the slide
@@ -315,7 +316,9 @@ export const ContentDetailDialog = ({
     <Dialog open onOpenChange={onOpenChange}>
       <DialogContent
         showCloseButton={false}
-        className='gap-0 p-0 sm:max-w-none'
+        // The panel keeps the position, focus and Escape, but paints nothing: a turn narrows the
+        // card by projection, and any panel background or ring would show as a grey frame behind it.
+        className='gap-0 bg-transparent p-0 ring-0 sm:max-w-none'
         // Wide enough for the post at its real ratio, short enough to leave the grid visible.
         style={{ width: dialogWidth(content.aspect), maxWidth: 'calc(100vw - 2rem)' }}
       >

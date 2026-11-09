@@ -9,50 +9,18 @@
  * @website: https://kokonutui.com
  * @github: https://github.com/kokonut-labs/kokonutui
  *
- * Local changes: the demo ticket faces and the light band are gone (this project keeps raw colours
- * out of components), and both faces take their surface from tokens through `faceClassName`.
+ * Local changes: the demo ticket faces, the light band, the pointer tilt, the drag-to-turn and the
+ * spring are gone. The card is still — it never follows the cursor and never overshoots — and one
+ * CSS transition turns it between its two faces. The two faces sit on the same plane: no stacked
+ * slices behind them and no shadow under them, so it reads as one card, not a pile. Raw colours are
+ * replaced by project tokens.
+ *
+ * The turn respects `prefers-reduced-motion` through `motion-reduce:transition-none`, so the face
+ * changes at once for a reader who asked for less movement.
  */
 
-import {
-  type KeyboardEvent,
-  type PointerEvent,
-  type ReactNode,
-  type Ref,
-  useCallback,
-  useEffect,
-  useId,
-  useRef,
-  useState,
-} from "react";
+import { type KeyboardEvent, type ReactNode, useId, useState } from "react";
 import { cn } from "@/lib/utils";
-
-// Degrees of turn per px of drag.
-const DEG_PER_PX = 0.6;
-// Spring that lands the card on a face, in degrees and seconds.
-const STIFFNESS = 170;
-const DAMPING = 20;
-// How far ahead (in seconds of release velocity) the landing face is picked.
-const PROJECTION = 0.22;
-// A release faster than this (deg/s) always turns at least one face.
-const FLICK_SPEED = 450;
-// Never spin more than this many half turns from one flick.
-const MAX_HALF_TURNS = 6;
-// Movement below this (px) is a click, not a drag.
-const DRAG_SLOP = 4;
-// How far the card lifts toward the viewer at 90°, in px.
-const LIFT = 36;
-// Hover pre-tilt toward the pointer, in degrees.
-const TILT = 6;
-// Card thickness: stacked slices between the two faces.
-const THICKNESS = 6;
-const SLICES = 7;
-const SLICE_DEPTHS = Array.from(
-  { length: SLICES },
-  (_, i) => -THICKNESS / 2 + (THICKNESS * (i + 0.5)) / SLICES
-);
-const SUBSTEP = 1 / 240;
-// Release velocity is read from the last this-many ms of the drag.
-const VELOCITY_WINDOW = 80;
 
 // A press that starts on a control is that control's: the card only turns when it starts on the card.
 const INTERACTIVE = "button, a, input, select, textarea";
@@ -68,7 +36,7 @@ export interface CardFlipProps {
   flipped?: boolean;
   /** Starting side when uncontrolled. */
   defaultFlipped?: boolean;
-  /** Called when a drag, click or key turns the card to the other side. */
+  /** Called when a click or key turns the card to the other side. */
   onFlippedChange?: (flipped: boolean) => void;
   /** "y" spins left and right like a coin, "x" tumbles top over bottom. */
   axis?: Axis;
@@ -77,53 +45,6 @@ export interface CardFlipProps {
   className?: string;
   /** Classes for both faces, such as background, border and radius. */
   faceClassName?: string;
-}
-
-const mod2 = (n: number) => ((n % 2) + 2) % 2;
-const sideOf = (angle: number) => mod2(Math.round(angle / 180)) === 1;
-const nearestFace = (angle: number) => Math.round(angle / 180) * 180;
-
-interface Sim {
-  angle: number;
-  velocity: number;
-  target: number;
-  raf: number;
-  last: number;
-  reduceMotion: boolean;
-  pointerId: number | null;
-  startX: number;
-  startY: number;
-  startAngle: number;
-  dragging: boolean;
-  samples: { t: number; a: number }[];
-}
-
-function cardTransform(axis: Axis, angle: number, lift: number) {
-  const rotate = axis === "y" ? "rotateY" : "rotateX";
-  return `translateZ(${lift.toFixed(2)}px) ${rotate}(${angle.toFixed(2)}deg)`;
-}
-
-// A face dims as it turns away from the viewer, so a card caught mid-turn reads as turning
-// rather than as a shrinking rectangle.
-function paintShade(sin: number, shades: (HTMLDivElement | null)[]) {
-  const turn = Math.abs(sin);
-  for (const shade of shades) {
-    if (shade) {
-      shade.style.opacity = (turn * 0.14).toFixed(3);
-    }
-  }
-}
-
-function releaseVelocity(samples: Sim["samples"], now: number) {
-  const last = samples.at(-1);
-  if (!last || now - last.t > VELOCITY_WINDOW) {
-    return 0;
-  }
-  const first = samples.find((p) => last.t - p.t <= VELOCITY_WINDOW);
-  if (!first || last.t <= first.t) {
-    return 0;
-  }
-  return ((last.a - first.a) / (last.t - first.t)) * 1000;
 }
 
 export default function CardFlip({
@@ -140,297 +61,34 @@ export default function CardFlip({
   const isControlled = flipped !== undefined;
   const [internalFlipped, setInternalFlipped] = useState(defaultFlipped);
   const isFlipped = isControlled ? flipped : internalFlipped;
-  // Which face is turned toward the viewer right now (changes at 90°).
-  const [backVisible, setBackVisible] = useState(isFlipped);
-  // Bumped when a controlled card asks to turn; see the effect below.
-  const [request, setRequest] = useState(0);
   const hintId = useId();
 
-  const rootRef = useRef<HTMLDivElement>(null);
-  const tiltRef = useRef<HTMLDivElement>(null);
-  const cardRef = useRef<HTMLDivElement>(null);
-  const shadowRef = useRef<HTMLDivElement>(null);
-  const frontShadeRef = useRef<HTMLDivElement>(null);
-  const backShadeRef = useRef<HTMLDivElement>(null);
+  const turn = () => {
+    const next = !isFlipped;
 
-  // Styles React writes once; the spring owns them after that.
-  const [initial] = useState(() => {
-    const angle = isFlipped ? 180 : 0;
-    return {
-      angle,
-      card: { transform: cardTransform(axis, angle, 0) },
-      front: { transform: `translateZ(${THICKNESS / 2}px)` },
-    };
-  });
-
-  const sim = useRef<Sim>({
-    angle: initial.angle,
-    velocity: 0,
-    target: initial.angle,
-    raf: 0,
-    last: 0,
-    reduceMotion: false,
-    pointerId: null,
-    startX: 0,
-    startY: 0,
-    startAngle: 0,
-    dragging: false,
-    samples: [],
-  });
-
-  // Latest props for the imperative handlers.
-  const latest = useRef({ axis, isFlipped, isControlled, onFlippedChange });
-  latest.current = { axis, isFlipped, isControlled, onFlippedChange };
-  const backVisibleRef = useRef(backVisible);
-
-  const render = useCallback(() => {
-    const s = sim.current;
-    const ax = latest.current.axis;
-    const rad = (s.angle * Math.PI) / 180;
-    const sin = Math.sin(rad);
-    const turn = Math.abs(sin);
-    const facing = Math.abs(Math.cos(rad));
-
-    if (cardRef.current) {
-      cardRef.current.style.transform = cardTransform(ax, s.angle, turn * LIFT);
+    if (!isControlled) {
+      setInternalFlipped(next);
     }
-    if (shadowRef.current) {
-      const narrow = (0.16 + 0.84 * facing).toFixed(3);
-      const soft = (1 - turn * 0.12).toFixed(3);
-      shadowRef.current.style.transform =
-        ax === "y" ? `scale(${narrow}, ${soft})` : `scale(${soft}, ${narrow})`;
-      shadowRef.current.style.opacity = (1 - turn * 0.45).toFixed(3);
-    }
-    paintShade(sin, [frontShadeRef.current, backShadeRef.current]);
 
-    const showsBack = sideOf(s.angle);
-    if (showsBack !== backVisibleRef.current) {
-      backVisibleRef.current = showsBack;
-      setBackVisible(showsBack);
-    }
-  }, []);
-
-  const step = useCallback(
-    (now: number) => {
-      const s = sim.current;
-      const dt = Math.min(0.05, (now - s.last) / 1000);
-      s.last = now;
-      const n = Math.max(1, Math.ceil(dt / SUBSTEP));
-      const h = dt / n;
-      for (let i = 0; i < n; i++) {
-        const force = -STIFFNESS * (s.angle - s.target) - DAMPING * s.velocity;
-        s.velocity += force * h;
-        s.angle += s.velocity * h;
-      }
-      if (Math.abs(s.angle - s.target) < 0.05 && Math.abs(s.velocity) < 0.5) {
-        // Settled: park on 0 or 180 so the numbers never grow, then sleep.
-        s.target = sideOf(s.target) ? 180 : 0;
-        s.angle = s.target;
-        s.velocity = 0;
-        s.raf = 0;
-        render();
-        return;
-      }
-      render();
-      s.raf = requestAnimationFrame(step);
-    },
-    [render]
-  );
-
-  const settle = useCallback(() => {
-    const s = sim.current;
-    if (s.reduceMotion) {
-      // Reduced motion: no spin, land on the face at once.
-      cancelAnimationFrame(s.raf);
-      s.raf = 0;
-      s.target = sideOf(s.target) ? 180 : 0;
-      s.angle = s.target;
-      s.velocity = 0;
-      render();
-      return;
-    }
-    if (!s.raf) {
-      s.last = performance.now();
-      s.raf = requestAnimationFrame(step);
-    }
-  }, [render, step]);
-
-  // Point the spring at a face and report a side change.
-  const aim = useCallback(
-    (target: number) => {
-      sim.current.target = target;
-      const next = sideOf(target);
-      const p = latest.current;
-      if (next !== p.isFlipped) {
-        if (p.isControlled) {
-          setRequest((n) => n + 1);
-        } else {
-          setInternalFlipped(next);
-        }
-        p.onFlippedChange?.(next);
-      }
-      settle();
-    },
-    [settle]
-  );
-
-  const flipBy = useCallback(
-    (direction: number) => {
-      aim(nearestFace(sim.current.target) + 180 * direction);
-    },
-    [aim]
-  );
-
-  useEffect(() => {
-    const s = sim.current;
-    const query = window.matchMedia("(prefers-reduced-motion: reduce)");
-    s.reduceMotion = query.matches;
-    const onChange = () => {
-      s.reduceMotion = query.matches;
-    };
-    query.addEventListener("change", onChange);
-    return () => {
-      query.removeEventListener("change", onChange);
-      cancelAnimationFrame(s.raf);
-      s.raf = 0;
-    };
-  }, []);
-
-  // Controlled: follow the prop when it disagrees with where the card lands.
-  // `request` re-runs this after every turn the card asks for, so a parent
-  // that ignores onFlippedChange sends the card back to its side.
-  useEffect(() => {
-    if (flipped === undefined || request < 0) {
-      return;
-    }
-    const s = sim.current;
-    if (s.dragging || sideOf(s.target) === flipped) {
-      return;
-    }
-    // The nearest face on the asked-for side, so a refused turn swings back
-    // the way it came.
-    const face = nearestFace(s.angle);
-    if (sideOf(face) === flipped) {
-      s.target = face;
-    } else {
-      s.target = face + (s.angle < face ? -180 : 180);
-    }
-    settle();
-  }, [flipped, request, settle]);
-
-  // A new axis redraws the spring-owned transforms in place.
-  useEffect(() => {
-    latest.current.axis = axis;
-    render();
-  }, [axis, render]);
-
-  const setTilt = (x: number, y: number) => {
-    if (tiltRef.current) {
-      tiltRef.current.style.transform = `rotateX(${(-y * TILT).toFixed(2)}deg) rotateY(${(x * TILT).toFixed(2)}deg)`;
-    }
+    onFlippedChange?.(next);
   };
 
-  const onPointerDown = (e: PointerEvent<HTMLDivElement>) => {
-    const s = sim.current;
-    // One pointer at a time: a second finger does not steal the drag.
-    if (
-      s.pointerId !== null ||
-      e.button !== 0 ||
-      (e.target as Element).closest(INTERACTIVE)
-    ) {
+  const onClick = (e: React.MouseEvent<HTMLDivElement>) => {
+    if ((e.target as Element).closest(INTERACTIVE)) {
       return;
     }
-    s.pointerId = e.pointerId;
-    s.startX = e.clientX;
-    s.startY = e.clientY;
-    s.startAngle = s.angle;
-    s.dragging = false;
-    s.samples = [{ t: e.timeStamp, a: s.angle }];
-    e.currentTarget.setPointerCapture(e.pointerId);
-  };
 
-  const hoverTilt = (e: PointerEvent<HTMLDivElement>) => {
-    // The tilt follows the cursor: it's movement, so reduced motion skips it.
-    if (
-      e.pointerType !== "mouse" ||
-      sim.current.reduceMotion ||
-      !rootRef.current
-    ) {
-      return;
-    }
-    const r = rootRef.current.getBoundingClientRect();
-    setTilt(
-      ((e.clientX - r.left) / r.width) * 2 - 1,
-      ((e.clientY - r.top) / r.height) * 2 - 1
-    );
-  };
-
-  const onPointerMove = (e: PointerEvent<HTMLDivElement>) => {
-    const s = sim.current;
-    if (s.pointerId !== e.pointerId) {
-      hoverTilt(e);
-      return;
-    }
-    const dx = e.clientX - s.startX;
-    const dy = e.clientY - s.startY;
-    if (!s.dragging) {
-      if (Math.hypot(dx, dy) < DRAG_SLOP) {
-        return;
-      }
-      s.dragging = true;
-      cancelAnimationFrame(s.raf);
-      s.raf = 0;
-      s.velocity = 0;
-      setTilt(0, 0);
-    }
-    // One to one: the card stays under the finger.
-    s.angle = s.startAngle + (axis === "y" ? dx : -dy) * DEG_PER_PX;
-    s.samples.push({ t: e.timeStamp, a: s.angle });
-    if (s.samples.length > 8) {
-      s.samples.shift();
-    }
-    render();
-  };
-
-  const release = (e: PointerEvent<HTMLDivElement>, cancelled: boolean) => {
-    const s = sim.current;
-    if (s.pointerId !== e.pointerId) {
-      return;
-    }
-    s.pointerId = null;
-    if (!s.dragging) {
-      if (!cancelled) {
-        // A click pushes the half you pressed away from you.
-        const r = e.currentTarget.getBoundingClientRect();
-        const pushed =
-          axis === "y"
-            ? e.clientX > r.left + r.width / 2
-            : e.clientY < r.top + r.height / 2;
-        flipBy(pushed ? 1 : -1);
-      }
-      return;
-    }
-    s.dragging = false;
-
-    const velocity = cancelled ? 0 : releaseVelocity(s.samples, e.timeStamp);
-    const from = nearestFace(s.startAngle);
-    let target = nearestFace(s.angle + velocity * PROJECTION);
-    if (Math.abs(velocity) > FLICK_SPEED && target === from) {
-      target = from + 180 * Math.sign(velocity);
-    }
-    const limit = MAX_HALF_TURNS * 180;
-    target = Math.max(from - limit, Math.min(from + limit, target));
-    s.velocity = velocity;
-    aim(target);
+    turn();
   };
 
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
     if (e.target !== e.currentTarget) {
       return;
     }
+
     if (e.key === "Enter" || e.key === " ") {
       e.preventDefault();
-      flipBy(1);
+      turn();
     }
   };
 
@@ -440,99 +98,52 @@ export default function CardFlip({
     faceClassName
   );
 
+  const rotate = axis === "y" ? "rotateY" : "rotateX";
+
   return (
     // biome-ignore lint/a11y/useSemanticElements: a labelled card whose faces hold their own content, not a plain button
-    // biome-ignore lint/a11y/noNoninteractiveElementInteractions: drag, click and Enter or Space all turn the card
+    // biome-ignore lint/a11y/noNoninteractiveElementInteractions: a click and Enter or Space turn the card
     <div
       aria-describedby={hintId}
       aria-label={label}
       aria-roledescription="flip card"
       className={cn(
-        "group/flick relative w-full select-none rounded-xl outline-hidden [perspective:1100px]",
+        "relative w-full cursor-pointer select-none rounded-xl outline-hidden [perspective:1100px]",
         "focus-visible:ring-ring focus-visible:ring-2",
-        axis === "y" ? "touch-pan-y" : "touch-pan-x",
         className
       )}
+      onClick={onClick}
       onKeyDown={onKeyDown}
-      onLostPointerCapture={(e) => release(e, true)}
-      onPointerCancel={(e) => release(e, true)}
-      onPointerDown={onPointerDown}
-      onPointerLeave={() => {
-        if (sim.current.pointerId === null) {
-          setTilt(0, 0);
-        }
-      }}
-      onPointerMove={onPointerMove}
-      onPointerUp={(e) => release(e, false)}
-      ref={rootRef}
       role="group"
-      // biome-ignore lint/a11y/noNoninteractiveTabindex: Enter and Space flip the card while it has focus
+      // biome-ignore lint/a11y/noNoninteractiveTabindex: Enter and Space turn the card while it has focus
       tabIndex={0}
     >
-      {/* Floor shadow: narrows and fades as the card turns edge-on. */}
       <div
-        aria-hidden="true"
-        className="bg-foreground/20 pointer-events-none absolute inset-x-[8%] -bottom-7 h-6 rounded-[50%] blur-md"
-        ref={shadowRef}
-      />
-
-      <div
-        className="relative h-full w-full transition-transform duration-500 ease-[cubic-bezier(0.23,1,0.32,1)] [transform-style:preserve-3d] motion-reduce:transition-none"
-        ref={tiltRef}
+        className="relative h-full w-full transition-transform duration-500 ease-out [transform-style:preserve-3d] motion-reduce:transition-none"
+        style={{ transform: `${rotate}(${isFlipped ? 180 : 0}deg)` }}
       >
         <div
-          className="group-active/flick:cursor-grabbing relative h-full w-full cursor-grab rounded-xl [transform-style:preserve-3d]"
-          ref={cardRef}
-          style={initial.card}
+          aria-hidden={isFlipped || undefined}
+          className={face}
+          inert={isFlipped}
         >
-          {/* The edge: thin slices stacked between the two faces. */}
-          {SLICE_DEPTHS.map((z) => (
-            <div
-              aria-hidden="true"
-              className="bg-border absolute inset-0 rounded-xl"
-              key={z}
-              style={{ transform: `translateZ(${z.toFixed(3)}px)` }}
-            />
-          ))}
+          {front}
+        </div>
 
-          <div
-            aria-hidden={backVisible || undefined}
-            className={face}
-            inert={backVisible}
-            style={initial.front}
-          >
-            {front}
-            <FaceShade shadeRef={frontShadeRef} />
-          </div>
-
-          <div
-            aria-hidden={!backVisible || undefined}
-            className={face}
-            inert={!backVisible}
-            style={{
-              transform: `${axis === "y" ? "rotateY" : "rotateX"}(180deg) translateZ(${THICKNESS / 2}px)`,
-            }}
-          >
-            {back}
-            <FaceShade shadeRef={backShadeRef} />
-          </div>
+        <div
+          aria-hidden={!isFlipped || undefined}
+          className={face}
+          inert={!isFlipped}
+          style={{ transform: `${rotate}(180deg)` }}
+        >
+          {back}
         </div>
       </div>
 
       <span className="sr-only" id={hintId}>
         Showing the {isFlipped ? "back" : "front"}. Press Enter or Space, or
-        drag, to turn it over.
+        click, to turn it over.
       </span>
     </div>
-  );
-}
-
-function FaceShade({ shadeRef }: { shadeRef: Ref<HTMLDivElement> }) {
-  return (
-    <div
-      aria-hidden="true"
-      className="bg-foreground pointer-events-none absolute inset-0 opacity-0"
-      ref={shadeRef}
-    />
   );
 }

@@ -25,7 +25,7 @@ test('the detail is a flip card inside the dialog shell', function () {
         ->and($file)->not->toContain('Prompt');
 });
 
-test('the card turns horizontally, and a press on either face turns it', function () {
+test('the card turns horizontally, stays still, and a press turns it', function () {
     $page = file_get_contents(resource_path('js/components/simedia/content/ContentDetailDialog.tsx'));
     $card = file_get_contents(resource_path('js/components/kokonutui/card-flip.tsx'));
 
@@ -36,9 +36,31 @@ test('the card turns horizontally, and a press on either face turns it', functio
         ->and($page)->toContain('Flip for details')
         ->and($page)->not->toContain('Turn back')
         ->and($page)->not->toContain('onClick={() => setFlipped')
-        ->and($card)->toContain("axis === \"y\" ? \"touch-pan-y\" : \"touch-pan-x\"")
         ->and($card)->toContain('closest(INTERACTIVE)')
-        ->and($card)->toContain('prefers-reduced-motion');
+        ->and($card)->toContain('prefers-reduced-motion')
+        // The card only turns: one CSS transition between the two faces, no cursor tilt, no drag and
+        // no spring, so it never follows the pointer or overshoots when it lands. It is also one
+        // flat surface: no stacked slices behind it and no shadow under it.
+        ->and($card)->toContain('(180deg)')
+        ->and($card)->toContain('transition-transform')
+        ->and($card)->not->toContain('DEG_PER_PX')
+        ->and($card)->not->toContain('TILT')
+        ->and($card)->not->toContain('LIFT')
+        ->and($card)->not->toContain('SLICE_DEPTHS')
+        ->and($card)->not->toContain('translateZ')
+        ->and($card)->not->toContain('shadow-');
+});
+
+test('the dialog panel is invisible so only the card shows', function () {
+    $file = file_get_contents(resource_path('js/components/simedia/content/ContentDetailDialog.tsx'));
+
+    // The card turns inside the dialog, and a turn narrows it by projection: any background or ring
+    // on the panel shows through as a grey frame behind the card. The panel stays for position,
+    // focus and Escape, but it paints nothing.
+    expect($file)->toContain('bg-transparent')
+        ->and($file)->toContain('ring-0')
+        // The close button keeps its own surface, so it never depends on the panel behind it.
+        ->and($file)->toContain('bg-background/90');
 });
 
 test('the front face carries the post and its carousel', function () {
@@ -70,7 +92,7 @@ test('the back face carries the caption, hashtags and the three facts', function
         ->and($file)->toContain('relativeTime')
         // The writing scrolls inside the back face; a long caption must not grow the card.
         ->and($file)->toContain('overflow-y-auto');
-});;
+});
 
 test('the header names the account location rather than the content type and mode', function () {
     $file = file_get_contents(resource_path('js/components/simedia/content/ContentDetailDialog.tsx'));
