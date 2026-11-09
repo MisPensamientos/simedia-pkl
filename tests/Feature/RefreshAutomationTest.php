@@ -28,3 +28,14 @@ test('the watcher opens and closes with the list it is given', function () {
         ->and($hook)->toContain('}, [open])')
         ->and($hook)->toContain('if (open)');
 });
+
+test('the content page refreshes its publications while one is open', function () {
+    $page = file_get_contents(resource_path('js/pages/content.tsx'));
+
+    expect($page)->toContain("from '@/hooks/use-publication-watch'")
+        ->and($page)->toContain('usePublicationWatch(')
+        // Only the two collections the grid and the tabs read: `accounts` only changes on Accounts,
+        // and `lastDay` is owned by the day rollover.
+        ->and($page)->toContain("['contents', 'publications']")
+        ->and($page)->not->toContain("['publications']");
+});

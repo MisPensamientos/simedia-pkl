@@ -12,6 +12,7 @@ import DraftStrip from '@/components/simedia/content/DraftStrip'
 import { SimediaEmptyState, SimediaPageHeader } from '@/components/simedia/SimediaUi'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
+import { usePublicationWatch } from '@/hooks/use-publication-watch'
 import AppLayout from '@/layouts/AppLayout'
 import { buildPublicationGrid, findPublicationRow, STATE_LABEL, slideUrls, type GridRow } from '@/lib/content-grid'
 import { activityWindow, witaDate } from '@/lib/dashboard'
@@ -78,6 +79,11 @@ const Content = () => {
   const [selectedIds, setSelectedIds] = useState<number[]>([])
 
   const grid = buildPublicationGrid(contents, publications, accounts)
+
+  // The worker and the scheduler move a state without telling the page; the grid is the only place
+  // that reads it, so this is where it is kept fresh.
+  usePublicationWatch(grid.published.map((row) => row.publication), ['contents', 'publications'])
+
   const [tab, setTab] = useState<ContentTab>('all')
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE)
   const [selectedId, setSelectedId] = useState<number | null>(null)
@@ -118,6 +124,7 @@ const Content = () => {
     id: row.content.id,
     title: row.content.title,
     imageUrl: row.content.media_url ?? row.content.targets?.[0]?.preview_url ?? null,
+    content: row.content,
     stateLabel: STATE_LABEL[row.publication.state],
     time: ago(row.publication.updated_at ?? row.content.updated_at),
     meta: row.account?.handle ?? 'Unassigned',
@@ -129,6 +136,7 @@ const Content = () => {
     id: content.id,
     title: content.title,
     imageUrl: content.media_url ?? content.targets?.[0]?.preview_url ?? null,
+    content,
     stateLabel: 'Draft',
     time: ago(content.updated_at),
     platform: 'instagram',
