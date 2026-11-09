@@ -59,3 +59,20 @@ test('every page that shows a publication status keeps it fresh', function () {
             "['contents', 'publications', 'accounts', 'accountRows', 'metrics', 'series']"
         );
 });
+
+test('the accounts page refreshes its rows, and pauses while the setup wizard is open', function () {
+    $hook = file_get_contents(resource_path('js/hooks/use-accounts-watch.ts'));
+    $page = file_get_contents(resource_path('js/pages/accounts.tsx'));
+
+    expect($hook)->toContain('export const useAccountsWatch = (active: boolean): void =>')
+        ->and($hook)->toContain('5000')
+        ->and($hook)->toContain("only: ['accounts']")
+        ->and($hook)->toContain('autoStart: active')
+        // The same keyed-on-boolean effect as the publication watcher.
+        ->and($hook)->toContain('}, [active])')
+        ->and($page)->toContain("from '@/hooks/use-accounts-watch'")
+        // A poll must never rewrite the province or template fields while the operator is filling
+        // them in, so the wizard's open state is what switches the watch off.
+        ->and($page)->toContain('useAccountsWatch(')
+        ->and($page)->toContain('setupAccount === null');
+});

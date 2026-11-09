@@ -9,6 +9,7 @@ import { AccountSetupWizard } from '@/components/simedia/accounts/AccountSetupWi
 import { SimediaEmptyState, SimediaPageHeader } from '@/components/simedia/SimediaUi'
 import { Button } from '@/components/ui/button'
 import { Card, CardDescription, CardHeader } from '@/components/ui/card'
+import { useAccountsWatch } from '@/hooks/use-accounts-watch'
 import AppLayout from '@/layouts/AppLayout'
 import type { AccountRow } from '@/lib/accounts'
 import type { Province } from '@/types/narvia-types'
@@ -83,6 +84,9 @@ const Accounts = () => {
   // "deliberately chose the default template".
   const setupAccount =
     rows.find((row) => row.id === setupAccountId) ?? rows.find((row) => row.connected && row.location === '') ?? null
+
+  // Off while the wizard is open: its fields are local state, and a refresh would rewrite them.
+  useAccountsWatch(setupAccount === null)
 
   /**
    * Send the operator to Composio's Connect Link.
