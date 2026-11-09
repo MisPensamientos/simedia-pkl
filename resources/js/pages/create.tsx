@@ -20,6 +20,7 @@ import {
   formatForMediaCount,
   slidesFor
 } from '@/lib/wizard'
+import { snapshotSlide } from '@/lib/slide-snapshot'
 import { useAiGeneration } from '@/lib/use-ai-generation'
 import { TEMPLATES } from '@/configs/templates'
 import type { InstagramAccount, InstagramPost, NewsItem } from '@/types/narvia-types'
@@ -123,6 +124,100 @@ const uploadMedia = async (
   )
 
   return { media_url: urls[0] ?? null, slide_media_urls: urls }
+}
+
+/** Copy a picture from another host onto this origin, so the export canvas can read it. */
+const proxied = async (url: string | null): Promise<string | null> => {
+  if (url === null || url === '' || url.startsWith(window.location.origin)) {
+    return url
+  }
+
+  const response = await fetch('/api/v1/media/proxy', {
+    method: 'POST',
+    headers: {
+      Accept: 'application/json',
+      'Content-Type': 'application/json',
+      'X-Requested-With': 'XMLHttpRequest',
+      'X-XSRF-TOKEN': decodeURIComponent(document.cookie.match(/(?:^|;\s*)XSRF-TOKEN=([^;]+)/)?.[1] ?? '')
+    },
+    body: JSON.stringify({ url })
+  })
+
+  if (!response.ok) {
+    throw new Error('A picture on the slide could not be read.')
+  }
+
+  return ((await response.json()) as { data: { url: string } }).data.url
+}
+
+/** Send one PNG to the server and answer its public URL. */
+const uploadBlob = async (blob: Blob, name: string): Promise<string> => {
+  const body = new FormData()
+
+  body.append('file', blob, name)
+
+  const response = await fetch('/api/v1/media', {
+    method: 'POST',
+    headers: {
+      Accept: 'application/json',
+      'X-Requested-With': 'XMLHttpRequest',
+      'X-XSRF-TOKEN': decodeURIComponent(document.cookie.match(/(?:^|;\s*)XSRF-TOKEN=([^;]+)/)?.[1] ?? '')
+    },
+    body
+  })
+
+  if (!response.ok) {
+    throw new Error('A rendered slide could not be uploaded.')
+  }
+
+  return ((await response.json()) as { data: { url: string } }).data.url
+}
+
+/**
+ * Draw every slide of the draft as the template shows it and answer their public URLs.
+ *
+ * This is the picture Instagram actually receives: the canvas, not the photograph underneath it.
+ * A slide is drawn with the same role the wizard gave it — cover, content slide, or the closing
+ * call to action — so the published carousel is the one the operator approved.
+ */
+const renderSlides = async (
+  draft: WizardDraft,
+  account: InstagramAccount | null
+): Promise<string[]> => {
+  const total = Math.max(1, draft.media.length)
+  const handle = account?.handle ? `@${account.handle.replace(/^@/, '')}` : ''
+
+  const urls: string[] = []
+
+  for (let index = 0; index < total; index += 1) {
+    const cover = index === 0
+    const closing = draft.format === 'Carousel' && index === total - 1
+    const row = draft.slides[index] ?? null
+    const media = draft.media[index]
+
+    try {
+      const blob = await snapshotSlide({
+        aspect: draft.aspect,
+        templateId: draft.templateId,
+        imageUrl: await proxied(media?.url ?? null),
+        framing: media?.framing ?? DEFAULT_FRAMING,
+        category: draft.category || 'NEWS',
+        headline: cover || closing ? draft.headline : (row?.headline ?? ''),
+        body: cover ? draft.opening : (row?.body ?? ''),
+        handle,
+        textStyle: draft.textStyle,
+        role: closing ? 'cta' : cover ? (draft.format === 'Carousel' ? 'cover' : 'single') : 'content'
+      })
+
+      urls.push(await uploadBlob(blob, `slide-${index + 1}.png`))
+    } catch {
+      // All or nothing: a carousel that mixes rendered slides with photographs is worse than one
+      // that falls back entirely, and the publisher reads the photographs when this list is empty.
+      return []
+    }
+  }
+
+  return urls
 }
 
 /**
@@ -402,6 +497,7 @@ const CreatePage = () => {
                 newsItem ? { source: newsItem.source, url: newsItem.url } : null
               )
               const media = await uploadMedia(draft)
+              const rendered = await renderSlides(draft, account)
 
               // A generated draft already exists on the server; the wizard fills that row rather than
               // leaving the seed behind as a second, invisible draft. The target carries the same
@@ -414,7 +510,9 @@ const CreatePage = () => {
                       {
                         account_id: Number(account.id),
                         template_id: draft.templateId,
-                        media_urls: media.slide_media_urls
+                        media_urls: media.slide_media_urls,
+                        // What a follower sees: the canvas, with the photographs kept beside it.
+                        rendered_media_urls: rendered
                       }
                     ]
                   : []

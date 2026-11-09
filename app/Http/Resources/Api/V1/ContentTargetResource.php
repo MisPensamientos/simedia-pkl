@@ -22,6 +22,7 @@ class ContentTargetResource extends JsonResource
             'account_id' => (string) $this->instagram_account_id,
             'template_id' => $this->template_id,
             'media_urls' => array_values((array) ($this->media_urls ?? [])),
+            'rendered_media_urls' => array_values((array) ($this->rendered_media_urls ?? [])),
             'preview_url' => $this->preview_url,
         ];
     }

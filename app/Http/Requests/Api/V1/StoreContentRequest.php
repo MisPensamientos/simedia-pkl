@@ -78,6 +78,10 @@ class StoreContentRequest extends FormRequest
             'targets.*.template_id' => ['nullable', 'string', 'max:255'],
             'targets.*.media_urls' => ['sometimes', 'nullable', 'array', 'max:10'],
             'targets.*.media_urls.*' => ['string', 'starts_with:https://', 'url', 'max:2048'],
+            // The slides as the template drew them. Same rule as every other media URL: Instagram
+            // fetches it over the public internet, so a blob: or relative path is refused here.
+            'targets.*.rendered_media_urls' => ['sometimes', 'nullable', 'array', 'max:10'],
+            'targets.*.rendered_media_urls.*' => ['string', 'starts_with:https://', 'url', 'max:2048'],
             'draft_ready' => ['sometimes', 'boolean'],
             // Server-owned keys are rejected, not ignored: a client that sends one should learn it
             // did not take effect rather than believe it set it.

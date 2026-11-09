@@ -52,6 +52,8 @@ Route::middleware(['web', 'auth', 'throttle:60,1'])->prefix('v1')->name('api.v1.
 
     // A picture the wizard needs at a public HTTPS URL, which is what the save payload accepts.
     Route::post('/media', [MediaController::class, 'store'])->name('media.store');
+    // Same-origin copies of pictures from other hosts, so the export canvas can read them.
+    Route::post('/media/proxy', [MediaController::class, 'proxy'])->name('media.proxy');
 
     Route::post('/contents', [ContentController::class, 'store'])->name('contents.store');
     // Registered before `/contents/{content}`, otherwise the literals "publish" and "bulk" are

@@ -1,0 +1,128 @@
+import { createElement } from 'react'
+
+import { createRoot } from 'react-dom/client'
+import { toBlob } from 'html-to-image'
+
+import TemplateSlide, { type TemplateRole } from '@/components/simedia/wizard/TemplateSlide'
+import { TEMPLATES } from '@/configs/templates'
+import type { MediaFraming, TextStyle, WizardAspect } from '@/types/wizard'
+
+/** The design canvas: every template is drawn at this width, so the export is the same size. */
+export const CANVAS_WIDTH = 1080
+
+export type SlideSnapshot = {
+  aspect: WizardAspect
+  templateId: string | null
+  imageUrl: string | null
+  framing: MediaFraming
+  headline: string
+  body?: string
+  category: string
+  handle: string
+  textStyle: TextStyle
+  role: TemplateRole
+}
+
+/**
+ * Draw one slide off-screen and answer it as a PNG.
+ *
+ * Instagram can only fetch a file, so the canvas the operator sees has to become one before
+ * publishing. The node is mounted outside the viewport at the design width, given a frame after the
+ * fonts settle (the canvas measures its own copy and shrinks it to fit), then rasterised by
+ * `html-to-image`, which inlines the stylesheet so the Tailwind classes survive the export.
+ *
+ * Every picture inside must be same-origin or CORS-enabled: a tainted canvas cannot be exported,
+ * which is why the caller hands proxied URLs rather than the editor's own host.
+ */
+export const snapshotSlide = async (slide: SlideSnapshot): Promise<Blob> => {
+  const template =
+    slide.templateId === null
+      ? null
+      : (TEMPLATES.find((entry) => entry.id === slide.templateId) ?? null)
+
+  const host = document.createElement('div')
+  host.setAttribute('aria-hidden', 'true')
+  host.style.cssText = 'position:fixed;left:-10000px;top:0;pointer-events:none'
+  document.body.appendChild(host)
+
+  const root = createRoot(host)
+
+  try {
+    root.render(
+      createElement(TemplateSlide, {
+        aspect: slide.aspect,
+        accent: template?.accent,
+        tagBackground: template?.tagBackground,
+        footerBackground: template?.footerBackground,
+        imageUrl: slide.imageUrl,
+        framing: slide.framing,
+        category: slide.category,
+        headline: slide.headline,
+        opening: slide.body,
+        handle: slide.handle,
+        textStyle: slide.textStyle,
+        role: slide.role,
+        className: 'w-[1080px]'
+      })
+    )
+
+    const node = await waitForElement(host, '[data-template-slide]')
+
+    await fontsReady()
+    // Two frames: the canvas re-measures its copy in an effect, and that measurement decides the
+    // final type size.
+    await nextFrame()
+    await nextFrame()
+
+    const blob = await toBlob(node as HTMLElement, {
+      width: CANVAS_WIDTH,
+      height: Math.round(CANVAS_WIDTH * (slide.aspect === '1/1' ? 1 : 5 / 4)),
+      pixelRatio: 1,
+      cacheBust: true
+    })
+
+    if (blob === null) {
+      throw new Error('The slide could not be exported.')
+    }
+
+    return blob
+  } finally {
+    root.unmount()
+    host.remove()
+  }
+}
+
+const waitForElement = (host: HTMLElement, selector: string): Promise<Element> =>
+  new Promise((resolve, reject) => {
+    const started = Date.now()
+
+    const poll = () => {
+      const found = host.querySelector(selector)
+
+      if (found) {
+        resolve(found)
+
+        return
+      }
+
+      if (Date.now() - started > 2000) {
+        reject(new Error('The slide could not be drawn.'))
+
+        return
+      }
+
+      window.setTimeout(poll, 16)
+    }
+
+    poll()
+  })
+
+const nextFrame = (): Promise<void> => new Promise((resolve) => requestAnimationFrame(() => resolve()))
+
+const fontsReady = async (): Promise<void> => {
+  try {
+    await document.fonts?.ready
+  } catch {
+    // A font that never loads is not worth failing the save over; the canvas has a fallback stack.
+  }
+}

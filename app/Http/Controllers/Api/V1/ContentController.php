@@ -66,6 +66,7 @@ class ContentController extends Controller
                     'instagram_account_id' => $target['account_id'],
                     'template_id' => $target['template_id'] ?? null,
                     'media_urls' => $target['media_urls'] ?? null,
+                    'rendered_media_urls' => $target['rendered_media_urls'] ?? null,
                 ]);
             }
 
@@ -125,6 +126,7 @@ class ContentController extends Controller
                     [
                         'template_id' => $target['template_id'] ?? null,
                         'media_urls' => $target['media_urls'] ?? null,
+                        'rendered_media_urls' => $target['rendered_media_urls'] ?? null,
                     ]
                 );
             }

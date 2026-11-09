@@ -1,0 +1,40 @@
+<?php
+
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Storage;
+
+uses(RefreshDatabase::class);
+
+test('the proxy hands back an external picture from this origin', function () {
+    Storage::fake('public');
+    Http::fake(['93.184.216.34/*' => Http::response('PNGDATA', 200, ['Content-Type' => 'image/png'])]);
+
+    $response = $this->actingAs(User::factory()->create())
+        ->postJson('/api/v1/media/proxy', ['url' => 'https://93.184.216.34/photo.png'])
+        ->assertCreated();
+
+    $url = (string) $response->json('data.url');
+
+    // Same origin as the app: a cross-origin picture taints the export canvas, and a tainted canvas
+    // cannot become the PNG that Instagram receives.
+    expect($url)->toStartWith(Storage::disk('public')->url('media/'))
+        ->and(Storage::disk('public')->exists(str_replace(Storage::disk('public')->url(''), '', $url)))->toBeTrue();
+});
+
+test('the proxy refuses a non-image and a non-http target', function () {
+    Storage::fake('public');
+    Http::fake(['93.184.216.34/*' => Http::response('<html>', 200, ['Content-Type' => 'text/html'])]);
+
+    $user = User::factory()->create();
+
+    $this->actingAs($user)
+        ->postJson('/api/v1/media/proxy', ['url' => 'https://93.184.216.34/page.html'])
+        ->assertStatus(422);
+
+    // Reaching for an internal host is the classic SSRF: the endpoint is for public pictures only.
+    $this->actingAs($user)
+        ->postJson('/api/v1/media/proxy', ['url' => 'http://127.0.0.1/service.png'])
+        ->assertStatus(422);
+});

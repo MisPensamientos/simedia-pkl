@@ -77,7 +77,13 @@ class InstagramPublisher
         $target = $schedule->content->targets
             ->firstWhere('instagram_account_id', $schedule->instagram_account_id);
 
-        $urls = is_array($target?->media_urls) ? $target->media_urls : [];
+        // The rendered slides are the post a follower sees: the template with its copy over the
+        // photograph. The photographs stay on the row because they are the edit surface, so they
+        // are the fallback for a draft saved before rendering existed.
+        $rendered = is_array($target?->rendered_media_urls) ? $target->rendered_media_urls : [];
+        $photos = is_array($target?->media_urls) ? $target->media_urls : [];
+
+        $urls = $rendered !== [] ? $rendered : $photos;
         $urls = $urls === [] ? [$schedule->content->media_url] : $urls;
 
         return array_values(array_filter(

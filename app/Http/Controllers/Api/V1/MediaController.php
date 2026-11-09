@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\V1;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -55,5 +56,88 @@ class MediaController extends Controller
                 'url' => Storage::disk($disk)->url($path),
             ],
         ], 201);
+    }
+
+    /**
+     * Copy a public picture onto this origin and answer its local URL.
+     *
+     * The canvas export needs every image it draws to be readable without tainting it, and most
+     * picture hosts send no CORS headers. Only public http(s) images are fetched: a host that
+     * resolves to this machine or a private range is refused, so the endpoint cannot be used to
+     * reach services the browser could not.
+     */
+    public function proxy(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'url' => ['required', 'string', 'starts_with:http://,https://', 'url', 'max:2048'],
+        ]);
+
+        $url = (string) $validated['url'];
+
+        if (! $this->isPublicHost($url)) {
+            throw ValidationException::withMessages(['url' => 'The picture must be on a public host.']);
+        }
+
+        $response = Http::timeout(20)->get($url);
+
+        if (! $response->successful()) {
+            throw ValidationException::withMessages(['url' => 'The picture could not be downloaded.']);
+        }
+
+        $type = (string) $response->header('Content-Type');
+
+        if (! str_starts_with($type, 'image/')) {
+            throw ValidationException::withMessages(['url' => 'The address must point at an image.']);
+        }
+
+        $bytes = $response->body();
+
+        if (strlen($bytes) > 10 * 1024 * 1024) {
+            throw ValidationException::withMessages(['url' => 'The picture is too large.']);
+        }
+
+        $extension = match (true) {
+            str_contains($type, 'png') => 'png',
+            str_contains($type, 'webp') => 'webp',
+            str_contains($type, 'gif') => 'gif',
+            default => 'jpg',
+        };
+
+        $disk = config('filesystems.media_disk', 'public');
+        $disk = is_string($disk) && $disk !== '' ? $disk : 'public';
+        $path = 'media/'.Str::ulid().'.'.$extension;
+
+        Storage::disk($disk)->put($path, $bytes);
+
+        return response()->json([
+            'data' => [
+                'path' => $path,
+                'url' => Storage::disk($disk)->url($path),
+            ],
+        ], 201);
+    }
+
+    /** False for loopback, private literals, and hosts the resolver puts in a private range. */
+    private function isPublicHost(string $url): bool
+    {
+        $host = parse_url($url, PHP_URL_HOST);
+
+        if (! is_string($host) || $host === '') {
+            return false;
+        }
+
+        $addresses = filter_var($host, FILTER_VALIDATE_IP) ? [$host] : gethostbynamel($host);
+
+        if ($addresses === false || $addresses === []) {
+            return false;
+        }
+
+        foreach ($addresses as $address) {
+            if (filter_var($address, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE) === false) {
+                return false;
+            }
+        }
+
+        return true;
     }
 }
