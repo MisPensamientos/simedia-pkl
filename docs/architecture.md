@@ -141,11 +141,12 @@ Endpoint JSON berada di bawah `/api/v1`. Halaman memakainya untuk mutasi; tiga e
 | GET /publications | Daftar publikasi milik pengguna, terbaru dulu |
 | GET /publications/{id} | Satu publikasi beserta percobaannya |
 | POST /publications/{id}/cancel | Membatalkan publikasi yang belum dikirim |
+| PATCH /publications/{id}/schedule | Memindahkan publikasi `PENDING` ke waktu lain; waktu lampau dan publikasi yang sudah mulai ditolak |
 | POST /publications/{id}/reconcile | Menyelesaikan publikasi `UNKNOWN` secara manual |
 
 Rute bulk dan publish didaftarkan sebelum `/contents/{id}` supaya tidak terbaca sebagai id. Seluruh grup memakai middleware `web` dan `auth` dengan pembatas 60 permintaan per menit; `news/refresh` menambah pembatas 6 per menit. CSRF dan sesi berlaku sama seperti halaman. Wizard memakai tiga endpoint berurutan: simpan draf, lalu `publish` untuk terbit sekarang atau `schedule` untuk waktu pilihan pengguna. Target menyimpan `media_urls` yang sama dengan slide versi terpilih, karena guard publikasi memeriksa daftar media milik target.
 
-Halaman Schedule memanggil `POST /contents/{id}/schedule` sekali per draf dalam antrean, dengan `scheduled_at` ISO-8601 UTC yang dihitung dari jarak antrean di klien. `POST /publications/{id}/cancel` menjadi satu-satunya aksi pada kartu jadwal.
+Halaman Schedule memanggil `POST /contents/{id}/schedule` sekali per draf dalam antrean, dengan `scheduled_at` ISO-8601 UTC yang dihitung dari jarak antrean di klien. Jam kartu yang sudah terpasang diubah lewat `PATCH /publications/{id}/schedule`, dan `POST /publications/{id}/cancel` membatalkan publikasi yang belum dikirim.
 
 | Halaman | Rute | Props |
 | --- | --- | --- |
@@ -220,11 +221,12 @@ Tidak ada folder `actions/`: pemanggil API untuk mutasi berada di `lib/` dan di 
 | /simedia/content | Content |
 | /simedia/content/create | Create |
 | /simedia/accounts | Accounts, sekaligus callback penghubungan akun |
+| /simedia/schedule | Schedule |
 | /simedia/analytics | Analytics |
 
 Awalan rute memakai `/simedia`, sama dengan nama sistem, sehingga kode dan alamat tidak memakai nama lama.
 
-Lima rute halaman di atas adalah seluruh rute frontend yang terpasang. Detail akun, onboarding lokasi, onboarding template, dan callback bukan rute sendiri: ketiganya dialog di halaman Accounts, dan Composio kembali ke `/simedia/accounts?connected_account_id=…`. `php artisan route:list --except-vendor` melaporkan sembilan rute: lima halaman itu, rute `/` yang mengalihkan ke `/simedia/home`, `login` GET, `login` POST, dan `logout` POST. Tidak ada rute `/simedia/publication` maupun `/simedia/content/{id}`.
+Enam rute halaman di atas adalah seluruh rute frontend yang terpasang. Detail akun, onboarding lokasi, onboarding template, dan callback bukan rute sendiri: ketiganya dialog di halaman Accounts, dan Composio kembali ke `/simedia/accounts?connected_account_id=…`. Rute web berjumlah sepuluh: enam halaman itu, rute `/` yang mengalihkan ke `/simedia/home`, `login` GET, `login` POST, dan `logout` POST. Tidak ada rute `/simedia/publication` maupun `/simedia/content/{id}`.
 
 ### Prop Analytics
 
@@ -232,27 +234,26 @@ Halaman Analytics menerima prop `series` berupa peta akun ke titik harian, ditam
 
 ### Alur Content di frontend
 
-Rute `/simedia/content` menerima `contents`, `publications`, `accounts`, dan `lastDay` sebagai props dari `ContentController`; tidak ada data contoh di sisi klien. `buildPublicationGrid` di `lib/content-grid.ts` memisahkan draf dari publikasi dan memilih satu percobaan per konten; `STATE_LABEL` memberi label status. Halaman memegang tab, jumlah baris yang terlihat (`PAGE_SIZE = 8`), filter akun/platform/rentang, dan id yang sedang dibuka di dialog. Tab `All` merender `DraftStrip` di atas `ContentGrid`; tab `Published` dan `Drafts` merender `ContentGrid` yang sama. `ContentDetailDialog` menampilkan detail dari baris yang dipilih.
+Rute `/simedia/content` menerima `contents`, `publications`, `accounts`, dan `lastDay` sebagai props dari `ContentController`; tidak ada data contoh di sisi klien. `buildPublicationGrid` di `lib/content-grid.ts` memisahkan draf dari publikasi dan memilih satu percobaan per konten; `STATE_LABEL` memberi label status. Halaman memegang tab, jumlah baris yang terlihat (`PAGE_SIZE = 8`), filter akun/platform/rentang, dan id yang sedang dibuka di dialog. Tab `All` merender `DraftStrip` di atas `ContentGrid`; tab `Published` dan `Drafts` merender `ContentGrid` yang sama. Setiap `GridRow` membawa `content`-nya, dan `ContentGrid` menggambar tile lewat `ContentPreview`, sehingga kartu kisi, kisi Analytics, strip draf, dan dialog detail menampilkan post yang sama — template dengan teksnya, bukan foto sumber. `ContentDetailDialog` menampilkan detail dari baris yang dipilih.
 
 Tidak ada rute detail. Detail konten adalah dialog di halaman yang sama. Hapus dan terbit memanggil `DELETE /api/v1/contents/bulk` dan `POST /api/v1/contents/publish` lewat `fetch`, karena kedua endpoint membalas JSON; setelah berhasil halaman memanggil `router.reload()` sehingga daftar tidak pernah berbeda dari data server.
 
 ### Alur Create di frontend
 
-Rute `/simedia/content/create` merangkai lima tahap di `pages/create.tsx`. Tahap disimpan sebagai `Stage` di state halaman; tidak ada rute terpisah per tahap.
+Rute `/simedia/content/create` merangkai tiga tahap di `pages/create.tsx`: setup, proses AI, dan wizard. Tahap disimpan sebagai `Stage` di state halaman; tidak ada rute terpisah per tahap. Empat pertanyaan pembuka (akun, mode, sumber, referensi) adalah langkah di dalam satu dialog `CreateSetupDialog`, bukan empat dialog.
 
 | Tahap | Komponen | Lebar | Kapan muncul |
 | --- | --- | --- | --- |
-| `account` | `create/CreateAccountDialog` | 420px | Selalu, pertama |
-| `mode` | `create/CreateModeDialog` | 420px | Setelah akun dipilih |
-| `source` | `create/CreateSourceDialog` | 510px | Hanya bila mode `ai`; sekaligus mengisi jumlah slide |
-| `pick` | `create/CreatePickDialog` | 770px | Setelah sumber dipilih |
-| `ai-process` | `create/CreateAiProcessDialog` | 770px | Bila referensi dipilih, bukan Start from scratch |
+| `setup` | `create/CreateSetupDialog` | 510px, 770px pada langkah referensi | Selalu, pertama; berisi langkah `account`, `how`, `source`, `reference` |
+| `ai-process` | `create/AiProcessView` | 770px | Bila mode `ai` dan referensi dipilih, bukan Start from scratch |
 | `wizard` | `wizard/CreateWizard` | 510px dan 770px | Terakhir |
 
 | Aturan | Ketentuan |
 | --- | --- |
-| Data berita | `NewsItem[]` dikirim `CreateController` sebagai props; `POST /api/v1/news/refresh` dari dialog menyegarkan edisi nasional dan provinsi pemanggil; `DemoNewsSeeder` mengisi 12 baris contoh |
-| Katalog klien | `configs/templates.ts` dan `configs/instagram-posts.ts`; keduanya definisi klien, bukan data server |
+| Langkah setup | `account`, `how`, `source`, `reference`; pilihan Manual memendekkan jalur menjadi `account` lalu `how`; indikator langkah memakai milik wizard lewat `flowSteps`/`flowSetupCount` |
+| Satu pertanyaan per layar | Tiap layar menanyakan satu hal dan bernomor sendiri; `Next` baru aktif setelah langkah itu dijawab |
+| Data berita | `NewsItem[]` dikirim `CreateController` sebagai props dan hanya diisi `news:refresh` atau `POST /api/v1/news/refresh`; seeder tidak mengisi edisi mana pun |
+| Katalog klien | `configs/templates.ts` dan `configs/platforms.ts`; post referensi datang dari server (`instagram_posts`), bukan katalog klien |
 | Penyambungan referensi | `draftSeedForReference` di `lib/wizard.ts` mengubah pilihan menjadi `Partial<WizardDraft>` |
 | Masuk ke wizard | `CreateWizard` menerima `initialDraft`; tanpa `startAt` draf berisi membuka tahap Detail |
 | Tahap awal wizard | `startAt` memaksa tahap pembuka; hasil generate memakai `startAt={0}` agar mendarat di Media |
@@ -266,7 +267,7 @@ Rute `/simedia/content/create` merangkai lima tahap di `pages/create.tsx`. Tahap
 | Batal generasi | `reset()` menaikkan penanda jalan, sehingga jawaban dari generasi yang dibatalkan tidak membuka wizard |
 | Unggah media | Foto lokal diunggah dulu ke `POST /api/v1/media`; payload simpan hanya menerima URL `https://` |
 | Batas slide | `MAX_SLIDES = 5` dan `clampSlideCount` di `lib/ai-process.ts`; nilai dikoreksi saat diketik |
-| Kembali dari Media | `CreateWizard` menerima `onBack`; panah kiri di tahap Media kembali ke `pick` bila ada referensi, selain itu ke `mode` |
+| Kembali dari Media | `CreateWizard` menerima `onBack`; panah kiri di tahap Media meninggalkan wizard dan kembali ke tahap `setup` |
 | Gerbang tiap tahap | `stepComplete` di `lib/wizard.ts` menggerbangi ketiga tahap, termasuk Media yang mensyaratkan 1 gambar atau 2–5 untuk carousel |
 | Notice validasi | `missingForStep` di `WizardValidationNotice.tsx` harus mencerminkan `stepComplete`; kolom yang wajib di kedua format disebut sebelum cabang format |
 
@@ -282,6 +283,8 @@ Teks AI, gambar AI, dan publikasi memanggil penyedia sungguhan. Job teks (`Gener
 | Data contoh | Hanya dari seeder; tidak ada data contoh di `resources/js` |
 
 Halaman tidak pernah mengambil data sendiri saat dirender. Data datang dari pengendali supaya satu sumber kebenaran tetap di backend.
+
+Empat halaman yang menampilkan status publikasi (Content, Schedule, Dashboard, Analytics) memasang `usePublicationWatch` di `resources/js/hooks/`: partial reload tiap 3 detik selama ada baris `PENDING`, `SUBMITTING`, atau `UNKNOWN`, dan berhenti sendiri setelah semua terminal. Halaman Accounts memakai `useAccountsWatch` (5 detik, `only: ['accounts']`, berhenti selama wizard setup terbuka). `useDayRollover` membandingkan `witaDate` sekarang dengan `lastDay` tiap menit dan memuat ulang halaman sekali saat hari berganti, karena setiap jendela 7/30/90 hari dan penanda "hari ini" di kalender ditambatkan ke `lastDay`.
 
 ### Konsekuensi dari Next.js
 

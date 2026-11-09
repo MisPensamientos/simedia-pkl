@@ -4,20 +4,20 @@ Dokumen ini adalah sumber kebenaran status. Setiap baris harus bisa dibuktikan: 
 
 Keterangan status: `[x]` selesai dengan bukti, `[ ]` belum, `[!]` terhambat menunggu keputusan atau sumber daya, `[-]` di luar cakupan.
 
-Terakhir diperbarui: 2026-11-05, pada commit `918c07e`.
+Terakhir diperbarui: 2026-11-09, pada commit `69a9df5`.
 
 ## 1. Ringkasan
 
 | Hal | Keadaan |
 | --- | --- |
-| Test | `php artisan test --compact`: **397 lulus**, 2.344 assertion |
+| Test | `php artisan test --compact`: **437 lulus**, 2.607 assertion |
 | Type check, lint, build | `tsc --noEmit`, `eslint resources/js`, `npm run build` — bersih |
-| Berkas test / berkas frontend | 66 berkas test, 105 berkas `.ts`/`.tsx` |
+| Berkas test / berkas frontend | 67 berkas test, 106 berkas `.ts`/`.tsx` |
 | Halaman | Enam: Dashboard, Content, Create, Schedule, Accounts, Analytics, plus login |
-| Rute API | 27 rute `api/v1`, semuanya di balik `auth` |
+| Rute API | 28 rute `api/v1`, semuanya di balik `auth` |
 | Cabang | `main` |
 | Tag | `v0.1.0` (lama). Tidak ada tag untuk pekerjaan terbaru |
-| Sinkronisasi remote | **`main` 2 commit di depan `origin/main`** (`a449986`, `918c07e`); belum di-push |
+| Sinkronisasi remote | `main` sama dengan `origin/main` (`69a9df5`), sudah di-push |
 | Worker antrean | **Tidak berjalan** — lihat §6 |
 | Penjadwal | **Tidak berjalan** — lihat §6 |
 
@@ -41,9 +41,9 @@ Berlaku untuk semua pekerjaan, termasuk agen.
 | Modul | Status | Catatan |
 | --- | --- | --- |
 | Dashboard | [x] | Strip perhatian, empat KPI, donut, bar 14 hari, daftar terbit terbaru |
-| Content | [x] | Kisi 4:5, tab, paginasi, dialog detail, aksi hapus |
-| Create | [x] | Mode, sumber, pilih referensi, wizard tiga langkah, AI |
-| Schedule | [x] | Kalender mingguan, drawer draf, seret-lepas, dialog jam dan jeda antrean; test `SchedulePageTest` |
+| Content | [x] | Kisi 4:5, tab, paginasi, dialog detail berupa kartu balik dua sisi, aksi hapus |
+| Create | [x] | Setup satu dialog berisi satu pertanyaan per layar, pilih referensi, wizard tiga langkah, AI |
+| Schedule | [x] | Kalender minggu, bulan, dan daftar; jam ditulis di dalam kartu; dialog tambah draf; test `SchedulePageTest` |
 | Accounts | [x] | Tabel, KPI, dialog detail, wizard setup |
 | Analytics | [x] | Empat KPI, dua grafik, kisi pos terverifikasi |
 | Audit PO per modul | [!] | Menunggu Product Owner |
@@ -52,9 +52,10 @@ Berlaku untuk semua pekerjaan, termasuk agen.
 
 | Butir | Status | Bukti |
 | --- | --- | --- |
-| Mode Manual dan Generate with AI | [x] | `CreateModeDialog` |
-| Sumber artikel dan Instagram | [x] | `CreateSourceDialog`, jumlah slide 1–5, cakupan nasional/lokal |
-| Pilih referensi berbentuk kartu feed | [x] | `CreatePickDialog`, strip gulir horizontal |
+| Mode Manual dan Generate with AI | [x] | `CreateModeDialog`; jumlah slide duduk di baris AI dan baru tampil setelah baris itu dipilih |
+| Sumber artikel dan Instagram | [x] | `CreateSourceDialog`, dua baris saja; cakupan nasional/lokal pindah ke tahap referensi |
+| Setup satu dialog, satu pertanyaan per layar | [x] | `CreateSetupDialog`; `account`, `how`, `source`, `reference` berbagi satu cangkang, indikator langkah memakai milik wizard; Manual memendekkan jalur jadi dua langkah; test `create page opens one setup screen before the wizard`, `the setup asks one question per screen and advances with next`, `manual shrinks the setup to two steps and starts from the how step` |
+| Pilih referensi berbentuk kartu feed | [x] | `CreatePickDialog`; strip gulir horizontal di desktop, kisi dua kolom di ponsel; test `the reference list is a two-column grid on a phone and a strip on desktop` |
 | Post referensi dari Apify per provinsi | [x] | `PostRefresher`, `POST /api/v1/instagram-posts/refresh`, `instagram-posts:refresh`; 10 post per provinsi; test `the best ten posts replace the province rows`, `the picker filters posts by the account province and the static catalogue is gone` |
 | Wizard tiga langkah terkunci | [x] | `CreateWizard`, `WizardStepNav`, `stepComplete` |
 | Kanvas template dengan aksen per template | [x] | `TemplateSlide` menulis `--template-accent`, `--template-tag-bg`, `--template-footer-bg` |
@@ -68,7 +69,8 @@ Berlaku untuk semua pekerjaan, termasuk agen.
 | Generasi gambar AI | [x] | `GenerateImageBatchJob`, Cloudflare `flux-1-schnell` |
 | Batas tunggu generasi | [x] | `GENERATION_WAIT_MS` 3 menit, pesan menyebut worker antrean |
 | Draft mewarisi template akun | [x] | `emptyDraft(accountName, templateId)` |
-| Tombol refresh berita | [x] | `CreatePickDialog` tombol `Refresh` → `POST /api/v1/news/refresh`; `NewsRefresher` dipakai bersama perintah terminal; test `the picker offers a refresh that stays open and reports failure`, `the refresh endpoint is not scheduled` |
+| Tombol refresh berita | [x] | `CreatePickDialog` tombol `Refresh` → `POST /api/v1/news/refresh` atau `POST /api/v1/instagram-posts/refresh`; `NewsRefresher` dipakai bersama perintah terminal; test `the picker offers a refresh that stays open and reports failure`, `the refresh endpoint is not scheduled` |
+| Pratinjau proses AI di dalam setup | [x] | `AiProcessView` menggantikan isi setup alih-alih menumpuk dialog; `CreateAiProcessDialog` dihapus; test `generated draft runs a process view and lands on media` |
 | Keadaan memuat dan galat pada alur Create | [ ] | Keadaan kosong ada; memuat dan galat belum |
 | Audit ukuran 375, 768, 1280, 1440 | [ ] | Diperiksa 390 dan 1440 |
 | Audit modul Create | [!] | Menunggu PO |
@@ -81,8 +83,9 @@ Berlaku untuk semua pekerjaan, termasuk agen.
 | Tab All, Published, Drafts dengan jumlah | [x] | `ContentTabs` |
 | Paginasi delapan kartu | [x] | `PAGE_SIZE = 8` |
 | Dialog detail dengan carousel | [x] | `ContentDetailDialog`, `SlideTrack`, `SlideDots`, `useSlideSwipe` |
+| Detail sebagai kartu balik dua sisi | [x] | `CardFlip` (`components/kokonutui/card-flip.tsx`, MIT, lokal); sisi depan post dan karosel, sisi belakang caption, hashtag, dan fakta; tekan di mana pun membalik kartu; test `the detail is a flip card inside the dialog shell`, `the card turns horizontally, and a press on either face turns it`, `the front face carries the post and its carousel`, `the back face carries the caption, hashtags and the three facts` |
 | Semua draf tampil, selesai atau belum | [x] | `ContentController` tanpa saringan `draft_ready_at`; test `the content page lists unfinished drafts as well as finished ones` |
-| Pratinjau menggambar template, bukan foto sumber | [x] | `ContentPreview`; test `ContentPreviewTest` |
+| Pratinjau menggambar template, bukan foto sumber | [x] | `ContentPreview` di strip draf, kisi Content, kisi Analytics, dan dialog detail; test `ContentPreviewTest`, `every grid card draws the post through its template` |
 | Array bersarang pada props | [x] | `ContentResource` me-resolve `versions`/`targets`; test `nested collections reach the page as arrays` |
 | Hapus draf dan hapus massal | [x] | `DELETE /api/v1/contents/{id}`, `DELETE /api/v1/contents/bulk`; UI memanggil lewat `fetch` lalu `router.reload()` |
 | Publish draf dari UI (massal) | [-] | Aksi terbit massal di toolbar mode pilih dihapus; penerbitan dimulai dari wizard Create. `POST /api/v1/contents/publish` tetap ada dan dipakai `pages/create.tsx` |
@@ -131,6 +134,8 @@ Berlaku untuk semua pekerjaan, termasuk agen.
 | Create | [x] | Draf disimpan lewat API; media diunggah ke `POST /api/v1/media` |
 | Accounts | [x] | Composio: connect, complete, verify, reconnect, setup, disconnect |
 | Berita | [x] | `NewsRefresher` menulis `news_items`; dipakai `news:refresh` dan `POST /api/v1/news/refresh` dari tombol picker |
+| Post referensi Instagram | [x] | `PostRefresher`, `ApifyInstagramClient`, `PostClassifier`, `PostImageStore`; `instagram-posts:refresh` dan `POST /api/v1/instagram-posts/refresh` |
+| Jadwal | [x] | `POST /contents/{id}/schedule` dan `PATCH /publications/{id}/schedule` (hanya `PENDING`); `reschedule()` menolak waktu lampau; test `a pending publication can be moved to another time`, `a changed hour goes through the reschedule endpoint` |
 | AI teks | [x] | `RiverTextGenerator` lewat gateway OpenAI-compatible |
 | AI gambar | [x] | `CloudflareImageGenerator`, `ImageDraftWriter`, `ImageBatchRateLimiter` |
 | Publikasi | [!] | `InstagramPublisher` lewat Composio, diuji dengan `Http::fake` (`PublicationTest`); terbit ke Instagram nyata belum dibuktikan dan menunggu terowongan media publik |
@@ -149,6 +154,7 @@ Berlaku untuk semua pekerjaan, termasuk agen.
 | Kata kunci provinsi mencakup kabupaten/kota | [x] | `config/regions.php`; "Batola" = Barito Kuala |
 | Desk Antara terverifikasi hidup | [x] | 32 dari 38 provinsi; DKI Jakarta, Sulawesi Barat, Maluku Utara, Papua Barat Daya, Papua Pegunungan, Papua Selatan tidak punya desk |
 | Hasil live terakhir | [x] | Nasional 6, Kalimantan Selatan 8, Sumatera Barat 8 |
+| Tanpa data seeder | [x] | `DemoNewsSeeder` dihapus; `news_items` dan `instagram_posts` kosong setelah `migrate:fresh --seed`, diisi hanya oleh `news:refresh`/`instagram-posts:refresh` atau tombol `Refresh`; test `the seed leaves both reference lists empty` |
 
 ## 5. Pekerjaan tertunda
 
@@ -162,7 +168,7 @@ Diurutkan dari yang paling menghalangi.
 | 4 | Simpan draf lewat UI belum teruji ujung ke ujung | Jalur API dan redirect sudah diverifikasi; pengisian form penuh belum | Ringan |
 | 5 | `cover_handle` baris lama kosong | 13 draf lama tampil `@account`; draf baru benar | Ringan, data |
 | 6 | Pencarian teks di Content | Filter tiga sumbu ada; pencarian teks belum | Sedang |
-| 7 | Aksi cancel dan reconcile dari UI | Rute API ada tetapi belum dipanggil UI. Terbit dari wizard sudah tersambung; pembatalan dan rekonsiliasi jadwal masih dari API | Sedang |
+| 7 | Aksi cancel, ubah jam, dan reconcile dari UI | Cancel dan ubah jam sudah tersambung dari kartu jadwal. Rekonsiliasi publikasi `UNKNOWN` masih hanya lewat API | Sedang |
 | 8 | Keadaan memuat dan galat pada Content dan Create | Hanya keadaan kosong yang ada | Sedang |
 | 9 | Audit ukuran 375, 768, 1280 | Baru 390, 640, 700, 767, 1440 | Sedang |
 | 10 | Provenance Instagram pada payload | `buildSavePayload` belum punya kolom sumber Instagram | Ringan |
@@ -185,7 +191,7 @@ Diurutkan dari yang paling menghalangi.
 | Database | [x] | PostgreSQL 18.6 lewat compose simedia (`simedia-postgres`, 127.0.0.1:5432); SQLite hanya untuk test |
 | Cache | [x] | Redis 8.2.10 lewat compose simedia (`simedia-redis`, 127.0.0.1:6379), `CACHE_STORE=redis`; sesi dan antrean tetap `database` |
 | Worker antrean | [ ] | Tidak ada proses `queue:work`/`queue:listen` |
-| Penjadwal | [ ] | `schedule:run` tidak berjalan. `routes/console.php` hanya menjadwalkan `publications:process-scheduled` |
+| Penjadwal | [ ] | `schedule:run` tidak berjalan. `routes/console.php` hanya menjadwalkan `publications:process-scheduled`. `artisan dev` menyalakan `queue:listen` tetapi **tidak** `schedule:work`, jadi jadwal `Auto Schedule` tidak pernah terkirim tanpa proses terpisah |
 | Gateway AI | [x] | 9router di `http://localhost:20128/v1`, 44 model, generasi ±1 detik |
 | Image provider | [x] | Cloudflare `flux-1-schnell`, ±4 detik, keluaran 1024×1024 (persegi; template yang memotong) |
 | Terowongan media publik | [ ] | Instagram menarik media dari URL publik |
@@ -206,6 +212,6 @@ Peran admin dan alur peninjauan; situs publik dan SEO; panel Template dan CRUD t
 | Sumber dokumentasi | `D:\Projects\narvia-v2\docs`, ditulis ulang |
 | Folder `public/mock` | Tinggal empat berkas PNG merek; SVG contoh sudah dihapus |
 | `resources/js/mock` | Sudah tidak ada; halaman membaca props dari pengendali |
-| Data contoh | Seeder untuk user, akun, konten, berita, dan metrik |
+| Data contoh | Seeder untuk user, lima akun dengan avatar picsum, lima konten terbit + lima draf dengan gambar picsum, lima publikasi `PUBLISHED`, dan metrik sejak tanggal terbit. Template tiap konten diambil dari template akunnya. Daftar referensi (`news_items`, `instagram_posts`) kosong setelah seed |
 | Alat audit visual | Playwright; artefak `.impeccable` dan `.taste-skill` diabaikan git |
 | `.env` dan `.env.local` | Tidak boleh dibaca untuk dokumen, disalin, atau di-commit |
