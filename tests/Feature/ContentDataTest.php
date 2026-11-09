@@ -25,13 +25,40 @@ test('the demo seed carries a version for every caption and both statuses', func
     $this->seed([DemoUserSeeder::class, DemoAccountsSeeder::class, DemoContentSeeder::class]);
 
     // Content has no caption of its own; it lives on the selected version, and every row needs one.
-    expect(Content::query()->count())->toBe(20)
+    expect(Content::query()->count())->toBe(10)
         ->and(Content::query()->whereDoesntHave('versions')->count())->toBe(0)
         ->and(Content::query()->whereNull('selected_version_id')->count())->toBe(0)
-        // The Content page's tabs, strip, and pagination were designed around these counts.
-        ->and(Content::query()->where('status', 'Published')->count())->toBe(12)
-        ->and(Content::query()->where('status', 'Draft')->count())->toBe(8)
-        ->and(Schedule::query()->where('state', 'PUBLISHED')->count())->toBe(12);
+        // Five posts, five publications, five drafts waiting: every page has one set to show.
+        ->and(Content::query()->where('status', 'Published')->count())->toBe(5)
+        ->and(Content::query()->where('status', 'Draft')->count())->toBe(5)
+        ->and(Schedule::query()->where('state', 'PUBLISHED')->count())->toBe(5)
+        // The date the grid buckets on; without it every post falls back to `updated_at`.
+        ->and(Schedule::query()->whereNull('published_at')->count())->toBe(0)
+        // A draft never holds a publication, or the Schedule page would show it twice.
+        ->and(Schedule::query()->whereNotIn('content_id', Content::query()->where('status', 'Published')->pluck('id'))->count())->toBe(0);
+});
+
+test('every seeded post draws the template its account chose', function () {
+    $this->seed([DemoUserSeeder::class, DemoAccountsSeeder::class, DemoContentSeeder::class]);
+
+    $mismatched = Content::query()
+        ->with('targets')
+        ->get()
+        ->filter(function (Content $content): bool {
+            $target = $content->targets->first();
+
+            return $target === null || $target->template_id === null;
+        });
+
+    // A post without a template falls back to a flat photo in `ContentPreview`, which is exactly
+    // what the sample must not look like.
+    expect($mismatched)->toBeEmpty();
+
+    foreach (Content::query()->with(['targets.instagramAccount'])->get() as $content) {
+        $target = $content->targets->first();
+
+        expect($target?->template_id)->toBe($target?->instagramAccount?->template_id);
+    }
 });
 
 test('the old publication paths are gone', function () {

@@ -6,12 +6,14 @@ use App\Models\PostMetric;
 use App\Models\Schedule;
 use App\Models\User;
 use Illuminate\Database\Seeder;
+use Illuminate\Support\Carbon;
 
 /**
  * Performance history for the demo account's published posts.
  *
- * Ninety days of rows per published post, shaped so a chart has a wave to draw and a 7-day window
- * has something to sum. This replaces what `mock/analytics.ts` generated in the browser.
+ * One row per day from the day the post went out to today, shaped so a chart has a wave to draw
+ * and a 7-day window has something to sum. A post with no `published_at` is read as ninety days
+ * old, which is the whole window.
  */
 class DemoMetricsSeeder extends Seeder
 {
@@ -30,14 +32,22 @@ class DemoMetricsSeeder extends Seeder
 
         foreach ($schedules as $index => $schedule) {
             $seed = $index + 1;
+            // Dates, not moments: the column is a date, and a wall-clock timestamp read back in UTC
+            // would shift the window by a day. The window is measured in WITA like every screen.
+            $today = now('Asia/Makassar')->toDateString();
+            $windowStart = Carbon::parse($today, 'Asia/Makassar')->subDays(89)->toDateString();
 
-            for ($dayOffset = 89; $dayOffset >= 0; $dayOffset--) {
-                $date = now('Asia/Makassar')->subDays($dayOffset)->toDateString();
+            // A metric cannot precede its post: the row starts on the day the post went out.
+            $published = $schedule->published_at?->toDateString() ?? $windowStart;
+            $firstDay = $published < $windowStart ? $windowStart : $published;
+
+            for ($date = Carbon::parse($firstDay, 'Asia/Makassar'); $date->toDateString() <= $today; $date->addDay()) {
+                $dayOffset = (int) Carbon::parse($today, 'Asia/Makassar')->diffInDays($date);
                 $wave = 0.5 + 0.5 * sin(($dayOffset + $seed * 3) / 3.1);
 
                 $metric = PostMetric::query()->firstOrNew([
                     'content_id' => $schedule->content_id,
-                    'date' => $date,
+                    'date' => $date->toDateString(),
                 ]);
 
                 // `forceFill`: `user_id` is not fillable, and this seeder must also work when it is

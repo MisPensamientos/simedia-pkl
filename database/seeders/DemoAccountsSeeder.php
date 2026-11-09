@@ -10,8 +10,12 @@ use Illuminate\Database\Seeder;
  * The five sample accounts the Accounts page was designed around.
  *
  * They mirror the rows the prototype carried in `mock/accounts.ts`, so the table, the three KPIs,
- * and the detail dialog still show the same five states: three connected, one disconnected without
- * an avatar, and one disconnected account on another platform.
+ * and the detail dialog still show the same five states: three connected, one disconnected, and one
+ * disconnected account on another platform.
+ *
+ * Each row carries a Picsum avatar: the table, the account dialog and the Create account step all
+ * draw a picture when one exists, and an empty column would leave every sample on the initial
+ * letter. `shortcut: avatars need the internet; swap for local files if the demo must work offline`.
  */
 class DemoAccountsSeeder extends Seeder
 {
@@ -40,9 +44,7 @@ class DemoAccountsSeeder extends Seeder
                     'platform' => $platform,
                     'status' => $connected ? 'connected' : 'disconnected',
                     'external_status' => $connected ? 'active' : null,
-                    // A real connection fills this from the provider; the sample leaves it empty so
-                    // the table falls back to its initial-letter avatar.
-                    'profile_picture_url' => null,
+                    'profile_picture_url' => 'https://picsum.photos/seed/'.str_replace('.', '-', $handle).'/256/256',
                     'connected_at' => $connected ? now()->subMonth() : null,
                     'last_verified_at' => $connected ? now()->subDay() : null,
                 ]

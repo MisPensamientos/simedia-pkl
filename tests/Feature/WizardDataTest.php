@@ -1,7 +1,10 @@
 <?php
 
+use App\Models\InstagramPost;
 use App\Models\NewsItem;
-use Database\Seeders\DemoNewsSeeder;
+use Database\Seeders\DemoAccountsSeeder;
+use Database\Seeders\DemoContentSeeder;
+use Database\Seeders\DemoMetricsSeeder;
 use Database\Seeders\DemoUserSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 
@@ -44,12 +47,13 @@ test('reference posts come from the server, not a sample catalogue', function ()
         ->and($page)->not->toContain('/mock/');
 });
 
-test('the demo news seed fills both scopes', function () {
-    $this->seed([DemoUserSeeder::class, DemoNewsSeeder::class]);
+test('the seed leaves both reference lists empty', function () {
+    $this->seed([DemoUserSeeder::class, DemoAccountsSeeder::class, DemoContentSeeder::class, DemoMetricsSeeder::class]);
 
-    // News is a server list now, so its sample rows live in the seeder rather than a client fixture.
-    expect(NewsItem::query()->where('scope', 'national')->count())->toBe(6)
-        ->and(NewsItem::query()->where('scope', 'local')->count())->toBe(6);
+    // References come from the providers — news:refresh and instagram-posts:refresh — so the sample
+    // data must not stand in for them. An empty picker is the honest starting point.
+    expect(NewsItem::query()->count())->toBe(0)
+        ->and(InstagramPost::query()->count())->toBe(0);
 
     $types = file_get_contents(resource_path('js/types/narvia-types.ts'));
 

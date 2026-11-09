@@ -61,20 +61,24 @@ test('the demo metrics seeder keeps the owner when run outside the seed command'
     $user = User::factory()->create(['email' => 'demo@simedia.test']);
     $account = InstagramAccount::factory()->for($user)->create();
     $content = Content::factory()->for($user)->create(['draft_ready_at' => now()]);
+    $publishedAt = now('Asia/Makassar')->subDays(9)->startOfDay();
     Schedule::factory()->for($user)->create([
         'content_id' => $content->id,
         'instagram_account_id' => $account->id,
         'state' => PublicationState::Published,
+        'published_at' => $publishedAt,
     ]);
 
     // Called directly, not through `$this->seed()`: the seed command wraps everything in
     // `Model::unguarded()`, which hides the fact that `user_id` is not fillable.
     (new DemoMetricsSeeder)->run();
 
-    $rows = PostMetric::query()->where('content_id', $content->id)->get();
+    $rows = PostMetric::query()->where('content_id', $content->id)->orderBy('date')->get();
 
-    expect($rows)->toHaveCount(90)
-        ->and($rows->where('user_id', $user->id))->toHaveCount(90);
+    // One row per day since the post went out, never one before it: nine days back plus today.
+    expect($rows)->toHaveCount(10)
+        ->and($rows->where('user_id', $user->id))->toHaveCount(10)
+        ->and($rows->first()->date->toDateString())->toBe($publishedAt->toDateString());
 });
 
 test('the analytics series keeps every day of the ninety day window', function () {
