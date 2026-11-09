@@ -42,8 +42,11 @@ class InstagramAccountResource extends JsonResource
             'last_error' => $this->last_error,
             'capabilities' => [
                 'authorization' => true,
-                'publication' => $this->isConnected(),
-                'reconciliation' => $this->isConnected(),
+                // A seeded account is connected locally but has no provider reference, so Instagram
+                // would refuse it at publish time. Saying so here lets the wizard disable the
+                // button instead of letting the operator press one that always fails.
+                'publication' => $this->isConnected() && (string) $this->connected_account_id !== '',
+                'reconciliation' => $this->isConnected() && (string) $this->connected_account_id !== '',
                 // No Instagram insights endpoint is wired yet; claiming otherwise would make the
                 // Analytics page offer a number the backend cannot produce.
                 'analytics' => false,

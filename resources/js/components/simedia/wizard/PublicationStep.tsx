@@ -77,6 +77,17 @@ export const PublicationStep = ({
   const swipe = useSlideSwipe({ count: total, index: safeIndex, onChange: setActiveSlide })
   const connected = accounts.some((account) => account.connected)
 
+  // The chosen account has to be able to publish, not merely be connected: a seeded account has no
+  // provider reference, so an immediate publish or a schedule would both be refused by the server.
+  // Being connected locally is the wrong question, and it is the one that let the button be pressed.
+  // `accountLabel` carries the `@` the canvas draws; `handle` is stored bare, so both are compared
+  // bare. Comparing them as written never matched, which disabled the button for every account.
+  const bareHandle = (value: string): string => value.replace(/^@/, '').toLowerCase()
+
+  const chosen = accounts.find((account) => bareHandle(account.handle) === bareHandle(accountLabel))
+
+  const canPublish = chosen?.capabilities.publication ?? false
+
   if (!accountLabel) {
     return (
       <div className='flex flex-col items-center justify-center gap-3 px-6 py-12 text-center'>
@@ -216,6 +227,7 @@ export const PublicationStep = ({
             <Switch
               id='publication-schedule'
               checked={schedule.enabled}
+              disabled={!canPublish}
               onCheckedChange={(enabled) => onScheduleChange({ ...schedule, enabled })}
               aria-controls={schedule.enabled ? 'publication-schedule-fields' : undefined}
             />
@@ -255,7 +267,7 @@ export const PublicationStep = ({
               type='button'
               variant='outline'
               className='w-full'
-              disabled={publishDisabled}
+              disabled={publishDisabled || !canPublish}
               onClick={onPublishNow}
             >
               Publish now
@@ -263,10 +275,13 @@ export const PublicationStep = ({
           )}
         </div>
 
+        {/* The reason sits where the action would be, so a disabled control is never a dead end. */}
         <p className='text-muted-foreground mt-auto text-xs'>
-          {schedule.enabled
-            ? 'This post is published at the date and time above. Save it as a draft first if the copy is not final.'
-            : 'Save this post as a draft, or publish it to Instagram now.'}
+          {!canPublish
+            ? 'This account cannot publish yet. Connect it through Instagram first; you can still save the post as a draft.'
+            : schedule.enabled
+              ? 'This post is published at the date and time above. Save it as a draft first if the copy is not final.'
+              : 'Save this post as a draft, or publish it to Instagram now.'}
         </p>
       </div>
     </div>

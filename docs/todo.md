@@ -73,6 +73,7 @@ Berlaku untuk semua pekerjaan, termasuk agen.
 | Pratinjau proses AI di dalam setup | [x] | `AiProcessView` menggantikan isi setup alih-alih menumpuk dialog; `CreateAiProcessDialog` dihapus; test `generated draft runs a process view and lands on media` |
 | Keadaan memuat dan galat pada alur Create | [ ] | Keadaan kosong ada; memuat dan galat belum |
 | Audit ukuran 375, 768, 1280, 1440 | [ ] | Diperiksa 390 dan 1440 |
+| Publish now dan Schedule hanya untuk akun yang benar-benar bisa terbit | [x] | `capabilities.publication` di `InstagramAccountResource` menuntut referensi Composio; `PublicationStep` mematikan tombol dan switch beserta alasannya; akun demo seeder (tanpa `ca_`) tidak menawarkan aksi terbit; test `PublishCapabilityTest` |
 | Audit modul Create | [!] | Menunggu PO |
 
 ### 3b. Content
