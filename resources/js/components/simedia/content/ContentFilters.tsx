@@ -2,6 +2,7 @@ import { CheckIcon, FunnelIcon } from '@phosphor-icons/react'
 
 import { Button } from '@/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { platforms, type Platform } from '@/configs/platforms'
 import { cn } from '@/lib/utils'
 
@@ -29,7 +30,8 @@ export type FilterAccount = { id: string | number; handle: string; platform?: Pl
  *
  * One button, not three selects. Three controls in a row cost the width of the list above them and
  * stacked into three rows on a phone; the panel keeps all three axes but spends one control on
- * them. The trigger still says what is narrowed, so a short list never has to be opened to be
+ * them. The axes are tabs, not a stack: three stacked groups made a panel taller than a phone
+ * screen. The trigger still says what is narrowed, so a short list never has to be opened to be
  * explained.
  *
  * Plain buttons inside the panel, not `Select`: a `Select` portals its own popup to `body`, and two
@@ -111,65 +113,79 @@ export const ContentFilters = ({
           ) : null}
         </PopoverTrigger>
 
-        <PopoverContent align='start' className='w-80 max-w-[calc(100vw-2rem)] gap-5 p-4'>
-          <FilterAxis label='Account'>
-            <div className='max-h-56 overflow-y-auto'>
-              <FilterOption
-                selected={value.accountId === 'all'}
-                onClick={() => onChange({ ...value, accountId: 'all' })}
-              >
-                All accounts
-              </FilterOption>
+        <PopoverContent
+          align='start'
+          // One axis per tab: three stacked axes made a ~530px panel that filled a phone, and the
+          // cap keeps `Clear all` reachable on a short screen.
+          className='w-72 max-w-[calc(100vw-2rem)] gap-2 overflow-y-auto p-3'
+          style={{ maxHeight: 'min(22rem, calc(100dvh - 8rem))' }}
+        >
+          <Tabs defaultValue='account'>
+            <TabsList className='w-full'>
+              <TabsTrigger value='account'>Account</TabsTrigger>
+              <TabsTrigger value='platform'>Platform</TabsTrigger>
+              <TabsTrigger value='range'>Time range</TabsTrigger>
+            </TabsList>
 
-              {accounts.map((account) => (
+            <TabsContent value='account'>
+              <div className='max-h-56 overflow-y-auto'>
                 <FilterOption
-                  key={account.id}
-                  selected={value.accountId === account.handle}
-                  onClick={() => onChange({ ...value, accountId: account.handle })}
+                  selected={value.accountId === 'all'}
+                  onClick={() => onChange({ ...value, accountId: 'all' })}
                 >
-                  {account.handle}
+                  All accounts
                 </FilterOption>
-              ))}
-            </div>
-          </FilterAxis>
 
-          <FilterAxis label='Platform'>
-            <div className='max-h-56 overflow-y-auto'>
-              <FilterOption
-                selected={value.platform === 'all'}
-                onClick={() => onChange({ ...value, platform: 'all' })}
-              >
-                All platforms
-              </FilterOption>
+                {accounts.map((account) => (
+                  <FilterOption
+                    key={account.id}
+                    selected={value.accountId === account.handle}
+                    onClick={() => onChange({ ...value, accountId: account.handle })}
+                  >
+                    {account.handle}
+                  </FilterOption>
+                ))}
+              </div>
+            </TabsContent>
 
-              {usedPlatforms.map((platform) => (
+            <TabsContent value='platform'>
+              <div className='max-h-56 overflow-y-auto'>
                 <FilterOption
-                  key={platform.value}
-                  selected={value.platform === platform.value}
-                  onClick={() => onChange({ ...value, platform: platform.value })}
+                  selected={value.platform === 'all'}
+                  onClick={() => onChange({ ...value, platform: 'all' })}
                 >
-                  {platform.label}
+                  All platforms
                 </FilterOption>
-              ))}
-            </div>
-          </FilterAxis>
 
-          <FilterAxis label='Time range'>
-            <div className='grid grid-cols-2 gap-1'>
-              {TIME_RANGES.map((range) => (
-                <FilterOption
-                  key={range.value}
-                  selected={value.days === range.value}
-                  onClick={() => onChange({ ...value, days: range.value })}
-                >
-                  {range.label}
-                </FilterOption>
-              ))}
-            </div>
-          </FilterAxis>
+                {usedPlatforms.map((platform) => (
+                  <FilterOption
+                    key={platform.value}
+                    selected={value.platform === platform.value}
+                    onClick={() => onChange({ ...value, platform: platform.value })}
+                  >
+                    {platform.label}
+                  </FilterOption>
+                ))}
+              </div>
+            </TabsContent>
+
+            <TabsContent value='range'>
+              <div className='grid grid-cols-2 gap-1'>
+                {TIME_RANGES.map((range) => (
+                  <FilterOption
+                    key={range.value}
+                    selected={value.days === range.value}
+                    onClick={() => onChange({ ...value, days: range.value })}
+                  >
+                    {range.label}
+                  </FilterOption>
+                ))}
+              </div>
+            </TabsContent>
+          </Tabs>
 
           {active ? (
-            <div className='border-border border-t pt-3'>
+            <div className='border-border border-t pt-2'>
               <Button type='button' variant='ghost' size='sm' onClick={onClear}>
                 Clear all
               </Button>
@@ -182,13 +198,6 @@ export const ContentFilters = ({
     </div>
   )
 }
-
-const FilterAxis = ({ label, children }: { label: string; children: React.ReactNode }) => (
-  <div className='flex flex-col gap-2'>
-    <p className='text-muted-foreground text-xs font-medium'>{label}</p>
-    {children}
-  </div>
-)
 
 /** A single choice inside the panel; pressing it narrows (or widens) one axis and keeps the panel open. */
 const FilterOption = ({
