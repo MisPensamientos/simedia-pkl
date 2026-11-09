@@ -132,6 +132,24 @@ class PublicationGuard
     private function assertTargetMedia(Content $content, InstagramAccount $account): void
     {
         $target = $this->targetFor($content, $account);
+
+        // The rendered slides are what a follower sees; the photographs are only the edit surface.
+        // A draft saved before rendering existed has none, and publishing it would put a bare
+        // picture on Instagram, where this system can never take it down again. Refused here, at
+        // the request that starts the publication, so the operator reads the reason before anything
+        // is queued.
+        $rendered = is_array($target?->rendered_media_urls) ? $target->rendered_media_urls : [];
+        $rendered = array_values(array_filter(
+            $rendered,
+            fn (mixed $url): bool => is_string($url) && str_starts_with($url, 'https://')
+        ));
+
+        if ($rendered === []) {
+            throw ValidationException::withMessages([
+                'content_id' => 'This draft has no rendered slide, so its template would not appear. Open it in the wizard and save it again, then publish.',
+            ]);
+        }
+
         $urls = is_array($target?->media_urls) ? $target->media_urls : [];
         $urls = array_values(array_filter($urls, fn (mixed $url): bool => is_string($url) && str_starts_with($url, 'https://')));
         $count = count($urls);

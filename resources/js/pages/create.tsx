@@ -128,7 +128,9 @@ const uploadMedia = async (
 
 /** Copy a picture from another host onto this origin, so the export canvas can read it. */
 const proxied = async (url: string | null): Promise<string | null> => {
-  if (url === null || url === '' || url.startsWith(window.location.origin)) {
+  // The caller passes uploaded https URLs; anything else (a blob: preview) is not fetchable by the
+  // server and would be refused by the endpoint's own rule.
+  if (url === null || !url.startsWith('https://') || url.startsWith(window.location.origin)) {
     return url
   }
 
@@ -182,7 +184,8 @@ const uploadBlob = async (blob: Blob, name: string): Promise<string> => {
  */
 const renderSlides = async (
   draft: WizardDraft,
-  account: InstagramAccount | null
+  account: InstagramAccount | null,
+  mediaUrls: (string | null)[]
 ): Promise<string[]> => {
   const total = Math.max(1, draft.media.length)
   const handle = account?.handle ? `@${account.handle.replace(/^@/, '')}` : ''
@@ -199,7 +202,7 @@ const renderSlides = async (
       const blob = await snapshotSlide({
         aspect: draft.aspect,
         templateId: draft.templateId,
-        imageUrl: await proxied(media?.url ?? null),
+        imageUrl: await proxied(mediaUrls[index] ?? media?.url ?? null),
         framing: media?.framing ?? DEFAULT_FRAMING,
         category: draft.category || 'NEWS',
         headline: cover || closing ? draft.headline : (row?.headline ?? ''),
@@ -215,6 +218,10 @@ const renderSlides = async (
       // that falls back entirely, and the publisher reads the photographs when this list is empty.
       return []
     }
+  }
+
+  if (urls.length !== total) {
+    toast.warning('The slides could not be drawn, so the photos will be published as they are.')
   }
 
   return urls
@@ -497,7 +504,8 @@ const CreatePage = () => {
                 newsItem ? { source: newsItem.source, url: newsItem.url } : null
               )
               const media = await uploadMedia(draft)
-              const rendered = await renderSlides(draft, account)
+              // Rendered from the uploaded copies: a `blob:` preview exists only in this tab.
+              const rendered = await renderSlides(draft, account, media.slide_media_urls as (string | null)[])
 
               // A generated draft already exists on the server; the wizard fills that row rather than
               // leaving the seed behind as a second, invisible draft. The target carries the same

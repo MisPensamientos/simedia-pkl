@@ -78,18 +78,24 @@ class InstagramPublisher
             ->firstWhere('instagram_account_id', $schedule->instagram_account_id);
 
         // The rendered slides are the post a follower sees: the template with its copy over the
-        // photograph. The photographs stay on the row because they are the edit surface, so they
-        // are the fallback for a draft saved before rendering existed.
+        // photograph. The photographs are only the edit surface, so there is deliberately no
+        // fallback to them: posting one puts a raw picture on Instagram that this system can never
+        // take down again. A draft saved before rendering existed is caught here, with a reason the
+        // operator can act on, instead of slipping out silently.
         $rendered = is_array($target?->rendered_media_urls) ? $target->rendered_media_urls : [];
-        $photos = is_array($target?->media_urls) ? $target->media_urls : [];
 
-        $urls = $rendered !== [] ? $rendered : $photos;
-        $urls = $urls === [] ? [$schedule->content->media_url] : $urls;
-
-        return array_values(array_filter(
-            $urls,
-            fn (mixed $url): bool => is_string($url) && $url !== ''
+        $urls = array_values(array_filter(
+            $rendered,
+            fn (mixed $url): bool => is_string($url) && str_starts_with($url, 'https://')
         ));
+
+        if ($urls === []) {
+            throw new ComposioException(
+                'This draft has no rendered slide, so its template would not appear. Open it in the wizard and save it again, then publish.',
+            );
+        }
+
+        return $urls;
     }
 
     private function caption(Content $content): string

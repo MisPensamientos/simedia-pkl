@@ -38,3 +38,29 @@ test('the proxy refuses a non-image and a non-http target', function () {
         ->postJson('/api/v1/media/proxy', ['url' => 'http://127.0.0.1/service.png'])
         ->assertStatus(422);
 });
+
+test('a picture already on the media disk is answered as a path on this origin', function () {
+    Storage::fake('public');
+    Http::fake();
+
+    // The disk's own URL, which is what the upload endpoint hands the page. `filesystems.disks` is
+    // what `Storage::disk()` reads; the top-level `filesystems.media_disk` only names the disk.
+    config([
+        'filesystems.media_disk' => 'local-media',
+        'filesystems.disks.local-media' => [
+            'driver' => 'local',
+            'root' => storage_path('app/public'),
+            'url' => 'https://media.example.test/storage',
+            'visibility' => 'public',
+        ],
+    ]);
+    $url = 'https://media.example.test/storage/media/01ABC/photo.jpg';
+
+    $this->actingAs(User::factory()->create())
+        ->postJson('/api/v1/media/proxy', ['url' => $url])
+        ->assertCreated()
+        ->assertJsonPath('data.url', '/storage/media/01ABC/photo.jpg');
+
+    // Nothing was fetched: the own disk is not reached over the network.
+    Http::assertNothingSent();
+});

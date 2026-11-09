@@ -74,6 +74,22 @@ class MediaController extends Controller
 
         $url = (string) $validated['url'];
 
+        // A picture already on this app's own media disk needs no copy, and in development that
+        // address (MEDIA_PUBLIC_URL) is often not reachable from the server itself. Answering it
+        // unchanged keeps the export working with a tunnel and without one.
+        $disk = config('filesystems.media_disk', 'public');
+        $disk = is_string($disk) && $disk !== '' ? $disk : 'public';
+        $base = rtrim((string) Storage::disk($disk)->url(''), '/');
+
+        if ($base !== '' && str_starts_with($url, $base.'/')) {
+            // Answered as a path on this origin: the canvas needs a same-origin picture to read, and
+            // `public/storage` already serves the disk. In development the public host is often a
+            // tunnel that the server itself cannot reach, so copying it would fail for no gain.
+            return response()->json([
+                'data' => ['path' => null, 'url' => '/storage/'.ltrim(substr($url, strlen($base)), '/')],
+            ], 201);
+        }
+
         if (! $this->isPublicHost($url)) {
             throw ValidationException::withMessages(['url' => 'The picture must be on a public host.']);
         }
@@ -103,8 +119,6 @@ class MediaController extends Controller
             default => 'jpg',
         };
 
-        $disk = config('filesystems.media_disk', 'public');
-        $disk = is_string($disk) && $disk !== '' ? $disk : 'public';
         $path = 'media/'.Str::ulid().'.'.$extension;
 
         Storage::disk($disk)->put($path, $bytes);

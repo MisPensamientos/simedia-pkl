@@ -61,10 +61,14 @@ function publishableContent(User $user): Content
 
     $content->forceFill(['selected_version_id' => $version->id])->save();
 
+    // Both columns, as the wizard saves them: the photograph it edited and the slide a follower
+    // sees. The gate refuses a target with no rendered slide, so a fixture without one would test
+    // a request the real app never sends.
     $content->targets()->create([
         'instagram_account_id' => $account->id,
         'template_id' => 'simedia-single-portal',
         'media_urls' => ['https://example.test/cover.jpg'],
+        'rendered_media_urls' => ['https://example.test/slide-1.png'],
     ]);
 
     return $content->refresh();
@@ -393,6 +397,7 @@ test('a two slide carousel can be published', function () {
     ])->save();
     $content->targets()->first()->forceFill([
         'media_urls' => ['https://example.test/1.jpg', 'https://example.test/2.jpg'],
+        'rendered_media_urls' => ['https://example.test/s1.png', 'https://example.test/s2.png'],
     ])->save();
 
     $this->actingAs($user)
@@ -409,7 +414,10 @@ test('a one slide carousel is refused at publish time', function () {
     $content = publishableContent($user);
 
     $content->forceFill(['content_type' => ContentType::Carousel])->save();
-    $content->targets()->first()->forceFill(['media_urls' => ['https://example.test/1.jpg']])->save();
+    $content->targets()->first()->forceFill([
+        'media_urls' => ['https://example.test/1.jpg'],
+        'rendered_media_urls' => ['https://example.test/s1.png'],
+    ])->save();
 
     $this->actingAs($user)
         ->postJson('/api/v1/contents/publish', ['ids' => [$content->id]])

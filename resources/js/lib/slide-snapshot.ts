@@ -23,6 +23,9 @@ export type SlideSnapshot = {
   role: TemplateRole
 }
 
+/** The design canvas' height, derived from the ratio the draft chose. */
+const slideHeight = (aspect: WizardAspect): number => Math.round(CANVAS_WIDTH * (aspect === '1/1' ? 1 : 5 / 4))
+
 /**
  * Draw one slide off-screen and answer it as a PNG.
  *
@@ -40,9 +43,14 @@ export const snapshotSlide = async (slide: SlideSnapshot): Promise<Blob> => {
       ? null
       : (TEMPLATES.find((entry) => entry.id === slide.templateId) ?? null)
 
+  const width = CANVAS_WIDTH
+  const height = slideHeight(slide.aspect)
+
+  // The canvas sizes itself from `height: 100%`, so the host has to carry the box; without it the
+  // frame collapses and the export is a pile of text in one corner.
   const host = document.createElement('div')
   host.setAttribute('aria-hidden', 'true')
-  host.style.cssText = 'position:fixed;left:-10000px;top:0;pointer-events:none'
+  host.style.cssText = `position:fixed;left:-10000px;top:0;width:${width}px;height:${height}px;pointer-events:none`
   document.body.appendChild(host)
 
   const root = createRoot(host)
@@ -62,7 +70,8 @@ export const snapshotSlide = async (slide: SlideSnapshot): Promise<Blob> => {
         handle: slide.handle,
         textStyle: slide.textStyle,
         role: slide.role,
-        className: 'w-[1080px]'
+        // `!` because the canvas sets `height: 100%` inline and the ratio derives the width.
+        className: 'w-[1080px]! h-[1350px]!'
       })
     )
 
@@ -75,8 +84,8 @@ export const snapshotSlide = async (slide: SlideSnapshot): Promise<Blob> => {
     await nextFrame()
 
     const blob = await toBlob(node as HTMLElement, {
-      width: CANVAS_WIDTH,
-      height: Math.round(CANVAS_WIDTH * (slide.aspect === '1/1' ? 1 : 5 / 4)),
+      width,
+      height,
       pixelRatio: 1,
       cacheBust: true
     })
