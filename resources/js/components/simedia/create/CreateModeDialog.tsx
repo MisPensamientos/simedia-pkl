@@ -1,6 +1,7 @@
 import { PencilSimpleLineIcon, SparkleIcon } from '@phosphor-icons/react'
 
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
+import { Input } from '@/components/ui/input'
+import { MAX_SLIDES, clampSlideCount } from '@/lib/ai-process'
 import { cn } from '@/lib/utils'
 
 export type CreateMode = 'manual' | 'ai'
@@ -23,38 +24,44 @@ const MODES: { value: CreateMode; label: string; description: string; icon: type
 ]
 
 /**
- * Mode picker, shown before the account step.
+ * Mode step of the setup.
  *
- * Rows, not cards: at three options a list is faster to scan than a grid of tiles, and no icon
- * needs a box around it. A row that is not available says so in words rather than being a dead
- * button without explanation.
+ * Rows, not cards: at two options a list is faster to scan than a grid of tiles, and no icon needs
+ * a box around it. The slide count belongs to the generated draft, so it sits in the AI row and is
+ * only rendered once that row is chosen — manual work never sees a field it does not use.
  */
 export const CreateModeDialog = ({
+  selected,
+  slideCount,
   onSelect,
-  onClose
+  onSlideCountChange
 }: {
+  selected: CreateMode | null
+  slideCount: number
   onSelect: (mode: CreateMode) => void
-  onClose: () => void
+  onSlideCountChange: (count: number) => void
 }) => (
-  <Dialog open disablePointerDismissal onOpenChange={(open) => !open && onClose()}>
-    <DialogContent className='w-[420px]! max-w-[calc(100vw-2rem)]! gap-0 p-0'>
-      <div className='flex flex-col gap-1 px-5 pt-5 pb-4'>
-        <DialogTitle className='font-heading text-2xl leading-8 font-semibold'>Create content</DialogTitle>
-        <DialogDescription className='text-muted-foreground text-sm'>
-          Write it yourself, or let AI draft it.
-        </DialogDescription>
-      </div>
+  <ul className='border-border my-auto flex flex-col'>
+    {MODES.map((mode) => {
+      const active = selected === mode.value
+      const showsCount = mode.value === 'ai' && active
 
-      <ul className='border-border flex flex-col border-t'>
-        {MODES.map((mode) => (
-          <li key={mode.value} className='border-border border-b last:border-b-0'>
+      return (
+        <li key={mode.value} className='border-border border-b last:border-b-0'>
+          <div
+            className={cn(
+              'flex w-full items-center gap-3 px-5 py-3 transition-colors',
+              mode.available ? (active ? 'bg-muted' : 'hover:bg-muted/60') : 'opacity-55'
+            )}
+          >
             <button
               type='button'
               disabled={!mode.available}
+              aria-pressed={active}
               onClick={() => onSelect(mode.value)}
               className={cn(
-                'focus-visible:ring-ring flex w-full items-center gap-3 px-5 py-3 text-left transition-colors focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset',
-                mode.available ? 'hover:bg-muted/60' : 'cursor-not-allowed opacity-55'
+                'focus-visible:ring-ring flex min-w-0 flex-1 items-center gap-3 text-left focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset',
+                !mode.available && 'cursor-not-allowed'
               )}
             >
               <mode.icon aria-hidden='true' className='text-muted-foreground size-4 shrink-0' />
@@ -63,20 +70,43 @@ export const CreateModeDialog = ({
                 <span className='text-foreground text-sm font-medium'>{mode.label}</span>
                 <span className='text-muted-foreground text-xs'>{mode.description}</span>
               </span>
-
-              {mode.available ? (
-                <span aria-hidden='true' className='text-muted-foreground text-sm'>
-                  →
-                </span>
-              ) : (
-                <span className='text-muted-foreground shrink-0 text-[11px]'>Soon</span>
-              )}
             </button>
-          </li>
-        ))}
-      </ul>
-    </DialogContent>
-  </Dialog>
+
+            {showsCount ? (
+              <label className='flex shrink-0 items-center gap-2 text-sm'>
+                <span className='text-muted-foreground sr-only'>Slides</span>
+                <Input
+                  type='number'
+                  inputMode='numeric'
+                  min={1}
+                  max={MAX_SLIDES}
+                  step={1}
+                  value={slideCount > 0 ? String(slideCount) : ''}
+                  onChange={(event) => onSlideCountChange(Number(clampSlideCount(event.target.value)))}
+                  aria-label='Slides'
+                  className='h-8 w-14 text-center'
+                />
+                <span className='text-muted-foreground text-xs'>slides</span>
+              </label>
+            ) : null}
+
+            {active ? (
+              <span
+                aria-hidden='true'
+                className='border-primary bg-primary flex size-4 shrink-0 items-center justify-center rounded-full border'
+              >
+                <span className='bg-primary-foreground size-1.5 rounded-full' />
+              </span>
+            ) : null}
+
+            {!mode.available ? (
+              <span className='text-muted-foreground shrink-0 text-[11px]'>Soon</span>
+            ) : null}
+          </div>
+        </li>
+      )
+    })}
+  </ul>
 )
 
 export default CreateModeDialog

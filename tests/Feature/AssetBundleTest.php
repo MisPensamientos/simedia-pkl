@@ -19,3 +19,16 @@ test('app entry imports the four font families', function () {
         expect($entry)->toContain($family);
     }
 });
+
+test('the shadcn data variants map onto the attributes base ui emits', function () {
+    $css = file_get_contents(resource_path('css/app.css'));
+
+    // Without these, `data-horizontal:` fell back to a bare `[data-horizontal]` selector while Base
+    // UI marks orientation with `data-orientation`, so the slider track rendered 0px tall.
+    expect($css)->toContain('@custom-variant data-horizontal')
+        ->and($css)->toContain('@custom-variant data-vertical')
+        ->and($css)->toContain('[data-orientation=')
+        ->and($css)->toContain('@custom-variant data-checked')
+        ->and($css)->toContain('@custom-variant data-open')
+        ->and($css)->toContain('@custom-variant data-closed');
+});

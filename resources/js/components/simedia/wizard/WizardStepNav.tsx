@@ -5,41 +5,48 @@ import { cn } from '@/lib/utils'
 import type { WizardStep } from '@/types/wizard'
 
 /**
- * Three-step navigation.
+ * Step navigation, shared by the wizard and the Create setup.
  *
  * The connector line sits behind the circles, the number inside them, and the label below. The
  * active step carries `aria-current="step"`; a step that is not yet reachable is disabled rather
  * than hidden, so the whole path stays visible from the first screen.
+ *
+ * `steps` defaults to the wizard's three; the setup passes its own shorter path when a manual draft
+ * never needs a source or a reference.
  */
 export const WizardStepNav = ({
   current,
   completed,
   reachable,
-  onSelect
+  onSelect,
+  steps = WIZARD_STEPS,
+  ariaLabel = 'Content creation steps'
 }: {
   current: WizardStep
   completed: boolean[]
   reachable: number
   onSelect: (step: WizardStep) => void
+  steps?: readonly string[]
+  ariaLabel?: string
 }) => (
-  <nav aria-label='Content creation steps'>
+  <nav aria-label={ariaLabel}>
     <div className='relative isolate'>
       <div
         aria-hidden='true'
         className='bg-border pointer-events-none absolute top-3.5 z-0 h-px -translate-y-1/2 rounded-full'
-        style={{ left: `${50 / WIZARD_STEPS.length}%`, right: `${50 / WIZARD_STEPS.length}%` }}
+        style={{ left: `${50 / steps.length}%`, right: `${50 / steps.length}%` }}
       >
         <div
           className='bg-primary h-full rounded-full transition-[width] duration-300 ease-out'
-          style={{ width: `${WIZARD_STEPS.length > 1 ? (current / (WIZARD_STEPS.length - 1)) * 100 : 0}%` }}
+          style={{ width: `${steps.length > 1 ? (current / (steps.length - 1)) * 100 : 0}%` }}
         />
       </div>
 
       <ol
         className='relative z-10 grid min-w-0 gap-2 md:gap-10'
-        style={{ gridTemplateColumns: `repeat(${WIZARD_STEPS.length}, minmax(0, 1fr))` }}
+        style={{ gridTemplateColumns: `repeat(${steps.length}, minmax(0, 1fr))` }}
       >
-        {WIZARD_STEPS.map((label, index) => {
+        {steps.map((label, index) => {
           const isActive = index === current
           const isComplete = Boolean(completed[index])
           const isReachable = index <= reachable
@@ -68,15 +75,22 @@ export const WizardStepNav = ({
                 >
                   {isComplete && !isActive ? <CheckIcon aria-hidden='true' className='size-3.5' /> : index + 1}
                 </span>
+                {/* Only the step being answered names itself. Seven names do not fit one row, and a
+                    truncated name ("A", "F") says less than no name at all.
+
+                    The label is sized by its text, not by the column. A full-width span in a 22px
+                    column let a 35px word paint from the column's left edge, pushing the name about
+                    7px right of its dot; centring it on the dot is what makes the two read as one. */}
                 <span
+                  aria-hidden='true'
                   className={cn(
-                    'w-full truncate text-[10px] leading-none transition-colors sm:text-[11px] md:text-xs',
-                    isActive || isComplete ? 'text-foreground font-medium' : 'text-muted-foreground'
+                    'text-center text-[10px] leading-tight whitespace-nowrap transition-colors sm:text-[11px] md:text-xs',
+                    isActive ? 'text-foreground font-medium' : 'invisible'
                   )}
                 >
-                  <span className='sm:hidden'>{label === 'Publication' ? 'Publish' : label}</span>
-                  <span className='hidden sm:inline'>{label}</span>
+                  {label}
                 </span>
+                <span className='sr-only'>{`Step ${index + 1}: ${label}`}</span>
               </button>
             </li>
           )

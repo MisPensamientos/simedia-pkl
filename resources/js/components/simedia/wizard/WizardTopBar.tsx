@@ -90,12 +90,14 @@ export const WizardTopBar = ({
         </Button>
       )}
 
+      {/* Shown whenever the caller offers a close, at either width. It used to be `md:hidden`,
+          which hid it everywhere the bar itself is visible — the bar is already `max-md:hidden`. */}
       {onClose ? (
         <Button
           type='button'
           variant='ghost'
           size='icon-sm'
-          className='text-foreground size-8 shrink-0 rounded-full md:hidden'
+          className='text-foreground size-8 shrink-0 rounded-full'
           aria-label='Close'
           onClick={onClose}
         >

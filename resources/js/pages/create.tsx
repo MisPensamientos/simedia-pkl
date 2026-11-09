@@ -4,17 +4,19 @@ import { Link, router, usePage } from '@inertiajs/react'
 import { ArrowLeftIcon } from '@phosphor-icons/react'
 import { toast } from 'sonner'
 
-import CreateAccountDialog from '@/components/simedia/create/CreateAccountDialog'
-import CreateAiProcessDialog from '@/components/simedia/create/CreateAiProcessDialog'
-import CreateModeDialog, { type CreateMode } from '@/components/simedia/create/CreateModeDialog'
-import CreatePickDialog from '@/components/simedia/create/CreatePickDialog'
-import CreateSourceDialog, { type ReferenceKind } from '@/components/simedia/create/CreateSourceDialog'
+import AiProcessView from '@/components/simedia/create/AiProcessView'
+import CreateSetupDialog, { type SetupResult } from '@/components/simedia/create/CreateSetupDialog'
 import CreateWizard from '@/components/simedia/wizard/CreateWizard'
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
+import type { CreateMode } from '@/components/simedia/create/CreateModeDialog'
+import type { ReferenceKind } from '@/components/simedia/create/CreateSourceDialog'
 import {
   DEFAULT_FRAMING,
   buildSavePayload,
   carouselSlideCount,
   draftSeedForReference,
+  flowSetupCount,
+  flowSteps,
   formatForMediaCount,
   slidesFor
 } from '@/lib/wizard'
@@ -29,7 +31,7 @@ type CreatePageProps = {
   instagramPosts: InstagramPost[]
 }
 
-type Stage = 'account' | 'mode' | 'source' | 'pick' | 'ai-process' | 'wizard'
+type Stage = 'setup' | 'ai-process' | 'wizard'
 
 /** The drawn slides as wizard media, in their original positions, skipping any the provider failed. */
 const mediaFromGenerated = (urls: (string | null)[]): WizardMedia[] =>
@@ -201,7 +203,7 @@ const CreatePage = () => {
     }
   })
 
-  const [stage, setStage] = useState<Stage>(initialDraft ? 'wizard' : 'account')
+  const [stage, setStage] = useState<Stage>(initialDraft ? 'wizard' : 'setup')
   const [account, setAccount] = useState<InstagramAccount | null>(() => {
     if (!initialDraft) {
       return null
@@ -209,7 +211,10 @@ const CreatePage = () => {
 
     return accounts.find((entry) => entry.handle === initialDraft.accountName) ?? accounts[0] ?? null
   })
-  const [kind, setKind] = useState<ReferenceKind>('news')
+  const [mode, setMode] = useState<CreateMode | null>(null)
+  // Null until the operator picks one: the source step must open with nothing selected, or Next
+  // would carry a reply they never gave.
+  const [kind, setKind] = useState<ReferenceKind | null>(null)
   const [reference, setReference] = useState<WizardReference>(null)
   const [slideCount, setSlideCount] = useState(1)
   const [scope, setScope] = useState<'national' | 'local'>('national')
@@ -283,55 +288,47 @@ const CreatePage = () => {
       </div>
 
       <div className='flex flex-1 items-start justify-center'>
-        {stage === 'account' && (
-          <CreateAccountDialog
+        {stage === 'setup' && (
+          <CreateSetupDialog
             accounts={accounts}
-            onBack={leave}
-            onClose={leave}
-            onConfirm={(selected) => {
-              setAccount(selected)
-              setStage('mode')
-            }}
-          />
-        )}
-
-        {stage === 'mode' && (
-          <CreateModeDialog
-            onSelect={(mode: CreateMode) => {
+            news={news}
+            posts={instagramPosts}
+            account={account}
+            mode={mode}
+            reference={reference}
+            kind={kind}
+            scope={scope}
+            slideCount={slideCount}
+            onAccountChange={setAccount}
+            onModeChange={(next) => {
+              setMode(next)
               setReference(null)
               setScope('national')
               setGenerated(null)
-              setStage(mode === 'ai' ? 'source' : 'wizard')
             }}
-            onClose={leave}
-          />
-        )}
-
-        {stage === 'source' && (
-          <CreateSourceDialog
-            onSelect={(selected, count, nextScope) => {
+            onSourceChange={(selected) => {
               setKind(selected)
-              setSlideCount(count)
-              setScope(nextScope)
-              setStage('pick')
+              // A post only exists in the account's own province, so choosing it pins the scope to
+              // local instead of leaving a national radio that cannot match.
+              setScope(selected === 'instagram' ? 'local' : scope)
+              setReference(null)
             }}
-            onBack={() => setStage('mode')}
-            onClose={leave}
-          />
-        )}
-
-        {stage === 'pick' && (
-          <CreatePickDialog
-            kind={kind}
-            scope={scope}
-            location={account?.location ?? null}
-            news={news}
-            posts={instagramPosts}
-            onConfirm={(selected) => {
+            onSlideCountChange={setSlideCount}
+            onScopeChange={(nextScope) => {
+              setScope(nextScope)
+              // An article from the other edition is no longer on screen, so the pick it stood for
+              // is gone too.
+              setReference(null)
+            }}
+            // Picking a reference only records it. The setup's own Start is what leaves the dialog,
+            // so the operator can step back and change the pick without losing it.
+            onReferenceChange={(selected) => {
               setReference(selected)
               generation.reset()
-
-              if (!selected) {
+            }}
+            onStart={(result: SetupResult) => {
+              // Manual work has no reference to generate from; it goes straight to the wizard.
+              if (result.mode === 'manual' || result.reference === null) {
                 setGenerated(null)
                 setStage('wizard')
 
@@ -341,45 +338,61 @@ const CreatePage = () => {
               setStage('ai-process')
               // A retry for the same reference reuses the draft it already saved; only a different
               // pick starts a new seed. Otherwise every retry leaves a second, empty draft behind.
-              void generation.start(selected, draftContentId)
+              void generation.start(result.reference, draftContentId)
             }}
-            onBack={() => setStage('source')}
             onClose={leave}
-            // Reload the page props in place, without leaving the stage: the picker must stay open
-            // while the operator is choosing. `only` keeps it to the news list.
-            onRefreshed={() => router.reload({ only: kind === 'news' ? ['news'] : ['instagramPosts'] })}
+            // Reload the page props in place, without leaving the setup: the picker must stay open
+            // while the operator is choosing. `only` keeps it to the one list being browsed, and
+            // the picker only renders once a source was picked, so `kind` is set by then.
+            onRefreshed={() =>
+              router.reload({ only: kind === 'instagram' ? ['instagramPosts'] : ['news'] })
+            }
           />
         )}
 
         {stage === 'ai-process' && (
-          <CreateAiProcessDialog
-            sourceTitle={sourceTitle}
-            status={generation.status}
-            error={generation.error}
-            onDone={() => setStage('wizard')}
-            onCancel={() => {
-              generation.reset()
-              setStage('pick')
-            }}
-            onRetry={() => {
-              generation.reset()
-              void generation.start(reference, draftContentId)
-            }}
-          />
+          <Dialog open disablePointerDismissal onOpenChange={(open) => !open && setStage('setup')}>
+            <DialogContent className='w-[770px]! max-w-[calc(100vw-2rem)]! gap-0 p-0'>
+              <DialogTitle className='font-heading px-5 pt-5 text-2xl leading-8 font-semibold'>
+                Generate with AI
+              </DialogTitle>
+              <DialogDescription className='sr-only'>Writing the draft from the chosen reference.</DialogDescription>
+              <AiProcessView
+                sourceTitle={sourceTitle}
+                status={generation.status}
+                error={generation.error}
+                onDone={() => setStage('wizard')}
+                onCancel={() => {
+                  generation.reset()
+                  setStage('setup')
+                }}
+                onRetry={() => {
+                  generation.reset()
+                  void generation.start(reference, draftContentId)
+                }}
+              />
+            </DialogContent>
+          </Dialog>
         )}
 
         {stage === 'wizard' && (
-          <CreateWizard
-            accounts={accounts}
-            account={account}
-            initialDraft={generated ?? draftSeedForReference(reference, news, instagramPosts)}
-            // An edited draft already has its pictures, so it opens on Detail and can step back to
-            // Media; a fresh draft starts wherever its seed puts it.
-            startAt={generated ? (initialDraft ? 1 : 0) : undefined}
-            templates={TEMPLATES}
-            news={news}
-            onClose={leave}
-            onBack={() => setStage(reference ? 'pick' : 'mode')}
+          <Dialog open disablePointerDismissal onOpenChange={(open) => !open && leave()}>
+            <CreateWizard
+              embedded
+              accounts={accounts}
+              account={account}
+              // The header names the active step from the whole flow, so the wizard continues one
+              // journey instead of restarting the numbering at Media.
+              flowLabels={flowSteps(mode === 'ai')}
+              flowOffset={flowSetupCount(mode === 'ai')}
+              initialDraft={generated ?? draftSeedForReference(reference, news, instagramPosts)}
+              // An edited draft already has its pictures, so it opens on Detail and can step back to
+              // Media; a fresh draft starts wherever its seed puts it.
+              startAt={generated ? (initialDraft ? 1 : 0) : undefined}
+              templates={TEMPLATES}
+              news={news}
+              onClose={leave}
+              onBack={() => setStage('setup')}
             onSave={async (draft, submission) => {
               // The wizard's own finish: the media it collected (an upload preview, a news photo) is
               // sent to the server first, because the save payload only accepts public https URLs.
@@ -438,7 +451,8 @@ const CreatePage = () => {
                 toast.error(caught instanceof Error ? caught.message : 'The draft could not be saved.')
               }
             }}
-          />
+            />
+          </Dialog>
         )}
       </div>
     </main>
