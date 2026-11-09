@@ -76,3 +76,28 @@ test('the accounts page refreshes its rows, and pauses while the setup wizard is
         ->and($page)->toContain('useAccountsWatch(')
         ->and($page)->toContain('setupAccount === null');
 });
+
+test('a page whose lastDay is stale reloads once when the WITA date moves on', function () {
+    $hook = file_get_contents(resource_path('js/hooks/use-day-rollover.ts'));
+    $pages = [
+        file_get_contents(resource_path('js/pages/content.tsx')),
+        file_get_contents(resource_path('js/pages/schedule.tsx')),
+        file_get_contents(resource_path('js/pages/dashboard.tsx')),
+        file_get_contents(resource_path('js/pages/analytics.tsx')),
+    ];
+
+    // The comparison is done in WITA, through the one helper that already does it, so a server and
+    // a browser in different zones still agree on which day it is.
+    expect($hook)->toContain('export const useDayRollover = (lastDay: string): void =>')
+        ->and($hook)->toContain('witaDate')
+        ->and($hook)->toContain('60_000')
+        ->and($hook)->toContain('router.reload()')
+        ->and($hook)->toContain('clearInterval')
+        // Reload once per day, not once per tick: the guard is the same lastDay comparison, and the
+        // reload swaps the props so the next tick sees the new day and stays quiet.
+        ->and($hook)->toContain('if (witaDate(new Date().toISOString()) === lastDay)');
+
+    foreach ($pages as $page) {
+        expect($page)->toContain('useDayRollover(lastDay)');
+    }
+});

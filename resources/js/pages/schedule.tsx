@@ -9,6 +9,7 @@ import ScheduleCalendar from '@/components/simedia/schedule/ScheduleCalendar'
 import { SimediaEmptyState, SimediaPageHeader } from '@/components/simedia/SimediaUi'
 import { Button } from '@/components/ui/button'
 import AppLayout from '@/layouts/AppLayout'
+import { useDayRollover } from '@/hooks/use-day-rollover'
 import { usePublicationWatch } from '@/hooks/use-publication-watch'
 import {
   canDrop,
@@ -78,6 +79,8 @@ const dateKey = (iso: string): string => {
  */
 const Schedule = () => {
   const { contents, publications: propPublications, accounts, lastDay } = usePage<SchedulePageProps>().props
+
+  useDayRollover(lastDay)
   const [publications, setPublications] = useState<Publication[]>(propPublications)
   const [anchor, setAnchor] = useState(lastDay)
   const [selectedDate, setSelectedDate] = useState(lastDay)

@@ -14,6 +14,7 @@ import ContentFilters, {
 } from '@/components/simedia/content/ContentFilters'
 import ContentGrid from '@/components/simedia/content/ContentGrid'
 import { SimediaEmptyState, SimediaPageHeader } from '@/components/simedia/SimediaUi'
+import { useDayRollover } from '@/hooks/use-day-rollover'
 import { usePublicationWatch } from '@/hooks/use-publication-watch'
 import { activityWindow, witaDate } from '@/lib/dashboard'
 import { analyticsSummary, seriesForDays } from '@/lib/analytics'
@@ -48,6 +49,8 @@ type AnalyticsPageProps = {
 const Analytics = () => {
   const { contents, publications, accounts: serverAccounts, accountRows, metrics, series, lastDay } =
     usePage<AnalyticsPageProps>().props
+
+  useDayRollover(lastDay)
   const [filters, setFilters] = useState<ContentFiltersState>(DEFAULT_FILTERS)
   const [selectedId, setSelectedId] = useState<number | null>(null)
 

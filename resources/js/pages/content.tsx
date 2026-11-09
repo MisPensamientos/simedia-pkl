@@ -12,6 +12,7 @@ import DraftStrip from '@/components/simedia/content/DraftStrip'
 import { SimediaEmptyState, SimediaPageHeader } from '@/components/simedia/SimediaUi'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
+import { useDayRollover } from '@/hooks/use-day-rollover'
 import { usePublicationWatch } from '@/hooks/use-publication-watch'
 import AppLayout from '@/layouts/AppLayout'
 import { buildPublicationGrid, findPublicationRow, STATE_LABEL, slideUrls, type GridRow } from '@/lib/content-grid'
@@ -72,6 +73,9 @@ const deleteDrafts = async (ids: number[]): Promise<void> => {
  */
 const Content = () => {
   const { contents, publications, accounts, lastDay } = usePage<ContentPageProps>().props
+
+  useDayRollover(lastDay)
+
   const [pendingDelete, setPendingDelete] = useState<GridRow | null>(null)
   const [bulkDelete, setBulkDelete] = useState(false)
   const [filters, setFilters] = useState<ContentFiltersState>(DEFAULT_FILTERS)

@@ -12,6 +12,7 @@ import ContentDetailDialog from '@/components/simedia/content/ContentDetailDialo
 import { SimediaEmptyState, SimediaPageHeader } from '@/components/simedia/SimediaUi'
 import { Button } from '@/components/ui/button'
 import AppLayout from '@/layouts/AppLayout'
+import { useDayRollover } from '@/hooks/use-day-rollover'
 import { usePublicationWatch } from '@/hooks/use-publication-watch'
 import { buildPublicationGrid, findPublicationRow } from '@/lib/content-grid'
 import { dashboardSnapshot } from '@/lib/dashboard'
@@ -38,6 +39,8 @@ type DashboardPageProps = {
  */
 const Dashboard = () => {
   const { contents, publications, accounts: serverAccounts, accountRows, lastDay } = usePage<DashboardPageProps>().props
+
+  useDayRollover(lastDay)
   const [selectedId, setSelectedId] = useState<number | null>(null)
 
   const grid = buildPublicationGrid(contents, publications, serverAccounts)
