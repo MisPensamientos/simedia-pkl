@@ -59,6 +59,12 @@ const apiRequest = async (method: string, url: string, body?: unknown): Promise<
 const apiReason = (payload: ApiPayload, fallback: string): string =>
   Object.values(payload.errors ?? {})[0]?.[0] ?? payload.message ?? fallback
 
+/** Composio reports INITIATED for a moment after the browser comes back; these are the waits. */
+const RETRY_DELAYS_MS = [1000, 2000, 4000]
+
+/** Wait between two attempts at the same connection reference. */
+const wait = (ms: number): Promise<void> => new Promise((resolve) => window.setTimeout(resolve, ms))
+
 /**
  * Every account this workspace can publish from, with its location and connection state.
  *
@@ -158,9 +164,27 @@ const Accounts = () => {
     let cancelled = false
 
     const complete = async () => {
-      const payload = await apiRequest('POST', '/api/v1/instagram-accounts/complete', {
+      // 409 means the link is good and the provider is still finishing. The server keeps the session
+      // until it is stored, so the same reference can simply be tried again.
+      let payload = await apiRequest('POST', '/api/v1/instagram-accounts/complete', {
         connected_account_id: reference
       })
+
+      for (const delay of RETRY_DELAYS_MS) {
+        if (payload.status !== 409 || cancelled) {
+          break
+        }
+
+        await wait(delay)
+
+        if (cancelled) {
+          return
+        }
+
+        payload = await apiRequest('POST', '/api/v1/instagram-accounts/complete', {
+          connected_account_id: reference
+        })
+      }
 
       if (cancelled) {
         return
@@ -168,6 +192,7 @@ const Accounts = () => {
 
       if (!payload.ok) {
         toast.error(apiReason(payload, 'The account could not be saved. Try connecting again.'))
+        router.reload()
 
         return
       }

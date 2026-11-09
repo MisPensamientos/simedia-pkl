@@ -101,3 +101,14 @@ test('a page whose lastDay is stale reloads once when the WITA date moves on', f
         expect($page)->toContain('useDayRollover(lastDay)');
     }
 });
+
+test('a connection that is not ready yet is retried before the page gives up', function () {
+    $page = file_get_contents(resource_path('js/pages/accounts.tsx'));
+
+    // Composio can report INITIATED for a few seconds after the browser returns. Retrying the same
+    // reference is safe now that the session survives a premature attempt.
+    expect($page)->toContain('RETRY_DELAYS_MS')
+        ->and($page)->toContain('409')
+        // A failure still repaints the page: a row the provider already created must not stay hidden.
+        ->and($page)->toContain('router.reload()');
+});
