@@ -1,11 +1,9 @@
+import { CheckIcon, FunnelIcon } from '@phosphor-icons/react'
+
+import { Button } from '@/components/ui/button'
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { platforms, type Platform } from '@/configs/platforms'
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue
-} from '@/components/ui/select'
+import { cn } from '@/lib/utils'
 
 /** `all` means "do not narrow on this axis"; every other value is a real id or label. */
 export type ContentFiltersState = {
@@ -23,22 +21,25 @@ export const TIME_RANGES: { value: string; label: string; days: number | null }[
   { value: '90', label: 'Last 90 days', days: 90 }
 ]
 
-/**
- * One row of three filters over the lists: which account, which platform, how far back.
- *
- * Shared by Content and Analytics, so a "last 7 days" means the same window on both pages instead of
- * two controls that look alike and disagree.
- *
- * Three controls rather than one dropdown: each axis narrows independently, and the current state
- * must be readable without opening anything. A filter that is on is visible as a value, so a
- * narrowed list can never look like a short one.
- *
- * Platforms are limited to those the accounts actually use — offering Instagram, Threads, and
- * YouTube to a workspace with only an Instagram row would be four dead options.
- */
 /** The least both sample account lists share; `platform` is optional so a list without one works. */
 export type FilterAccount = { id: string | number; handle: string; platform?: Platform['value'] }
 
+/**
+ * One control over the lists: which account, which platform, how far back.
+ *
+ * One button, not three selects. Three controls in a row cost the width of the list above them and
+ * stacked into three rows on a phone; the panel keeps all three axes but spends one control on
+ * them. The trigger still says what is narrowed, so a short list never has to be opened to be
+ * explained.
+ *
+ * Plain buttons inside the panel, not `Select`: a `Select` portals its own popup to `body`, and two
+ * portalled layers fight over focus and outside-clicks. The option buttons follow the same pattern
+ * as `PlatformFlyout`.
+ *
+ * Shared by Content and Analytics, so a "last 7 days" means the same window on both pages.
+ * Platforms are limited to those the accounts actually use — offering Instagram, Threads, and
+ * YouTube to a workspace with only an Instagram row would be four dead options.
+ */
 export const ContentFilters = ({
   value,
   accounts,
@@ -49,11 +50,11 @@ export const ContentFilters = ({
 }: {
   value: ContentFiltersState
   accounts: FilterAccount[]
-  /** True when any axis is narrowed; only then does `Clear` appear. */
+  /** True when any axis is narrowed; only then does `Clear all` appear. */
   active: boolean
   onChange: (next: ContentFiltersState) => void
   onClear: () => void
-  /** The Select controls sit at the start; the page's own actions ride at the end. */
+  /** The page's own actions ride at the end of the same row. */
   trailing?: React.ReactNode
 }) => {
   const usedPlatforms = platforms.filter((platform) =>
@@ -65,86 +66,156 @@ export const ContentFilters = ({
       ? 'All accounts'
       : (accounts.find((account) => account.handle === handle)?.handle ?? 'All accounts')
 
+  const rangeLabel = (days: string): string =>
+    TIME_RANGES.find((range) => range.value === days)?.label ?? 'All time'
+
+  const platformLabel = (platform: string): string =>
+    platform === 'all'
+      ? 'All platforms'
+      : (platforms.find((entry) => entry.value === platform)?.label ?? 'All platforms')
+
+  // How many axes are on, so the button itself says the list is narrowed.
+  const activeCount = [
+    value.accountId !== 'all',
+    value.platform !== 'all',
+    value.days !== 'all'
+  ].filter(Boolean).length
+
+  const summary =
+    activeCount === 0
+      ? 'Filters'
+      : [value.accountId !== 'all' ? accountLabel(value.accountId) : null, value.platform !== 'all' ? platformLabel(value.platform) : null, value.days !== 'all' ? rangeLabel(value.days) : null]
+          .filter(Boolean)
+          .join(' · ')
+
   return (
-    <div className='flex flex-wrap items-center gap-2'>
-      <Select
-        value={value.accountId}
-        onValueChange={(next) => onChange({ ...value, accountId: next ?? 'all' })}
-      >
-        <SelectTrigger size='sm' className='w-full sm:w-44' aria-label='Account'>
-          <SelectValue>{(id: string) => accountLabel(id)}</SelectValue>
-        </SelectTrigger>
-
-        <SelectContent>
-          <SelectItem value='all'>{'All accounts'}</SelectItem>
-
-          {accounts.map((account) => (
-            <SelectItem key={account.id} value={account.handle}>
-              {account.handle}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
-
-      <Select
-        value={value.platform}
-        onValueChange={(next) => onChange({ ...value, platform: next ?? 'all' })}
-      >
-        <SelectTrigger size='sm' className='w-full sm:w-44' aria-label='Platform'>
-          <SelectValue>
-            {(platform: string) =>
-              platform === 'all'
-                ? 'All platforms'
-                : (platforms.find((entry) => entry.value === platform)?.label ?? 'All platforms')
-            }
-          </SelectValue>
-        </SelectTrigger>
-
-        <SelectContent>
-          <SelectItem value='all'>{'All platforms'}</SelectItem>
-
-          {usedPlatforms.map((platform) => (
-            <SelectItem key={platform.value} value={platform.value}>
-              {platform.label}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
-
-      <Select
-        value={value.days}
-        onValueChange={(next) => onChange({ ...value, days: next ?? 'all' })}
-      >
-        <SelectTrigger size='sm' className='w-full sm:w-44' aria-label='Time range'>
-          <SelectValue>
-            {(days: string) =>
-              TIME_RANGES.find((range) => range.value === days)?.label ?? 'All time'
-            }
-          </SelectValue>
-        </SelectTrigger>
-
-        <SelectContent>
-          {TIME_RANGES.map((range) => (
-            <SelectItem key={range.value} value={range.value}>
-              {range.label}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
-
-      {active ? (
-        <button
-          type='button'
-          onClick={onClear}
-          className='text-muted-foreground hover:text-foreground rounded-md px-2 py-1.5 text-sm transition-colors'
+    <div className='flex items-center gap-2'>
+      <Popover>
+        <PopoverTrigger
+          render={
+            <Button
+              type='button'
+              variant={active ? 'secondary' : 'outline'}
+              size='sm'
+              aria-label={active ? `Filters: ${summary}` : 'Filters'}
+              className='max-w-[calc(100vw-8rem)]'
+            />
+          }
         >
-          Clear
-        </button>
-      ) : null}
+          <FunnelIcon aria-hidden='true' className='size-4 shrink-0' />
+          <span className='truncate'>{summary}</span>
+          {activeCount > 0 ? (
+            <span className='bg-primary text-primary-foreground inline-flex size-4 shrink-0 items-center justify-center rounded-full text-[10px] font-semibold tabular-nums'>
+              {activeCount}
+            </span>
+          ) : null}
+        </PopoverTrigger>
+
+        <PopoverContent align='start' className='w-80 max-w-[calc(100vw-2rem)] gap-5 p-4'>
+          <FilterAxis label='Account'>
+            <div className='max-h-56 overflow-y-auto'>
+              <FilterOption
+                selected={value.accountId === 'all'}
+                onClick={() => onChange({ ...value, accountId: 'all' })}
+              >
+                All accounts
+              </FilterOption>
+
+              {accounts.map((account) => (
+                <FilterOption
+                  key={account.id}
+                  selected={value.accountId === account.handle}
+                  onClick={() => onChange({ ...value, accountId: account.handle })}
+                >
+                  {account.handle}
+                </FilterOption>
+              ))}
+            </div>
+          </FilterAxis>
+
+          <FilterAxis label='Platform'>
+            <div className='max-h-56 overflow-y-auto'>
+              <FilterOption
+                selected={value.platform === 'all'}
+                onClick={() => onChange({ ...value, platform: 'all' })}
+              >
+                All platforms
+              </FilterOption>
+
+              {usedPlatforms.map((platform) => (
+                <FilterOption
+                  key={platform.value}
+                  selected={value.platform === platform.value}
+                  onClick={() => onChange({ ...value, platform: platform.value })}
+                >
+                  {platform.label}
+                </FilterOption>
+              ))}
+            </div>
+          </FilterAxis>
+
+          <FilterAxis label='Time range'>
+            <div className='grid grid-cols-2 gap-1'>
+              {TIME_RANGES.map((range) => (
+                <FilterOption
+                  key={range.value}
+                  selected={value.days === range.value}
+                  onClick={() => onChange({ ...value, days: range.value })}
+                >
+                  {range.label}
+                </FilterOption>
+              ))}
+            </div>
+          </FilterAxis>
+
+          {active ? (
+            <div className='border-border border-t pt-3'>
+              <Button type='button' variant='ghost' size='sm' onClick={onClear}>
+                Clear all
+              </Button>
+            </div>
+          ) : null}
+        </PopoverContent>
+      </Popover>
 
       {trailing ? <div className='ml-auto flex items-center gap-2'>{trailing}</div> : null}
     </div>
   )
 }
+
+const FilterAxis = ({ label, children }: { label: string; children: React.ReactNode }) => (
+  <div className='flex flex-col gap-2'>
+    <p className='text-muted-foreground text-xs font-medium'>{label}</p>
+    {children}
+  </div>
+)
+
+/** A single choice inside the panel; pressing it narrows (or widens) one axis and keeps the panel open. */
+const FilterOption = ({
+  selected,
+  onClick,
+  children
+}: {
+  selected: boolean
+  onClick: () => void
+  children: React.ReactNode
+}) => (
+  <button
+    type='button'
+    aria-pressed={selected}
+    onClick={onClick}
+    className={cn(
+      'focus-visible:ring-ring hover:bg-muted text-foreground flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm transition-colors focus-visible:ring-2 focus-visible:outline-none',
+      selected && 'font-medium'
+    )}
+  >
+    <CheckIcon
+      aria-hidden='true'
+      className={cn('size-3.5 shrink-0', selected ? 'opacity-100' : 'opacity-0')}
+      weight='bold'
+    />
+    <span className='min-w-0 flex-1 truncate'>{children}</span>
+  </button>
+)
 
 export default ContentFilters

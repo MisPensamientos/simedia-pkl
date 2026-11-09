@@ -78,6 +78,7 @@ Route::middleware(['web', 'auth', 'throttle:60,1'])->prefix('v1')->name('api.v1.
 
     Route::get('/publications', [PublicationController::class, 'index'])->name('publications.index');
     Route::get('/publications/{publication}', [PublicationController::class, 'show'])->name('publications.show');
+    Route::patch('/publications/{publication}/schedule', [PublicationController::class, 'reschedule'])->name('publications.reschedule');
     Route::post('/publications/{publication}/cancel', [PublicationController::class, 'cancel'])->name('publications.cancel');
     Route::post('/publications/{publication}/reconcile', [PublicationController::class, 'reconcile'])->name('publications.reconcile');
 });

@@ -1,18 +1,30 @@
-import { useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 
 import { router, usePage } from '@inertiajs/react'
 import { CalendarDotsIcon } from '@phosphor-icons/react'
 import { toast } from 'sonner'
 
+import ScheduleAddDialog from '@/components/simedia/schedule/ScheduleAddDialog'
 import ScheduleCalendar from '@/components/simedia/schedule/ScheduleCalendar'
-import ScheduleDrawer from '@/components/simedia/schedule/ScheduleDrawer'
-import ScheduleTimeDialog from '@/components/simedia/schedule/ScheduleTimeDialog'
 import { SimediaEmptyState, SimediaPageHeader } from '@/components/simedia/SimediaUi'
 import { Button } from '@/components/ui/button'
 import AppLayout from '@/layouts/AppLayout'
-import { canDrop, drawerContents, groupsFor, queueMoments, weekDays } from '@/lib/schedule'
+import {
+  canDrop,
+  groupsFor,
+  isoDate,
+  isoTime,
+  monthCells,
+  monthLabel,
+  nextSlot,
+  queueMoments,
+  rangeLabel,
+  shiftDays,
+  shiftMonths,
+  waitingContents,
+  weekDays
+} from '@/lib/schedule'
 import type { Content, InstagramAccount, Publication } from '@/types/narvia-types'
-import type { ScheduleDraft } from '@/types/schedule'
 
 type SchedulePageProps = {
   contents: Content[]
@@ -20,8 +32,6 @@ type SchedulePageProps = {
   accounts: InstagramAccount[]
   lastDay: string
 }
-
-const EMPTY_DRAFT: ScheduleDraft = { contentIds: [], date: '', time: '09:00', spacingMinutes: 5 }
 
 /** One JSON call tagged so Laravel's CSRF middleware accepts it; the same helper Content uses. */
 const apiRequest = async (method: string, url: string, body: unknown): Promise<void> => {
@@ -51,40 +61,171 @@ const apiRequest = async (method: string, url: string, body: unknown): Promise<v
   }
 }
 
+const dateKey = (iso: string): string => {
+  const at = new Date(iso)
+
+  return isoDate(at)
+}
+
 /**
  * The Schedule page.
  *
- * The calendar is the screen; the drawer only feeds it. A drop and the drawer's `Schedule` button
- * open the same dialog, so the mouse and the keyboard take one path from here.
+ * A drop places the draft at once, and its hour is edited in its own card; there is no dialog
+ * between the two. The day panel carries the spacing, which rewrites every card's hour on that
+ * date from the first. The list on screen is the page's own copy, so a change shows at once whether
+ * or not it is sent.
  */
 const Schedule = () => {
-  const { contents, publications, lastDay } = usePage<SchedulePageProps>().props
-  const [anchor] = useState(lastDay)
-  const [drawerOpen, setDrawerOpen] = useState(false)
-  const [dialog, setDialog] = useState<ScheduleDraft | null>(null)
+  const { contents, publications: propPublications, accounts, lastDay } = usePage<SchedulePageProps>().props
+  const [publications, setPublications] = useState<Publication[]>(propPublications)
+  const [anchor, setAnchor] = useState(lastDay)
+  const [selectedDate, setSelectedDate] = useState(lastDay)
+  const [view, setView] = useState<'week' | 'month' | 'list'>('week')
+  const [addingDate, setAddingDate] = useState<string | null>(null)
+
+  // A reload after a write brings the server's own rows, with their real ids; the local rows it
+  // replaces were stand-ins with negative ids that no later move or cancel could act on.
+  useEffect(() => setPublications(propPublications), [propPublications])
 
   const days = weekDays(anchor)
-  const columns = groupsFor(days, publications, contents)
-  const waiting = drawerContents(columns, contents)
+  const shownSelected = days.includes(selectedDate) ? selectedDate : days[0]
 
-  // A card scheduled from the drawer without a drop has no day of its own yet; the dialog opens on
-  // today rather than on the week's Monday, which is usually already behind the operator.
-  const today = days.includes(lastDay) ? lastDay : days[0]
+  const columns = useMemo(
+    () => groupsFor(days, publications, contents),
+    [days, publications, contents]
+  )
+  // The month grid and the list both read the whole month, so a post shows even when its week is
+  // not the one on screen.
+  const monthColumns = useMemo(
+    () => groupsFor(monthCells(anchor), publications, contents),
+    [anchor, publications, contents]
+  )
+  const waiting = waitingContents(publications, contents)
 
-  const openFor = (contentIds: number[], date: string) =>
-    setDialog({ ...EMPTY_DRAFT, contentIds, date })
+  /** Content ids that cannot be added, with the reason, for the dialog to grey out. */
+  const taken = useMemo(() => {
+    const reasons = new Map<number, string>()
 
-  /** One request per draft, spaced by the queue's minutes; a refusal names the draft it stopped on. */
-  const submit = async (request: ScheduleDraft) => {
-    const moments = queueMoments(request.date, request.contentIds.length, request.time, request.spacingMinutes)
+    for (const content of contents) {
+      const verdict = canDrop(content, publications)
 
-    for (const [index, contentId] of request.contentIds.entries()) {
-      const content = contents.find((entry) => entry.id === contentId)
+      if (!verdict.ok) {
+        reasons.set(content.id, verdict.reason)
+      }
+    }
 
-      if (!content) {
-        toast.error('That draft is no longer on this page. Reload and try again.')
+    return reasons
+  }, [contents, publications])
 
-        return
+  const title = view === 'week' ? rangeLabel(days) : monthLabel(anchor)
+
+  const step = (direction: -1 | 1) => {
+    const next =
+      view === 'week' ? shiftDays(anchor, 7 * direction) : shiftMonths(anchor, direction)
+
+    setAnchor(next)
+    setSelectedDate(next)
+  }
+
+  const goToday = () => {
+    setAnchor(lastDay)
+    setSelectedDate(lastDay)
+  }
+
+  /** The hour a new queue starts at on `date`: after the last post already there, or 09:00. */
+  const startOn = (date: string): string => {
+    const last = publications
+      .filter((publication) => publication.scheduled_at_utc !== null)
+      .map((publication) => new Date(publication.scheduled_at_utc as string))
+      .filter((at) => dateKey(at.toISOString()) === date)
+      .sort((a, b) => a.getTime() - b.getTime())
+      .pop()
+
+    if (last) {
+      const after = new Date(last.getTime() + 15 * 60_000)
+
+      return isoTime(after.toISOString())
+    }
+
+    return date === lastDay ? nextSlot() : '09:00'
+  }
+
+  /** A local publication row, shaped like the server's, so the calendar cannot tell the two apart. */
+  const localPublication = (
+    content: Content,
+    moment: { date: string; time: string },
+    // A negative id cannot be written to the server, which waits for the reload's real row.
+    id: number = -Date.now()
+  ): Publication => ({
+    id,
+    content_id: content.id,
+    account_id: content.targets?.[0]?.account_id ?? '',
+    state: 'PENDING',
+    scheduled_at_utc: new Date(`${moment.date}T${moment.time}`).toISOString(),
+    mode: 'Auto Schedule',
+    attempts_count: 1,
+    latest_attempt: null,
+    publication_url: null,
+    external_post_id: null,
+    created_at: new Date().toISOString(),
+    updated_at: new Date().toISOString()
+  })
+
+  /**
+   * A drop places one draft on that day at the day's first free hour.
+   *
+   * The add dialog is the normal way in; a drop is the shortcut for a single draft, and it lands at
+   * 09:00 on a future day or the next quarter hour today.
+   */
+  const place = async (date: string, content: Content) => {
+    if (date < lastDay) {
+      toast.error('That day has passed. Pick today or later.')
+
+      return
+    }
+
+    const verdict = canDrop(content, publications)
+
+    if (!verdict.ok) {
+      toast.error(verdict.reason)
+
+      return
+    }
+
+    const start = startOn(date)
+    const [moment] = queueMoments(date, 1, start, 0)
+    const local = localPublication(content, moment)
+
+    setPublications((current) => [...current, local])
+
+    try {
+      await apiRequest('POST', `/api/v1/contents/${content.id}/schedule`, {
+        scheduled_at: new Date(`${moment.date}T${moment.time}`).toISOString()
+      })
+      router.reload()
+    } catch (caught) {
+      setPublications((current) => current.filter((entry) => entry.id !== local.id))
+      toast.error(caught instanceof Error ? caught.message : 'The draft could not be scheduled.')
+    }
+  }
+
+  /** Add several drafts to one date, from `start`, `spacing` apart, replacing the old queue. */
+  const placeMany = async (date: string, contentIds: number[], start: string, spacing: number) => {
+    if (date < lastDay) {
+      toast.error('That day has passed. Pick today or later.')
+
+      return
+    }
+
+    const moments = queueMoments(date, contentIds.length, start, spacing)
+    const rows: Publication[] = []
+
+    for (const [index, contentId] of contentIds.entries()) {
+      const content = contents.find((candidate) => candidate.id === contentId)
+      const moment = moments[index]
+
+      if (!content || !moment) {
+        continue
       }
 
       const verdict = canDrop(content, publications)
@@ -95,35 +236,76 @@ const Schedule = () => {
         return
       }
 
-      const moment = moments[index]
+      // One tick can produce several rows; the index keeps their stand-in ids distinct.
+      rows.push(localPublication(content, moment, -(Date.now() + index)))
+    }
 
-      if (!moment) {
-        toast.error('That time could not be read. Pick another one.')
+    setPublications((current) => [...current, ...rows])
 
-        return
-      }
+    try {
+      for (const [index, contentId] of contentIds.entries()) {
+        const moment = moments[index]
 
-      try {
+        if (!moment) {
+          continue
+        }
+
         await apiRequest('POST', `/api/v1/contents/${contentId}/schedule`, {
           scheduled_at: new Date(`${moment.date}T${moment.time}`).toISOString()
         })
-      } catch (caught) {
-        toast.error(caught instanceof Error ? caught.message : 'The draft could not be scheduled.')
-
-        return
       }
+    } catch (caught) {
+      // The rows shown were stand-ins; a refused queue takes them back, and the reload brings
+      // whatever part of it the server did accept.
+      setPublications((current) => current.filter((entry) => !rows.includes(entry)))
+      toast.error(caught instanceof Error ? caught.message : 'A draft could not be scheduled.')
+
+      router.reload()
+
+      return
     }
 
-    setDialog(null)
     router.reload()
   }
 
+  /** Move one placed publication to another hour on the same day. */
+  const moveTime = async (publicationId: number, date: string, time: string) => {
+    if (!/^\d{2}:\d{2}$/.test(time)) {
+      return
+    }
+
+    const iso = new Date(`${date}T${time}`).toISOString()
+
+    setPublications((current) =>
+      current.map((entry) => (entry.id === publicationId ? { ...entry, scheduled_at_utc: iso } : entry))
+    )
+
+    if (publicationId < 0) {
+      return
+    }
+
+    try {
+      await apiRequest('PATCH', `/api/v1/publications/${publicationId}/schedule`, { scheduled_at: iso })
+      router.reload()
+    } catch (caught) {
+      toast.error(caught instanceof Error ? caught.message : 'The time could not be changed.')
+      router.reload()
+    }
+  }
+
   const cancel = async (publicationId: number) => {
+    setPublications((current) => current.filter((entry) => entry.id !== publicationId))
+
+    if (publicationId < 0) {
+      return
+    }
+
     try {
       await apiRequest('POST', `/api/v1/publications/${publicationId}/cancel`, {})
       router.reload()
     } catch (caught) {
       toast.error(caught instanceof Error ? caught.message : 'The publication could not be cancelled.')
+      router.reload()
     }
   }
 
@@ -134,10 +316,10 @@ const Schedule = () => {
       <div className='flex flex-col gap-6'>
         <SimediaPageHeader
           title='Schedule'
-          description='Drag a draft onto a day, then set the time it goes out.'
+          description='Add drafts to a day, then set the hour they go out.'
           actions={
-            <Button type='button' size='sm' onClick={() => setDrawerOpen(true)}>
-              Schedule drafts
+            <Button type='button' size='sm' onClick={() => setAddingDate(shownSelected)}>
+              Add drafts
             </Button>
           }
         />
@@ -151,46 +333,57 @@ const Schedule = () => {
             />
           </div>
         ) : (
-          <div className='flex flex-col gap-4'>
-            <div className='min-w-0 flex-1'>
-              <ScheduleCalendar
-                columns={columns}
-                today={lastDay}
-                onDrop={(date, contentId) => {
-                  // The drop is the end of the drag, so the sheet steps aside for the time dialog.
-                  setDrawerOpen(false)
-                  openFor([contentId], date)
-                }}
-                onOpenDay={(date) => openFor(waiting.map((content) => content.id), date)}
-                onOpenItem={() => router.visit('/simedia/content')}
-                onCancel={(publicationId) => void cancel(publicationId)}
-              />
-            </div>
+          <div className='min-w-0'>
+            <ScheduleCalendar
+              view={view}
+              onViewChange={setView}
+              columns={columns}
+              month={anchor}
+              monthColumns={monthColumns}
+              title={title}
+              today={lastDay}
+              selectedDate={shownSelected}
+              onPrevious={() => step(-1)}
+              onNext={() => step(1)}
+              onToday={goToday}
+              onSelectDate={setSelectedDate}
+              onDrop={(date, contentId) => {
+                const content = contents.find((candidate) => candidate.id === contentId)
+
+                if (content) {
+                  void place(date, content)
+                }
+              }}
+              onOpenDay={(date) => setAddingDate(date)}
+              onOpenItem={() => router.visit('/simedia/content')}
+              onCancel={(publicationId) => void cancel(publicationId)}
+              onTimeChange={(publicationId, time) => {
+                const publication = publications.find((candidate) => candidate.id === publicationId)
+
+                if (publication?.scheduled_at_utc) {
+                  void moveTime(publicationId, dateKey(publication.scheduled_at_utc), time)
+                }
+              }}
+            />
+
+            <ScheduleAddDialog
+              open={addingDate !== null}
+              date={addingDate ?? shownSelected}
+              contents={waiting}
+              accounts={accounts}
+              taken={taken}
+              defaultStart={startOn(addingDate ?? shownSelected)}
+              onOpenChange={(open) => {
+                if (!open) {
+                  setAddingDate(null)
+                }
+              }}
+              onSubmit={(contentIds, start, spacing) => {
+                void placeMany(addingDate ?? shownSelected, contentIds, start, spacing)
+              }}
+            />
           </div>
         )}
-
-        <ScheduleDrawer
-          open={drawerOpen}
-          onOpenChange={setDrawerOpen}
-          contents={waiting}
-          publications={publications}
-          onDragStart={(contentId) => {
-            // Carrying a card: step aside so the days are reachable. Ending anywhere but a day is a
-            // cancelled drag, so the sheet comes back rather than leaving the operator without it.
-            setDrawerOpen(contentId === -1)
-          }}
-          onSchedule={(contentId) => {
-            setDrawerOpen(false)
-            openFor([contentId], today)
-          }}
-        />
-
-        <ScheduleTimeDialog
-          open={dialog !== null}
-          draft={dialog ?? EMPTY_DRAFT}
-          onOpenChange={(open) => !open && setDialog(null)}
-          onSubmit={submit}
-        />
       </div>
     </AppLayout>
   )

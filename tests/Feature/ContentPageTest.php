@@ -26,10 +26,9 @@ test('the all tab shows the draft strip above the published grid', function () {
         ->and($page)->toContain('ContentGrid')
         ->and($page)->toContain('ContentTabs')
         ->and($page)->toContain('buildPublicationGrid')
-        // The three collections arrive with the page; deleting and publishing post back.
+        // The three collections arrive with the page; deleting posts back.
         ->and($page)->toContain('usePage<ContentPageProps>')
         ->and($page)->toContain("'/api/v1/contents/bulk'")
-        ->and($page)->toContain("'/api/v1/contents/publish'")
         ->and($page)->not->toContain('MOCK_CONTENTS')
         ->and(strpos($page, '<DraftStrip'))->not->toBeFalse()
         ->and(strpos($page, '<ContentGrid'))->not->toBeFalse()
@@ -114,7 +113,6 @@ test('content can be selected in bulk across every tab', function () {
     expect($page)->toContain('selecting')
         ->and($page)->toContain('selectedIds')
         ->and($page)->toContain('Select all')
-        ->and($page)->toContain('Publish ${selectedDrafts.length} draft')
         ->and($page)->toContain('Delete selected drafts')
         // Bulk actions only ever touch drafts: a published post cannot be deleted from here.
         ->and($page)->toContain('selectedDrafts')
@@ -157,44 +155,41 @@ test('the account filter matches on the handle both collections share', function
     expect($page)->toContain('entry.handle === accountHandle')
         ->and($page)->toContain('handle: account.handle')
         ->and($filters)->toContain('account.handle === handle')
-        ->and($filters)->toContain('value={account.handle}');
+        // The panel marks the chosen account by its handle, the one value both lists share.
+        ->and($filters)->toContain('value.accountId === account.handle');
 });
 
-test('the filters are one row of three selects', function () {
+test('the filters are one control that opens three axes', function () {
     $filters = file_get_contents(resource_path('js/components/simedia/content/ContentFilters.tsx'));
     $page = file_get_contents(resource_path('js/pages/content.tsx'));
 
-    expect($filters)->toContain('All accounts')
+    // One button in the toolbar; the three axes live inside the panel it opens, so the row above
+    // the list stays a single control instead of three stacked selects.
+    expect($filters)->toContain('Popover')
+        ->and($filters)->toContain('PopoverTrigger')
+        ->and($filters)->toContain('PopoverContent')
+        ->and($filters)->toContain('FunnelIcon')
+        ->and($filters)->toContain('All accounts')
         ->and($filters)->toContain('All platforms')
         ->and($filters)->toContain('All time')
-        ->and($filters)->toContain('Clear')
-        ->and($filters)->toContain('SelectTrigger')
-        ->and($filters)->toContain('flex flex-wrap')
+        ->and($filters)->toContain('Clear all')
+        ->and($filters)->not->toContain('SelectTrigger')
+        ->and($filters)->not->toContain('flex flex-wrap items-center gap-2">\n      <Select')
         ->and($page)->toContain('ContentFilters')
         // The same helper Analytics uses, so "7 days" means the same window on both pages.
         ->and($page)->toContain('activityWindow')
         ->and($page)->toContain('witaDate');
 });
 
-test('publishing selected drafts posts json and reloads instead of visiting', function () {
+test('bulk selection keeps delete but has no publish action', function () {
     $page = file_get_contents(resource_path('js/pages/content.tsx'));
 
-    // The endpoint answers JSON; Inertia's router expects a page and shows that JSON in an error
-    // dialog instead of running onSuccess. The call itself has to be a `fetch` POST, and the reload
-    // has to happen in the success branch — a stub that never calls anything would pass the rest.
-    expect($page)->toContain("fetch('/api/v1/contents/publish'")
-        ->and($page)->toContain("method: 'POST'")
-        ->and($page)->toContain('publishDrafts(selectedDrafts)')
+    // Publishing a draft is Create's job; a second bulk path in the selection bar only invited an
+    // accidental push to Instagram. The delete path stays, and it still reloads from the server.
+    expect($page)->not->toContain('/api/v1/contents/publish')
+        ->and($page)->not->toContain('publishDrafts')
+        ->and($page)->not->toContain('Publish ${selectedDrafts.length} draft')
+        ->and($page)->toContain("fetch('/api/v1/contents/bulk'")
         ->and($page)->toContain('router.reload()')
         ->and($page)->not->toContain('router.post(');
-});
-
-test('a publish that skipped drafts tells the operator which ones stayed', function () {
-    $page = file_get_contents(resource_path('js/pages/content.tsx'));
-
-    // A 200 can still carry `skipped`: ids that were not drafts, or not the caller's. The selection
-    // clears on success, so without reading the body those drafts vanish from view with no message.
-    expect($page)->toContain('skipped')
-        ->and($page)->toContain('Promise<number[]>')
-        ->and($page)->toContain('draft(s) stayed a draft');
 });

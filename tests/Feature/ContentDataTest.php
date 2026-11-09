@@ -17,7 +17,8 @@ test('the demo seed uses only media urls the save rule would accept', function (
     expect($seeder)->toContain('forceFill')
         ->and($seeder)->not->toContain('/api/v1')
         ->and($seeder)->not->toContain('/mock/')
-        ->and(substr_count($seeder, "'https://example.test/"))->toBeGreaterThan(0);
+        // Absolute https only; the host is the seeder's business, the scheme is the rule.
+        ->and(substr_count($seeder, "'https://"))->toBeGreaterThan(0);
 });
 
 test('the demo seed carries a version for every caption and both statuses', function () {
