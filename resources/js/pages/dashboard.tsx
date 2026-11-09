@@ -12,6 +12,7 @@ import ContentDetailDialog from '@/components/simedia/content/ContentDetailDialo
 import { SimediaEmptyState, SimediaPageHeader } from '@/components/simedia/SimediaUi'
 import { Button } from '@/components/ui/button'
 import AppLayout from '@/layouts/AppLayout'
+import { usePublicationWatch } from '@/hooks/use-publication-watch'
 import { buildPublicationGrid, findPublicationRow } from '@/lib/content-grid'
 import { dashboardSnapshot } from '@/lib/dashboard'
 import type { AccountRow } from '@/lib/accounts'
@@ -45,6 +46,8 @@ const Dashboard = () => {
     connected: accountRows.filter((row) => row.connected).length
   }
   const snapshot = dashboardSnapshot(grid, accounts, lastDay)
+
+  usePublicationWatch(publications, ['contents', 'publications', 'accounts', 'accountRows'])
 
   const selected = selectedId === null ? null : findPublicationRow(grid, String(selectedId))
   const selectedAccount =

@@ -39,3 +39,23 @@ test('the content page refreshes its publications while one is open', function (
         ->and($page)->toContain("['contents', 'publications']")
         ->and($page)->not->toContain("['publications']");
 });
+
+test('every page that shows a publication status keeps it fresh', function () {
+    $schedule = file_get_contents(resource_path('js/pages/schedule.tsx'));
+    $dashboard = file_get_contents(resource_path('js/pages/dashboard.tsx'));
+    $analytics = file_get_contents(resource_path('js/pages/analytics.tsx'));
+
+    // Schedule reads its own local list while placing drafts (`setPublications`), so the watcher is
+    // fed the server rows, not the local copies.
+    expect($schedule)->toContain("from '@/hooks/use-publication-watch'")
+        ->and($schedule)->toContain('usePublicationWatch(propPublications')
+        ->and($schedule)->toContain("['contents', 'publications']")
+        // Dashboard composes accountRows, so its partial reload must carry them as well.
+        ->and($dashboard)->toContain('usePublicationWatch(')
+        ->and($dashboard)->toContain("['contents', 'publications', 'accounts', 'accountRows']")
+        // Analytics plots series and metrics; a reload that drops them blanks both charts.
+        ->and($analytics)->toContain('usePublicationWatch(')
+        ->and($analytics)->toContain(
+            "['contents', 'publications', 'accounts', 'accountRows', 'metrics', 'series']"
+        );
+});

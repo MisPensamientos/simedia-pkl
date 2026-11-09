@@ -9,6 +9,7 @@ import ScheduleCalendar from '@/components/simedia/schedule/ScheduleCalendar'
 import { SimediaEmptyState, SimediaPageHeader } from '@/components/simedia/SimediaUi'
 import { Button } from '@/components/ui/button'
 import AppLayout from '@/layouts/AppLayout'
+import { usePublicationWatch } from '@/hooks/use-publication-watch'
 import {
   canDrop,
   groupsFor,
@@ -101,6 +102,9 @@ const Schedule = () => {
     [anchor, publications, contents]
   )
   const waiting = waitingContents(publications, contents)
+
+  // The server rows, never the local stand-ins: a stand-in id does not exist server-side.
+  usePublicationWatch(propPublications, ['contents', 'publications'])
 
   /** Content ids that cannot be added, with the reason, for the dialog to grey out. */
   const taken = useMemo(() => {

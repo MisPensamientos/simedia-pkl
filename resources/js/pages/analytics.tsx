@@ -14,6 +14,7 @@ import ContentFilters, {
 } from '@/components/simedia/content/ContentFilters'
 import ContentGrid from '@/components/simedia/content/ContentGrid'
 import { SimediaEmptyState, SimediaPageHeader } from '@/components/simedia/SimediaUi'
+import { usePublicationWatch } from '@/hooks/use-publication-watch'
 import { activityWindow, witaDate } from '@/lib/dashboard'
 import { analyticsSummary, seriesForDays } from '@/lib/analytics'
 import { STATE_LABEL, buildPublicationGrid, findPublicationRow, publishedAt, slideUrls, type GridRow } from '@/lib/content-grid'
@@ -52,6 +53,9 @@ const Analytics = () => {
 
   const grid = buildPublicationGrid(contents, publications, serverAccounts)
   const metricsById = new Map(metrics.map((row) => [row.content_id, row]))
+
+  // Series and metrics travel with the poll, or both charts blank on the first refresh.
+  usePublicationWatch(publications, ['contents', 'publications', 'accounts', 'accountRows', 'metrics', 'series'])
 
   const days = TIME_RANGES.find((range) => range.value === filters.days)?.days ?? null
   // The charts always have a window: they plot a fixed number of days, so "all time" would either
@@ -112,6 +116,8 @@ const Analytics = () => {
       id: row.content.id,
       title: row.content.title,
       imageUrl: row.content.media_url ?? row.content.targets?.[0]?.preview_url ?? null,
+      // The post, not its source photo: Analytics reads the same cards the Content grid shows.
+      content: row.content,
       stateLabel: STATE_LABEL[row.publication.state],
       time: at !== null ? relativeTime(at) : '',
       meta: row.account?.handle ?? '',
