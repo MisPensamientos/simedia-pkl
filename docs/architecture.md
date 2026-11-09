@@ -77,7 +77,7 @@ Struktur yang masih berupa rencana dan belum ada: `Services/Cache` dan `Services
 | users | Pemilik data | Punya konten, akun, jadwal |
 | contents | Konten | Milik pengguna; punya versi, target, jadwal, batch gambar |
 | content_versions | Versi teks | Milik konten; sumber pengguna atau AI |
-| content_targets | Media dan template per akun atau slide | Milik konten dan akun |
+| content_targets | Foto sumber (`media_urls`), slide hasil render (`rendered_media_urls`), dan template per akun | Milik konten dan akun |
 | content_generations | Permintaan teks AI | Milik konten dan pengguna |
 | image_generation_batches | Batch gambar | Milik konten dan versi |
 | image_generations | Satu hasil gambar | Milik batch |

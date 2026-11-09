@@ -172,8 +172,9 @@ Satu daftar konfigurasi menjadi sumber label, ikon, dan status platform. Label R
 | Data | chart dengan recharts |
 | Komposisi simedia | SimediaPageHeader, SimediaSection, SimediaEmptyState, SimediaErrorBanner, SimediaBadgeRow |
 | Wizard | CreateWizard, WizardStepNav, WizardTopBar, WizardValidationNotice, MediaStep, MediaCropScreen, MediaUpload, DetailStep, PublicationStep, TemplateSlide |
-| Create | CreateModeDialog, CreateAccountDialog, CreateSourceDialog, CreatePickDialog, CreateAiProcessDialog |
+| Create | CreateSetupDialog, CreateModeDialog, CreateAccountDialog, CreateSourceDialog, CreatePickDialog, AiProcessView |
 | Content | ContentFilters, ContentPreview, MediaTile, DraftStrip, ContentGrid, ContentTabs, ContentDetailDialog |
+| Schedule | ScheduleCalendar, ScheduleCard, ScheduleAddDialog |
 | Accounts | AccountDetailDialog, AccountSetupWizard, AccountLocationStep, AccountTemplateStep, AccountTemplateCarousel |
 | Analytics | AnalyticsKpiRow, AnalyticsChart, AnalyticsViewsChart |
 | Dashboard | DashboardAttentionStrip, DashboardKpiRow, ContentCompositionChart, PublishingActivityChart, RecentPublications |
@@ -204,7 +205,8 @@ Aturan komponen:
 | --- | --- | --- |
 | Dashboard | Kepala halaman, kartu ringkasan, grafik komposisi konten, grafik aktivitas empat belas hari, daftar terbit terbaru | Membuka Create |
 | Content | Kepala halaman, baris filter, tab All/Published/Drafts, strip draf atau kisi 4:5, paginasi | Membuka detail; publikasi dimulai dari Create |
-| Create | Kepala halaman, langkah wizard, panel isi, ringkasan | Menyimpan draft |
+| Create | Kepala halaman, dialog setup satu pertanyaan per layar, wizard tiga langkah, panel isi, ringkasan | Menyimpan draft, menerbitkan, atau menjadwalkan |
+| Schedule | Kepala halaman, `Add drafts`, toolbar kalender dengan tiga tampilan, kalender minggu/bulan/daftar | Menempatkan draf pada hari dan menulis jamnya |
 | Accounts | Kepala halaman, tiga KPI, tabel tiga kolom (Account, Location, Status), dialog detail dua kolom | Membuka detail akun |
 | Analytics | Kepala halaman, baris filter yang sama dengan Content, empat KPI, dua grafik, kisi pos, detail pos | Menyaring akun, platform, dan rentang |
 
@@ -213,7 +215,7 @@ Aturan pola:
 - Filter berada di atas daftar dan tidak hilang saat daftar kosong.
 - Kartu dan baris konsisten antar modul.
 - Paginasi tampil bila halaman lebih dari satu.
-- Detail tampil di dialog atau halaman, tidak pernah dialog bertumpuk.
+- Detail tampil di dialog atau halaman, tidak pernah dialog bertumpuk. Proses AI pada Create memakai pengganti isi dialog, bukan dialog kedua.
 - Aksi merusak memakai dialog konfirmasi dan tombol destructive.
 - Hasil aksi memakai Sonner, bukan alert halaman.
 - Keadaan kosong menjelaskan sebab dan tindakan berikutnya.
@@ -243,39 +245,43 @@ Tabel akun memuat tiga kolom saja: `Account`, `Location`, dan `Status`. Template
 
 ### Alur Create
 
-Create dibuka sebagai rangkaian dialog berurutan, bukan satu layar panjang. Setiap tahap punya lebar tetap dan menutup sebelum tahap berikutnya muncul.
+Create dibuka sebagai satu dialog setup berisi satu pertanyaan per layar, lalu proses AI bila dipilih, lalu wizard. Layarnya berganti di tempat; dialognya tidak bertumpuk.
 
 | Urutan | Tahap | Lebar | Isi |
 | --- | --- | --- | --- |
-| 1 | Accounts | 420px | Daftar akun Instagram, cek di baris terpilih, status tertulis |
-| 2 | Create content | 420px | Dua baris mode: Manual dan Generate with AI |
-| 3 | Choose a source | 510px | Baris `Slides` (1–5) selebar konten, label kiri dan input menempel tepi kanan; di atas dua baris From an article dan From Instagram; hanya pada jalur Generate with AI |
-| 4 | Pick an article / Pick an post | 770px | Kotak gulir horizontal kartu ala feed: gambar 4:3, judul tiga baris, waktu relatif, sumber dengan inisial dan titik tiga; cek di pojok saat terpilih; baris Start from scratch; tombol `Refresh` di kaki dialog |
-| 5 | Generate with AI | 770px | Lima tahap berurutan dengan bar progres datar, lalu wizard terbuka |
+| 1 | Account | 510px | Daftar akun Instagram, cek di baris terpilih, status tertulis |
+| 2 | How | 510px | Dua baris mode: Manual dan Generate with AI; baris `Slides` (1–5) muncul di baris AI setelah dipilih |
+| 3 | Source | 510px | Dua baris saja: From an article dan From Instagram; hanya pada jalur Generate with AI |
+| 4 | Reference | 770px | Kisi dua kolom di ponsel, strip gulir horizontal di desktop: kartu ala feed, gambar 4:3, judul tiga baris, waktu relatif, sumber; baris Start from scratch; tombol `Refresh` di kaki dialog |
+| 5 | Generate with AI | 770px | Lima tahap berurutan dengan bar progres datar, menggantikan isi setup, lalu wizard terbuka |
 | 6 | CreateWizard | 510px dan 770px | Media, Detail, Publication; lebar mengikuti tahap |
 
 Aturan alur Create:
 
-- Dialog tahap 1–3 memakai cangkang yang sama: judul `text-2xl` serif, deskripsi `text-sm`, baris dengan garis bawah, fokus `ring-2 ring-ring` di dalam baris.
-- Dialog tahap 4 selebar tahap Detail wizard (770px) karena kartu referensi dinilai dari gambarnya.
-- Kotak gulir horizontal memakai `snap-x snap-mandatory`, scrollbar tersembunyi, kartu `shrink-0`.
+- Keempat pertanyaan setup berbagi satu cangkang `CreateSetupDialog`: judul `text-2xl` serif, deskripsi `text-sm`, baris dengan garis bawah, fokus `ring-2 ring-ring` di dalam baris.
+- Indikator langkah pada setup adalah milik wizard (`flowSteps`, `flowSetupCount`), sehingga setup dan wizard terbaca sebagai satu perjalanan, bukan dua stepper. Sebelum mode dipilih, indikator menampilkan jalur terpanjang; memilih Manual menghapus terlihat dua pertanyaan yang tidak akan ditanyakan.
+- `Next` baru aktif setelah pertanyaan di layar itu dijawab. `Prev` tidak tampil di layar pertama, dan tombol tutup selalu ada; keduanya satu-satunya jalan keluar bersama Escape.
+- Aplikasi ponsel memakai header setinggi `h-14` berisi nama langkah, `Prev`, tutup, dan `Next`/`Start`, ditambah bilah progres tipis; desktop memakai header judul-deskripsi dan footer. Layar ponsel adalah kartu ringkas, kecuali langkah Reference yang memakai layar penuh karena kisi dua kolomnya memang memenuhi layar.
+- Langkah Reference selebar tahap Detail wizard (770px) karena kartu referensi dinilai dari gambarnya.
+- Kotak gulir horizontal memakai `snap-x snap-mandatory`, scrollbar tersembunyi, kartu `shrink-0`; di ponsel daftar yang sama menjadi kisi dua kolom.
 - Kartu terpilih ditandai cek di pojok dan garis tepi `border-ring`; latar kartu tidak berubah, sama dengan baris akun.
 - Kartu referensi berbentuk kartu feed: gambar `4:3` di atas, judul maksimal tiga baris, lalu waktu relatif dan nama sumber di kaki. Tiga baris judul selalu dicadangkan dan kaki kartu memakai `mt-auto`, sehingga waktu dan nama sumber sejajar di semua kartu.
-- Baris `Start from scratch` selalu ada agar jalur Generate with AI tidak terjebak bila tidak ada referensi yang dipilih.
-- Tombol `Refresh` di kaki dialog pemilih meminta server mengambil artikel baru lalu memuat ulang props `news`, tanpa menutup dialog: operator sedang memilih, dan menutupnya membuang referensi yang hampir dipilih. Selama berjalan ikon berputar dan tombol nonaktif; kegagalan tampil sebagai baris `role="alert"` di atas kaki, bukan tombol yang diam.
+- Baris `Start from scratch` selalu ada agar jalur Generate with AI tidak terjebak bila tidak ada referensi yang dipilih; menekannya langsung menyelesaikan setup.
+- Tombol `Refresh` di kaki dialog pemilih meminta server mengambil data baru — artikel lewat `POST /api/v1/news/refresh`, post lewat `POST /api/v1/instagram-posts/refresh` — lalu memuat ulang props, tanpa menutup dialog: operator sedang memilih, dan menutupnya membuang referensi yang hampir dipilih. Selama berjalan ikon berputar dan tombol nonaktif; kegagalan tampil sebagai baris `role="alert"` di atas kaki, bukan tombol yang diam.
+- Cakupan nasional/lokal pindah ke langkah Reference, bukan langkah Source: memilih post Instagram mengunci cakupan ke lokal karena post hanya ada di provinsi akun.
 - Draf yang terisi dari referensi langsung membuka tahap Detail.
-- `Manual` melewati tahap 3 dan 4 sepenuhnya.
-- Panah kiri di tahap Media meninggalkan wizard dan kembali ke tahap pembuka; bila draf sudah berubah, muncul dialog konfirmasi yang sama dengan tombol tutup.
+- `Manual` melewati langkah Source dan Reference sepenuhnya.
+- Panah kiri di tahap Media meninggalkan wizard dan kembali ke tahap setup; bila draf sudah berubah, muncul dialog konfirmasi yang sama dengan tombol tutup.
 - `Next` di tahap Media tidak berjalan tanpa gambar; notice menyebut `Add a photo` dan kotak unggah mendapat fokus.
 - `Cover title`, `Opening text`, dan `Hashtags` wajib pada Single Image maupun Carousel, karena kanvas menggambar ketiganya di kedua format. Notice harus menyebut kolom yang kosong sebelum cabang format, bukan setelahnya.
 - Langkah Publication menutup kolom fakta dengan switch `Schedule content`, dan switch itu memilih satu aksi terminal per keadaan. Saat tertutup muncul tombol `Publish now`; saat terbuka muncul kolom `Date` dan `Time` tanpa tombol. Kolomnya dirender bersyarat, bukan disembunyikan, sehingga tab tidak pernah berhenti di kolom yang tidak terlihat.
 - Switch yang sama mengganti aksi tombol di bilah atas: `Save draft` menjadi `Schedule`. Bilah atas merender aksi bernama apa pun sebagai teks, dan aksi generik `Next` tetap berupa panah. Tiga aksi memanggil `onSave` dengan `submission.action` berisi `draft`, `schedule`, atau `publish`.
 - `Publish now` tidak boleh tampil bersama `Schedule`: dua tombol terminal dalam satu layar saling bertentangan dan terbit ke Instagram sulit ditarik. `Schedule` mati sampai `Date` dan `Time` terisi, dan `Date` memakai `min` hari ini sehingga jadwal tidak bisa jatuh ke masa lalu. `Publish now` menyimpan draf lalu memanggil `POST /api/v1/contents/publish` untuk draf itu, sehingga tidak perlu menekan `Schedule` lebih dulu; `Schedule` menyimpan draf lalu memanggil `POST /api/v1/contents/{id}/schedule` dengan waktu UTC.
 - Kolom fakta Publication bergulir dengan scrollbar tersembunyi; dengan jadwal terbuka isinya lebih tinggi dari panel, dan tombol `Publish now` serta catatan penutup tetap terjangkau lewat gulir.
-- Jumlah slide diisi di tahap pemilihan sumber, bukan di dalam wizard. Nilai di atas lima dikoreksi saat diketik, sehingga kolom tidak pernah menampilkan angka yang tidak bisa ditampung draf.
-- Baris Slides memakai lebar penuh konten dengan label di kiri dan input di tepi kanan, supaya tidak ada bidang kosong di samping input dan tepi kanannya sejajar baris sumber di bawahnya.
+- Jumlah slide diisi di baris AI pada langkah How, bukan di dalam wizard. Nilai di atas lima dikoreksi saat diketik, sehingga kolom tidak pernah menampilkan angka yang tidak bisa ditampung draf.
+- Baris Slides memakai lebar penuh konten dengan label di kiri dan input di tepi kanan, supaya tidak ada bidang kosong di samping input dan tepi kanannya sejajar baris mode.
 - Strip kartu referensi memakai `scroll-pl-5`: dialog memfokuskan kartu pertama saat terbuka, dan tanpa scroll padding browser menggulirnya sehingga padding kiri strip habis.
-- Tahap Generate with AI memakai bar progres datar tanpa gradien; tahap yang berjalan ditandai lingkaran berputar dan kata `In progress`, yang selesai ditandai cek dan `Done`.
+- Tahap Generate with AI memakai bar progres datar tanpa gradien; tahap yang berjalan ditandai lingkaran berputar dan kata `In progress`, yang selesai ditandai cek dan `Done`. Tampilannya `AiProcessView` di dalam dialog yang sama, bukan dialog kedua di atasnya.
 - Hasil generate mendarat di tahap Media supaya gambar yang dihasilkan terlihat pertama, baru Detail dengan teks yang sudah terisi.
 - Semua dialog Create memasang `disablePointerDismissal`: klik di luar dialog tidak menutupnya. Hanya tombol tutup, `Prev`, atau Escape yang menutup, supaya klik nyasar tidak membuang draf yang sudah diisi.
 
@@ -287,11 +293,11 @@ Content menggabungkan draf dan pos terbit dalam satu halaman. Tidak ada halaman 
 | --- | --- |
 | Tab | Tiga tab `All`, `Published`, dan `Drafts` dengan jumlah baris di sebelah label |
 | Strip draf | Hanya di tab `All`; satu baris bergulir horizontal, kartu 212px, `snap-x snap-mandatory`, scrollbar tersembunyi |
-| Kisi | Kartu 4:5 penuh dengan gambar `object-cover`; dua kolom di layar kecil, empat kolom mulai `md` |
+| Kisi | Kartu 4:5 penuh; gambarnya adalah post-nya sendiri — template konten dengan judul, kategori, dan handle di atas fotonya; dua kolom di layar kecil, empat kolom mulai `md` |
 | Paginasi | Delapan kartu per halaman; tombol `Load more` hanya muncul bila masih ada sisa baris |
 | Filter | Satu tombol `Filters`; panelnya berisi tiga sumbu `Account`, `Platform`, dan `Time range`, plus `Clear all` selama ada filter aktif |
 | Mode pilih | `Select` di ujung baris filter; selama aktif hanya tab `Drafts` yang ditawarkan |
-| Dialog detail | Media pada rasio aslinya, panel samping `24rem` berisi judul, caption, hashtag, dan fakta Ratio, Updated, Slides |
+| Dialog detail | Kartu balik dua sisi: sisi depan post dan karoselnya, sisi belakang caption, hashtag, dan fakta Ratio, Updated, Slides |
 
 Aturan alur Content:
 
@@ -305,7 +311,10 @@ Aturan alur Content:
 - Kartu draf menukar chip tengahnya dengan dua tombol bulat 40 piksel saat disorot: `Edit` lalu `Delete`. Judul tidak diulang di tengah karena judul sudah menjadi nama aksesibel kartu. Kedua tombol berada di luar tombol kartu, karena tombol di dalam tombol bukan HTML yang sah. Tombol hapus membuka dialog konfirmasi dan baru menghapus setelah dikonfirmasi. Penghapusan memanggil endpoint JSON langsung dengan `fetch`, bukan router Inertia, karena router menampilkan balasan JSON sebagai dialog galat dan tidak pernah menjalankan `onSuccess`; daftar dimuat ulang dari props setelah server membalas.
 - `Edit` membuka wizard Create dengan draf terisi: media, framing, judul, caption, dan hashtag diambil dari baris yang ditekan lewat `draftFromContent`, halaman Create membaca `?draft=<id>` dan langsung membuka wizard pada tahap Detail tanpa dialog akun atau mode.
 - Satu konten hanya muncul satu kali. Bila satu konten punya beberapa percobaan publikasi, yang ditampilkan adalah percobaan `PUBLISHED`, bukan percobaan gagal yang lebih lama.
-- Dialog detail menampilkan media pada rasio aspek konten, dengan panel samping `24rem` berisi judul, caption, hashtag, dan fakta Ratio, Updated, serta Slides. Kepala panel menyebut handle dan lokasi akun, bukan jenis konten dan mode draf. Badge status disembunyikan pada dialog Analytics, karena di sana semua pos sudah terbit. Tidak ada primitif baru; dialog memakai `Dialog` yang ada.
+- Dialog detail adalah kartu yang bisa dibalik, bukan gambar di samping panel fakta. Sisi depan menampilkan post apa adanya — kanvas template, karosel, dan baris akun di bawahnya; sisi belakang memuat handle dan lokasi, judul, teks pembuka, caption, hashtag, catatan draf belum lengkap, lalu blok fakta Ratio, Updated, Slides di kaki. Menekan di mana pun pada kedua sisi membalik kartu seperti koin; tombol dan tautan mempertahankan kliknya, sehingga panah slide, tautan Instagram, dan tombol tutup tetap bekerja.
+- Kartu berputar mendatar dengan panjang sisi mengikuti rasio post: `1/1` mendapat kartu hampir persegi, `4/5` kartu lebih tinggi, keduanya dibatasi `min(640px, 100dvh - 8rem)`. Dengan lebih dari satu slide, seretan mendatar milik karosel dan panah menjadi jalan melalui slide; keyboard hanya memindahkan slide saat kartu menghadap depan.
+- Setiap post baru dibuka menghadap depan pada cover. Pembungkus `Dialog` tetap dipakai untuk Escape, focus trap, dan pengembalian fokus, tetapi kartu adalah isinya, bukan panel terpisah.
+- Kepala sisi belakang menyebut handle dan lokasi akun, bukan jenis konten dan mode draf. Badge status disembunyikan pada dialog Analytics, karena di sana semua pos sudah terbit.
 - Chevron dan penghitung slide hanya muncul bila satu pos punya lebih dari satu slide. Posisi slide tidak lagi ditulis sebagai `1 / 3`; sebagai gantinya deretan titik, dengan posisi aktif penuh dan sisanya 60 persen. Teks `Slide n of m` tetap ada untuk pembaca layar lewat `aria-live`. Geser mendatar di trackpad dan usap di layar sentuh memindahkan slide, begitu pula tombol panah kiri dan kanan.
 - Slide bergerak di atas satu track yang bergeser: slide berikutnya masuk dari tepi, bukan menimpa gambar sebelumnya di tempat. Transisi 300ms dan ikut mati oleh aturan `prefers-reduced-motion`.
 - Satu flick trackpad memindahkan tepat satu slide, dan flick berikutnya langsung diterima tanpa cooldown. Yang memisahkan satu flick dari dua adalah bentuk aliran wheel, bukan timer: jeda 45ms mengakhiri flick, atau dorongan 40 ke atas setelah ekor inersia turun ke 12 ke bawah. Inersia yang menyusul sebuah flick tidak menambah slide. Tidak ada sapuan bertahap dan tidak ada timer yang harus ditunggu. Klik, tap, dan usap sentuh masing-masing tetap satu langkah.
@@ -326,26 +335,30 @@ Aturan alur Content:
 
 ### Alur Schedule
 
-Schedule menempatkan draf pada satu minggu. Kalender adalah layarnya; drawer hanya memasoknya.
+Schedule menempatkan draf pada hari, lalu jamnya ditulis pada kartunya sendiri. Kalender adalah layarnya; tidak ada drawer dan tidak ada dialog waktu terpisah.
 
 | Bagian | Ketentuan |
 | --- | --- |
-| Drawer | Kolom `18rem` di kiri (di atas kalender pada layar sempit) berisi draf yang belum menempati hari mana pun di minggu ini |
-| Kalender | Tujuh kolom Senin–Minggu, satu kotak per hari, `min-h-40` |
-| Hari ini | Garis tepi `border-brand` dan angka tanggal berwarna `text-brand`; tidak pernah kartu terisi warna |
-| Dialog waktu | Date, Time, dan `Spacing between posts` di antara dua dan tiga puluh menit |
+| Tampilan | Tiga tab di toolbar: `Week` (tujuh kolom Senin–Minggu), `Month` (enam baris tujuh hari), dan `List` (post terpasang dikelompokkan per hari) |
+| Toolbar | Panah sebelumnya/berikutnya dan `Today`; label menyebut rentang minggu (`2 – 8 Nov 2026`) atau nama bulan (`November 2026`) |
+| Kotak hari | Sasaran lepas; kolom minggu `h-[28rem]`, kotak bulan `min-h-24` yang menampilkan jumlah post |
+| Hari ini | Garis tepi `border-foreground`; tanggal hari ini ditulis `text-foreground`; kotak hari yang dipilih diisi `bg-foreground` dengan teks terbalik |
+| Jam | `Input type="time"` di dalam kartu post, bisa diubah di tempat; draf tanpa jadwal menulis `Not scheduled` |
+| Dialog tambah | Satu panel: pilih draf dengan gambar postalnya, `Starts`, dan `Spacing` (Together, 5, 15, 30, 60 menit); tidak ada daftar jam hasil hitungan, satu kalimat menjelaskan arti jaraknya |
+| Ponsel | Baris tujuh tanggal di atas panel satu hari; tab tampilan disembunyikan di bawah `lg` karena ketiga tampilan akan terlihat sama |
 | Banner | Tidak ada banner paket dan tidak ada banner akun di halaman ini |
 
 Aturan alur Schedule:
 
-- Setiap kartu draf di drawer adalah sumber seret (`draggable`) sekaligus dua tombol: judulnya membuka halaman Content, dan tombol `Schedule` membuka dialog waktu. Jalur papan ketik tidak boleh bergantung pada seret.
-- Setiap kotak hari adalah sasaran lepas (`onDragOver`, `onDragLeave`, `onDrop`). Saat kursor membawa kartu di atasnya, garis putus-putusnya berubah ke `border-brand`.
-- Draf yang sudah punya publikasi `PENDING`, `SUBMITTING`, `PUBLISHED`, atau `UNKNOWN` tidak bisa diseret. Kartunya tetap tampil dengan opasitas 60 persen dan satu kalimat alasan, bukan menghilang.
-- Menjatuhkan kartu membuka dialog waktu dengan tanggal hari itu sudah terisi. Menekan kotak kosong membuka dialog yang sama dengan seluruh draf di drawer sebagai satu antrean.
-- `Spacing between posts` menentukan jarak antar-konten dalam satu antrean: `Together` mengirim semuanya pada jam yang sama, pilihan lain menggeser tiap item sebesar menit itu. Dialog menampilkan daftar jam hasilnya sebelum dikirim.
-- Jam yang sudah lewat ditolak di dialog (`role="alert"`) dan tidak pernah sampai ke server.
-- Kartu jadwal di dalam kotak hari membawa tombol `Cancel` yang memanggil `POST /api/v1/publications/{id}/cancel`; kegagalan tampil sebagai toast.
+- `.lg` ke atas kalender yang menjadi layar; di bawahnya satu panel hari dengan tombol `Add`, dan kotak hari di baris tanggal itu tetap menjadi sasaran lepas.
+- Kotak hari adalah sasaran lepas (`onDragOver`, `onDragLeave`, `onDrop`). Saat kursor membawa draf di atasnya, garis putus-putusnya berubah ke `border-foreground`. Tidak ada drawer berisi draf di halaman ini: draf dipilih lewat dialog tambah.
+- Penanganan jatuh menempatkan draf pada hari itu di jam pertama yang kosong — 09:00 pada hari depan, kuartal jam berikutnya hari ini — lalu jamnya diubah di kartu, tanpa dialog di antaranya. Penanganan itu sudah ada, tetapi belum ada elemen `draggable` di aplikasi, jadi saat ini semua penempatan lewat dialog tambah. Menekan `Add` atau kotak kosong membuka dialog tambah untuk hari itu. Isi `Starts` mengikuti aturan yang sama dengan penanganan jatuh.
+- Draf yang sudah punya publikasi `PENDING`, `SUBMITTING`, `PUBLISHED`, atau `UNKNOWN` tidak bisa ditambahkan; barisnya tetap tampil dengan opasitas 60 persen dan satu kalimat alasan, bukan menghilang.
+- `Spacing` menentukan jarak antar-konten dalam satu antrean: `Together` mengirim semuanya pada jam yang sama, pilihan lain menggeser tiap item sebesar menit itu.
+- Hari yang sudah lewat menolak tambahan dan menampilkan toast.
+- Mengubah jam pada kartu memanggil `PATCH /api/v1/publications/{id}/schedule`. Baris lokal yang belum punya id server (id negatif) hanya berubah di layar sampai `router.reload()` membawa baris asli. Kartu membawa tombol `Cancel` yang memanggil `POST /api/v1/publications/{id}/cancel`; kegagalan tampil sebagai toast.
 - Kalender punya keadaan memuat (dua kerangka per kolom) dan galat (`role="alert"` dengan satu kalimat), di samping keadaan kosong per kolom (`Add`) dan keadaan halaman kosong saat belum ada draf maupun jadwal.
+- Tautan judul kartu membuka halaman Content, bukan detail; jalur papan ketik tidak bergantung pada seret.
 
 ## 11. Status dan lencana
 
@@ -390,7 +403,9 @@ Dengan `All time`, kisi dan KPI memuat seluruh pos terbit, sedangkan kedua grafi
 
 ### Tab
 
-Setiap tab di sistem memakai `Tabs`, `TabsList`, `TabsTrigger`, dan `TabsContent` dari `resources/js/components/ui/tabs.tsx`, bukan `Button` dengan `role='tab'` buatan sendiri. Varian `line` dipakai untuk tab halaman dan dialog; `TabsList` memakai `min-h-14` dengan `p-1` sehingga setiap `TabsTrigger` setinggi 44 piksel, target sentuh minimum. Daftar yang ada: tab Content (`All`, `Published`, `Drafts`) dan tab Detail di wizard (`Text`, `Caption`). Kontrol periode Analytics sudah tidak ada, dan tab `Info`/`Template` di detail Accounts sudah digantikan dua kolom.
+Setiap tab di sistem memakai `Tabs`, `TabsList`, `TabsTrigger`, dan `TabsContent` dari `resources/js/components/ui/tabs.tsx`, bukan `Button` dengan `role='tab'` buatan sendiri. Varian `line` dipakai untuk tab halaman dan dialog; `TabsList` memakai `min-h-14` dengan `p-1` sehingga setiap `TabsTrigger` setinggi 44 piksel, target sentuh minimum. Daftar yang ada: tab Content (`All`, `Published`, `Drafts`), tab Detail di wizard (`Text`, `Caption`), dan tab panel filter (`Account`, `Platform`, `Time range`). Kontrol periode Analytics sudah tidak ada, dan tab `Info`/`Template` di detail Accounts sudah digantikan dua kolom.
+
+Pemilih tampilan kalender Schedule adalah pengecualian yang disengaja: `Week`, `Month`, dan `List` adalah tiga bentuk untuk data yang sama, bukan isi tab yang berbeda, dan tombolnya memakai `role='tab'` di atas `Button` kecil agar tetap muat satu baris dengan panah dan `Today` di toolbar. Di bawah `lg` pemilih itu disembunyikan karena ketiga tampilan akan terlihat sama.
 
 Kartu Analytics sengaja berbeda dari kartu Content, karena pekerjaannya berbeda. Kartu Content menjawab "ini apa dan di mana": pil status dan chip ikon platform plus handle akun di tengah gambar. Kartu Analytics menjawab "seberapa bagus hasilnya": pil status dibuang, lalu views, suka, dan komentar muncul di tengah gambar sebagai satu chip saat kartu disorot, dan tetap tampil di perangkat sentuh karena hover tidak ada. Keduanya memakai scrim gelap yang sama saat disorot.
 
