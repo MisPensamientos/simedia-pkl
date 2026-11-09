@@ -1,6 +1,7 @@
 import { PaperPlaneTiltIcon } from '@phosphor-icons/react'
 
 import MediaTile from '@/components/simedia/content/MediaTile'
+import ContentPreview from '@/components/simedia/content/ContentPreview'
 import { SimediaEmptyState } from '@/components/simedia/SimediaUi'
 import type { GridRow } from '@/lib/content-grid'
 
@@ -64,6 +65,8 @@ export const ContentGrid = ({
               <MediaTile
                 title={row.title}
                 imageUrl={row.imageUrl}
+                // The post, not its source photo: the same template the detail dialog draws.
+                preview={row.content ? <ContentPreview content={row.content} className='h-full! w-full!' /> : undefined}
                 stateLabel={row.stateLabel}
                 time={row.time}
                 meta={row.meta}

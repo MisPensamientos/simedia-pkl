@@ -284,6 +284,20 @@ test('the card preview draws the cover, not the second slide', function () {
     expect($preview)->toContain('slideIndex = 0');
 });
 
+test('every grid card draws the post through its template', function () {
+    $grid = file_get_contents(resource_path('js/components/simedia/content/ContentGrid.tsx'));
+    $content = file_get_contents(resource_path('js/pages/content.tsx'));
+    $analytics = file_get_contents(resource_path('js/pages/analytics.tsx'));
+
+    // The source photo alone would put the template on the detail dialog only; the card has to show
+    // the same post, so the row carries its content and the tile renders `ContentPreview`.
+    expect($grid)->toContain('ContentPreview')
+        ->and($grid)->toContain('preview={row.content')
+        ->and($content)->toContain('content: row.content')
+        ->and($content)->toContain('content,')
+        ->and($analytics)->toContain('content: row.content');
+});
+
 test('one rule decides when a post was published', function () {
     $model = file_get_contents(resource_path('js/lib/content-grid.ts'));
     $dashboard = file_get_contents(resource_path('js/lib/dashboard.ts'));

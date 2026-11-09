@@ -23,6 +23,11 @@ export type GridRow = {
   id: number
   title: string
   imageUrl: string | null
+  /**
+   * The content the tile draws as its post. The grid renders it through `ContentPreview`, so a
+   * published card shows the same template the detail dialog does instead of the source photo.
+   */
+  content?: Content
   stateLabel: string
   time: string
   meta: string
