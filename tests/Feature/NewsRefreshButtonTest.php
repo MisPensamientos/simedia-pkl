@@ -21,9 +21,10 @@ test('the picker offers a refresh that stays open and reports failure', function
 test('refreshing reloads the news props without leaving the picker', function () {
     $page = file_get_contents(resource_path('js/pages/create.tsx'));
 
-    // Leaving the stage would close the dialog the operator is choosing in. Articles reload the
-    // news list; posts reload the post list, which the same button now refreshes.
-    expect($page)->toContain("router.reload({ only: kind === 'news' ? ['news'] : ['instagramPosts'] })")
+    // Leaving the stage would close the dialog the operator is choosing in. Only the list being
+    // browsed is reloaded; `kind` is still nullable on the page, so Instagram is the one case that
+    // is named, and everything else falls back to the article list.
+    expect($page)->toContain("kind === 'instagram' ? ['instagramPosts'] : ['news']")
         ->and($page)->not->toContain('onRefreshed={() => router.visit');
 });
 

@@ -93,7 +93,9 @@ export const DetailStep = ({
     <div className='flex h-full min-h-0 flex-col gap-3 md:flex-row md:gap-4'>
       <div
         ref={swipe.viewportRef}
-        className='bg-background relative flex min-h-0 shrink-0 basis-[60%] items-center justify-center overflow-hidden md:h-full md:flex-1 md:basis-auto md:w-[452px] md:flex-none'
+        // A phone gets a thumbnail, not a canvas: 180px leaves room for the fields under it, the way
+        // Instagram's own compose screen does. Desktop keeps the full-height canvas.
+        className='bg-background relative flex h-[180px] min-h-0 max-h-[180px] shrink-0 items-center justify-center overflow-hidden md:h-full md:max-h-none md:w-[452px] md:flex-none md:basis-auto md:flex-1'
         onTouchStart={swipe.onTouchStart}
         onTouchEnd={swipe.onTouchEnd}
       >

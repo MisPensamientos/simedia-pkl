@@ -1,17 +1,19 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 
+import { ArrowLeftIcon, XIcon } from '@phosphor-icons/react'
+
+import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
 import DetailStep from '@/components/simedia/wizard/DetailStep'
 import MediaStep from '@/components/simedia/wizard/MediaStep'
 import PublicationStep from '@/components/simedia/wizard/PublicationStep'
-import WizardStepNav from '@/components/simedia/wizard/WizardStepNav'
-import WizardTopBar, { WizardCloseButton } from '@/components/simedia/wizard/WizardTopBar'
+import WizardTopBar from '@/components/simedia/wizard/WizardTopBar'
 import WizardValidationNotice, { missingForStep, type MissingField } from '@/components/simedia/wizard/WizardValidationNotice'
 import {
   DEFAULT_FRAMING,
+  WIZARD_STEPS,
   carouselSlideCount,
   formatForMediaCount,
-  highestReachableStep,
   normalizeFraming,
   slidesFor,
   stepComplete
@@ -89,6 +91,17 @@ export type CreateWizardProps = {
   onBack?: () => void
   /** `submission.action` is what the last step asked for: a draft, a schedule, or an immediate publish. */
   onSave?: (draft: WizardDraft, submission: WizardSubmission) => Promise<void> | void
+
+  /**
+   * Renders the wizard inside a dialog the caller already owns, so the setup and the wizard share
+   * one dialog instead of stacking two. The caller supplies the dialog's title and description.
+   */
+  embedded?: boolean
+
+  /** Every label of the whole flow, setup first; the header names the active step from it. */
+  flowLabels?: string[]
+  /** How many of those labels belong to the setup; the wizard's own steps start after them. */
+  flowOffset?: number
 }
 
 /**
@@ -99,7 +112,7 @@ export type CreateWizardProps = {
  * Publication are wider because the canvas, the copy column, and each field's slider sit side by side.
  * `Prev` and `Next` are spelled out in the top bar.
  */
-export const CreateWizard = ({ accounts, account, initialDraft, startAt, templates, news, onClose, onBack, onSave }: CreateWizardProps) => {
+export const CreateWizard = ({ accounts, account, initialDraft, startAt, templates, news, onClose, onBack, onSave, embedded = false, flowLabels, flowOffset = 0 }: CreateWizardProps) => {
   // A seeded draft already has its first step done, so it opens on Detail unless told otherwise.
   const [step, setStep] = useState<WizardStep>(startAt ?? (initialDraft?.media?.length ? 1 : 0))
   const [draft, setDraft] = useState<WizardDraft>(() => ({
@@ -130,7 +143,6 @@ export const CreateWizard = ({ accounts, account, initialDraft, startAt, templat
     () => [0, 1, 2].map((index) => stepComplete(index as WizardStep, draft)),
     [draft]
   )
-  const reachable = highestReachableStep(draft)
   const total = carouselSlideCount(draft)
 
   const patch = (changes: Partial<WizardDraft>) => {
@@ -359,17 +371,160 @@ export const CreateWizard = ({ accounts, account, initialDraft, startAt, templat
 
   const nextLabel = step !== 2 ? 'Next' : draft.schedule.enabled ? 'Schedule' : 'Save draft'
 
+  const content = (
+    <div className='flex min-h-0 flex-1 flex-col'>
+      {/* Phone header: the active step names itself, the actions sit on the edges, and a thin bar
+          shows how far the flow has come. The desktop header keeps the stepper. */}
+      <header className='border-border flex h-14 shrink-0 items-center gap-2 border-b px-2 md:hidden'>
+        {/* Prev never changes meaning, and Close is its own button: one control that swapped
+            between X and an arrow left the later steps with no way to close at all. */}
+        <Button
+          type='button'
+          variant='ghost'
+          size='icon'
+          className='size-10 shrink-0 rounded-full'
+          aria-label='Previous step'
+          disabled={step === 0 && !onBack}
+          onClick={goBack}
+        >
+          <ArrowLeftIcon aria-hidden='true' className='size-5' />
+        </Button>
+
+        <span className='text-foreground min-w-0 flex-1 truncate text-center text-base leading-5 font-semibold'>
+          {(flowLabels ?? WIZARD_STEPS)[step + flowOffset]}
+        </span>
+
+        <Button
+          type='button'
+          variant='ghost'
+          size='icon'
+          className='text-muted-foreground size-10 shrink-0 rounded-full'
+          aria-label='Close'
+          onClick={requestClose}
+        >
+          <XIcon aria-hidden='true' className='size-5' />
+        </Button>
+
+        <Button
+          type='button'
+          variant='ghost'
+          size='sm'
+          className='text-primary h-10 shrink-0 px-2 text-sm font-semibold'
+          disabled={saving || (step === 2 && draft.schedule.enabled && !scheduleReady)}
+          onClick={goNext}
+        >
+          {saving ? 'Saving…' : nextLabel}
+        </Button>
+      </header>
+
+      <div className='bg-border h-0.5 shrink-0 md:hidden' aria-hidden='true'>
+        <div
+          className='bg-primary h-full transition-[width] duration-300 ease-out motion-reduce:transition-none'
+          style={{
+            width: `${(flowLabels ?? WIZARD_STEPS).length > 1 ? ((step + flowOffset + 1) / (flowLabels ?? WIZARD_STEPS).length) * 100 : 0}%`
+          }}
+        />
+      </div>
+
+      <div className='max-md:hidden'>
+        <WizardTopBar
+          title='Create'
+          onBack={step > 0 || onBack ? goBack : undefined}
+          onNext={goNext}
+          nextLabel={nextLabel}
+          nextDisabled={saving || (step === 2 && draft.schedule.enabled && !scheduleReady)}
+          nextLoading={saving}
+          onClose={requestClose}
+        >
+          {/* The active step names itself here too, the same way the phone header does. The
+              numbered pipeline that used to live here read as seven dots that only ever named one
+              of them anyway. */}
+          <span className='text-foreground min-w-0 flex-1 truncate text-center text-sm leading-5 font-semibold'>
+            {(flowLabels ?? WIZARD_STEPS)[step + flowOffset]}
+          </span>
+        </WizardTopBar>
+
+        {/* The same thin bar the phone header carries, so both widths show progress the same way. */}
+        <div className='bg-border h-0.5 shrink-0' aria-hidden='true'>
+          <div
+            className='bg-primary h-full transition-[width] duration-300 ease-out motion-reduce:transition-none'
+            style={{
+              width: `${(flowLabels ?? WIZARD_STEPS).length > 1 ? ((step + flowOffset + 1) / (flowLabels ?? WIZARD_STEPS).length) * 100 : 0}%`
+            }}
+          />
+        </div>
+      </div>
+
+      <div className='min-h-0 flex-1 overflow-hidden p-2 md:p-3 md:pt-2'>
+        {step === 0 && (
+          <MediaStep
+            draft={draft}
+            activeIndex={activeSlide}
+            mediaStage={mediaStage}
+            onActiveIndexChange={setActiveSlide}
+            onFiles={addFiles}
+            onRemoveMedia={removeMedia}
+            onFramingChange={setFraming}
+            onAspectChange={(aspect: WizardAspect) => patch({ aspect })}
+          />
+        )}
+
+        {step === 1 && (
+          <DetailStep
+            draft={draft}
+            template={templates.find((template) => template.id === draft.templateId) ?? templates[0] ?? null}
+            activeSlide={activeSlide}
+            onActiveSlide={setActiveSlide}
+            onField={setField}
+            onHashtags={(value) => patch({ hashtags: value })}
+            onSlideField={setSlideField}
+            onTextStyle={setTextStyle}
+            tab={detailTab}
+            onTabChange={setDetailTab}
+            invalidFields={missing.map((field) => field.fieldId)}
+          />
+        )}
+
+        {step === 2 && (
+          <PublicationStep
+            draft={draft}
+            template={templates.find((template) => template.id === draft.templateId) ?? templates[0] ?? null}
+            news={news.find((item) => String(item.id) === draft.newsId) ?? null}
+            accounts={accounts}
+            schedule={draft.schedule}
+            onScheduleChange={(schedule) => patch({ schedule })}
+            publishDisabled={saving}
+            onPublishNow={() => void submit('publish')}
+          />
+        )}
+      </div>
+
+      {step === 0 && draft.media.length === 0 && news.length > 0 && (
+        <div className='border-border shrink-0 border-t px-3 py-2'>
+          <button type='button' onClick={addNewsPhotos} className='text-primary text-xs underline-offset-2 hover:underline'>
+            Start from the latest news photo
+          </button>
+        </div>
+      )}
+
+      {total > 0 && step > 0 && <span className='sr-only'>{total} slides in this post</span>}
+    </div>
+  )
+
   return (
     <>
       {/* Only the close button leaves the wizard: a stray click on the page must not discard a
-          draft that took the operator several steps to write. Escape still closes it. */}
-      <Dialog open disablePointerDismissal onOpenChange={(open) => !open && requestClose()}>
+          draft that took the operator several steps to write. Escape still closes it.
+
+          Embedded, the caller owns the `Dialog` root; the wizard still renders its own content
+          element because the width changes per step and the title has to live inside the popup. */}
+      {embedded ? (
         <DialogContent
           showCloseButton={false}
           className={cn(
-            // Height stays compact so the wizard reads as a working dialog, not a page. Width is
-            // capped by the viewport so a small screen never forces sideways scrolling.
-            'flex h-[calc(100dvh-1rem)]! max-h-[calc(100dvh-1rem)] md:h-[min(560px,calc(100dvh-2rem))]! md:max-h-[calc(100dvh-2rem)] max-w-[calc(100vw-2rem)]! flex-col gap-0 overflow-hidden rounded-xl p-0',
+            // On a phone the wizard is the whole screen, the way Instagram's own create flow is: no
+            // floating card, no page showing behind it, nothing to scroll the page for.
+            'flex h-[calc(100dvh-1rem)]! max-h-[calc(100dvh-1rem)] md:h-[min(560px,calc(100dvh-2rem))]! md:max-h-[calc(100dvh-2rem)] max-w-[calc(100vw-2rem)]! flex-col gap-0 overflow-hidden rounded-xl p-0 max-md:flex! max-md:h-dvh! max-md:max-h-dvh! max-md:w-full! max-md:max-w-none! max-md:flex-col! max-md:rounded-none! max-md:p-0!',
             STEP_WIDTH[step]
           )}
         >
@@ -377,88 +532,33 @@ export const CreateWizard = ({ accounts, account, initialDraft, startAt, templat
           <DialogDescription className='sr-only'>
             Choose a photo, write the copy, then review before saving.
           </DialogDescription>
-
-          <WizardTopBar
-            title='Create'
-            onBack={step > 0 || onBack ? goBack : undefined}
-            onNext={goNext}
-            nextLabel={nextLabel}
-            nextDisabled={saving || (step === 2 && draft.schedule.enabled && !scheduleReady)}
-            nextLoading={saving}
-            onClose={requestClose}
-          >
-            <WizardStepNav current={step} completed={completed} reachable={reachable} onSelect={setStep} />
-          </WizardTopBar>
-
-          <div className='min-h-0 flex-1 overflow-hidden p-2 md:p-3 md:pt-2'>
-            {step === 0 && (
-              <MediaStep
-                draft={draft}
-                activeIndex={activeSlide}
-                mediaStage={mediaStage}
-                onActiveIndexChange={setActiveSlide}
-                onFiles={addFiles}
-                onRemoveMedia={removeMedia}
-                onFramingChange={setFraming}
-                onAspectChange={(aspect: WizardAspect) => patch({ aspect })}
-              />
-            )}
-
-            {step === 1 && (
-              <DetailStep
-                draft={draft}
-                template={templates.find((template) => template.id === draft.templateId) ?? templates[0] ?? null}
-                activeSlide={activeSlide}
-                onActiveSlide={setActiveSlide}
-                onField={setField}
-                onHashtags={(value) => patch({ hashtags: value })}
-                onSlideField={setSlideField}
-                onTextStyle={setTextStyle}
-                tab={detailTab}
-                onTabChange={setDetailTab}
-                invalidFields={missing.map((field) => field.fieldId)}
-              />
-            )}
-
-            {step === 2 && (
-              <PublicationStep
-                draft={draft}
-                template={templates.find((template) => template.id === draft.templateId) ?? templates[0] ?? null}
-                news={news.find((item) => String(item.id) === draft.newsId) ?? null}
-                accounts={accounts}
-                schedule={draft.schedule}
-                onScheduleChange={(schedule) => patch({ schedule })}
-                publishDisabled={saving}
-                onPublishNow={() => void submit('publish')}
-              />
-            )}
-          </div>
-
-          {step === 0 && draft.media.length === 0 && news.length > 0 && (
-            <div className='border-border shrink-0 border-t px-3 py-2'>
-              <button type='button' onClick={addNewsPhotos} className='text-primary text-xs underline-offset-2 hover:underline'>
-                Start from the latest news photo
-              </button>
-            </div>
-          )}
-
-          {total > 0 && step > 0 && (
-            <span className='sr-only'>{total} slides in this post</span>
-          )}
+          {content}
         </DialogContent>
-      </Dialog>
+      ) : (
+        <Dialog open disablePointerDismissal onOpenChange={(open) => !open && requestClose()}>
+          <DialogContent
+            showCloseButton={false}
+            className={cn(
+              // Height stays compact so the wizard reads as a working dialog, not a page. Width is
+              // capped by the viewport so a small screen never forces sideways scrolling.
+              'flex h-[calc(100dvh-1rem)]! max-h-[calc(100dvh-1rem)] md:h-[min(560px,calc(100dvh-2rem))]! md:max-h-[calc(100dvh-2rem)] max-w-[calc(100vw-2rem)]! flex-col gap-0 overflow-hidden rounded-xl p-0 max-md:flex! max-md:h-dvh! max-md:max-h-dvh! max-md:w-full! max-md:max-w-none! max-md:flex-col! max-md:rounded-none! max-md:p-0!',
+              STEP_WIDTH[step]
+            )}
+          >
+            <DialogTitle className='sr-only'>Create content</DialogTitle>
+            <DialogDescription className='sr-only'>
+              Choose a photo, write the copy, then review before saving.
+            </DialogDescription>
+            {content}
+          </DialogContent>
+        </Dialog>
+      )}
 
       <WizardValidationNotice
         missing={missing}
         onDismiss={() => setNoticeVisible(false)}
         onFocusField={focusMissingField}
       />
-
-      <div className='pointer-events-none fixed top-6 right-6 z-[60] hidden md:right-7 md:top-7 md:block'>
-        <div className='pointer-events-auto'>
-          <WizardCloseButton onClose={requestClose} />
-        </div>
-      </div>
 
       <Dialog open={confirmExit !== null} onOpenChange={(open) => !open && setConfirmExit(null)}>
         <DialogContent className='sm:max-w-sm'>
