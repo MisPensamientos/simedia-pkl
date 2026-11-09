@@ -70,6 +70,12 @@ class InstagramAccountController extends Controller
                 (string) $request->validated('connected_account_id'),
             );
         } catch (ComposioException $exception) {
+            // A provider that is still finishing is retryable, and the page uses the status to know
+            // it should try the same reference again instead of asking for a new link.
+            if ($exception->statusCode === 409) {
+                return response()->json(['message' => $exception->getMessage()], 409);
+            }
+
             throw ValidationException::withMessages(['instagram_connection' => $exception->getMessage()]);
         }
 

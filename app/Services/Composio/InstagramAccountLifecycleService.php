@@ -86,8 +86,10 @@ class InstagramAccountLifecycleService
         // connection. The session is therefore one pending claim per user, valid for the same short
         // window, and the reference is verified against the provider below instead of against the
         // cache. Connect and reconnect sessions are both single use.
-        $pendingConnect = Cache::pull($this->pendingKey($user));
-        $reconnectAccountId = Cache::pull($this->reconnectKey($user));
+        // Read, not pulled: a provider that is still finishing must not cost the operator the
+        // session. The keys are spent below, once the connection is actually stored.
+        $pendingConnect = Cache::get($this->pendingKey($user));
+        $reconnectAccountId = Cache::get($this->reconnectKey($user));
 
         if (! $pendingConnect && $reconnectAccountId === null) {
             throw new ComposioException('The Instagram connection session is invalid or has expired.');
@@ -117,10 +119,19 @@ class InstagramAccountLifecycleService
         $this->assertReferenceBelongsToUser($user, $connectedAccountId, $detail);
 
         if ($externalStatus !== self::EXTERNAL_STATUS_ACTIVE) {
-            throw new ComposioException("The Instagram connection is not ACTIVE yet (status: {$externalStatus}).");
+            // 409: the link is good, the provider is not done. The page retries the same reference.
+            throw new ComposioException(
+                "The Instagram connection is not ready yet (provider status: {$externalStatus}). Try again in a moment.",
+                statusCode: 409,
+            );
         }
 
         $identity = $this->identities->resolveForConnection($user, $connectedAccountId);
+
+        // Spent only now: the identity resolved, so nothing below can send the operator back to the
+        // Connect link for a failure that was not theirs.
+        Cache::forget($this->pendingKey($user));
+        Cache::forget($this->reconnectKey($user));
 
         return DB::transaction(function () use ($user, $connectedAccountId, $identity, $externalStatus, $reconnectAccountId): InstagramAccount {
             if ($reconnectAccountId !== null) {

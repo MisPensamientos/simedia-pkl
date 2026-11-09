@@ -93,11 +93,40 @@ test('a session that is not ACTIVE does not connect the account', function () {
 
     $this->actingAs($user)->postJson('/api/v1/instagram-accounts', [])->assertCreated();
 
+    // 409, not 422: the link is valid, the provider is not finished, and the page retries it.
     $this->actingAs($user)->postJson('/api/v1/instagram-accounts/complete', [
         'connected_account_id' => 'ca_123',
-    ])->assertStatus(422);
+    ])->assertStatus(409);
 
     expect(InstagramAccount::query()->count())->toBe(0);
+});
+
+test('a session survives a provider that is not ACTIVE yet, so the operator can retry', function () {
+    $user = User::factory()->create();
+
+    Http::fake([
+        'composio.test/api/v3.1/connected_accounts/link' => Http::response(composioLinkSession()),
+        'composio.test/api/v3.1/connected_accounts/ca_123' => Http::sequence()
+            ->push(composioConnectedAccount('INITIATED'))
+            ->push(composioConnectedAccount()),
+        'composio.test/api/v3.1/tools/execute/INSTAGRAM_GET_USER_INFO' => Http::response(composioIdentity()),
+    ]);
+
+    $this->actingAs($user)->postJson('/api/v1/instagram-accounts', [])->assertCreated();
+
+    // The browser came back before the provider finished; the first answer says so.
+    $this->actingAs($user)->postJson('/api/v1/instagram-accounts/complete', [
+        'connected_account_id' => 'ca_123',
+    ])->assertStatus(409);
+
+    expect(InstagramAccount::query()->count())->toBe(0);
+
+    // The same reference works a moment later: the session was not spent by the failed attempt.
+    $this->actingAs($user)->postJson('/api/v1/instagram-accounts/complete', [
+        'connected_account_id' => 'ca_123',
+    ])->assertOk();
+
+    expect(InstagramAccount::query()->count())->toBe(1);
 });
 
 test('a second completion for the same identity reuses the row instead of duplicating it', function () {
