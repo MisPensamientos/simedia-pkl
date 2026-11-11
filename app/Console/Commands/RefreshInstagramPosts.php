@@ -14,7 +14,9 @@ use Illuminate\Console\Command;
  */
 class RefreshInstagramPosts extends Command
 {
-    protected $signature = 'instagram-posts:refresh {--province= : Refresh one province only}';
+    protected $signature = 'instagram-posts:refresh
+                            {--province= : Refresh one province only}
+                            {--force : Spend Apify even when the stored rows are still fresh}';
 
     protected $description = 'Fetch Instagram reference posts for the provinces with an account';
 
@@ -38,8 +40,10 @@ class RefreshInstagramPosts extends Command
             return self::SUCCESS;
         }
 
+        $force = (bool) $this->option('force');
+
         foreach ($provinces as $province) {
-            $result = $refresher->refresh($province);
+            $result = $refresher->refresh($province, $force);
 
             if ($result['warning'] !== null) {
                 $this->warn($result['warning']);

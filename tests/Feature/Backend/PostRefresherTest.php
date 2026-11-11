@@ -43,7 +43,7 @@ test('the best ten posts replace the province rows', function () {
     $this->mock(PostClassifier::class, fn ($mock) => $mock->shouldReceive('keep')->andReturn(array_column(fakeApifyItems(15), 'shortCode')));
     $this->mock(PostImageStore::class, fn ($mock) => $mock->shouldReceive('download')->andReturn([]));
 
-    $result = app(PostRefresher::class)->refresh('Aceh');
+    $result = app(PostRefresher::class)->refresh('Aceh', force: true);
 
     expect($result['stored'])->toBe(10)
         ->and($result['warning'])->toBeNull()
@@ -59,7 +59,7 @@ test('a refused classification still fills the quota and says so', function () {
     $this->mock(PostClassifier::class, fn ($mock) => $mock->shouldReceive('keep')->andThrow(new RuntimeException('bad answer')));
     $this->mock(PostImageStore::class, fn ($mock) => $mock->shouldReceive('download')->andReturn([]));
 
-    $result = app(PostRefresher::class)->refresh('Aceh');
+    $result = app(PostRefresher::class)->refresh('Aceh', force: true);
 
     // Five posts were found and five are stored: the picker gets what the search saw, and the
     // warning names why the classifier had no say.
@@ -73,7 +73,7 @@ test('an empty search keeps the old rows', function () {
 
     $this->mock(ApifyInstagramClient::class, fn ($mock) => $mock->shouldReceive('fetchPosts')->andReturn([]));
 
-    $result = app(PostRefresher::class)->refresh('Aceh');
+    $result = app(PostRefresher::class)->refresh('Aceh', force: true);
 
     expect($result['stored'])->toBe(0)
         ->and($result['warning'])->not->toBeNull()
@@ -93,7 +93,7 @@ test('posts that never name the province are dropped before the model sees them'
     $this->mock(ApifyInstagramClient::class, fn ($mock) => $mock->shouldReceive('fetchPosts')->andReturn($foreign));
     $this->mock(PostClassifier::class, fn ($mock) => $mock->shouldNotReceive('keep'));
 
-    $result = app(PostRefresher::class)->refresh('Aceh');
+    $result = app(PostRefresher::class)->refresh('Aceh', force: true);
 
     expect($result['stored'])->toBe(0)
         ->and($result['warning'])->not->toBeNull()
@@ -135,7 +135,7 @@ test('rounds stop as soon as the quota is met', function () {
     $this->mock(PostClassifier::class, fn ($mock) => $mock->shouldReceive('keep')->once()->andReturn(array_column(fakeRoundItems(1, 12), 'shortCode')));
     $this->mock(PostImageStore::class, fn ($mock) => $mock->shouldReceive('download')->andReturn([]));
 
-    $result = app(PostRefresher::class)->refresh('Aceh');
+    $result = app(PostRefresher::class)->refresh('Aceh', force: true);
 
     expect($result['stored'])->toBe(10)
         ->and($result['warning'])->toBeNull();
@@ -158,7 +158,7 @@ test('the second round runs while the quota is short and a third never does', fu
     $this->mock(PostImageStore::class, fn ($mock) => $mock->shouldReceive('download')->andReturn([]));
 
     // Four posts per round and only two rounds exist, so eight is every post there was.
-    expect(app(PostRefresher::class)->refresh('Aceh')['stored'])->toBe(8);
+    expect(app(PostRefresher::class)->refresh('Aceh', force: true)['stored'])->toBe(8);
 });
 
 test('when the two rounds run out the quota is filled from the highest-insight posts as they are', function () {
@@ -176,7 +176,7 @@ test('when the two rounds run out the quota is filled from the highest-insight p
     $this->mock(PostClassifier::class, fn ($mock) => $mock->shouldReceive('keep')->andReturn([]));
     $this->mock(PostImageStore::class, fn ($mock) => $mock->shouldReceive('download')->andReturn([]));
 
-    $result = app(PostRefresher::class)->refresh('Aceh');
+    $result = app(PostRefresher::class)->refresh('Aceh', force: true);
 
     expect($result['stored'])->toBe(10)
         // The operator is told the quota was filled without the classifier's approval.
@@ -190,7 +190,7 @@ test('the fill-up never invents posts when fewer were found', function () {
     $this->mock(PostClassifier::class, fn ($mock) => $mock->shouldReceive('keep')->andReturn([]));
     $this->mock(PostImageStore::class, fn ($mock) => $mock->shouldReceive('download')->andReturn([]));
 
-    expect(app(PostRefresher::class)->refresh('Aceh')['stored'])->toBe(2);
+    expect(app(PostRefresher::class)->refresh('Aceh', force: true)['stored'])->toBe(2);
 });
 
 test('the full carousel is kept so the cover and its other slides survive', function () {
@@ -216,4 +216,51 @@ test('the full carousel is kept so the cover and its other slides survive', func
 
     expect($post['image_urls'])->toHaveCount(3)
         ->and($post['slide_count'])->toBe(3);
+});
+
+test('a province whose rows are still fresh costs no Apify call', function () {
+    InstagramPost::factory()->count(4)->create(['location' => 'Aceh', 'synced_at' => now()->subHour()]);
+
+    // The client is never asked: Apify bills per search, so a second press inside the window has to
+    // come from the rows already stored.
+    $this->mock(ApifyInstagramClient::class, fn ($mock) => $mock->shouldNotReceive('fetchPosts'));
+
+    $result = app(PostRefresher::class)->refresh('Aceh');
+
+    expect($result['stored'])->toBe(4)
+        ->and($result['warning'])->toContain('Apify was not called')
+        ->and(InstagramPost::where('location', 'Aceh')->count())->toBe(4);
+});
+
+test('stale rows are refetched without being asked to force', function () {
+    InstagramPost::factory()->count(3)->create([
+        'location' => 'Aceh',
+        'synced_at' => now()->subHours(PostRefresher::FRESH_HOURS + 1),
+    ]);
+
+    $this->mock(ApifyInstagramClient::class, fn ($mock) => $mock->shouldReceive('fetchPosts')->once()->andReturn(fakeApifyItems(12)));
+    $this->mock(PostClassifier::class, fn ($mock) => $mock->shouldReceive('keep')->andReturn(array_column(fakeApifyItems(12), 'shortCode')));
+    $this->mock(PostImageStore::class, fn ($mock) => $mock->shouldReceive('download')->andReturn([]));
+
+    expect(app(PostRefresher::class)->refresh('Aceh')['stored'])->toBe(10);
+});
+
+test('forcing refresh spends the call even inside the freshness window', function () {
+    InstagramPost::factory()->count(3)->create(['location' => 'Aceh', 'synced_at' => now()]);
+
+    $this->mock(ApifyInstagramClient::class, fn ($mock) => $mock->shouldReceive('fetchPosts')->once()->andReturn(fakeApifyItems(12)));
+    $this->mock(PostClassifier::class, fn ($mock) => $mock->shouldReceive('keep')->andReturn(array_column(fakeApifyItems(12), 'shortCode')));
+    $this->mock(PostImageStore::class, fn ($mock) => $mock->shouldReceive('download')->andReturn([]));
+
+    expect(app(PostRefresher::class)->refresh('Aceh', force: true)['stored'])->toBe(10);
+});
+
+test('an empty province is never treated as fresh', function () {
+    // No rows means the first refresh is exactly what the picker is waiting for; a cached empty
+    // answer would leave the operator looking at nothing.
+    $this->mock(ApifyInstagramClient::class, fn ($mock) => $mock->shouldReceive('fetchPosts')->once()->andReturn(fakeApifyItems(12)));
+    $this->mock(PostClassifier::class, fn ($mock) => $mock->shouldReceive('keep')->andReturn(array_column(fakeApifyItems(12), 'shortCode')));
+    $this->mock(PostImageStore::class, fn ($mock) => $mock->shouldReceive('download')->andReturn([]));
+
+    expect(app(PostRefresher::class)->refresh('Aceh')['stored'])->toBe(10);
 });

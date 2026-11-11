@@ -17,6 +17,10 @@ use Throwable;
  * highest-engagement posts the rounds found, whatever the model said: the operator asked for ten
  * references, and a reference is still usable material even when it is not newsworthy. A round that
  * learns nothing leaves the previous rows in place, and the result says so in `warning`.
+ *
+ * Apify bills per search, not per result, so a province whose rows are still fresh is answered from
+ * what is already stored. `$force` is the operator insisting: the picker's refresh button and the
+ * console command can pass it once the caller knows the data is stale.
  */
 class PostRefresher
 {
@@ -29,6 +33,9 @@ class PostRefresher
     /** How many hashtags one round searches. */
     public const TAGS_PER_ROUND = 3;
 
+    /** How long a province's rows count as current, in hours. */
+    public const FRESH_HOURS = 6;
+
     public function __construct(
         private readonly ApifyInstagramClient $client,
         private readonly PostNormalizer $normalizer,
@@ -39,10 +46,21 @@ class PostRefresher
     /**
      * @return array{stored: int, warning: ?string}
      */
-    public function refresh(string $province): array
+    public function refresh(string $province, bool $force = false): array
     {
         if (PostSearchTerms::keywords($province) === []) {
             return $this->failed("{$province} is not in the province catalogue.");
+        }
+
+        if (! $force) {
+            $fresh = $this->freshlySynced($province);
+
+            if ($fresh !== null) {
+                return [
+                    'stored' => $fresh,
+                    'warning' => "{$province}: the rows are less than ".self::FRESH_HOURS.' hours old, so Apify was not called.',
+                ];
+            }
         }
 
         $accepted = [];
@@ -164,6 +182,30 @@ class PostRefresher
         }
 
         return ['stored' => count($rows), 'warning' => $warning];
+    }
+
+    /**
+     * How many rows this province already has, or null when they are stale enough to refetch.
+     *
+     * A province with no rows is never fresh: the first refresh is what the picker is waiting for,
+     * and a cached empty answer would leave the operator looking at nothing.
+     */
+    private function freshlySynced(string $province): ?int
+    {
+        $query = InstagramPost::query()->where('location', $province);
+
+        $count = $query->count();
+        $lastSynced = (clone $query)->max('synced_at');
+
+        if ($count === 0 || $lastSynced === null) {
+            return null;
+        }
+
+        $syncedAt = $lastSynced instanceof \DateTimeInterface
+            ? $lastSynced
+            : new \DateTimeImmutable((string) $lastSynced);
+
+        return $syncedAt > now()->subHours(self::FRESH_HOURS) ? $count : null;
     }
 
     /**
