@@ -28,11 +28,15 @@ class InstagramPostController extends Controller
             ]);
         }
 
+        // Apify bills per search, so a second press inside the freshness window answers from what is
+        // already stored. `force` is the operator saying the data is stale anyway.
+        $force = $request->boolean('force');
+
         $stored = 0;
         $warnings = [];
 
         foreach ($provinces as $province) {
-            $result = $refresher->refresh($province);
+            $result = $refresher->refresh($province, $force);
             $stored += $result['stored'];
 
             if ($result['warning'] !== null) {

@@ -57,8 +57,13 @@ const SCOPES: { value: 'national' | 'local'; label: string }[] = [
   { value: 'local', label: 'Lokal' }
 ]
 
-/** How far the mask stays fully opaque before it starts fading, in px. */
-const FADE_GATE = 24
+/**
+ * How far the mask stays fully opaque before it starts fading, in px.
+ *
+ * Wider than the desktop gutter (20px) plus the phone one (16px), so the first card always starts
+ * on opaque mask even with a pixel of DPR drift. Otherwise its clipped edge shows as a hard line.
+ */
+const FADE_GATE = 32
 
 /** How long the soft part of the ramp is, in px. */
 const FADE_RAMP = 64
@@ -72,14 +77,16 @@ const FADE_RAMP = 64
  */
 const edgeMask = (atStart: boolean, atEnd: boolean): string => {
   const inner = FADE_GATE + FADE_RAMP
-  const stops = ['black 0']
+  const stops: string[] = ['black 0']
 
   if (!atStart) {
-    stops.push(`transparent 0`, `black ${FADE_GATE}px`, `black ${inner}px`)
+    stops.push('transparent 0', `black ${FADE_GATE}px`)
   }
 
+  stops.push(`black calc(100% - ${inner}px)`)
+
   if (!atEnd) {
-    stops.push(`black calc(100% - ${inner}px)`, `black calc(100% - ${FADE_GATE}px)`, 'transparent 100%')
+    stops.push(`black calc(100% - ${FADE_GATE}px)`, 'transparent 100%')
   }
 
   return `linear-gradient(to right, ${stops.join(', ')})`
@@ -214,7 +221,11 @@ export const CreatePickDialog = ({
           'Content-Type': 'application/json',
           'X-Requested-With': 'XMLHttpRequest',
           'X-XSRF-TOKEN': decodeURIComponent(document.cookie.match(/(?:^|;\s*)XSRF-TOKEN=([^;]+)/)?.[1] ?? '')
-        }
+        },
+        // Pressing this button is the operator asking for fresh rows, so the server is told to spend
+        // the Apify call even inside the freshness window. Opening the step costs nothing; only this
+        // press does.
+        body: isPost ? JSON.stringify({ force: true }) : undefined
       })
 
       if (!response.ok) {
@@ -314,7 +325,11 @@ export const CreatePickDialog = ({
         // the list behind a gesture on a screen that has vertical room to spare. Desktop keeps the
         // strip, where the dialog is a fixed height and sideways is the only direction left. One
         // markup serves both — the `md:` rules restore the strip's flex row, widths and snap points.
-        <div className='relative flex min-h-0 flex-1 flex-col px-4 py-3 md:block md:shrink-0 md:px-0 md:py-0'>
+        //
+        // The horizontal gutter belongs to this wrapper, never to the scroll container: padding
+        // inside one scrolls away with the cards, so the first card ended up flush against the clip
+        // and a clipped edge showed through the fade.
+        <div className='relative flex min-h-0 flex-1 flex-col px-4 py-3 md:block md:shrink-0 md:px-5 md:py-0'>
           <ul
             ref={(element) => {
               strip.current = element
@@ -331,7 +346,9 @@ export const CreatePickDialog = ({
                 '--strip-mask': edgeMask(atStart, atEnd)
               } as React.CSSProperties
             }
-            className='no-scrollbar grid min-h-0 flex-1 grid-cols-2 content-start gap-3 overflow-y-auto md:flex md:snap-x md:snap-mandatory md:touch-pan-x md:flex-row md:gap-3 md:overflow-x-auto md:overflow-y-hidden md:px-5 md:py-4 md:[mask-image:var(--strip-mask)] md:[-webkit-mask-image:var(--strip-mask)]'
+            // `scroll-pl-5` matches the wrapper's gutter so a snapped or focused card stops inside
+            // it rather than under the edge. Scroll padding does not scroll, so it stays correct.
+            className='no-scrollbar grid min-h-0 flex-1 grid-cols-2 content-start gap-3 overflow-y-auto md:flex md:snap-x md:snap-mandatory md:touch-pan-x md:flex-row md:gap-3 md:overflow-x-auto md:overflow-y-hidden md:scroll-pl-5 md:py-4 md:[mask-image:var(--strip-mask)] md:[-webkit-mask-image:var(--strip-mask)]'
             aria-label={`Available ${noun}s`}
           >
             {items.map((item) => {

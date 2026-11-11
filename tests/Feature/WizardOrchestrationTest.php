@@ -377,9 +377,21 @@ test('pick strip keeps its gutter off the scroll box', function () {
     // The gutter is on the wrapper, never on the scroll container: padding inside it scrolls away
     // with the cards, which left a half-scrolled card flush against the clip edge and painted a
     // hard line through the fade. The grid layout has its own gutter on the same wrapper.
-    expect($pick)->toContain('relative flex min-h-0 flex-1 flex-col px-4 py-3 md:block md:shrink-0 md:px-0 md:py-0')
-        ->and($pick)->not->toContain('scroll-pl-5')
+    expect($pick)->toContain('relative flex min-h-0 flex-1 flex-col px-4 py-3 md:block md:shrink-0 md:px-5 md:py-0')
+        // Without the gutter the strip cannot use padding, so a snapped card stops on the gutter's
+        // line through scroll padding, which does not scroll.
+        ->and($pick)->toContain('md:scroll-pl-5')
         ->and($pick)->not->toContain('slide-count');
+
+    preg_match("/className='([^']*md:overflow-x-auto[^']*)'/", $pick, $strip);
+
+    expect($strip[1] ?? '')->not->toContain('px-');
+
+    // The mask's opaque gate must cover the gutter, or the first card's clipped edge lands inside
+    // the ramp and shows as a hard line at some DPRs.
+    expect((int) preg_match('/FADE_GATE = (\d+)/', $pick, $gate))
+        ->toBe(1)
+        ->and((int) $gate[1])->toBeGreaterThanOrEqual(20);
 });
 
 test('generated draft fills a field on every slide, including the closing one', function () {
