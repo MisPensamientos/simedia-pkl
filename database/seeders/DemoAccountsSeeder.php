@@ -7,11 +7,16 @@ use App\Models\User;
 use Illuminate\Database\Seeder;
 
 /**
- * The five sample accounts the Accounts page was designed around.
+ * The sample accounts the Accounts page was designed around.
  *
  * They mirror the rows the prototype carried in `mock/accounts.ts`, so the table, the three KPIs,
- * and the detail dialog still show the same five states: three connected, one disconnected without
- * an avatar, and one disconnected account on another platform.
+ * and the detail dialog still show the same states: three connected accounts, each with content of
+ * its own. Two further rows (a disconnected phone and a TikTok account) were removed: they never
+ * had a draft or a post, so they only padded the table with rows nothing could be done with.
+ *
+ * `location` is a province from `config/regions.php`, not a city. The reference-post refresh reads
+ * that column as a province name and finds nothing for "Jakarta" or "Bandung", so the seeded rows
+ * name DKI Jakarta and Jawa Barat instead.
  */
 class DemoAccountsSeeder extends Seeder
 {
@@ -24,11 +29,9 @@ class DemoAccountsSeeder extends Seeder
         }
 
         $rows = [
-            ['sample.newsroom', 'Jakarta', 'simedia-carousel-newsroom', 'instagram', true],
-            ['sample.magazine', 'Bandung', 'simedia-single-portal', 'instagram', true],
-            ['sample.coastal', 'Belitung', 'simedia-carousel-broadcast', 'instagram', true],
-            ['sample.kitchen', 'Semarang', 'simedia-single-halftone', 'instagram', false],
-            ['sample.daily', 'Surabaya', 'simedia-single-mono', 'tiktok', false],
+            ['sample.newsroom', 'DKI Jakarta', 'simedia-carousel-newsroom', 'instagram', true],
+            ['sample.magazine', 'Jawa Barat', 'simedia-single-portal', 'instagram', true],
+            ['sample.coastal', 'Kepulauan Bangka Belitung', 'simedia-carousel-broadcast', 'instagram', true],
         ];
 
         foreach ($rows as [$handle, $location, $template, $platform, $connected]) {
