@@ -34,11 +34,11 @@ Tidak ada peran admin, peninjau, atau operator lain.
 1. Masuk dengan email dan kata sandi.
 2. Membuka Dashboard untuk melihat ringkasan akun, konten, dan publikasi.
 3. Membuka Create untuk menyusun konten baru dari berita atau secara manual.
-4. Menjalani empat langkah: media, template, detail, publikasi.
+4. Menjalani dialog setup: akun, mode, sumber, dan referensi.
 5. Secara opsional membuat versi teks AI, memilih versi, dan mengatur ukuran teks.
-6. Menyimpan sebagai Content draft.
-7. Membuka Publication, memilih draft dan akun Instagram.
-8. Menjadwalkan atau menerbitkan langsung.
+6. Menyelesaikan wizard tiga langkah: media, detail, publikasi.
+7. Menyimpan sebagai Content draft, menerbitkan sekarang, atau menjadwalkan.
+8. Menempatkan dan mengubah jadwal draf di halaman Schedule.
 9. Sistem mencatat status publikasi; hasil tampil di riwayat.
 
 ## 5. Modul
@@ -46,10 +46,10 @@ Tidak ada peran admin, peninjau, atau operator lain.
 | Modul | Tujuan | Isi |
 | --- | --- | --- |
 | Dashboard | Memberi ringkasan keadaan | Jumlah akun, konten, publikasi, komposisi konten, aktivitas empat belas hari, terbit terbaru |
-| Content | Mengelola konten | Daftar kartu, filter status, pencarian, paginasi, detail, pratinjau |
-| Create | Menyusun konten baru | Wizard empat langkah; alur beku setelah disetujui |
-| Accounts | Mengelola akun tujuan | Enam platform; hanya Instagram yang bisa dihubungkan |
-| Publication | Mengatur dan memantau terbit | Antrean dan riwayat, jadwal, terbit langsung, batal, ulang, rekonsiliasi |
+| Content | Mengelola konten | Daftar kartu, filter akun/platform/rentang, paginasi, detail, pratinjau |
+| Create | Menyusun konten baru | Dialog setup dan wizard tiga langkah; alur beku setelah disetujui |
+| Schedule | Mengatur dan memantau terbit | Kalender minggu, bulan, dan daftar; tambah draf, ubah jam, batal, status publikasi |
+| Accounts | Mengelola akun tujuan | Lima platform; hanya Instagram yang bisa dihubungkan |
 | Analytics | Menampilkan hasil terbit | Ringkasan akun dan periode, daftar pos terbit, detail pos |
 
 Urutan tampil di navigasi mengikuti tabel di atas. Urutan pembangunan berbeda dan diatur di `workflow.md`.
@@ -63,7 +63,6 @@ Urutan tampil di navigasi mengikuti tabel di atas. Urutan pembangunan berbeda da
 | X | Read only | Sama |
 | Threads | Read only | Sama |
 | Facebook | Read only | Sama |
-| YouTube | Read only, video saja | Sama; simedia tidak mengunggah video pada tahap ini |
 
 ## 7. Aturan konten
 
@@ -153,8 +152,8 @@ Aturan tambahan:
 | Masuk dan sesi | Peran admin dan alur peninjauan |
 | Dashboard | Situs publik dan SEO |
 | Content dan Create | Template CRUD dan panel Template |
-| Accounts dengan enam platform | Koneksi akun selain Instagram |
-| Publication lengkap | Terbit otomatis tanpa memilih waktu |
+| Accounts dengan lima platform | Koneksi akun selain Instagram |
+| Schedule dan publikasi lengkap | Terbit otomatis tanpa memilih waktu |
 | Analytics dari Instagram | Metrik dari platform lain |
 | Bahasa Inggris di antarmuka | Pelanggan, komentar, pembayaran, pemberitahuan |
 

@@ -30,10 +30,10 @@ Alur simedia berbeda dari sistem lama. Backend dikerjakan per modul, bukan setel
 | Urutan bangun | Modul | Alasan |
 | --- | --- | --- |
 | 1 | Fondasi dan sidebar | Dipakai semua modul |
-| 2 | Content | Sumber data untuk Create dan Publication |
-| 3 | Create | Menghasilkan draft yang dipakai Publication |
-| 4 | Accounts | Tujuan terbit yang dipakai Publication |
-| 5 | Publication | Memakai draft dan akun |
+| 2 | Content | Sumber data untuk Create dan Schedule |
+| 3 | Create | Menghasilkan draft yang dipakai publikasi |
+| 4 | Accounts | Tujuan terbit yang dipakai publikasi |
+| 5 | Schedule dan publikasi | Memakai draft dan akun |
 | 6 | Analytics | Memerlukan data terbit yang nyata |
 | 7 | Dashboard | Ringkasan semua modul |
 
@@ -87,7 +87,7 @@ Alamat audit memakai satu aplikasi di port 8010. Port 8000 dipakai proyek lain d
 | Content | /simedia/content |
 | Create | /simedia/content/create |
 | Accounts | /simedia/accounts dan alur onboarding |
-| Publication | /simedia/publication |
+| Schedule | /simedia/schedule |
 | Analytics | /simedia/analytics |
 | Dashboard | /simedia/home |
 
@@ -205,10 +205,10 @@ Hanya satu pekerja antrean yang boleh berjalan, agar tidak ada terbit ganda.
 
 | Pemeriksaan | Perintah | Hasil yang diharapkan |
 | --- | --- | --- |
-| Test backend | `php artisan test --compact` | Seluruh test lulus |
+| Test backend | `APP_ENV=testing php artisan test --compact` | Seluruh test lulus |
 | Format backend | `vendor/bin/pint --format agent` | Tidak ada pelanggaran |
 | Tipe frontend | `npx tsc --noEmit` | Tidak ada galat |
 | Lint frontend | `npx eslint resources/js` | Tidak ada galat |
 | Build frontend | `npm run build` | Berhasil |
 
-Jangan pernah mengklaim hasil tanpa keluaran perintah. Catat kegagalan apa adanya.
+Jangan pernah mengklaim hasil tanpa keluaran perintah. Catat kegagalan apa adanya. Shell pengembangan dapat menyetel `APP_ENV=local`; `APP_ENV=testing` di depan perintah memastikan Laravel memperlakukan proses sebagai unit test, karena tanpa itu CSRF aktif dan test bersesi gagal 419.

@@ -116,7 +116,7 @@ Endpoint JSON berada di bawah `/api/v1`. Halaman memakainya untuk mutasi; tiga e
 | Endpoint | Tugas |
 | --- | --- |
 | POST /instagram-accounts | Memulai sesi Connect Link Composio; belum ada baris akun |
-| POST /instagram-accounts/complete | Menyelesaikan sesi dan menyimpan identitas dari penyedia |
+| POST /instagram-accounts/complete | Menyelesaikan sesi dan menyimpan identitas dari penyedia; menjawab 409 selama penyedia belum ACTIVE tanpa membuang sesi |
 | POST /instagram-accounts/{id}/connection | Membalik status sambung lokal |
 | POST /instagram-accounts/{id}/verify | Menyegarkan status verifikasi dari penyedia |
 | POST /instagram-accounts/{id}/reconnect | Memulai sesi link baru untuk akun lama |
@@ -124,8 +124,9 @@ Endpoint JSON berada di bawah `/api/v1`. Halaman memakainya untuk mutasi; tiga e
 | DELETE /instagram-accounts/{id} | Memutuskan akun; `?revoke=1` mencabut di penyedia |
 | GET /news | Membaca artikel satu edisi, terbaru dulu |
 | POST /news/refresh | Menyegarkan edisi nasional dan provinsi milik pemanggil; dibatasi 6 panggilan per menit |
-| POST /instagram-posts/refresh | Mengambil ulang post referensi untuk provinsi akun pemanggil lewat Apify; dibatasi 6 panggilan per menit |
-| POST /media | Mengunggah foto dan mengembalikan URL publik |
+| POST /instagram-posts/refresh | Mengambil ulang post referensi untuk provinsi akun pemanggil lewat Apify; provinsi dengan baris kurang dari 6 jam dijawab dari penyimpanan kecuali `force: true`; dibatasi 6 panggilan per menit |
+| POST /media | Mengunggah foto dan mengembalikan `path` serta URL publik |
+| POST /media/proxy | Menyalin gambar publik ke origin ini untuk ekspor kanvas; menjawab path `/storage/...`; host privat ditolak |
 | POST /contents | Membuat draf baru |
 | GET /contents/{id} | Membaca satu konten milik pengguna |
 | PATCH /contents/{id} | Menyimpan ulang draf; menulis versi User baru |
@@ -145,6 +146,8 @@ Endpoint JSON berada di bawah `/api/v1`. Halaman memakainya untuk mutasi; tiga e
 | POST /publications/{id}/reconcile | Menyelesaikan publikasi `UNKNOWN` secara manual |
 
 Rute bulk dan publish didaftarkan sebelum `/contents/{id}` supaya tidak terbaca sebagai id. Seluruh grup memakai middleware `web` dan `auth` dengan pembatas 60 permintaan per menit; `news/refresh` menambah pembatas 6 per menit. CSRF dan sesi berlaku sama seperti halaman. Wizard memakai tiga endpoint berurutan: simpan draf, lalu `publish` untuk terbit sekarang atau `schedule` untuk waktu pilihan pengguna. Target menyimpan `media_urls` yang sama dengan slide versi terpilih, karena guard publikasi memeriksa daftar media milik target.
+
+`POST /instagram-accounts/complete` boleh diulang dengan referensi yang sama selama penyedia belum selesai: balasan 409 tidak menghabiskan sesi, dan sesi baru dihapus setelah identitas tersimpan.
 
 Halaman Schedule memanggil `POST /contents/{id}/schedule` sekali per draf dalam antrean, dengan `scheduled_at` ISO-8601 UTC yang dihitung dari jarak antrean di klien. Jam kartu yang sudah terpasang diubah lewat `PATCH /publications/{id}/schedule`, dan `POST /publications/{id}/cancel` membatalkan publikasi yang belum dikirim.
 
@@ -170,12 +173,13 @@ Halaman Schedule memanggil `POST /contents/{id}/schedule` sekali per draf dalam 
 | --- | --- |
 | GenerateContentTextJob | Membuat versi teks AI baru lewat gateway; satu percobaan; tidak pernah memilih versi |
 | GenerateImageBatchJob | Membuat satu batch dan satu gambar per slide; mencoba ulang dengan jeda sampai 30 kali; satu penyedia, tanpa cadangan |
-| PublishPublicationJob | Mengunci jadwal, memeriksa media publik, menerbitkan lewat Composio, mencatat hasil; satu percobaan, tidak pernah diulang otomatis |
+| PublishPublicationJob | Mengunci jadwal, memeriksa slide render (`rendered_media_urls`) dan media publik, menerbitkan lewat Composio, mencatat hasil; satu percobaan, tidak pernah diulang otomatis |
 
 | Perintah | Tugas |
 | --- | --- |
 | publications:process-scheduled | Menjalankan terbit yang sudah waktunya; dijadwalkan tiap menit dengan `withoutOverlapping` |
 | news:refresh | Mengambil feed penerbit; hanya dari terminal, bukan dari penjadwal |
+| instagram-posts:refresh | Mengambil post referensi setiap provinsi yang punya akun; `--force` melewati jendela segar 6 jam; tidak dijadwalkan |
 
 Perintah `publications:backfill-urls`, `media:backfill-thumbnails`, `accounts:reconcile`, dan `contents:purge-seed-drafts` masih rencana dan belum ada.
 
@@ -186,7 +190,7 @@ Perintah `publications:backfill-urls`, `media:backfill-thumbnails`, `accounts:re
 | Composio | Akun Instagram dan penerbitan | INSTAGRAM_GET_USER_INFO, INSTAGRAM_POST_IG_USER_MEDIA, INSTAGRAM_CREATE_CAROUSEL_CONTAINER, INSTAGRAM_POST_IG_USER_MEDIA_PUBLISH, INSTAGRAM_GET_IG_MEDIA |
 | River lewat gateway 9router | Teks AI | Endpoint gaya OpenAI, `<base>/chat/completions` |
 | Cloudflare Workers AI | Satu-satunya penyedia gambar | Model flux-1-schnell |
-| Apify `apify/instagram-scraper` | Post referensi Pick a post; hashtag provinsi dari `config/regions.php` | `run-sync-get-dataset-items`, `resultsType: posts`, pencarian hashtag saja |
+| Apify `apify/instagram-scraper` | Post referensi Pick a post; hashtag provinsi dari `config/regions.php` | `run-sync-get-dataset-items`, `resultsType: posts`, pencarian hashtag saja; satu pencarian per provinsi, dan baris segar 6 jam tidak memanggil ulang kecuali `force` |
 | Penerbit berita | Artikel dan URL gambar berita | Feed RSS Antara, CNN Indonesia, CNBC Indonesia |
 
 Jerouter sudah dibuang: gambar hanya dibuat lewat Cloudflare Workers AI, tanpa rantai cadangan. Composio, River, dan Cloudflare sudah dipanggil kode. Gambar berita disimpan sebagai URL penerbit, belum diunduh ke penyimpanan simedia; itu bagian dari aturan media di PRD §8 yang masih tertunda. Ketersediaan sumber berita dicatat di `todo.md`.
@@ -284,7 +288,7 @@ Teks AI, gambar AI, dan publikasi memanggil penyedia sungguhan. Job teks (`Gener
 
 Halaman tidak pernah mengambil data sendiri saat dirender. Data datang dari pengendali supaya satu sumber kebenaran tetap di backend.
 
-Empat halaman yang menampilkan status publikasi (Content, Schedule, Dashboard, Analytics) memasang `usePublicationWatch` di `resources/js/hooks/`: partial reload tiap 3 detik selama ada baris `PENDING`, `SUBMITTING`, atau `UNKNOWN`, dan berhenti sendiri setelah semua terminal. Halaman Accounts memakai `useAccountsWatch` (5 detik, `only: ['accounts']`, berhenti selama wizard setup terbuka). `useDayRollover` membandingkan `witaDate` sekarang dengan `lastDay` tiap menit dan memuat ulang halaman sekali saat hari berganti, karena setiap jendela 7/30/90 hari dan penanda "hari ini" di kalender ditambatkan ke `lastDay`.
+Empat halaman yang menampilkan status publikasi (Content, Schedule, Dashboard, Analytics) memasang `usePublicationWatch` di `resources/js/hooks/`: partial reload tiap 3 detik selama ada baris `PENDING`, `SUBMITTING`, atau `UNKNOWN`, dan berhenti sendiri setelah semua terminal. Halaman Accounts memakai `useAccountsWatch` (5 detik, `only: ['accounts']`, berhenti selama wizard setup terbuka). `useDayRollover` membandingkan `witaDate` sekarang dengan `lastDay` tiap menit dan memuat ulang halaman sekali saat hari berganti, karena setiap jendela 7/30/90 hari dan penanda "hari ini" di kalender ditambatkan ke `lastDay`. Halaman Accounts mengulang `POST /instagram-accounts/complete` yang menjawab 409 setelah 1, 2, dan 4 detik sebelum menyerah; kegagalan akhir memuat ulang props supaya baris yang sudah dibuat penyedia tidak tersembunyi.
 
 ### Konsekuensi dari Next.js
 

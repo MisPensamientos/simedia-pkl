@@ -110,21 +110,22 @@ Struktur target:
 | `resources/js/layouts` | Shell, sidebar, header, navigasi bawah |
 | `resources/js/components/simedia` | Komposisi simedia |
 | `resources/js/components/ui` | Primitif shadcn |
-| `resources/js/configs` | Navigasi, tema, daftar platform |
+| `resources/js/configs` | Navigasi, tema, daftar platform, katalog template |
 | `resources/js/lib` | Logika murni |
 | `resources/js/types` | Tipe data |
-| `resources/js/actions` | Pemanggil API untuk mutasi |
 | `resources/css` | Token Tailwind dan tema |
 | `resources/views` | Berkas Blade akar Inertia |
+
+Tidak ada folder `actions/`: pemanggil API untuk mutasi berada di `lib/` dan di halaman yang memakainya.
 
 Aturan data halaman:
 
 - Data baca dikirim pengendali Laravel sebagai props halaman.
-- Data contoh pada tahap prototipe berasal dari pengendali yang sama, bukan dari berkas terpisah di sisi klien.
+- Data contoh berasal dari seeder; tidak ada data contoh di `resources/js`.
 - Mutasi memakai aksi Inertia atau `fetch` ke `/api/v1`, lalu Inertia memuat ulang props.
 - Halaman tidak menyimpan salinan status yang sudah dimiliki backend.
 
-Alur data sekarang: pengendali mengirim data contoh, halaman merender. Setelah integrasi: pengendali mengirim data nyata, halaman tidak berubah.
+Alur data: pengendali mengirim data nyata dari basis data sebagai props, halaman merender.
 
 ## 8. Standar backend
 
@@ -148,11 +149,11 @@ Alur data sekarang: pengendali mengirim data contoh, halaman merender. Setelah i
 | Area | Test |
 | --- | --- |
 | Autentikasi | Masuk benar, masuk salah, sesi, CSRF, CORS |
-| Konten | Daftar, detail, buat, ubah, hapus, paginasi, cache |
+| Konten | Daftar, detail, buat, ubah, hapus, paginasi |
 | Versi | Daftar, pilih, ubah versi AI |
-| Media | Unggah sah, unggah tidak sah, impor berita, thumbnail |
+| Media | Unggah sah, unggah tidak sah, proxy gambar publik |
 | Teks AI | Berhasil, gagal, batas laju, kepemilikan |
-| Gambar AI | Berhasil, gagal, cadangan, batch, batas laju |
+| Gambar AI | Berhasil, gagal, batch, batas laju |
 | Akun | Hubungkan, verifikasi, hubungkan ulang, hapus, kepemilikan |
 | Publikasi | Jadwal, terbit, gagal, batal, ulang, rekonsiliasi |
 | Dashboard | Agregasi, zona waktu, cache |
@@ -231,7 +232,7 @@ Aturan dokumen:
 | --- | --- |
 | Rute dan navigasi benar | Audit |
 | Empat keadaan data tampil | Audit |
-| Tiga ukuran layar utama lulus | Audit |
+| 375, 768, 1280, dan 1440 piksel lulus | Audit |
 | Aksesibilitas dasar lulus | Audit papan ketik dan label |
 | Hanya shadcn dan Phosphor | Pemeriksaan kode |
 | Type check, lint, dan build lulus | Keluaran perintah |

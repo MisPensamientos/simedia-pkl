@@ -2,7 +2,7 @@
 
 Dokumen ini adalah pintu masuk semua dokumentasi simedia. Repo ini adalah tempat backend dan frontend bergabung menjadi satu aplikasi.
 
-Status dokumen: dokumen awal. Seluruh status pekerjaan di `todo.md` dimulai dari nol; tidak ada status dari sistem sebelumnya yang dibawa.
+Status dokumen: mengikuti kode pada commit `ef7b8ad` (11 November 2026). Status pekerjaan terperinci ada di `todo.md`.
 
 ## Urutan baca
 
@@ -42,10 +42,9 @@ simedia/
       pages/            komponen halaman per rute
       layouts/          shell, sidebar, header, navigasi bawah
       components/       komposisi simedia dan primitif shadcn
-      configs/          navigasi, tema, daftar platform
+      configs/          navigasi, tema, daftar platform, katalog template
       lib/              logika murni
       types/            tipe data
-      actions/          pemanggil API untuk mutasi
     css/                token Tailwind dan tema
     views/              berkas Blade akar Inertia
   docs/                 dokumen ini
@@ -53,6 +52,8 @@ simedia/
   AGENTS.md
   CLAUDE.md
 ```
+
+Tidak ada folder `actions/`: pemanggil API untuk mutasi berada di `lib/` dan di halaman yang memakainya.
 
 ## Aturan dokumen
 

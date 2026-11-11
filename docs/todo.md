@@ -4,17 +4,17 @@ Dokumen ini adalah sumber kebenaran status. Setiap baris harus bisa dibuktikan: 
 
 Keterangan status: `[x]` selesai dengan bukti, `[ ]` belum, `[!]` terhambat menunggu keputusan atau sumber daya, `[-]` di luar cakupan.
 
-Terakhir diperbarui: 2026-11-09, pada commit `69a9df5`.
+Terakhir diperbarui: 2026-11-11, pada commit `ef7b8ad`.
 
 ## 1. Ringkasan
 
 | Hal | Keadaan |
 | --- | --- |
-| Test | `php artisan test --compact`: **437 lulus**, 2.607 assertion |
-| Type check, lint, build | `tsc --noEmit`, `eslint resources/js`, `npm run build` — bersih |
-| Berkas test / berkas frontend | 67 berkas test, 106 berkas `.ts`/`.tsx` |
+| Test | `APP_ENV=testing php artisan test --compact`: **474 lulus**, 2.765 assertion |
+| Type check, lint, build | `npm run typecheck`, `npx eslint resources/js`, `npm run build` — bersih |
+| Berkas test / berkas frontend | 75 berkas test, 108 berkas `.ts`/`.tsx` |
 | Halaman | Enam: Dashboard, Content, Create, Schedule, Accounts, Analytics, plus login |
-| Rute API | 28 rute `api/v1`, semuanya di balik `auth` |
+| Rute API | 29 rute `api/v1`, semuanya di balik `auth` |
 | Cabang | `main` |
 | Tag | `v0.1.0` (lama). Tidak ada tag untuk pekerjaan terbaru |
 | Sinkronisasi remote | `main` sama dengan `origin/main` (`69a9df5`), sudah di-push |
@@ -56,7 +56,8 @@ Berlaku untuk semua pekerjaan, termasuk agen.
 | Sumber artikel dan Instagram | [x] | `CreateSourceDialog`, dua baris saja; cakupan nasional/lokal pindah ke tahap referensi |
 | Setup satu dialog, satu pertanyaan per layar | [x] | `CreateSetupDialog`; `account`, `how`, `source`, `reference` berbagi satu cangkang, indikator langkah memakai milik wizard; Manual memendekkan jalur jadi dua langkah; test `create page opens one setup screen before the wizard`, `the setup asks one question per screen and advances with next`, `manual shrinks the setup to two steps and starts from the how step` |
 | Pilih referensi berbentuk kartu feed | [x] | `CreatePickDialog`; strip gulir horizontal di desktop, kisi dua kolom di ponsel; test `the reference list is a two-column grid on a phone and a strip on desktop` |
-| Post referensi dari Apify per provinsi | [x] | `PostRefresher`, `POST /api/v1/instagram-posts/refresh`, `instagram-posts:refresh`; 10 post per provinsi; test `the best ten posts replace the province rows`, `the picker filters posts by the account province and the static catalogue is gone` |
+| Post referensi dari Apify per provinsi | [x] | `PostRefresher`, `POST /api/v1/instagram-posts/refresh`, `instagram-posts:refresh`; 10 post per provinsi; baris kurang dari 6 jam dijawab dari penyimpanan; test `the best ten posts replace the province rows`, `the picker filters posts by the account province and the static catalogue is gone`, `a province whose rows are still fresh costs no Apify call` |
+| Refresh referensi sekali bayar | [x] | `PostRefresher::FRESH_HOURS` 6 jam; tombol picker mengirim `force: true`; perintah `instagram-posts:refresh --force`; test `forcing refresh spends the call even inside the freshness window`, `the command passes --force through to the refresher` |
 | Wizard tiga langkah terkunci | [x] | `CreateWizard`, `WizardStepNav`, `stepComplete` |
 | Kanvas template dengan aksen per template | [x] | `TemplateSlide` menulis `--template-accent`, `--template-tag-bg`, `--template-footer-bg` |
 | Latar sintetis berlabel pada pratinjau | [x] | `syntheticBackdrop`, label `Synthetic backdrop` |
@@ -84,13 +85,13 @@ Berlaku untuk semua pekerjaan, termasuk agen.
 | Tab All, Published, Drafts dengan jumlah | [x] | `ContentTabs` |
 | Paginasi delapan kartu | [x] | `PAGE_SIZE = 8` |
 | Dialog detail dengan carousel | [x] | `ContentDetailDialog`, `SlideTrack`, `SlideDots`, `useSlideSwipe` |
-| Detail sebagai kartu balik dua sisi | [x] | `CardFlip` (`components/kokonutui/card-flip.tsx`, MIT, lokal); sisi depan post dan karosel, sisi belakang caption, hashtag, dan fakta; tekan di mana pun membalik kartu; test `the detail is a flip card inside the dialog shell`, `the card turns horizontally, and a press on either face turns it`, `the front face carries the post and its carousel`, `the back face carries the caption, hashtags and the three facts` |
+| Detail sebagai kartu balik dua sisi | [x] | `CardFlip` (`components/kokonutui/card-flip.tsx`, MIT, lokal); sisi depan post dan karosel, sisi belakang caption, hashtag, dan fakta; tekan di mana pun membalik kartu; kartu diam tanpa tilt atau seret; test `the detail is a flip card inside the dialog shell`, `the card turns horizontally, and a press on either face turns it`, `the front face carries the post and its carousel`, `the back face carries the caption, hashtags and the three facts`, `the dialog panel is invisible so only the card shows` |
 | Semua draf tampil, selesai atau belum | [x] | `ContentController` tanpa saringan `draft_ready_at`; test `the content page lists unfinished drafts as well as finished ones` |
 | Pratinjau menggambar template, bukan foto sumber | [x] | `ContentPreview` di strip draf, kisi Content, kisi Analytics, dan dialog detail; test `ContentPreviewTest`, `every grid card draws the post through its template` |
 | Array bersarang pada props | [x] | `ContentResource` me-resolve `versions`/`targets`; test `nested collections reach the page as arrays` |
 | Edit draf memperbarui barisnya sendiri | [x] | `draftContentId` diisi dari `?draft=` sehingga simpan mengirim PATCH, bukan POST; tanpa ini setiap edit meninggalkan draf kembar; test `EditDraftIdentityTest` |
 | Gambar lintas host masuk kanvas | [x] | `POST /api/v1/media/proxy` menjawab path `/storage/...` same-origin (bukan URL berhost), karena gambar lintas origin membuat ekspor gagal dengan galat CORS; test `a proxied picture is answered as a path on this origin` |
-| Notifikasi di halaman Create | [x] | Halaman itu menggambar `<main>` sendiri, bukan `AppLayout`, sehingga `Toaster` tidak terpasang dan semua toast bisu; test `CreateToastsVisibleTest` |
+| Notifikasi di halaman Create | [x] | Halaman itu dulu menggambar `<main>` sendiri, bukan `AppLayout`, sehingga `Toaster` tidak terpasang dan semua toast bisu; kini `Toaster` terpasang di halaman Create; test `CreateToastsVisibleTest` |
 | Slide hasil template dikirim ke Instagram | [x] | `lib/slide-snapshot.ts` merender tiap slide 1080px di browser saat simpan, unggah lewat `POST /api/v1/media`, simpan ke `content_targets.rendered_media_urls`; `InstagramPublisher` memakai kolom itu; test `RenderedMediaTest`, `RenderedMediaRequiredTest`, `RenderedSlideSaveTest` |
 | Foto dari host lain masuk kanvas | [x] | `POST /api/v1/media/proxy` menyalin gambar publik ke origin ini (CORS), menolak host privat; test `MediaProxyTest` |
 | Draf lama tanpa slide render ditolak saat terbit | [x] | Gerbang `PublicationGuard::assertTargetMedia` menjawab 422 dengan langkah perbaikan, bukan menerbitkan foto mentah; draft lama perlu disimpan ulang dari wizard; test `a draft with no rendered slide fails instead of publishing its photograph` |
@@ -116,6 +117,8 @@ Berlaku untuk semua pekerjaan, termasuk agen.
 | Katalog 38 provinsi | [x] | `config/regions.php`, `ProvinceCatalogueTest` |
 | Reconnect meminta setup ulang | [x] | `completeConnection` mengosongkan `location` dan `template_id` |
 | Sesi koneksi tidak dikunci ke id dari respons link | [x] | `pendingKey` per pengguna; test `a completed session accepts the reference the provider actually issued` |
+| Sesi koneksi bertahan saat provider belum ACTIVE | [x] | `completeConnection` membaca sesi tanpa menghapusnya sampai identitas tersimpan; balasan 409; test `a session survives a provider that is not ACTIVE yet, so the operator can retry` |
+| Koneksi yang belum siap dicoba ulang dari halaman | [x] | `RETRY_DELAYS_MS` 1, 2, dan 4 detik di `pages/accounts.tsx`; kegagalan memuat ulang props; test `a connection that is not ready yet is retried before the page gives up` |
 | Audit modul Accounts | [!] | Menunggu PO |
 
 ### 3d. Analytics dan Dashboard
@@ -139,9 +142,9 @@ Berlaku untuk semua pekerjaan, termasuk agen.
 | Fondasi | [x] | Autentikasi sesi, limiter, rute terlindungi, binding milik pengguna (404, bukan 403) |
 | Content | [x] | Store, update, hapus, hapus massal, pilih versi, publish |
 | Create | [x] | Draf disimpan lewat API; media diunggah ke `POST /api/v1/media` |
-| Accounts | [x] | Composio: connect, complete, verify, reconnect, setup, disconnect |
+| Accounts | [x] | Composio: connect, complete, verify, reconnect, setup, disconnect; balasan 409 saat provider belum ACTIVE dan sesi tidak dibuang |
 | Berita | [x] | `NewsRefresher` menulis `news_items`; dipakai `news:refresh` dan `POST /api/v1/news/refresh` dari tombol picker |
-| Post referensi Instagram | [x] | `PostRefresher`, `ApifyInstagramClient`, `PostClassifier`, `PostImageStore`; `instagram-posts:refresh` dan `POST /api/v1/instagram-posts/refresh` |
+| Post referensi Instagram | [x] | `PostRefresher`, `ApifyInstagramClient`, `PostClassifier`, `PostImageStore`; `instagram-posts:refresh` dan `POST /api/v1/instagram-posts/refresh`; jendela segar 6 jam dan `--force` |
 | Jadwal | [x] | `POST /contents/{id}/schedule` dan `PATCH /publications/{id}/schedule` (hanya `PENDING`); `reschedule()` menolak waktu lampau; test `a pending publication can be moved to another time`, `a changed hour goes through the reschedule endpoint` |
 | AI teks | [x] | `RiverTextGenerator` lewat gateway OpenAI-compatible |
 | AI gambar | [x] | `CloudflareImageGenerator`, `ImageDraftWriter`, `ImageBatchRateLimiter` |
@@ -197,6 +200,7 @@ Diurutkan dari yang paling menghalangi.
 | Aset Vite | [x] | Build lulus; dev server dijalankan `npm run dev` |
 | Database | [x] | PostgreSQL 18.6 lewat compose simedia (`simedia-postgres`, 127.0.0.1:5432); SQLite hanya untuk test |
 | Cache | [x] | Redis 8.2.10 lewat compose simedia (`simedia-redis`, 127.0.0.1:6379), `CACHE_STORE=redis`; sesi dan antrean tetap `database` |
+| Test backend | [x] | `APP_ENV=testing php artisan test --compact`: 474 lulus, 2.765 assertion. Shell pengembangan menyetel `APP_ENV=local`; tanpa override, `runningUnitTests()` false, CSRF aktif, dan 92 test gagal 419 |
 | Worker antrean | [ ] | Tidak ada proses `queue:work`/`queue:listen` |
 | Penjadwal | [ ] | `schedule:run` tidak berjalan. `routes/console.php` hanya menjadwalkan `publications:process-scheduled`. `artisan dev` menyalakan `queue:listen` tetapi **tidak** `schedule:work`, jadi jadwal `Auto Schedule` tidak pernah terkirim tanpa proses terpisah |
 | Gateway AI | [x] | 9router di `http://localhost:20128/v1`, 44 model, generasi ±1 detik |
@@ -219,6 +223,6 @@ Peran admin dan alur peninjauan; situs publik dan SEO; panel Template dan CRUD t
 | Sumber dokumentasi | `D:\Projects\narvia-v2\docs`, ditulis ulang |
 | Folder `public/mock` | Tinggal empat berkas PNG merek; SVG contoh sudah dihapus |
 | `resources/js/mock` | Sudah tidak ada; halaman membaca props dari pengendali |
-| Data contoh | Seeder untuk user, lima akun dengan avatar picsum, lima konten terbit + lima draf dengan gambar picsum, lima publikasi `PUBLISHED`, dan metrik sejak tanggal terbit. Template tiap konten diambil dari template akunnya. Daftar referensi (`news_items`, `instagram_posts`) kosong setelah seed |
+| Data contoh | Seeder untuk user, tiga akun Instagram terhubung dengan avatar picsum dan provinsi dari katalog, lima konten terbit + lima draf dengan gambar picsum, lima publikasi `PUBLISHED`, dan metrik harian sejak tanggal terbit tiap pos. Template tiap konten diambil dari template akunnya. Daftar referensi (`news_items`, `instagram_posts`) kosong setelah seed |
 | Alat audit visual | Playwright; artefak `.impeccable` dan `.taste-skill` diabaikan git |
 | `.env` dan `.env.local` | Tidak boleh dibaca untuk dokumen, disalin, atau di-commit |

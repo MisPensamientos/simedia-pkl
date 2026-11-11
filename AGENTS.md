@@ -17,11 +17,11 @@ Repo ini adalah simedia, hasil penggabungan backend Laravel dan antarmuka React 
 | Tahap | Keadaan |
 | --- | --- |
 | Dokumentasi awal | Ditulis, menunggu audit Product Owner |
-| Fondasi frontend | Belum mulai |
-| Modul frontend | Belum mulai |
-| Fondasi backend | Rencana tersedia, belum dijalankan |
-| Modul backend | Belum mulai |
-| Integrasi | Belum mulai |
+| Fondasi frontend | Selesai |
+| Modul frontend | Selesai: enam halaman, menunggu audit PO |
+| Fondasi backend | Selesai |
+| Modul backend | Selesai, kecuali publikasi Instagram nyata dan metrik nyata |
+| Integrasi | Berjalan: halaman memakai API nyata; worker antrean dan terowongan media belum |
 
 Status rinci ada di `docs/todo.md`. Dokumen itu adalah sumber kebenaran status.
 
@@ -72,14 +72,14 @@ Hanya tiga plugin yang dipakai: superpowers untuk perencanaan dan TDD, impeccabl
 
 | Keperluan | Perintah |
 | --- | --- |
-| Test backend | `php artisan test --compact` |
+| Test backend | `APP_ENV=testing php artisan test --compact` |
 | Format backend | `vendor/bin/pint --dirty --format agent` |
 | Tipe frontend | `npm run typecheck` |
 | Lint frontend | `npx eslint resources/js` |
 | Build frontend | `npm run build` |
 | Aset dev | `npm run dev` |
 
-PHP yang dipakai adalah PHP 8.4 dari Herd.
+PHP yang dipakai adalah PHP 8.4 dari Herd. Shell pengembangan dapat menyetel `APP_ENV=local`; tanpa `APP_ENV=testing` di depan perintah, Laravel menganggap proses bukan unit test, CSRF aktif, dan test yang memakai sesi gagal 419.
 
 **Pola TypeScript.** Proyek memakai TypeScript 7 untuk pemeriksaan tipe lewat `tsc`, dan TypeScript 6 khusus untuk `typescript-eslint` yang belum mendukung TS 7. Keduanya dipasang dengan alias npm: `typescript` menunjuk ke `@typescript/typescript6`, dan `@typescript/native` menunjuk ke `typescript@7`. Jangan menghapus alias atau mengganti versinya sampai `typescript-eslint` mendukung TypeScript 7; ESLint akan gagal keras tanpa itu.
 
@@ -90,7 +90,7 @@ PHP yang dipakai adalah PHP 8.4 dari Herd.
 - Tanpa Reels dan Story.
 - Tanpa koneksi platform selain Instagram; platform lain hanya label read only.
 - Tanpa metrik selain Instagram.
-- Sembilan rute frontend seperti tercatat di `docs/architecture.md`.
+- Sepuluh rute web seperti tercatat di `docs/architecture.md`.
 
 ## Laporan
 
