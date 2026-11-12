@@ -248,7 +248,11 @@ export const draftSeedForReference = (
   news: NewsItem[],
   posts: InstagramPost[]
 ): Partial<WizardDraft> => {
-  const mediaFrom = (urls: string[], source: WizardDraft['media'][number]['source']): WizardDraft['media'] =>
+  const mediaFrom = (
+    urls: string[],
+    source: WizardDraft['media'][number]['source'],
+    publicUrl?: string
+  ): WizardDraft['media'] =>
     urls.slice(0, 5).map((url, index) => ({
       id: `${reference?.kind ?? 'ref'}-${index}-${Date.now()}`,
       name: `reference-${index + 1}`,
@@ -256,7 +260,8 @@ export const draftSeedForReference = (
       mime: 'image/svg+xml',
       url,
       source,
-      framing: DEFAULT_FRAMING
+      framing: DEFAULT_FRAMING,
+      ...(publicUrl ? { publicUrl } : {})
     }))
 
   if (reference?.kind === 'news') {
@@ -289,8 +294,10 @@ export const draftSeedForReference = (
     }
 
     // A post starts from its cover only; the remaining slides are drawn from the copy the model
-    // writes, the same way an article contributes one picture.
-    const media = mediaFrom(post.image_urls.slice(0, 1), 'instagram')
+    // writes, the same way an article contributes one picture. The local path is for the canvas;
+    // the absolute URL is what the save endpoint accepts.
+    const cover = post.preview_urls?.[0] ?? post.image_urls[0]
+    const media = cover ? mediaFrom([cover], 'instagram', post.image_urls[0]) : []
     const format = formatForMediaCount(media.length)
 
     return {
@@ -379,7 +386,8 @@ export const buildSavePayload = (
   newsSource: { source: string; url: string } | null
 ): WizardSavePayload => {
   const isCarousel = draft.format === 'Carousel'
-  const coverUrl = draft.media[0]?.url ?? null
+  const cover = draft.media[0]
+  const coverUrl = cover ? (cover.publicUrl ?? cover.url) : null
 
   return {
     title: draft.title.trim(),
@@ -398,7 +406,7 @@ export const buildSavePayload = (
     cover_handle: accountHandleForPayload(draft.accountName),
     slide_headlines: isCarousel ? draft.slides.map((slide) => slide.headline.trim()) : [],
     slide_bodies: isCarousel ? draft.slides.map((slide) => slide.body.trim()) : [],
-    slide_media_urls: draft.media.map((media) => media.url),
+    slide_media_urls: draft.media.map((media) => media.publicUrl ?? media.url),
     slide_framings: draft.media.map((media) => media.framing),
     draft_ready: true
   }

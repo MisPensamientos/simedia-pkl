@@ -28,6 +28,7 @@ class InstagramPostFactory extends Factory
             'type' => 'Image',
             'slide_count' => 1,
             'image_urls' => [],
+            'usable' => null,
             'published_at' => now()->subDay(),
             'synced_at' => now(),
         ];

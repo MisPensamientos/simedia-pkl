@@ -480,3 +480,11 @@ test('a schedule action saves the draft and opens a schedule', function () {
         ->and($page)->toContain('scheduled_at')
         ->and($page)->toContain('toISOString');
 });
+
+test('an instagram reference previews from the local path and saves the public url', function () {
+    $wizard = file_get_contents(resource_path('js/lib/wizard.ts'));
+
+    expect($wizard)->toContain('post.preview_urls?.[0] ?? post.image_urls[0]')
+        ->and($wizard)->toContain("'instagram', post.image_urls[0]")
+        ->and($wizard)->toContain('media.publicUrl ?? media.url');
+});

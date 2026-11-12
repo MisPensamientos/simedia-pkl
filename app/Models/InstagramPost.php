@@ -16,7 +16,7 @@ use Illuminate\Database\Eloquent\Model;
  */
 #[Fillable([
     'location', 'short_code', 'owner_username', 'caption', 'hashtags', 'likes', 'comments',
-    'type', 'slide_count', 'image_urls', 'published_at', 'synced_at',
+    'type', 'slide_count', 'image_urls', 'usable', 'published_at', 'synced_at',
 ])]
 class InstagramPost extends Model
 {
@@ -28,6 +28,7 @@ class InstagramPost extends Model
         return [
             'hashtags' => 'array',
             'image_urls' => 'array',
+            'usable' => 'boolean',
             'published_at' => 'datetime',
             'synced_at' => 'datetime',
         ];

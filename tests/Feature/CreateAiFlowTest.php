@@ -86,7 +86,7 @@ test('an instagram reference keeps the post cover and draws the rest', function 
     expect($hook)->toContain('posts.find((entry) => String(entry.id) === chosen.id)')
         ->and($hook)->toContain('post?.image_urls[0]')
         ->and($page)->toContain('posts: instagramPosts')
-        ->and($wizard)->toContain('post.image_urls.slice(0, 1)');
+        ->and($wizard)->toContain('post.preview_urls?.[0] ?? post.image_urls[0]');
 });
 
 test('an instagram reference names the draft after the post, not Untitled draft', function () {

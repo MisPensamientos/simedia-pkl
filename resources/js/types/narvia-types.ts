@@ -186,6 +186,9 @@ export type InstagramPost = {
   likes: number
   comments: number
   image_urls: string[]
+  preview_urls: string[]
+  /** Classifier verdict; null for rows written before the column existed. */
+  usable: boolean | null
   published_at: string | null
   /** The province the post was scraped for; the picker filters on it. */
   location: string

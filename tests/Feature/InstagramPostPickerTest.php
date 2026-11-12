@@ -44,6 +44,53 @@ test('the picker filters posts by the account province and the static catalogue 
     $source = file_get_contents(resource_path('js/components/simedia/create/CreateSourceDialog.tsx'));
 
     expect($picker)->toContain('post.location === location')
+        ->and($picker)->toContain('...(location ? { location } : {})')
         ->and($source)->toContain('From Instagram')
         ->and(file_exists(resource_path('js/configs/instagram-posts.ts')))->toBeFalse();
+});
+
+test('the picker gets a same-origin preview and the classifier verdict', function () {
+    $user = User::factory()->create();
+    InstagramAccount::factory()->for($user)->create(['location' => 'Aceh']);
+    InstagramPost::factory()->create([
+        'location' => 'Aceh',
+        'image_urls' => [
+            'https://simedia.narvia.web.id/storage/media/instagram/a.jpg',
+            'https://cdn.example.test/remote.jpg',
+        ],
+        'usable' => true,
+    ]);
+
+    $this->actingAs($user)->get('/simedia/content/create')
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('instagramPosts.0.image_urls.0', 'https://simedia.narvia.web.id/storage/media/instagram/a.jpg')
+            ->where('instagramPosts.0.preview_urls.0', '/storage/media/instagram/a.jpg')
+            ->where('instagramPosts.0.preview_urls.1', 'https://cdn.example.test/remote.jpg')
+            ->where('instagramPosts.0.usable', true));
+});
+
+test('the picker uses the preview path and shows the verdict as a status line', function () {
+    $picker = file_get_contents(resource_path('js/components/simedia/create/CreatePickDialog.tsx'));
+
+    expect($picker)->toContain('preview_urls[0] ?? post.image_urls[0]')
+        ->and($picker)->toContain('Good reference')
+        ->and($picker)->toContain('Not recommended')
+        ->and($picker)->toContain('CheckCircleIcon')
+        ->and($picker)->toContain('WarningCircleIcon')
+        ->and($picker)->toContain('bg-brand text-brand-foreground')
+        ->and($picker)->toContain('bg-destructive text-destructive-foreground')
+        ->and($picker)->toContain('text-white')
+        ->and($picker)->not->toContain('rounded-full px-2 py-1 text-xs font-medium')
+        ->and($picker)->not->toContain('absolute top-2 left-2');
+});
+
+test('a refresh warning is not painted as a request error', function () {
+    $picker = file_get_contents(resource_path('js/components/simedia/create/CreatePickDialog.tsx'));
+
+    expect($picker)->toContain('refreshNotice')
+        ->and($picker)->toContain('refreshError')
+        ->and($picker)->toContain('InfoIcon')
+        ->and($picker)->toContain("role='status'")
+        ->and($picker)->toContain('text-muted-foreground');
 });

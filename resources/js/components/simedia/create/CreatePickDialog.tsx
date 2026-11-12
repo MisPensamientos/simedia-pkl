@@ -4,8 +4,11 @@ import {
   ArrowsClockwiseIcon,
   CaretLeftIcon,
   CaretRightIcon,
+  CheckCircleIcon,
   CheckIcon,
-  NewspaperIcon
+  InfoIcon,
+  NewspaperIcon,
+  WarningCircleIcon
 } from '@phosphor-icons/react'
 
 import { SimediaEmptyState } from '@/components/simedia/SimediaUi'
@@ -24,6 +27,8 @@ type PickItem = {
   /** Time since publication, in words. */
   ago: string
   imageUrl: string | null
+  /** Classifier verdict for a reference post; news carries none. */
+  quality: 'good' | 'poor' | null
 }
 
 const newsItems = (news: NewsItem[]): PickItem[] =>
@@ -32,7 +37,8 @@ const newsItems = (news: NewsItem[]): PickItem[] =>
     title: item.title,
     source: item.source,
     ago: relativeTime(item.publishedAt),
-    imageUrl: item.imageUrl
+    imageUrl: item.imageUrl,
+    quality: null
   }))
 
 /**
@@ -49,7 +55,8 @@ const postItems = (posts: InstagramPost[], location: string | null): PickItem[] 
       title: post.headline,
       source: `${post.handle ?? 'Instagram'} · ${post.likes + post.comments} interactions`,
       ago: post.published_at === null ? '' : relativeTime(post.published_at),
-      imageUrl: post.image_urls[0] ?? null
+      imageUrl: post.preview_urls[0] ?? post.image_urls[0] ?? null,
+      quality: post.usable === true ? 'good' : post.usable === false ? 'poor' : null
     }))
 
 const SCOPES: { value: 'national' | 'local'; label: string }[] = [
@@ -127,6 +134,7 @@ export const CreatePickDialog = ({
 }) => {
   const [refreshing, setRefreshing] = useState(false)
   const [refreshError, setRefreshError] = useState<string | null>(null)
+  const [refreshNotice, setRefreshNotice] = useState<string | null>(null)
   const [atStart, setAtStart] = useState(true)
   const [atEnd, setAtEnd] = useState(false)
   const strip = useRef<HTMLUListElement | null>(null)
@@ -210,6 +218,7 @@ export const CreatePickDialog = ({
   const refresh = async () => {
     setRefreshing(true)
     setRefreshError(null)
+    setRefreshNotice(null)
 
     const isPost = kind === 'instagram'
 
@@ -224,8 +233,8 @@ export const CreatePickDialog = ({
         },
         // Pressing this button is the operator asking for fresh rows, so the server is told to spend
         // the Apify call even inside the freshness window. Opening the step costs nothing; only this
-        // press does.
-        body: isPost ? JSON.stringify({ force: true }) : undefined
+        // press does. The province narrows the work to the account being picked from.
+        body: isPost ? JSON.stringify({ force: true, ...(location ? { location } : {}) }) : undefined
       })
 
       if (!response.ok) {
@@ -249,7 +258,7 @@ export const CreatePickDialog = ({
         const { data } = (await response.json()) as { data: { warnings: string[] } }
 
         if (data.warnings.length > 0) {
-          setRefreshError(data.warnings[0])
+          setRefreshNotice(data.warnings[0])
         }
       }
 
@@ -391,6 +400,26 @@ export const CreatePickDialog = ({
                     />
 
                     <span className='absolute inset-x-0 bottom-0 flex flex-col gap-0.5 p-3'>
+                      {item.quality ? (
+                        <span className='mb-0.5 flex items-center gap-1.5 text-xs font-medium text-white'>
+                          <span
+                            className={cn(
+                              'flex size-4 items-center justify-center rounded-full',
+                              item.quality === 'good'
+                                ? 'bg-brand text-brand-foreground'
+                                : 'bg-destructive text-destructive-foreground'
+                            )}
+                          >
+                            {item.quality === 'good' ? (
+                              <CheckCircleIcon aria-hidden='true' className='size-3' weight='fill' />
+                            ) : (
+                              <WarningCircleIcon aria-hidden='true' className='size-3' weight='fill' />
+                            )}
+                          </span>
+                          {item.quality === 'good' ? 'Good reference' : 'Not recommended'}
+                        </span>
+                      ) : null}
+
                       <span className='line-clamp-3 text-sm leading-5 font-semibold text-white'>{item.title}</span>
                       {meta ? (
                         <span className='truncate text-xs text-white/75'>{meta}</span>
@@ -438,6 +467,16 @@ export const CreatePickDialog = ({
           </button>
         </div>
       )}
+
+      {refreshNotice ? (
+        <p
+          role='status'
+          className='text-muted-foreground border-border flex items-start gap-1.5 border-t px-5 py-2 text-xs'
+        >
+          <InfoIcon aria-hidden='true' className='mt-0.5 size-3.5 shrink-0' />
+          <span>{refreshNotice}</span>
+        </p>
+      ) : null}
 
       {refreshError ? (
         <p role='alert' className='text-destructive border-border shrink-0 border-t px-5 py-2 text-xs'>

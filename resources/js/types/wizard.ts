@@ -49,6 +49,8 @@ export type WizardMedia = {
 
   /** Local object URL for an upload, or a mock asset URL for news, Instagram, and AI images. */
   url: string
+  /** Absolute https URL for the save payload; `url` may be a same-origin preview path. */
+  publicUrl?: string
   source: 'upload' | 'news' | 'instagram' | 'ai'
   framing: MediaFraming
 }

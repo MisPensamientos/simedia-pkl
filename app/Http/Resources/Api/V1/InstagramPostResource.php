@@ -34,9 +34,24 @@ class InstagramPostResource extends JsonResource
             'likes' => (int) $this->likes,
             'comments' => (int) $this->comments,
             'image_urls' => $this->image_urls ?? [],
+            // Display copy: the same file served from this origin, so a dead public media host
+            // cannot break the picker. `image_urls` stays absolute for the save contract.
+            'preview_urls' => array_map(
+                fn (string $url): string => $this->previewUrl($url),
+                $this->image_urls ?? [],
+            ),
+            'usable' => $this->usable === null ? null : (bool) $this->usable,
             'published_at' => $this->published_at?->toIso8601String(),
             'location' => $this->location,
         ];
+    }
+
+    /** A local media URL is served from this origin, even when the public host is down. */
+    private function previewUrl(string $url): string
+    {
+        $path = parse_url($url, PHP_URL_PATH);
+
+        return is_string($path) && str_starts_with($path, '/storage/') ? $path : $url;
     }
 
     /** The first sentence of the caption, trimmed for a card title. */
