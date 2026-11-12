@@ -108,3 +108,13 @@ test('the reels template canvas is nine by sixteen and has one slide', function 
         ->and($wizard)->toContain('Reels: { min: 1, max: 1 }')
         ->and($wizard)->toContain("format === 'Reels' ? 1");
 });
+
+
+test('a reel completes detail and validates its clip range', function () {
+    $wizard = file_get_contents(resource_path('js/lib/wizard.ts'));
+
+    expect($wizard)->toContain("draft.format === 'Reels' || draft.format === 'Single Image'")
+        ->and($wizard)->toContain('videoClipValid')
+        ->and($wizard)->toContain('VIDEO_MIN_SECONDS')
+        ->and($wizard)->toContain('videoMaxSeconds');
+});

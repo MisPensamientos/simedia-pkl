@@ -66,6 +66,34 @@ export const MediaCropScreen = ({
 
   const total = media.length
   const safeIndex = Math.min(activeIndex, Math.max(0, total - 1))
+  const aspectIndex = Math.max(0, ASPECTS.findIndex((item) => item.value === aspect))
+  const [bandIndex, setBandIndex] = useState(aspectIndex)
+  const [bandOpen, setBandOpen] = useState(true)
+
+  // Close the old row first, then open the new one. The index jump happens while the band is
+  // collapsed, so it never looks like the highlight slides through the rows between them.
+  useEffect(() => {
+    if (aspectIndex === bandIndex) {
+      setBandOpen(true)
+
+      return
+    }
+
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      setBandIndex(aspectIndex)
+      setBandOpen(true)
+
+      return
+    }
+
+    setBandOpen(false)
+    const timer = window.setTimeout(() => {
+      setBandIndex(aspectIndex)
+      setBandOpen(true)
+    }, 450)
+
+    return () => window.clearTimeout(timer)
+  }, [aspectIndex, bandIndex])
   const active = media[safeIndex] ?? null
   const frame = active?.framing ?? DEFAULT_FRAMING
   const square = aspect === '1/1'
@@ -188,12 +216,21 @@ export const MediaCropScreen = ({
     onAddFiles(images)
   }
 
-  /** A 40px circle over the photo, the same affordance as the reference flow. */
-  const circleClass = cn(
-    'text-background flex size-10 items-center justify-center rounded-full',
-    'bg-foreground/85 transition-colors hover:bg-foreground',
-    'focus-visible:ring-background/60 focus-visible:ring-2 focus-visible:outline-none'
-  )
+  /**
+   * A 32px circle over the photo, close to Instagram's compact media controls. With no panel open
+   * the three controls share one neutral treatment; once one opens, that control turns white and
+   * the others fade, so the active surface is unambiguous.
+   */
+  const controlClass = (active: boolean) =>
+    cn(
+      'flex size-8 items-center justify-center rounded-full transition-[background-color,color,opacity] duration-200',
+      'focus-visible:ring-background/60 focus-visible:ring-2 focus-visible:outline-none',
+      panel === null
+        ? 'bg-foreground/85 text-background hover:bg-foreground'
+        : active
+          ? 'bg-background text-foreground shadow-sm'
+          : 'bg-foreground/40 text-background/70 hover:bg-foreground/60'
+    )
 
   return (
     <div className='relative flex h-full min-h-0 flex-col overflow-hidden rounded-lg'>
@@ -260,9 +297,9 @@ export const MediaCropScreen = ({
             aria-expanded={panel === 'crop'}
             data-crop-trigger
             onClick={() => setPanel((current) => (current === 'crop' ? null : 'crop'))}
-            className={circleClass}
+            className={controlClass(panel === 'crop')}
           >
-            <CropIcon aria-hidden='true' className='size-5' />
+            <CropIcon aria-hidden='true' className='size-4' />
           </button>
 
           <button
@@ -271,9 +308,9 @@ export const MediaCropScreen = ({
             aria-pressed={panel === 'zoom'}
             data-crop-trigger
             onClick={() => setPanel((current) => (current === 'zoom' ? null : 'zoom'))}
-            className={circleClass}
+            className={controlClass(panel === 'zoom')}
           >
-            <MagnifyingGlassPlusIcon aria-hidden='true' className='size-5' />
+            <MagnifyingGlassPlusIcon aria-hidden='true' className='size-4' />
           </button>
         </div>
 
@@ -283,9 +320,9 @@ export const MediaCropScreen = ({
           aria-expanded={panel === 'photos'}
           data-crop-trigger
           onClick={() => setPanel((current) => (current === 'photos' ? null : 'photos'))}
-          className={cn(circleClass, 'absolute right-3 bottom-3')}
+          className={cn(controlClass(panel === 'photos'), 'absolute right-3 bottom-3')}
         >
-          <ImageSquareIcon aria-hidden='true' className='size-5' />
+          <ImageSquareIcon aria-hidden='true' className='size-4' />
         </button>
 
         {panel === 'crop' && (
@@ -295,6 +332,16 @@ export const MediaCropScreen = ({
             data-crop-panel
             className='bg-popover text-popover-foreground ring-foreground/10 absolute bottom-16 left-3 w-[72px] rounded-lg p-1 shadow-md ring-1'
           >
+            {/* One band moves between the rows, so changing ratio is a slide rather than a flash
+                of two different selected backgrounds. */}
+            <span
+              aria-hidden='true'
+              className='bg-muted absolute inset-x-1 top-1 h-9 origin-center rounded-md transition-transform duration-[450ms] ease-[cubic-bezier(0.16,1,0.3,1)] will-change-transform motion-reduce:transition-none'
+              style={{
+                transform: `translateY(${bandIndex * 36}px) scaleY(${bandOpen ? 1 : 0})`
+              }}
+            />
+
             {ASPECTS.map((item) => (
               <button
                 key={item.value}
@@ -307,12 +354,10 @@ export const MediaCropScreen = ({
                   if (item.value === '1/1') {
                     onFramingChange(safeIndex, { ...DEFAULT_FRAMING })
                   }
-
-                  setPanel(null)
                 }}
                 className={cn(
-                  'hover:bg-muted flex h-9 w-full items-center justify-between gap-2 rounded-md px-2 text-xs transition-colors',
-                  aspect === item.value ? 'bg-muted text-foreground font-medium' : 'text-muted-foreground'
+                  'hover:bg-muted relative z-10 flex h-9 w-full items-center justify-between gap-2 rounded-md px-2 text-xs transition-colors',
+                  aspect === item.value ? 'text-foreground font-medium' : 'text-muted-foreground'
                 )}
               >
                 <span>{item.label}</span>
@@ -361,7 +406,7 @@ export const MediaCropScreen = ({
         {panel === 'photos' && (
           <div
             data-crop-panel
-            className='absolute inset-x-3 bottom-16 flex items-end gap-2 overflow-x-auto rounded-lg bg-foreground/70 p-2 backdrop-blur-sm'
+            className='absolute bottom-16 right-3 flex w-fit max-w-[calc(100%_-_1.5rem)] items-end gap-2 overflow-x-auto rounded-lg bg-foreground/70 p-2 backdrop-blur-sm'
           >
             {media.map((item, index) => (
               <div key={item.id} className='relative shrink-0'>

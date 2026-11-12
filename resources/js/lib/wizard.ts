@@ -10,12 +10,14 @@ import type {
   WizardAspect,
   WizardDraft,
   WizardFormat,
+  WizardMedia,
   WizardReference,
   WizardSavePayload,
   WizardSlide,
   WizardStep
 } from '@/types/wizard'
 import type { Content, InstagramPost, NewsItem } from '@/types/narvia-types'
+import { VIDEO_MIN_SECONDS, videoMaxSeconds } from '@/lib/video-limits'
 import { slideUrls } from '@/lib/content-grid'
 import { normalizeTextStyle } from '@/lib/text-style'
 
@@ -163,6 +165,17 @@ export const slidesFor = (
     )
   })
 
+const videoClipValid = (media: WizardMedia | undefined, format: WizardFormat): boolean => {
+  if (media?.kind !== 'video') {
+    return true
+  }
+
+  const start = media.clipStart ?? 0
+  const end = media.clipEnd ?? media.duration
+
+  return end !== undefined && end - start >= VIDEO_MIN_SECONDS && end <= videoMaxSeconds(format)
+}
+
 export const stepComplete = (step: WizardStep, draft: WizardDraft): boolean => {
   switch (step) {
     case 0: {
@@ -173,7 +186,7 @@ export const stepComplete = (step: WizardStep, draft: WizardDraft): boolean => {
       }
 
       if (draft.format === 'Reels') {
-        return count === 1
+        return count === 1 && videoClipValid(draft.media[0], draft.format)
       }
 
       if (count === 1) {
@@ -197,7 +210,7 @@ export const stepComplete = (step: WizardStep, draft: WizardDraft): boolean => {
         return false
       }
 
-      if (draft.format === 'Single Image') {
+      if (draft.format === 'Reels' || draft.format === 'Single Image') {
         return true
       }
 

@@ -132,3 +132,42 @@ test('the crop toolbar sits below the canvas rather than over it', function () {
         ->and($crop)->not->toContain('absolute inset-x-0 bottom-0')
         ->and($crop)->toContain('flex h-full min-h-0 flex-col');
 });
+
+
+test('video media uses a draggable clip timeline', function () {
+    $trim = file_get_contents(resource_path('js/components/simedia/wizard/VideoTrim.tsx'));
+
+    expect($trim)->toContain("role='slider'")
+        ->and($trim)->toContain('onPointerDown')
+        ->and($trim)->toContain('onPointerMove')
+        ->and($trim)->toContain('aria-valuetext')
+        ->and($trim)->toContain('VIDEO_MIN_SECONDS')
+        ->and($trim)->toContain('maxSeconds')
+        ->and($trim)->toContain('Preview clip');
+});
+
+test('the selected ratio band slides between rows', function () {
+    $crop = file_get_contents(resource_path('js/components/simedia/wizard/MediaCropScreen.tsx'));
+
+    expect($crop)->toContain('bandIndex * 36')
+        ->and($crop)->toContain('scaleY(${bandOpen ? 1 : 0})')
+        ->and($crop)->toContain('transition-transform duration-[450ms] ease-[cubic-bezier(0.16,1,0.3,1)]')
+        ->and($crop)->toContain('will-change-transform')
+        ->and($crop)->toContain('window.setTimeout')
+        ->and($crop)->toContain('450)')
+        ->and($crop)->toContain("prefers-reduced-motion: reduce")
+        ->and($crop)->toContain('aria-checked={aspect === item.value}');
+});
+
+test('media controls turn white when active and fade when inactive', function () {
+    $crop = file_get_contents(resource_path('js/components/simedia/wizard/MediaCropScreen.tsx'));
+
+    expect($crop)->toContain('controlClass(panel === \'crop\')')
+        ->and($crop)->toContain('controlClass(panel === \'zoom\')')
+        ->and($crop)->toContain('controlClass(panel === \'photos\')')
+        ->and($crop)->toContain('bottom-16 right-3 flex w-fit')
+        ->and($crop)->toContain('max-w-[calc(100%_-_1.5rem)]')
+        ->and($crop)->toContain('bg-background text-foreground shadow-sm')
+        ->and($crop)->toContain('bg-foreground/40 text-background/70')
+        ->and($crop)->toContain('panel === null');
+});

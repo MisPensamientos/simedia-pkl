@@ -46,3 +46,15 @@ test('every detail field shares one grey fill', function () {
         ->and($detail)->not->toContain('bg-transparent')
         ->and($field)->toContain('bg-muted dark:bg-muted');
 });
+
+
+test('detail plays the selected video clip', function () {
+    $detail = file_get_contents(resource_path('js/components/simedia/wizard/DetailStep.tsx'));
+
+    expect($detail)->toContain('<video')
+        ->and($detail)->toContain('controls')
+        ->and($detail)->toContain('playsInline')
+        ->and($detail)->toContain('clipStart')
+        ->and($detail)->toContain('clipEnd')
+        ->and($detail)->toContain('poster={media.coverUrl');
+});

@@ -59,6 +59,11 @@ export type WizardMedia = {
   file?: File
   /** The first frame used behind the Reel cover. */
   coverUrl?: string
+  /** Source length in seconds, measured by the player before the clip is saved. */
+  duration?: number
+  /** Selected clip, in seconds; only video media carry these. */
+  clipStart?: number
+  clipEnd?: number
 }
 
 export type WizardSlide = {

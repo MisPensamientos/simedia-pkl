@@ -264,6 +264,21 @@ export const CreateWizard = ({ accounts, account, initialDraft, startAt, templat
     setMediaStage('crop')
   }
 
+  const setClip = (id: string, range: { clipStart: number; clipEnd: number }) => {
+    setDirty(true)
+    setDraft((current) => ({
+      ...current,
+      media: current.media.map((item) => (item.id === id ? { ...item, ...range } : item))
+    }))
+  }
+
+  const setDuration = (id: string, duration: number) => {
+    setDraft((current) => ({
+      ...current,
+      media: current.media.map((item) => (item.id === id ? { ...item, duration } : item))
+    }))
+  }
+
   const removeMedia = (id: string) => {
     setDirty(true)
     setDraft((current) => {
@@ -511,6 +526,8 @@ export const CreateWizard = ({ accounts, account, initialDraft, startAt, templat
             onActiveIndexChange={setActiveSlide}
             onFiles={addFiles}
             onRemoveMedia={removeMedia}
+            onClipChange={setClip}
+            onDurationChange={setDuration}
             onFramingChange={setFraming}
             onAspectChange={(aspect: WizardAspect) => patch({ aspect })}
           />

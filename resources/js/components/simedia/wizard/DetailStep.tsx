@@ -113,6 +113,30 @@ export const DetailStep = ({
                   : 'single'
                 : 'content'
 
+            const media = draft.media[slideIndex]
+
+            if (media?.kind === 'video') {
+              return (
+                <video
+                  key={media.id}
+                  src={media.url}
+                  poster={media.coverUrl ?? undefined}
+                  controls
+                  playsInline
+                  preload='metadata'
+                  className='h-full w-full bg-background object-contain'
+                  onLoadedMetadata={(event) => {
+                    event.currentTarget.currentTime = media.clipStart ?? 0
+                  }}
+                  onTimeUpdate={(event) => {
+                    if (media.clipEnd !== undefined && event.currentTarget.currentTime >= media.clipEnd) {
+                      event.currentTarget.pause()
+                    }
+                  }}
+                />
+              )
+            }
+
             return (
               <TemplateSlide
                 key={draft.slides[slideIndex]?.id ?? slideIndex}
