@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { toast } from 'sonner'
 
 import AiProcessView from '@/components/simedia/create/AiProcessView'
-import CreateSetupDialog, { type SetupResult } from '@/components/simedia/create/CreateSetupDialog'
+import CreateSetupDialog, { type SetupResult, type SetupStep } from '@/components/simedia/create/CreateSetupDialog'
 import CreateWizard from '@/components/simedia/wizard/CreateWizard'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
 import type { CreateMode } from '@/components/simedia/create/CreateModeDialog'
@@ -342,6 +342,8 @@ export const CreateFlow = ({
     return accounts.find((entry) => entry.handle === initialDraft.accountName) ?? accounts[0] ?? null
   })
   const [mode, setMode] = useState<CreateMode | null>(null)
+  /** Which setup question the wizard's Prev returns to. */
+  const [setupResume, setSetupResume] = useState<SetupStep>('account')
   // Null until the operator picks one: the source step must open with nothing selected, or Next
   // would carry a reply they never gave.
   const [kind, setKind] = useState<ReferenceKind | null>(null)
@@ -359,6 +361,12 @@ export const CreateFlow = ({
 
   const leave = () => {
     onClose()
+  }
+
+  /** The wizard's Media step is the setup's next question, not a restart at Account. */
+  const resumeSetup = () => {
+    setSetupResume(mode === 'manual' ? 'how' : mode === 'ai' ? 'reference' : 'account')
+    setStage('setup')
   }
 
   const sourceTitle =
@@ -427,6 +435,7 @@ export const CreateFlow = ({
             kind={kind}
             scope={scope}
             slideCount={slideCount}
+            initialStep={setupResume}
             onAccountChange={setAccount}
             onModeChange={(next) => {
               setMode(next)
@@ -477,7 +486,7 @@ export const CreateFlow = ({
         )}
 
         {stage === 'ai-process' && (
-          <Dialog open disablePointerDismissal onOpenChange={(open) => !open && setStage('setup')}>
+          <Dialog open disablePointerDismissal onOpenChange={(open) => !open && resumeSetup()}>
             <DialogContent className='w-[770px]! max-w-[calc(100vw-2rem)]! gap-0 p-0'>
               <DialogTitle className='font-heading px-5 pt-5 text-2xl leading-8 font-semibold'>
                 Generate with AI
@@ -490,7 +499,7 @@ export const CreateFlow = ({
                 onDone={() => setStage('wizard')}
                 onCancel={() => {
                   generation.reset()
-                  setStage('setup')
+                  resumeSetup()
                 }}
                 onRetry={() => {
                   generation.reset()
@@ -518,7 +527,7 @@ export const CreateFlow = ({
               templates={TEMPLATES}
               news={news}
               onClose={leave}
-              onBack={() => setStage('setup')}
+              onBack={resumeSetup}
             onSave={async (draft, submission) => {
               // The wizard's own finish: the media it collected (an upload preview, a news photo) is
               // sent to the server first, because the save payload only accepts public https URLs.

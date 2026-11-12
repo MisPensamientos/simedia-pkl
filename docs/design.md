@@ -274,6 +274,7 @@ Aturan alur Create:
 - Cakupan nasional/lokal pindah ke langkah Reference, bukan langkah Source: memilih post Instagram mengunci cakupan ke lokal karena post hanya ada di provinsi akun.
 - Saat cakupan `Local`, toolbar pemilih menyebut `Local edition · <province>` dengan ikon pin di samping radio; cakupan `National` tidak menampilkan lokasi. Akun tanpa provinsi menampilkan `No province set` dan empty state setup yang sudah ada.
 - Draf yang terisi dari referensi langsung membuka tahap Detail.
+- `Prev` dari Media membuka kembali pertanyaan setup terakhir: Reference pada jalur AI, How pada jalur manual. `Prev` dari Reference kembali ke Source, dan Source tetap dianggap sudah dijawab. Pada draf yang sedang diedit tanpa jawaban setup, `Prev` dari Media kembali ke Account.
 - `Manual` melewati langkah Source dan Reference sepenuhnya.
 - Panah kiri di tahap Media meninggalkan wizard dan kembali ke tahap setup; bila draf sudah berubah, muncul dialog konfirmasi yang sama dengan tombol tutup.
 - `Next` di tahap Media tidak berjalan tanpa media; notice menyebut `Add a photo or video` dan kotak unggah mendapat fokus.

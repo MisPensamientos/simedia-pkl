@@ -167,7 +167,7 @@ test('the setup asks one question per screen and advances with next', function (
     // One question on screen at a time, with the same thin progress bar the phone header carries.
     // The numbered pipeline was removed: it named one step out of seven and the title above the
     // bar already names it.
-    expect($setup)->toContain("useState<SetupStep>('account')")
+    expect($setup)->toContain("useState<SetupStep>(initialStep ?? 'account')")
         ->and($setup)->not->toContain('WizardStepNav')
         ->and($setup)->toContain('STEP_ORDER')
         ->and($setup)->toContain('setStep')
@@ -551,4 +551,16 @@ test('the account step keeps a fixed height and scrolls its list', function () {
         ->and($dialog)->toContain('min-h-0')
         ->and($dialog)->toContain('max-h-full')
         ->and($dialog)->toContain('overflow-y-auto');
+});
+
+test('prev from media reopens the setup at the last answered question', function () {
+    $flow = file_get_contents(resource_path('js/components/simedia/create/CreateFlow.tsx'));
+    $setup = file_get_contents(resource_path('js/components/simedia/create/CreateSetupDialog.tsx'));
+
+    expect($flow)->toContain('resumeSetup')
+        ->and($flow)->toContain('initialStep={')
+        ->and($flow)->toContain("mode === 'manual' ? 'how' : mode === 'ai' ? 'reference' : 'account'")
+        ->and($setup)->toContain('initialStep')
+        ->and($setup)->toContain("useState<SetupStep>(initialStep ?? 'account')")
+        ->and($setup)->toContain('useState(kind !== null)');
 });

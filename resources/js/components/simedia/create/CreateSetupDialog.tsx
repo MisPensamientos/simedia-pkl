@@ -13,7 +13,7 @@ import { cn } from '@/lib/utils'
 import type { InstagramAccount, InstagramPost, NewsItem } from '@/types/narvia-types'
 import type { WizardReference } from '@/types/wizard'
 
-type SetupStep = 'account' | 'how' | 'source' | 'reference'
+export type SetupStep = 'account' | 'how' | 'source' | 'reference'
 
 export type SetupResult = {
   account: InstagramAccount
@@ -68,6 +68,7 @@ export const CreateSetupDialog = ({
   kind,
   scope,
   slideCount,
+  initialStep,
   onAccountChange,
   onModeChange,
   onSourceChange,
@@ -87,6 +88,8 @@ export const CreateSetupDialog = ({
   kind: ReferenceKind | null
   scope: 'national' | 'local'
   slideCount: number
+  /** The setup question to reopen when the wizard steps back; defaults to the first. */
+  initialStep?: SetupStep
   onAccountChange: (account: InstagramAccount) => void
   onModeChange: (mode: CreateMode) => void
   onSourceChange: (kind: ReferenceKind) => void
@@ -97,10 +100,9 @@ export const CreateSetupDialog = ({
   onClose: () => void
   onRefreshed?: () => void
 }) => {
-  const [step, setStep] = useState<SetupStep>('account')
-  // Whether the operator actually answered the source question: the page holds a default kind, and
-  // a default is not an answer.
-  const [sourceAnswered, setSourceAnswered] = useState(false)
+  const [step, setStep] = useState<SetupStep>(initialStep ?? 'account')
+  // A source chosen before the wizard opened is still an answer after the setup remounts.
+  const [sourceAnswered, setSourceAnswered] = useState(kind !== null)
 
   // Until a mode is chosen the indicator shows the longest path, so the operator sees every
   // question the flow can ask; picking Manual visibly removes the two it will not.

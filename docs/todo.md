@@ -167,6 +167,7 @@ Berlaku untuk semua pekerjaan, termasuk agen.
 | Edisi lokal per provinsi akun | [x] | Satu edisi per provinsi tempat akun terhubung; `ProvinceNewsCollector` membaca desk Antara, Kompas, Detik, Kumparan, Narasi, CNN, dan CNBC |
 | Refresh berita lebih cepat | [x] | Sumber dan halaman artikel diambil lewat `Http::pool`; feed nasional di-cache per refresh; `KompasIndexReader` paralel. Live: Nasional 7 detik, DKI lokal 13 detik (sebelumnya 26–40 detik) |
 | Lebar referensi | [x] | Langkah Reference 920px agar empat kartu 208px muat penuh; langkah lain tidak berubah |
+| Prev setup | [x] | Media kembali ke Reference (AI) atau How (manual); Reference kembali ke Source; Source tetap dianggap dijawab |
 | Rasio detail konten | [x] | Dialog detail menurunkan lebar dari rasio dan tinggi, lalu tinggi dari lebar; canvas 4:5/1:1/9:16 tidak diregangkan dan menyusut dengan rasio tetap |
 | External link referensi | [x] | Kartu artikel dan post punya ikon tautan di kiri atas; membuka tab baru tanpa memilih kartu |
 | Akun picker dan seed | [x] | Subtitle akun memakai provinsi, bukan username; langkah Account tinggi 540px di desktop dan daftar menggulir; seed demo menjadi 10 akun di 10 provinsi |
