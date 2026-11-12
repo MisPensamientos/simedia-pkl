@@ -10,7 +10,7 @@ Terakhir diperbarui: 2026-11-11, pada commit `ef7b8ad`.
 
 | Hal | Keadaan |
 | --- | --- |
-| Test | `APP_ENV=testing php artisan test --compact`: **474 lulus**, 2.765 assertion |
+| Test | `php artisan test --compact`: **482 lulus**, 2.831 assertion |
 | Type check, lint, build | `npm run typecheck`, `npx eslint resources/js`, `npm run build` — bersih |
 | Berkas test / berkas frontend | 75 berkas test, 108 berkas `.ts`/`.tsx` |
 | Halaman | Enam: Dashboard, Content, Create, Schedule, Accounts, Analytics, plus login |
@@ -58,6 +58,8 @@ Berlaku untuk semua pekerjaan, termasuk agen.
 | Pilih referensi berbentuk kartu feed | [x] | `CreatePickDialog`; strip gulir horizontal di desktop, kisi dua kolom di ponsel; test `the reference list is a two-column grid on a phone and a strip on desktop` |
 | Post referensi dari Apify per provinsi | [x] | `PostRefresher`, `POST /api/v1/instagram-posts/refresh`, `instagram-posts:refresh`; 10 post per provinsi; baris kurang dari 6 jam dijawab dari penyimpanan; test `the best ten posts replace the province rows`, `the picker filters posts by the account province and the static catalogue is gone`, `a province whose rows are still fresh costs no Apify call` |
 | Refresh referensi sekali bayar | [x] | `PostRefresher::FRESH_HOURS` 6 jam; tombol picker mengirim `force: true`; perintah `instagram-posts:refresh --force`; test `forcing refresh spends the call even inside the freshness window`, `the command passes --force through to the refresher` |
+| Refresh satu provinsi dan unduhan paralel | [x] | `location` membatasi request ke provinsi akun terpilih; `set_time_limit(120)`; `PostImageStore::downloadMany` mengunduh gambar satu pool (10 concurrent) alih-alih satu per satu; test `a refresh can be narrowed to the picked province`, `a province outside the caller accounts is refused`, `several posts are downloaded together and keep their own pictures` |
+| Gambar picker dan verdict referensi | [x] | `preview_urls` same-origin membetulkan gambar saat `MEDIA_PUBLIC_URL` mati; `usable` menyimpan verdict classifier; status line `Good reference`/`Not recommended` tanpa pill; peringatan server netral; test `the picker gets a same-origin preview and the classifier verdict`, `classifier picks are usable and engagement fill-ups are not` |
 | Wizard tiga langkah terkunci | [x] | `CreateWizard`, `WizardStepNav`, `stepComplete` |
 | Kanvas template dengan aksen per template | [x] | `TemplateSlide` menulis `--template-accent`, `--template-tag-bg`, `--template-footer-bg` |
 | Latar sintetis berlabel pada pratinjau | [x] | `syntheticBackdrop`, label `Synthetic backdrop` |
@@ -119,6 +121,7 @@ Berlaku untuk semua pekerjaan, termasuk agen.
 | Sesi koneksi tidak dikunci ke id dari respons link | [x] | `pendingKey` per pengguna; test `a completed session accepts the reference the provider actually issued` |
 | Sesi koneksi bertahan saat provider belum ACTIVE | [x] | `completeConnection` membaca sesi tanpa menghapusnya sampai identitas tersimpan; balasan 409; test `a session survives a provider that is not ACTIVE yet, so the operator can retry` |
 | Koneksi yang belum siap dicoba ulang dari halaman | [x] | `RETRY_DELAYS_MS` 1, 2, dan 4 detik di `pages/accounts.tsx`; kegagalan memuat ulang props; test `a connection that is not ready yet is retried before the page gives up` |
+| Detail akun sebagai kartu balik | [x] | `AccountDetailDialog` memakai `CardFlip`; sisi depan carousel template, sisi belakang fakta akun dan aksi koneksi; test `the account detail is a flip card with the template in front and the facts behind` |
 | Audit modul Accounts | [!] | Menunggu PO |
 
 ### 3d. Analytics dan Dashboard
@@ -200,7 +203,7 @@ Diurutkan dari yang paling menghalangi.
 | Aset Vite | [x] | Build lulus; dev server dijalankan `npm run dev` |
 | Database | [x] | PostgreSQL 18.6 lewat compose simedia (`simedia-postgres`, 127.0.0.1:5432); SQLite hanya untuk test |
 | Cache | [x] | Redis 8.2.10 lewat compose simedia (`simedia-redis`, 127.0.0.1:6379), `CACHE_STORE=redis`; sesi dan antrean tetap `database` |
-| Test backend | [x] | `APP_ENV=testing php artisan test --compact`: 474 lulus, 2.765 assertion. Shell pengembangan menyetel `APP_ENV=local`; tanpa override, `runningUnitTests()` false, CSRF aktif, dan 92 test gagal 419 |
+| Test backend | [x] | `php artisan test --compact`: 482 lulus, 2.831 assertion. `phpunit.xml` memaksa SQLite `:memory:` dan `APP_ENV=testing` lewat `<server>`, sehingga `DB_CONNECTION=pgsql` dari shell tidak menyentuh database pengembangan |
 | Worker antrean | [ ] | Tidak ada proses `queue:work`/`queue:listen` |
 | Penjadwal | [ ] | `schedule:run` tidak berjalan. `routes/console.php` hanya menjadwalkan `publications:process-scheduled`. `artisan dev` menyalakan `queue:listen` tetapi **tidak** `schedule:work`, jadi jadwal `Auto Schedule` tidak pernah terkirim tanpa proses terpisah |
 | Gateway AI | [x] | 9router di `http://localhost:20128/v1`, 44 model, generasi ±1 detik |

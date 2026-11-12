@@ -219,6 +219,7 @@ Aturan dokumen:
 | Commit tanpa test lulus, audit, atau dokumen | Tidak ada |
 | Amend, rebase, paksa dorong, atau membuat tag | Persetujuan Product Owner |
 | Menghapus test backend | Persetujuan Product Owner |
+| Menjalankan `migrate:fresh` atau menghapus seluruh isi database | Perintah tegas Product Owner |
 | Menulis rahasia di dokumen, log, atau commit | Tidak ada |
 | Publikasi nyata tanpa persetujuan | Persetujuan Product Owner |
 | Mengklaim hasil tanpa menjalankan perintah | Tidak ada |

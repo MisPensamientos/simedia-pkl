@@ -72,14 +72,14 @@ Hanya tiga plugin yang dipakai: superpowers untuk perencanaan dan TDD, impeccabl
 
 | Keperluan | Perintah |
 | --- | --- |
-| Test backend | `APP_ENV=testing php artisan test --compact` |
+| Test backend | `php artisan test --compact` |
 | Format backend | `vendor/bin/pint --dirty --format agent` |
 | Tipe frontend | `npm run typecheck` |
 | Lint frontend | `npx eslint resources/js` |
 | Build frontend | `npm run build` |
 | Aset dev | `npm run dev` |
 
-PHP yang dipakai adalah PHP 8.4 dari Herd. Shell pengembangan dapat menyetel `APP_ENV=local`; tanpa `APP_ENV=testing` di depan perintah, Laravel menganggap proses bukan unit test, CSRF aktif, dan test yang memakai sesi gagal 419.
+PHP yang dipakai adalah PHP 8.4 dari Herd. `phpunit.xml` memaksa `APP_ENV=testing`, SQLite `:memory:`, cache array, antrean sync, dan sesi array lewat `<server>`, sehingga `APP_ENV=local` atau `DB_CONNECTION=pgsql` dari shell tidak bocor ke test dan database pengembangan tidak tersentuh.
 
 **Pola TypeScript.** Proyek memakai TypeScript 7 untuk pemeriksaan tipe lewat `tsc`, dan TypeScript 6 khusus untuk `typescript-eslint` yang belum mendukung TS 7. Keduanya dipasang dengan alias npm: `typescript` menunjuk ke `@typescript/typescript6`, dan `@typescript/native` menunjuk ke `typescript@7`. Jangan menghapus alias atau mengganti versinya sampai `typescript-eslint` mendukung TypeScript 7; ESLint akan gagal keras tanpa itu.
 

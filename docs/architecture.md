@@ -86,10 +86,12 @@ Struktur yang masih berupa rencana dan belum ada: `Services/Cache` dan `Services
 | publication_attempts | Percobaan terbit | Milik jadwal |
 | publication_state_logs | Riwayat status | Milik jadwal dan percobaan; `from_state` null pada transisi pertama |
 | post_metrics | Metrik harian per pos terbit | Milik pengguna, konten, dan akun |
-| instagram_posts | Post referensi hasil scrape per provinsi | Berdiri sendiri; diganti tiap refresh; satu baris per `location` + `short_code` |
+| instagram_posts | Post referensi hasil scrape per provinsi | Berdiri sendiri; diganti tiap refresh; satu baris per `location` + `short_code`; `usable` menyimpan verdict classifier, null untuk baris lama |
 | news_items | Artikel hasil `news:refresh` | Berdiri sendiri; satu baris per URL per edisi |
 
 Id seluruh tabel berupa bigint, bukan ULID seperti di narvia-v1: frontend simedia memakai `id: number` di TypeScript, dan backend yang menyesuaikan. Kunci opsional yang kosong tidak dikirim resource, sehingga bentuk balasan cocok dengan tipe opsional di sisi klien.
+
+`InstagramPostResource` mengirim `image_urls` absolut untuk kontrak simpan dan `preview_urls` same-origin (`/storage/...`) untuk tampilan picker. Path preview tetap bekerja saat `MEDIA_PUBLIC_URL` menunjuk host yang mati.
 
 Catatan penamaan: nama tabel memakai pola lama dan sengaja tidak diganti. Pada tahap ini hanya merek yang berubah.
 
@@ -124,7 +126,7 @@ Endpoint JSON berada di bawah `/api/v1`. Halaman memakainya untuk mutasi; tiga e
 | DELETE /instagram-accounts/{id} | Memutuskan akun; `?revoke=1` mencabut di penyedia |
 | GET /news | Membaca artikel satu edisi, terbaru dulu |
 | POST /news/refresh | Menyegarkan edisi nasional dan provinsi milik pemanggil; dibatasi 6 panggilan per menit |
-| POST /instagram-posts/refresh | Mengambil ulang post referensi untuk provinsi akun pemanggil lewat Apify; provinsi dengan baris kurang dari 6 jam dijawab dari penyimpanan kecuali `force: true`; dibatasi 6 panggilan per menit |
+| POST /instagram-posts/refresh | Mengambil ulang post referensi untuk provinsi akun pemanggil lewat Apify; `location` membatasi ke satu provinsi akun; provinsi dengan baris kurang dari 6 jam dijawab dari penyimpanan kecuali `force: true`; dibatasi 6 panggilan per menit |
 | POST /media | Mengunggah foto dan mengembalikan `path` serta URL publik |
 | POST /media/proxy | Menyalin gambar publik ke origin ini untuk ekspor kanvas; menjawab path `/storage/...`; host privat ditolak |
 | POST /contents | Membuat draf baru |

@@ -205,10 +205,10 @@ Hanya satu pekerja antrean yang boleh berjalan, agar tidak ada terbit ganda.
 
 | Pemeriksaan | Perintah | Hasil yang diharapkan |
 | --- | --- | --- |
-| Test backend | `APP_ENV=testing php artisan test --compact` | Seluruh test lulus |
+| Test backend | `php artisan test --compact` | Seluruh test lulus |
 | Format backend | `vendor/bin/pint --format agent` | Tidak ada pelanggaran |
 | Tipe frontend | `npx tsc --noEmit` | Tidak ada galat |
 | Lint frontend | `npx eslint resources/js` | Tidak ada galat |
 | Build frontend | `npm run build` | Berhasil |
 
-Jangan pernah mengklaim hasil tanpa keluaran perintah. Catat kegagalan apa adanya. Shell pengembangan dapat menyetel `APP_ENV=local`; `APP_ENV=testing` di depan perintah memastikan Laravel memperlakukan proses sebagai unit test, karena tanpa itu CSRF aktif dan test bersesi gagal 419.
+Jangan pernah mengklaim hasil tanpa keluaran perintah. Catat kegagalan apa adanya. `phpunit.xml` memaksa `APP_ENV=testing`, SQLite `:memory:`, cache array, antrean sync, dan sesi array lewat `<server>`; shell yang menyetel `APP_ENV=local` atau `DB_CONNECTION=pgsql` tidak lagi membuat test memakai database pengembangan.
