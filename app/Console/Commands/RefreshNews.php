@@ -15,17 +15,23 @@ use Illuminate\Console\Command;
 class RefreshNews extends Command
 {
     protected $signature = 'news:refresh
-        {--limit=8 : Items kept per edition}
-        {--location= : Refresh one edition key only}
+        {--limit=10 : Items kept per edition}
+        {--location= : Refresh one edition key or province name}
         {--dry-run : Report what would be written without writing}';
 
     protected $description = 'Fetch publisher feeds and store the normalised articles';
 
     public function handle(NewsRefresher $refresher): int
     {
+        $only = $this->option('location');
+
+        if (is_string($only) && $only !== '' && $only !== 'national' && ! str_starts_with($only, 'loc-')) {
+            $only = 'loc-'.$only;
+        }
+
         try {
             $result = $refresher->refresh(
-                only: $this->option('location'),
+                only: $only,
                 dryRun: (bool) $this->option('dry-run'),
                 limit: (int) $this->option('limit'),
             );

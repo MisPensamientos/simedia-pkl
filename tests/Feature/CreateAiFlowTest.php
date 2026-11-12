@@ -63,7 +63,7 @@ test('a generation that never leaves pending fails instead of spinning forever',
 });
 
 test('the create page maps the generated media onto the wizard draft', function () {
-    $page = file_get_contents(resource_path('js/pages/create.tsx'));
+    $page = file_get_contents(resource_path('js/components/simedia/create/CreateFlow.tsx'));
 
     expect($page)->toContain('mediaUrls')
         ->and($page)->toContain('slidesFromSeed');
@@ -79,7 +79,7 @@ test('the seed draft never sends an empty caption', function () {
 
 test('an instagram reference keeps the post cover and draws the rest', function () {
     $hook = file_get_contents(resource_path('js/lib/use-ai-generation.ts'));
-    $page = file_get_contents(resource_path('js/pages/create.tsx'));
+    $page = file_get_contents(resource_path('js/components/simedia/create/CreateFlow.tsx'));
     $wizard = file_get_contents(resource_path('js/lib/wizard.ts'));
 
     // The first picture of the chosen post becomes the cover; every later slide is drawn.

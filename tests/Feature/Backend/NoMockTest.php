@@ -7,7 +7,7 @@
  * and the templates the client still owns. A `mock/` import reappearing is how a screen silently
  * goes back to showing invented data.
  */
-$pages = ['dashboard', 'content', 'accounts', 'analytics', 'create'];
+$pages = ['dashboard', 'content', 'accounts', 'analytics'];
 
 test('the mock folder is gone entirely', function () {
     expect(resource_path('js/mock'))->not->toBeDirectory();
@@ -41,9 +41,9 @@ test('no page reads sample rows any more', function () use ($pages) {
 });
 
 test('the create page reads news and templates from their real sources', function () {
-    $page = file_get_contents(resource_path('js/pages/create.tsx'));
+    $page = file_get_contents(resource_path('js/components/simedia/create/CreateFlow.tsx'));
 
-    expect($page)->toContain('usePage<CreatePageProps>')
+    expect($page)->toContain('CreateFlowProps')
         ->and($page)->toContain('news: NewsItem[]')
         // Templates stay a client catalogue; reference posts now arrive as a page prop.
         ->and($page)->toContain("from '@/configs/templates'")

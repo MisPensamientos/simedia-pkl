@@ -3,6 +3,8 @@
 namespace App\Services\News;
 
 use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Http\Client\Pool;
+use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Http;
 use RuntimeException;
 
@@ -19,10 +21,11 @@ final class NewsFetcher
     {
         try {
             $response = Http::withHeaders([
-                'User-Agent' => 'simedia/1.0 (+https://simedia.test)',
+                'User-Agent' => 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36',
                 'Accept' => 'application/rss+xml, application/atom+xml, application/xml, text/xml, */*',
             ])
-                ->timeout((int) config('news.timeout', 20))
+                ->timeout((int) config('news.source_timeout', 8))
+                ->connectTimeout((int) config('news.connect_timeout', 3))
                 ->get($url);
         } catch (ConnectionException) {
             return null;
@@ -39,6 +42,56 @@ final class NewsFetcher
         }
 
         return $body;
+    }
+
+    /**
+     * Fetch several URLs concurrently, keyed by the URL.
+     *
+     * The refresh reads seven roots and several article pages; doing that one socket at a time was
+     * the bulk of its wall time.
+     *
+     * @param  list<string>  $urls
+     * @return array<string, ?string>
+     */
+    public function fetchMany(array $urls, int $concurrency = 4): array
+    {
+        $urls = array_values(array_unique(array_filter($urls, fn ($url): bool => is_string($url) && $url !== '')));
+
+        if ($urls === []) {
+            return [];
+        }
+
+        $responses = Http::pool(
+            fn (Pool $pool): array => array_map(
+                fn (string $url) => $pool->as($url)
+                    ->withHeaders([
+                        'User-Agent' => 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36',
+                        'Accept' => 'application/rss+xml, application/atom+xml, application/xml, text/xml, text/html, */*',
+                    ])
+                    ->timeout((int) config('news.source_timeout', 8))
+                    ->connectTimeout((int) config('news.connect_timeout', 3))
+                    ->get($url),
+                $urls,
+            ),
+            $concurrency,
+        );
+
+        $bodies = [];
+
+        foreach ($urls as $url) {
+            $response = $responses[$url] ?? null;
+
+            if (! $response instanceof Response || ! $response->successful()) {
+                $bodies[$url] = null;
+
+                continue;
+            }
+
+            $body = $response->body();
+            $bodies[$url] = $body === '' || strlen($body) > (int) config('news.max_bytes', 2_097_152) ? null : $body;
+        }
+
+        return $bodies;
     }
 
     /**
@@ -97,6 +150,116 @@ final class NewsFetcher
         }
 
         return $candidates;
+    }
+
+    /**
+     * Parse a news sitemap into the same candidate shape as an RSS feed.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    public function sitemapCandidates(string $xml): array
+    {
+        $candidates = [];
+
+        preg_match_all('/<url\b[^>]*>([\s\S]*?)<\/url>/i', $xml, $blocks);
+
+        foreach ($blocks[1] ?? [] as $block) {
+            $url = $this->tagValue($block, 'loc');
+            $title = $this->tagValue($block, 'news:title');
+            $published = $this->tagValue($block, 'news:publication_date');
+
+            if ($url === '' || $title === '' || $published === '') {
+                continue;
+            }
+
+            $candidates[] = [
+                'title' => $title,
+                'url' => $url,
+                'date' => $published,
+                'snippet' => '',
+                'imageUrl' => null,
+            ];
+        }
+
+        return $candidates;
+    }
+
+    /**
+     * Read the description, image and publication time from an article page.
+     *
+     * @return array{title: string, description: string, imageUrl: ?string, publishedAt: ?string}
+     */
+    public function articleMeta(string $html): array
+    {
+        $title = '';
+        $description = '';
+        $imageUrl = null;
+        $publishedAt = null;
+
+        preg_match_all('/<meta\b[^>]*>/i', $html, $tags);
+
+        foreach ($tags[0] ?? [] as $tag) {
+            $key = strtolower($this->attr($tag, 'name') ?? $this->attr($tag, 'property') ?? '');
+            $content = $this->attr($tag, 'content');
+
+            if ($content === null || $content === '') {
+                continue;
+            }
+
+            if ($title === '' && ($key === 'og:title' || $key === 'twitter:title')) {
+                $title = mb_substr(trim(strip_tags($content)), 0, 200);
+            }
+
+            if ($description === '' && ($key === 'description' || $key === 'og:description')) {
+                $description = mb_substr(trim(strip_tags($content)), 0, 280);
+            }
+
+            if ($imageUrl === null && ($key === 'og:image' || $key === 'twitter:image')) {
+                $imageUrl = $this->httpsUrl($content);
+            }
+
+            if ($publishedAt === null && ($key === 'article:published_time' || $key === 'article:published')) {
+                $timestamp = strtotime($content);
+                $publishedAt = $timestamp === false ? null : date('c', $timestamp);
+            }
+        }
+
+        if ($title === '' && preg_match('/<title[^>]*>(.*?)<\/title>/is', $html, $match) === 1) {
+            $title = mb_substr(trim(strip_tags(html_entity_decode($match[1], ENT_QUOTES | ENT_HTML5, 'UTF-8'))), 0, 200);
+        }
+
+        return ['title' => $title, 'description' => $description, 'imageUrl' => $imageUrl, 'publishedAt' => $publishedAt];
+    }
+
+    private function tagValue(string $block, string $tag): string
+    {
+        $pattern = '/<'.preg_quote($tag, '/').'[^>]*>([\s\S]*?)<\/'.preg_quote($tag, '/').'>/i';
+
+        if (preg_match($pattern, $block, $match) !== 1) {
+            return '';
+        }
+
+        return trim(html_entity_decode(strip_tags($match[1]), ENT_QUOTES | ENT_HTML5, 'UTF-8'));
+    }
+
+    private function attr(string $tag, string $name): ?string
+    {
+        if (preg_match('/\b'.preg_quote($name, '/').'\s*=\s*["\']([^"\']*)["\']/i', $tag, $match) !== 1) {
+            return null;
+        }
+
+        return html_entity_decode($match[1], ENT_QUOTES | ENT_HTML5, 'UTF-8');
+    }
+
+    private function httpsUrl(string $value): ?string
+    {
+        $parts = parse_url(trim($value));
+
+        if ($parts === false || ! isset($parts['scheme'], $parts['host']) || strtolower($parts['scheme']) !== 'https') {
+            return null;
+        }
+
+        return 'https://'.$parts['host'].($parts['path'] ?? '').(isset($parts['query']) ? '?'.$parts['query'] : '');
     }
 
     /**

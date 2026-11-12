@@ -19,21 +19,23 @@ return [
     ],
 
     /**
-     * Publisher RSS endpoints.
+     * Publisher readers.
      *
-     * Which feeds are listed here is decided by what the server can actually reach, not by what
-     * `narvia-v1-fe` scraped: Kompas now answers 403 (it wants an API key), Detik resets the
-     * connection, Kumparan's feed is 404, and Narasi answers Cloudflare's challenge page. All four
-     * are kept in the normalizer's vocabulary so old rows and links still resolve, but none of them
-     * can produce a row. These three answer with real RSS and a picture per item.
+     * `rss` reads a feed, `sitemap` reads a news sitemap, and `kompas-index` follows the public
+     * Kompas index because its RSS asks for an API key. The four reference publishers are added
+     * beside the three feeds the app already had; the normalizer labels all seven.
      *
-     * Together with `feed_hosts` this list is the SSRF allowlist: a feed URL can never point
+     * Together with `feed_hosts` this list is the SSRF allowlist: a source URL can never point
      * somewhere else.
      */
     'sources' => [
-        'Antara' => 'https://www.antaranews.com/rss/terkini.xml',
-        'CNN Indonesia' => 'https://www.cnnindonesia.com/rss',
-        'CNBC Indonesia' => 'https://www.cnbcindonesia.com/rss',
+        'Antara' => ['kind' => 'rss', 'url' => 'https://www.antaranews.com/rss/terkini.xml'],
+        'CNN Indonesia' => ['kind' => 'rss', 'url' => 'https://www.cnnindonesia.com/rss'],
+        'CNBC Indonesia' => ['kind' => 'rss', 'url' => 'https://www.cnbcindonesia.com/rss'],
+        'Kompas' => ['kind' => 'kompas-index', 'url' => 'https://indeks.kompas.com/'],
+        'Detik' => ['kind' => 'sitemap', 'url' => 'https://news.detik.com/berita/sitemap_news.xml'],
+        'Kumparan' => ['kind' => 'rss', 'url' => 'https://lapi.kumparan.com/v2.0/rss/'],
+        'Narasi TV' => ['kind' => 'sitemap', 'url' => 'https://narasi.tv/sitemap/news.xml'],
     ],
 
     /**
@@ -42,12 +44,24 @@ return [
      * Only this suffix is allowed, so the province feed field cannot be turned into a request to an
      * arbitrary host.
      */
-    'feed_hosts' => ['.antaranews.com'],
+    'feed_hosts' => [
+        '.antaranews.com', '.kompas.com', 'indeks.kompas.com', 'search.kompas.com',
+        '.detik.com', '.kumparan.com', 'lapi.kumparan.com', '.narasi.tv',
+        '.cnnindonesia.com', '.cnbcindonesia.com',
+    ],
 
-    /** At most two items per publisher, the same cap the reference implementation uses. */
-    'max_per_source' => 2,
+    /** Ten cards per edition, the same visible count the Instagram picker uses. */
+    'limit' => 10,
+
+    /** A national refresh needs at least this many publishers before it may replace the old set. */
+    'min_sources' => 2,
+
+    /** A local edition keeps only articles published within this many days. */
+    'local_max_age_days' => 3,
 
     'timeout' => (int) env('NEWS_FETCH_TIMEOUT', 20),
+    'source_timeout' => (int) env('NEWS_SOURCE_TIMEOUT', 8),
+    'connect_timeout' => (int) env('NEWS_CONNECT_TIMEOUT', 3),
 
     'max_bytes' => (int) env('NEWS_FETCH_MAX_BYTES', 2_097_152),
 ];

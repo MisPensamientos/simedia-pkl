@@ -8,7 +8,7 @@ const usable = (account: InstagramAccount) => account.connected && account.statu
 /**
  * Account step of the setup.
  *
- * One row per account: handle, name, and a written status. The chosen row gets a check on the
+ * One row per account: handle, province, and a written status. The chosen row gets a check on the
  * right — the row's background does not change, so selection never competes with hover. An account
  * that cannot publish says why in its own row instead of failing silently further on.
  *
@@ -39,10 +39,11 @@ export const CreateAccountDialog = ({
   }
 
   return (
-    <ul className='my-auto max-h-none overflow-y-auto' role='listbox' aria-label='Accounts'>
+    <ul className='my-auto max-h-full min-h-0 w-full overflow-y-auto' role='listbox' aria-label='Accounts'>
       {accounts.map((account) => {
         const active = account.id === activeId
         const disabled = !usable(account)
+        const location = account.location?.trim()
 
         return (
           <li key={account.id} className='border-border border-b last:border-b-0'>
@@ -75,7 +76,7 @@ export const CreateAccountDialog = ({
               <span className='flex min-w-0 flex-1 flex-col'>
                 <span className='text-foreground truncate text-sm font-medium'>{account.handle}</span>
                 <span className='text-muted-foreground truncate text-xs'>
-                  {account.username ?? account.handle}
+                  {location ? location : 'No location set'}
                   {' · '}
                   {disabled ? 'Needs reconnect' : 'Connected'}
                 </span>

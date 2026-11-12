@@ -1,7 +1,7 @@
 import { useState } from 'react'
 
 import { HouseIcon } from '@phosphor-icons/react'
-import { Link, usePage } from '@inertiajs/react'
+import { usePage } from '@inertiajs/react'
 
 import ContentCompositionChart from '@/components/simedia/dashboard/ContentCompositionChart'
 import DashboardAttentionStrip from '@/components/simedia/dashboard/DashboardAttentionStrip'
@@ -12,6 +12,7 @@ import ContentDetailDialog from '@/components/simedia/content/ContentDetailDialo
 import { SimediaEmptyState, SimediaPageHeader } from '@/components/simedia/SimediaUi'
 import { Button } from '@/components/ui/button'
 import AppLayout from '@/layouts/AppLayout'
+import { useCreate } from '@/components/simedia/create/CreateProvider'
 import { useDayRollover } from '@/hooks/use-day-rollover'
 import { usePublicationWatch } from '@/hooks/use-publication-watch'
 import { buildPublicationGrid, findPublicationRow } from '@/lib/content-grid'
@@ -38,6 +39,7 @@ type DashboardPageProps = {
  * shortcut: loading and error states are unreachable without the API, add them with the fetch.
  */
 const Dashboard = () => {
+  const { openCreate } = useCreate()
   const { contents, publications, accounts: serverAccounts, accountRows, lastDay } = usePage<DashboardPageProps>().props
 
   useDayRollover(lastDay)
@@ -67,7 +69,7 @@ const Dashboard = () => {
         <SimediaPageHeader
           title='Dashboard'
           description='A summary of your content, publishing activity, and latest posts.'
-          actions={<Button render={<Link href='/simedia/content/create' />}>Create content</Button>}
+          actions={<Button onClick={() => openCreate()}>Create content</Button>}
         />
 
         {isBlank ? (
@@ -77,7 +79,7 @@ const Dashboard = () => {
               title='Nothing to summarize yet'
               description='Once you create and publish content, your summary cards and activity chart appear here.'
               action={
-                <Button variant='outline' render={<Link href='/simedia/content/create' />}>
+                <Button variant='outline' onClick={() => openCreate()}>
                   Create your first post
                 </Button>
               }

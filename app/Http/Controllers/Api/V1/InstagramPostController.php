@@ -3,10 +3,12 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
+use App\Jobs\RefreshInstagramPostsJob;
 use App\Models\InstagramAccount;
 use App\Services\Instagram\PostRefresher;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -26,6 +28,7 @@ class InstagramPostController extends Controller
 
         $validated = $request->validate([
             'location' => ['nullable', 'string', 'max:255'],
+            'async' => ['sometimes', 'boolean'],
         ]);
 
         $requested = trim((string) ($validated['location'] ?? ''));
@@ -54,6 +57,33 @@ class InstagramPostController extends Controller
         // already stored. `force` is the operator saying the data is stale anyway.
         $force = $request->boolean('force');
 
+        if ($request->boolean('async') && $requested !== '') {
+            $key = RefreshInstagramPostsJob::statusKey($request->user()->id, $requested);
+            $status = Cache::get($key);
+
+            if (is_array($status) && in_array($status['status'] ?? null, ['queued', 'running'], true)) {
+                return response()->json([
+                    'data' => [
+                        'queued' => true,
+                        'location' => $requested,
+                        'status_url' => $this->statusUrl($requested),
+                    ],
+                ], 202);
+            }
+
+            Cache::put($key, ['status' => 'queued', 'stored' => 0, 'warning' => null], 3600);
+
+            RefreshInstagramPostsJob::dispatch($request->user()->id, $requested, $force);
+
+            return response()->json([
+                'data' => [
+                    'queued' => true,
+                    'location' => $requested,
+                    'status_url' => $this->statusUrl($requested),
+                ],
+            ], 202);
+        }
+
         $stored = 0;
         $warnings = [];
 
@@ -69,6 +99,42 @@ class InstagramPostController extends Controller
         return response()->json([
             'data' => ['stored' => $stored, 'provinces' => $provinces, 'warnings' => $warnings],
         ], 201);
+    }
+
+    public function status(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'location' => ['required', 'string', 'max:255'],
+        ]);
+
+        $location = trim((string) $validated['location']);
+
+        if (! in_array($location, $this->provincesFor($request), true)) {
+            throw ValidationException::withMessages([
+                'location' => 'That province is not set on one of your Instagram accounts.',
+            ]);
+        }
+
+        $status = Cache::get(RefreshInstagramPostsJob::statusKey($request->user()->id, $location), [
+            'status' => 'idle',
+            'stored' => 0,
+            'warning' => null,
+        ]);
+
+        return response()->json([
+            'data' => [
+                'location' => $location,
+                'status' => $status['status'] ?? 'idle',
+                'stored' => $status['stored'] ?? 0,
+                'warning' => $status['warning'] ?? null,
+                'status_url' => $this->statusUrl($location),
+            ],
+        ]);
+    }
+
+    private function statusUrl(string $location): string
+    {
+        return url('/api/v1/instagram-posts/refresh/status?location='.rawurlencode($location));
     }
 
     /**

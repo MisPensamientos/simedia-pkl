@@ -1,7 +1,7 @@
 <?php
 
 test('the create page renders every slide and uploads the PNGs before saving', function () {
-    $page = file_get_contents(resource_path('js/pages/create.tsx'));
+    $page = file_get_contents(resource_path('js/components/simedia/create/CreateFlow.tsx'));
     $snapshot = file_get_contents(resource_path('js/lib/slide-snapshot.ts'));
 
     // The canvas is drawn at the design width, or the PNG Instagram receives is a low-res crop.
@@ -19,7 +19,7 @@ test('the create page renders every slide and uploads the PNGs before saving', f
 });
 
 test('an external photo is proxied before it enters the export canvas', function () {
-    $page = file_get_contents(resource_path('js/pages/create.tsx'));
+    $page = file_get_contents(resource_path('js/components/simedia/create/CreateFlow.tsx'));
 
     // A picture from another host without CORS headers taints the canvas and the export throws.
     expect($page)->toContain('/api/v1/media/proxy')

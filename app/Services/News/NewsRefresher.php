@@ -24,6 +24,8 @@ final class NewsRefresher
     public function __construct(
         private readonly NewsFetcher $fetcher,
         private readonly NewsSourceNormalizer $normalizer,
+        private readonly KompasIndexReader $kompas,
+        private readonly ProvinceNewsCollector $provinces,
     ) {}
 
     /**
@@ -33,9 +35,9 @@ final class NewsRefresher
      * operator's refresh never pulls another operator's province.
      *
      * @param  list<string>|null  $provinces
-     * @return array{stored: int, lines: list<string>, warnings: list<string>}
+     * @return array{stored: int, created: int, lines: list<string>, warnings: list<string>}
      */
-    public function refresh(?string $only = null, bool $dryRun = false, int $limit = 8, ?array $provinces = null): array
+    public function refresh(?string $only = null, bool $dryRun = false, int $limit = 10, ?array $provinces = null): array
     {
         $limit = max(1, $limit);
 
@@ -50,6 +52,7 @@ final class NewsRefresher
         // The national wire is read once per run; a local edition reads its own desk instead.
         $national = $this->publisherCandidates($this->fetcher);
         $stored = 0;
+        $created = 0;
         $lines = [];
         $warnings = [];
 
@@ -64,11 +67,11 @@ final class NewsRefresher
                 continue;
             }
 
-            // A local edition is one desk, so the per-publisher cap does not apply: it exists to
-            // stop one outlet filling a mixed national strip, and here there is nothing to mix.
-            $cap = $edition['scope'] === 'local' ? $limit : (int) config('news.max_per_source', 2);
+            $result = $this->normalizer->normalize($candidates, $edition, $limit);
 
-            $result = $this->normalizer->normalize($candidates, $edition, $limit, $cap);
+            if ($edition['scope'] === 'local') {
+                $result = $this->mergeLocal($edition, $result, $limit);
+            }
 
             if ($result['items'] === []) {
                 $warnings[] = "{$edition['label']}: no valid items, previous rows kept";
@@ -76,11 +79,45 @@ final class NewsRefresher
                 continue;
             }
 
-            if (! $dryRun) {
-                $this->write($edition, $result['items']);
+            $counts = $result['source_counts'];
+            $total = count($result['items']);
+            $share = $counts === [] ? 1 : max($counts) / $total;
+            $existing = NewsItem::query()
+                ->where('scope', $edition['scope'])
+                ->where('location_id', $edition['location_id'])
+                ->count();
+
+            // A national edition needs ten items from at least two publishers, with no publisher
+            // above half. Otherwise the previous complete set stays; a partial run must not replace
+            // ten good cards with six from one outlet.
+            if ($edition['scope'] === 'national' && $existing > 0 && (
+                $total < $limit
+                || count($counts) < (int) config('news.min_sources', 2)
+                || $share > 0.5
+            )) {
+                $warnings[] = sprintf(
+                    '%s: only %d items from %d sources (max share %.0f%%); previous rows kept',
+                    $edition['label'],
+                    $total,
+                    count($counts),
+                    $share * 100,
+                );
+
+                continue;
             }
 
+            $editionCreated = 0;
+
+            if (! $dryRun) {
+                $editionCreated = $this->write($edition, $result['items']);
+            }
+
+            $created += $editionCreated;
             $stored += count($result['items']);
+
+            if (! $dryRun && $edition['scope'] === 'local' && $editionCreated === 0) {
+                $warnings[] = "{$edition['label']}: no new local articles; the previous rows are still shown.";
+            }
             $lines[] = sprintf(
                 '%s: %d items, %d duplicates, %d rejected',
                 $edition['label'],
@@ -90,7 +127,7 @@ final class NewsRefresher
             );
         }
 
-        return ['stored' => $stored, 'lines' => $lines, 'warnings' => $warnings];
+        return ['stored' => $stored, 'created' => $created, 'lines' => $lines, 'warnings' => $warnings];
     }
 
     /**
@@ -156,6 +193,60 @@ final class NewsRefresher
     }
 
     /**
+     * Keep the newest local rows and add the fresh ones, so a refresh replaces the oldest card
+     * instead of wiping the whole edition. Only the last `local_max_age_days` are eligible.
+     *
+     * @param  array<string, mixed>  $edition
+     * @param  array{items: array<int, array<string, mixed>>, source_counts: array<string, int>}  $result
+     * @return array{items: array<int, array<string, mixed>>, source_counts: array<string, int>}
+     */
+    private function mergeLocal(array $edition, array $result, int $limit): array
+    {
+        $cutoff = now()->subDays((int) config('news.local_max_age_days', 3));
+        $combined = [];
+
+        // The three-day window limits what a refresh may *fetch*. Rows already stored stay until a
+        // newer card replaces them, so a quiet run does not shrink the edition.
+        $existing = NewsItem::query()
+            ->where('scope', $edition['scope'])
+            ->where('location_id', $edition['location_id'])
+            ->get();
+
+        foreach ($existing as $row) {
+            $combined[$row->url] = [
+                'scope' => $row->scope,
+                'location_id' => $row->location_id,
+                'source' => $row->source,
+                'title' => $row->title,
+                'summary' => $row->summary ?? '',
+                'image_url' => $row->image_url,
+                'url' => $row->url,
+                'published_at' => $row->published_at?->toIso8601String() ?? now()->toIso8601String(),
+                'category' => $row->category,
+                'is_breaking' => (bool) $row->is_breaking,
+            ];
+        }
+
+        foreach ($result['items'] as $item) {
+            if (strtotime((string) $item['published_at']) < $cutoff->getTimestamp()) {
+                continue;
+            }
+
+            // New wins at the same URL; the old row is only kept to fill the ten.
+            $combined[$item['url']] = $item;
+        }
+
+        $picked = $this->normalizer->pickBalanced(array_values($combined), $limit);
+
+        return [
+            'items' => $picked['items'],
+            'source_counts' => $picked['source_counts'],
+            'rejected' => $result['rejected'] ?? [],
+            'duplicate_count' => $result['duplicate_count'] ?? 0,
+        ];
+    }
+
+    /**
      * The edition is replaced, not merged: an article that no longer qualifies must disappear rather
      * than linger from an earlier run. A feed that answered nothing never reaches here, so its rows
      * stay.
@@ -163,16 +254,28 @@ final class NewsRefresher
      * @param  array<string, mixed>  $edition
      * @param  array<int, array<string, mixed>>  $items
      */
-    private function write(array $edition, array $items): void
+    private function write(array $edition, array $items): int
     {
+        $existingUrls = NewsItem::query()
+            ->where('scope', $edition['scope'])
+            ->where('location_id', $edition['location_id'])
+            ->pluck('url')
+            ->all();
+
         NewsItem::query()
             ->where('scope', $edition['scope'])
             ->where('location_id', $edition['location_id'])
             ->delete();
 
+        $created = 0;
+
         foreach ($items as $item) {
             // The identity is the article within its edition: the same story is filed once as
             // national and once in the province that names it, and both are wanted.
+            if (! in_array($item['url'], $existingUrls, true)) {
+                $created++;
+            }
+
             NewsItem::query()->updateOrCreate(
                 [
                     'url' => $item['url'],
@@ -190,6 +293,8 @@ final class NewsRefresher
                 ]
             );
         }
+
+        return $created;
     }
 
     /**
@@ -203,13 +308,10 @@ final class NewsRefresher
      */
     private function provinceCandidates(array $edition): array
     {
-        $feed = $edition['feed'] ?? null;
-
-        if (! is_string($feed) || $feed === '') {
-            return [];
-        }
-
-        return $this->publisherCandidates($this->fetcher, [$feed]);
+        return $this->provinces->candidates(
+            (string) $edition['label'],
+            is_array($edition['keywords'] ?? null) ? $edition['keywords'] : [],
+        );
     }
 
     /**
@@ -218,23 +320,56 @@ final class NewsRefresher
      * @param  list<string>|null  $urls
      * @return array<int, array<string, mixed>>
      */
-    private function publisherCandidates(NewsFetcher $fetcher, ?array $urls = null): array
+    private function publisherCandidates(NewsFetcher $fetcher, ?array $sources = null): array
     {
         $candidates = [];
+        $sources ??= (array) config('news.sources', []);
 
-        foreach ($urls ?? (array) config('news.sources', []) as $url) {
-            if (! self::isAllowedFeed((string) $url)) {
+        foreach ($sources as $definition) {
+            if (is_string($definition)) {
+                $definition = ['kind' => 'rss', 'url' => $definition];
+            }
+
+            if (! is_array($definition)) {
                 continue;
             }
 
-            $body = $fetcher->fetch((string) $url);
+            $kind = (string) ($definition['kind'] ?? 'rss');
+            $url = (string) ($definition['url'] ?? '');
+
+            if ($kind === 'kompas-index') {
+                try {
+                    foreach ($this->kompas->candidates() as $candidate) {
+                        $candidates[] = $candidate;
+                    }
+                } catch (\Throwable) {
+                    // A blocked index is one silent source, not a failed refresh.
+                }
+
+                continue;
+            }
+
+            if ($url === '' || ! self::isAllowedFeed($url)) {
+                continue;
+            }
+
+            try {
+                $body = $fetcher->fetch($url);
+            } catch (\Throwable) {
+                // A blocked host is one silent source, not a failed refresh.
+                continue;
+            }
 
             if ($body === null) {
                 continue;
             }
 
             try {
-                foreach ($fetcher->candidates($body) as $candidate) {
+                $parsed = $kind === 'sitemap'
+                    ? $fetcher->sitemapCandidates($body)
+                    : $fetcher->candidates($body);
+
+                foreach ($parsed as $candidate) {
                     $candidates[] = $candidate;
                 }
             } catch (\Throwable) {
@@ -264,7 +399,7 @@ final class NewsRefresher
         $allowed = array_merge(
             (array) config('news.feed_hosts', []),
             array_map(
-                static fn (string $source): string => (string) parse_url($source, PHP_URL_HOST),
+                static fn (array $source): string => (string) parse_url((string) ($source['url'] ?? ''), PHP_URL_HOST),
                 array_values((array) config('news.sources', [])),
             ),
         );

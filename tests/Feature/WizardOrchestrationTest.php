@@ -69,7 +69,7 @@ test('platform flyout opens on click and marks four platforms read only', functi
     $platforms = file_get_contents(resource_path('js/configs/platforms.ts'));
 
     expect($file)->toContain('PopoverPrimitive')
-        ->and($file)->toContain("router.visit('/simedia/content/create')")
+        ->and($file)->toContain('openCreate()')
         ->and($file)->toContain('Read only')
         ->and($file)->toContain("side = 'bottom'")
         // YouTube was dropped, so four read-only platforms remain beside Instagram.
@@ -83,6 +83,7 @@ test('the sidebar and the header open the platform flyout', function () {
 
     expect($sidebar)->toContain('PlatformFlyout')
         ->and($sidebar)->toContain("item.href === '/simedia/content/create'")
+        ->and($sidebar)->toContain('useCreate')
         ->and($header)->toContain('PlatformFlyout')
         // The phone reaches Create from the header now, so the bottom bar is only destinations.
         ->and($bottomNav)->not->toContain('PlatformFlyout');
@@ -106,21 +107,19 @@ test('the create flyout sits inside the rail instead of floating over the page',
         // an overlay would sit over the rail and block its destinations.
         ->and($flyout)->not->toContain('create-flyout-scrim')
         ->and($flyout)->toContain('Read only')
-        ->and($flyout)->toContain("router.visit('/simedia/content/create')")
-        // The Create page renders outside this shell, so an open menu is the only state in which
-        // the rail can show Create engaged; the stroke follows it.
-        ->and($sidebar)->toContain('createIconWeight(active || createOpen)')
-        ->and($sidebar)->toContain('isActive={active || createOpen}');
+        ->and($flyout)->toContain('openCreate()')
+        // An open menu or an open Create flow keeps the rail engaged; the stroke follows it.
+        ->and($sidebar)->toContain('createIconWeight(active || createOpen || isOpen)')
+        ->and($sidebar)->toContain('isActive={active || createOpen || isOpen}');
 });
 
-test('create page saves through the api with the server accounts', function () {
-    $file = file_get_contents(resource_path('js/pages/create.tsx'));
+test('create flow saves through the api with the server accounts', function () {
+    $file = file_get_contents(resource_path('js/components/simedia/create/CreateFlow.tsx'));
 
     expect($file)->toContain('CreateWizard')
         ->and($file)->toContain('buildSavePayload')
-        ->and($file)->toContain('usePage<CreatePageProps>')
-        // News arrives as a prop now; only the templates and sample Instagram posts are still
-        // client definitions.
+        ->and($file)->toContain('initialDraftId')
+        // News arrives from the create-data endpoint; only the templates remain client definitions.
         ->and($file)->toContain('news: NewsItem[]')
         ->and($file)->not->toContain('MOCK_NEWS')
         // A generated draft is patched into the row the AI flow already saved; a manual one is new.
@@ -129,8 +128,8 @@ test('create page saves through the api with the server accounts', function () {
         ->and($file)->toContain("draftContentId === null ? 'POST' : 'PATCH'")
         ->and($file)->toContain("'/api/v1/contents'")
         ->and($file)->toContain('`/api/v1/contents/${draftContentId}`')
-        // Saving ends on the Content page, where the draft now sits in the list.
-        ->and($file)->toContain("router.visit('/simedia/content')")
+        // Saving hands the content id to the host, which lands on Content.
+        ->and($file)->toContain('onSaved(contentId)')
         ->and($file)->not->toContain("router.post('/api/v1/contents', body")
         ->and($file)->not->toContain('router.patch(`/api/v1/contents/${draftContentId}`')
         ->and($file)->toContain("'/api/v1/media'")
@@ -140,7 +139,7 @@ test('create page saves through the api with the server accounts', function () {
 });
 
 test('create page opens one setup screen before the wizard', function () {
-    $file = file_get_contents(resource_path('js/pages/create.tsx'));
+    $file = file_get_contents(resource_path('js/components/simedia/create/CreateFlow.tsx'));
     $setup = file_get_contents(resource_path('js/components/simedia/create/CreateSetupDialog.tsx'));
     $pick = file_get_contents(resource_path('js/components/simedia/create/CreatePickDialog.tsx'));
 
@@ -299,7 +298,7 @@ test('the slides input sits beside the AI mode row and only when it is chosen', 
 
 test('the reference step owns the scope radio and filters without a request', function () {
     $pick = file_get_contents(resource_path('js/components/simedia/create/CreatePickDialog.tsx'));
-    $page = file_get_contents(resource_path('js/pages/create.tsx'));
+    $page = file_get_contents(resource_path('js/components/simedia/create/CreateFlow.tsx'));
 
     // Two radio buttons replace the switch that used to sit a step earlier. Changing one only
     // re-filters rows already on the page; only Refresh asks the server for new ones.
@@ -313,7 +312,7 @@ test('the reference step owns the scope radio and filters without a request', fu
 test('media step blocks Next without a photo and can go back a stage', function () {
     $wizard = file_get_contents(resource_path('js/components/simedia/wizard/CreateWizard.tsx'));
     $upload = file_get_contents(resource_path('js/components/simedia/wizard/MediaUpload.tsx'));
-    $page = file_get_contents(resource_path('js/pages/create.tsx'));
+    $page = file_get_contents(resource_path('js/components/simedia/create/CreateFlow.tsx'));
 
     expect($wizard)->not->toContain('step !== 0')
         ->and($upload)->toContain("id='media-upload'")
@@ -337,7 +336,7 @@ test('cover title is required in both formats and named when missing', function 
 });
 
 test('generated draft runs a process view and lands on media', function () {
-    $page = file_get_contents(resource_path('js/pages/create.tsx'));
+    $page = file_get_contents(resource_path('js/components/simedia/create/CreateFlow.tsx'));
     $process = file_get_contents(resource_path('js/components/simedia/create/AiProcessView.tsx'));
     $rules = file_get_contents(resource_path('js/lib/ai-process.ts'));
     $wizard = file_get_contents(resource_path('js/components/simedia/wizard/CreateWizard.tsx'));
@@ -395,7 +394,7 @@ test('pick strip keeps its gutter off the scroll box', function () {
 });
 
 test('generated draft fills a field on every slide, including the closing one', function () {
-    $page = file_get_contents(resource_path('js/pages/create.tsx'));
+    $page = file_get_contents(resource_path('js/components/simedia/create/CreateFlow.tsx'));
 
     // The draft is assembled from one slide per picture, and the model's copy is overlaid index by
     // index, so a five-slide draft never falls back to empty copy — the closing slide keeps its
@@ -429,7 +428,7 @@ test('the pick dialog filters articles by scope', function () {
 });
 
 test('the page consumes the scope the reference step reports', function () {
-    $page = file_get_contents(resource_path('js/pages/create.tsx'));
+    $page = file_get_contents(resource_path('js/components/simedia/create/CreateFlow.tsx'));
     $setup = file_get_contents(resource_path('js/components/simedia/create/CreateSetupDialog.tsx'));
 
     // The picker reports the scope it shows; the page clears the old pick because an article from
@@ -453,7 +452,7 @@ test('reference cards are posters with one ratio and one scrim', function () {
 });
 
 test('the save payload carries the target media list', function () {
-    $page = file_get_contents(resource_path('js/pages/create.tsx'));
+    $page = file_get_contents(resource_path('js/components/simedia/create/CreateFlow.tsx'));
 
     // Publishing checks the target's own media list; a save without it leaves a draft that can
     // never go out even though its slides are all uploaded.
@@ -461,20 +460,20 @@ test('the save payload carries the target media list', function () {
 });
 
 test('the wizard save sends the news source for a draft started from an article', function () {
-    $page = file_get_contents(resource_path('js/pages/create.tsx'));
+    $page = file_get_contents(resource_path('js/components/simedia/create/CreateFlow.tsx'));
 
     expect($page)->toContain('news.find((item) => String(item.id) === draft.newsId)');
 });
 
 test('a publish action publishes the saved draft after saving it', function () {
-    $page = file_get_contents(resource_path('js/pages/create.tsx'));
+    $page = file_get_contents(resource_path('js/components/simedia/create/CreateFlow.tsx'));
 
     expect($page)->toContain('/api/v1/contents/publish')
         ->and($page)->toContain("submission.action === 'publish'");
 });
 
 test('a schedule action saves the draft and opens a schedule', function () {
-    $page = file_get_contents(resource_path('js/pages/create.tsx'));
+    $page = file_get_contents(resource_path('js/components/simedia/create/CreateFlow.tsx'));
 
     expect($page)->toContain('/schedule')
         ->and($page)->toContain('scheduled_at')
@@ -509,4 +508,47 @@ test('the media upload shows a photo mark and a video mark', function () {
         ->and($upload)->toContain('-bottom-2')
         ->and($upload)->toContain("aria-hidden='true'")
         ->and($upload)->not->toContain('-translate-x-2');
+});
+
+test('the create flow is a standalone component hosted above the pages', function () {
+    $flow = file_get_contents(resource_path('js/components/simedia/create/CreateFlow.tsx'));
+    $provider = file_get_contents(resource_path('js/components/simedia/create/CreateProvider.tsx'));
+    $app = file_get_contents(resource_path('js/app.tsx'));
+
+    expect($flow)->toContain('initialDraftId')
+        ->and($flow)->toContain('onClose')
+        ->and($flow)->not->toContain('<main')
+        ->and($provider)->toContain("params.set('create', '1')")
+        ->and($provider)->toContain("params.set('draft'")
+        ->and($provider)->toContain('pushState')
+        ->and($provider)->toContain('popstate')
+        ->and($provider)->toContain("fetch('/api/v1/create-data'")
+        ->and($app)->toContain('CreateProvider');
+});
+
+test('the news picker names the local edition province', function () {
+    $picker = file_get_contents(resource_path('js/components/simedia/create/CreatePickDialog.tsx'));
+
+    expect($picker)->toContain('MapPinIcon')
+        ->and($picker)->toContain('Local edition')
+        ->and($picker)->toContain('No province set')
+        ->and($picker)->toContain("kind === 'news' && scope === 'local'");
+});
+
+test('the account picker names the location instead of repeating the username', function () {
+    $dialog = file_get_contents(resource_path('js/components/simedia/create/CreateAccountDialog.tsx'));
+
+    expect($dialog)->toContain('account.location?.trim()')
+        ->and($dialog)->toContain("'No location set'")
+        ->and($dialog)->not->toContain('account.username ?? account.handle');
+});
+
+test('the account step keeps a fixed height and scrolls its list', function () {
+    $setup = file_get_contents(resource_path('js/components/simedia/create/CreateSetupDialog.tsx'));
+    $dialog = file_get_contents(resource_path('js/components/simedia/create/CreateAccountDialog.tsx'));
+
+    expect($setup)->toContain("current === 'account' && 'md:h-[540px]!'")
+        ->and($dialog)->toContain('min-h-0')
+        ->and($dialog)->toContain('max-h-full')
+        ->and($dialog)->toContain('overflow-y-auto');
 });

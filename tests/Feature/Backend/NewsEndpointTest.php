@@ -6,9 +6,10 @@ use App\Models\NewsItem;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
-use Inertia\Testing\AssertableInertia as Assert;
 
 uses(RefreshDatabase::class);
+
+beforeEach(fn () => Http::preventStrayRequests());
 
 test('the news endpoint returns one edition newest first', function () {
     $user = User::factory()->create();
@@ -64,15 +65,12 @@ test('the create page receives the news rows as props', function () {
         'scope' => NewsScope::National,
     ]);
 
-    $this->actingAs($user)->get('/simedia/content/create')
+    $this->actingAs($user)->getJson('/api/v1/create-data')
         ->assertOk()
-        ->assertInertia(fn (Assert $page) => $page
-            ->component('create')
-            ->has('news', 1)
-            ->where('news.0.title', 'Harbour market at first light')
-            ->where('news.0.source', 'Kompas')
-            ->where('news.0.imageUrl', null)
-        );
+        ->assertJsonCount(1, 'data.news')
+        ->assertJsonPath('data.news.0.title', 'Harbour market at first light')
+        ->assertJsonPath('data.news.0.source', 'Kompas')
+        ->assertJsonPath('data.news.0.imageUrl', null);
 });
 
 test('a signed-in operator can refresh their own editions', function () {
@@ -91,7 +89,7 @@ test('a signed-in operator can refresh their own editions', function () {
         'https://kalsel.antaranews.com/rss/terkini.xml' => Http::response(
             '<?xml version="1.0"?><rss version="2.0"><channel>'
             .'<item><title>Batola tetapkan karhutla</title><link>https://kalsel.antaranews.com/berita/9002/b</link>'
-            .'<pubDate>Wed, 04 Nov 2026 08:00:00 +0700</pubDate><description></description></item>'
+            .'<pubDate>'.now()->subHour()->format('D, d M Y H:i:s O').'</pubDate><description></description></item>'
             .'</channel></rss>'
         ),
     ]);
@@ -123,4 +121,36 @@ test('refreshing is limited to the editions the caller publishes from', function
 
 test('an unauthenticated caller cannot refresh', function () {
     $this->postJson('/api/v1/news/refresh')->assertUnauthorized();
+});
+
+test('a national news refresh does not refresh a local edition', function () {
+    $user = User::factory()->create();
+    InstagramAccount::factory()->for($user)->create(['location' => 'DKI Jakarta']);
+
+    $items = '';
+    for ($i = 1; $i <= 10; $i++) {
+        $items .= '<item><title>Nasional '.$i.'</title>'
+            .'<link>https://www.antaranews.com/berita/'.(9000 + $i).'/a'.$i.'</link>'
+            .'<pubDate>Thu, 12 Nov 2026 0'.(9 - ($i % 9)).':00:00 +0700</pubDate></item>';
+    }
+
+    Http::fake([
+        'https://www.antaranews.com/rss/terkini.xml' => Http::response(
+            '<?xml version="1.0"?><rss version="2.0"><channel>'.$items.'</channel></rss>'
+        ),
+        'https://www.cnnindonesia.com/rss' => Http::response('<?xml version="1.0"?><rss version="2.0"><channel></channel></rss>'),
+        'https://www.cnbcindonesia.com/rss' => Http::response('<?xml version="1.0"?><rss version="2.0"><channel></channel></rss>'),
+        'https://www.antaranews.com/rss/metro.xml' => Http::response(
+            '<?xml version="1.0"?><rss version="2.0"><channel><item>'
+            .'<title>Kartu Jakarta</title><link>https://www.antaranews.com/berita/9999/jakarta</link>'
+            .'<pubDate>Thu, 12 Nov 2026 09:00:00 +0700</pubDate></item></channel></rss>'
+        ),
+    ]);
+
+    $this->actingAs($user)->postJson('/api/v1/news/refresh', ['scope' => 'national'])
+        ->assertOk()
+        ->assertJsonPath('data.created', 10);
+
+    expect(NewsItem::query()->where('scope', 'national')->count())->toBe(10)
+        ->and(NewsItem::query()->where('scope', 'local')->count())->toBe(0);
 });

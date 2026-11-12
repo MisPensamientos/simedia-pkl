@@ -6,4 +6,10 @@ import '../css/app.css'
 
 import { createInertiaApp } from '@inertiajs/react'
 
-createInertiaApp()
+import CreateProvider from './components/simedia/create/CreateProvider'
+
+createInertiaApp({
+  // The provider is above the page component so every page can call `useCreate`; `AppLayout`
+  // then keeps the shell, and the modal's overlay covers the whole viewport.
+  withApp: (app) => <CreateProvider>{app}</CreateProvider>
+})

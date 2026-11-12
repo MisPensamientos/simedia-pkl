@@ -2,6 +2,8 @@
 
 import { useState } from 'react'
 
+import { useCreate } from '@/components/simedia/create/CreateProvider'
+
 import { Link } from '@inertiajs/react'
 import {
   Sidebar,
@@ -74,6 +76,7 @@ const labelClass = cn(
  * the panel.
  */
 const SidebarNav = ({ pathname }: { pathname: string }) => {
+  const { isOpen } = useCreate()
   const [createOpen, setCreateOpen] = useState(false)
   const [rail, setRail] = useState<HTMLDivElement | null>(null)
 
@@ -139,13 +142,13 @@ const SidebarNav = ({ pathname }: { pathname: string }) => {
                             // The Create page renders outside this shell, so the menu being open is
                             // the only moment the rail can show Create as engaged; the bold stroke
                             // follows it.
-                            isActive={active || createOpen}
+                            isActive={active || createOpen || isOpen}
                             aria-label='Create content'
                           />
                         }
                       >
                         <span className={iconColumnClass} aria-hidden='true'>
-                          <item.icon size={20} weight={createIconWeight(active || createOpen)} />
+                          <item.icon size={20} weight={createIconWeight(active || createOpen || isOpen)} />
                         </span>
                         <span className={labelClass}>{item.label}</span>
                       </PlatformFlyout>

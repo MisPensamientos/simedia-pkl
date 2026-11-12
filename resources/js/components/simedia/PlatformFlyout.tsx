@@ -1,5 +1,5 @@
 import { Popover as PopoverPrimitive } from '@base-ui/react/popover'
-import { router } from '@inertiajs/react'
+import { useCreate } from '@/components/simedia/create/CreateProvider'
 
 import { platforms } from '@/configs/platforms'
 import { cn } from '@/lib/utils'
@@ -42,13 +42,15 @@ export const PlatformFlyout = ({
   /** Where the popup is mounted: the rail for the sidebar, `document.body` for the header. */
   container?: HTMLElement | null
 }) => {
+  const { openCreate } = useCreate()
+
   const choose = (platform: Platform): void => {
     if (platform.readOnly) {
       return
     }
 
     onOpenChange(false)
-    router.visit('/simedia/content/create')
+    openCreate()
   }
 
   return (

@@ -10,11 +10,11 @@ Terakhir diperbarui: 2026-11-11, pada commit `ef7b8ad`.
 
 | Hal | Keadaan |
 | --- | --- |
-| Test | `php artisan test --compact`: **491 lulus**, 2.864 assertion |
+| Test | `php artisan test --compact`: **508 lulus**, 2.903 assertion |
 | Type check, lint, build | `npm run typecheck`, `npx eslint resources/js`, `npm run build` — bersih |
 | Berkas test / berkas frontend | 75 berkas test, 108 berkas `.ts`/`.tsx` |
-| Halaman | Enam: Dashboard, Content, Create, Schedule, Accounts, Analytics, plus login |
-| Rute API | 29 rute `api/v1`, semuanya di balik `auth` |
+| Halaman | Lima: Dashboard, Content, Schedule, Accounts, Analytics; Create adalah modal di halaman mana pun |
+| Rute API | 30 rute `api/v1`, semuanya di balik `auth` |
 | Cabang | `main` |
 | Tag | `v0.1.0` (lama). Tidak ada tag untuk pekerjaan terbaru |
 | Sinkronisasi remote | `main` sama dengan `origin/main` (`69a9df5`), sudah di-push |
@@ -59,6 +59,7 @@ Berlaku untuk semua pekerjaan, termasuk agen.
 | Post referensi dari Apify per provinsi | [x] | `PostRefresher`, `POST /api/v1/instagram-posts/refresh`, `instagram-posts:refresh`; 10 post per provinsi; baris kurang dari 6 jam dijawab dari penyimpanan; test `the best ten posts replace the province rows`, `the picker filters posts by the account province and the static catalogue is gone`, `a province whose rows are still fresh costs no Apify call` |
 | Refresh referensi sekali bayar | [x] | `PostRefresher::FRESH_HOURS` 6 jam; tombol picker mengirim `force: true`; perintah `instagram-posts:refresh --force`; test `forcing refresh spends the call even inside the freshness window`, `the command passes --force through to the refresher` |
 | Refresh satu provinsi dan unduhan paralel | [x] | `location` membatasi request ke provinsi akun terpilih; `set_time_limit(120)`; `PostImageStore::downloadMany` mengunduh gambar satu pool (10 concurrent) alih-alih satu per satu; test `a refresh can be narrowed to the picked province`, `a province outside the caller accounts is refused`, `several posts are downloaded together and keep their own pictures` |
+| Create modal di halaman asal | [x] | `CreateProvider` di `app.tsx`; `?create=1&draft=<id>`; backdrop halaman yang sedang aktif; data dari `GET /api/v1/create-data`; test `the create flow is a standalone component hosted above the pages`, `the picker gets a same-origin preview and the classifier verdict` |
 | Reels dari satu video | [x] | `ContentType::Reels`, aspect `9/16`; unggah video MP4/MOV maksimal 300 MB; wizard memaksa satu slide dan menampilkan pemutar video; template menggambar cover 9:16 dari frame pertama; simpan `media_urls[0]` video + `rendered_media_urls[0]` cover; test `a reels draft accepts the reels type and the nine by sixteen aspect`, `a ready reel saves with exactly one video`, `a ready reel refuses a second video`, `a video upload is stored and answered with its kind` |
 | Gambar picker dan verdict referensi | [x] | `preview_urls` same-origin membetulkan gambar saat `MEDIA_PUBLIC_URL` mati; `usable` menyimpan verdict classifier; status line `Good reference`/`Not recommended` tanpa pill; peringatan server netral; test `the picker gets a same-origin preview and the classifier verdict`, `classifier picks are usable and engagement fill-ups are not` |
 | Wizard tiga langkah terkunci | [x] | `CreateWizard`, `WizardStepNav`, `stepComplete` |
@@ -160,14 +161,22 @@ Berlaku untuk semua pekerjaan, termasuk agen.
 | Hal | Status | Bukti |
 | --- | --- | --- |
 | Antara, CNN Indonesia, CNBC Indonesia | [x] | Ketiganya menjawab RSS asli dengan gambar per item |
-| Kompas, Detik, Kumparan, Narasi | [!] | Tidak bisa dijangkau: Kompas 403 minta API key, Detik reset koneksi, Kumparan 404, Narasi halaman challenge Cloudflare. Hostnya tetap dikenali normalizer agar baris lama tetap resolve |
+| Kompas, Detik, Kumparan, Narasi | [x] | Adapter PHP: indeks `indeks.kompas.com`, sitemap Detik/Kumparan/Narasi; fixture parser dan `news:refresh --dry-run` |
+| Sepuluh artikel seimbang per edisi | [x] | Limit 10; kandidat dipilih round-robin per sumber; edisi lama dipertahankan bila hasil kurang dari 10, kurang dari dua sumber, atau satu sumber melebihi 50%; test `ten items are chosen round-robin, so no source dominates`, `a short refresh keeps the previous national edition` |
 | Identitas baris: url + edisi | [x] | Indeks unik `news_items_url_scope_location_id_unique` pada `(url, scope, COALESCE(location_id, ''))`; test `a national article can be stored once but not twice` lulus di PostgreSQL dan SQLite |
-| Edisi lokal per provinsi akun | [x] | Satu edisi per provinsi tempat akun terhubung; dibaca dari desk Antara provinsi itu saja |
+| Edisi lokal per provinsi akun | [x] | Satu edisi per provinsi tempat akun terhubung; `ProvinceNewsCollector` membaca desk Antara, Kompas, Detik, Kumparan, Narasi, CNN, dan CNBC |
+| Refresh berita lebih cepat | [x] | Sumber dan halaman artikel diambil lewat `Http::pool`; feed nasional di-cache per refresh; `KompasIndexReader` paralel. Live: Nasional 7 detik, DKI lokal 13 detik (sebelumnya 26–40 detik) |
+| Akun picker dan seed | [x] | Subtitle akun memakai provinsi, bukan username; langkah Account tinggi 540px di desktop dan daftar menggulir; seed demo menjadi 10 akun di 10 provinsi |
+| Label lokasi picker | [x] | Cakupan `Local` menyebut provinsi di toolbar dengan `MapPinIcon`; `National` tidak menampilkan lokasi; tanpa provinsi menampilkan `No province set` |
+| Refresh post Instagram cepat | [x] | `PostImageStore` menyimpan satu cover per post; refresh async lewat `RefreshInstagramPostsJob`, endpoint status, picker polling. Worker antrean wajib hidup |
+| Berita lokal maksimal 3 hari | [x] | `news.local_max_age_days=3`; refresh menggabungkan baris lama yang masih muda dengan kandidat baru, memilih 10 terbaru secara seimbang, dan mengganti yang paling lama; test `a local refresh keeps the newest ten and replaces the oldest two` |
+| Alert berita lokal tanpa artikel baru | [x] | `created` dihitung dari URL baru; edisi lokal mengirim warning `no new local articles`; picker menampilkannya sebagai notice netral; test `a local refresh with no new urls says so and keeps the edition` |
+| DKI Jakarta punya edisi lokal | [x] | Sebelumnya tidak punya `feed`; sekarang memakai Antara `metro.xml` plus pencarian sumber lain; live refresh menyimpan 10 baris |
 | Tidak mencampur nasional dan lokal | [x] | Edisi lokal tidak pernah membaca kabel nasional |
 | Provinsi tanpa desk tidak dapat edisi lokal | [x] | `provinceCandidates()` mengembalikan `[]` |
 | Kata kunci provinsi mencakup kabupaten/kota | [x] | `config/regions.php`; "Batola" = Barito Kuala |
 | Desk Antara terverifikasi hidup | [x] | 32 dari 38 provinsi; DKI Jakarta, Sulawesi Barat, Maluku Utara, Papua Barat Daya, Papua Pegunungan, Papua Selatan tidak punya desk |
-| Hasil live terakhir | [x] | Nasional 6, Kalimantan Selatan 8, Sumatera Barat 8 |
+| Hasil live terakhir | [x] | 12 Nov 2026: Nasional 10; DKI Jakarta 10 baris lokal setelah collector baru |
 | Tanpa data seeder | [x] | `DemoNewsSeeder` dihapus; `news_items` dan `instagram_posts` kosong setelah `migrate:fresh --seed`, diisi hanya oleh `news:refresh`/`instagram-posts:refresh` atau tombol `Refresh`; test `the seed leaves both reference lists empty` |
 
 ## 5. Pekerjaan tertunda
@@ -204,7 +213,7 @@ Diurutkan dari yang paling menghalangi.
 | Aset Vite | [x] | Build lulus; dev server dijalankan `npm run dev` |
 | Database | [x] | PostgreSQL 18.6 lewat compose simedia (`simedia-postgres`, 127.0.0.1:5432); SQLite hanya untuk test |
 | Cache | [x] | Redis 8.2.10 lewat compose simedia (`simedia-redis`, 127.0.0.1:6379), `CACHE_STORE=redis`; sesi dan antrean tetap `database` |
-| Test backend | [x] | `php artisan test --compact`: 491 lulus, 2.864 assertion. `phpunit.xml` memaksa SQLite `:memory:` dan `APP_ENV=testing` lewat `<server>`, sehingga `DB_CONNECTION=pgsql` dari shell tidak menyentuh database pengembangan |
+| Test backend | [x] | `php artisan test --compact`: 508 lulus, 2.903 assertion. `phpunit.xml` memaksa SQLite `:memory:` dan `APP_ENV=testing` lewat `<server>`, sehingga `DB_CONNECTION=pgsql` dari shell tidak menyentuh database pengembangan |
 | Worker antrean | [ ] | Tidak ada proses `queue:work`/`queue:listen` |
 | Penjadwal | [ ] | `schedule:run` tidak berjalan. `routes/console.php` hanya menjadwalkan `publications:process-scheduled`. `artisan dev` menyalakan `queue:listen` tetapi **tidak** `schedule:work`, jadi jadwal `Auto Schedule` tidak pernah terkirim tanpa proses terpisah |
 | Gateway AI | [x] | 9router di `http://localhost:20128/v1`, 44 model, generasi ±1 detik |

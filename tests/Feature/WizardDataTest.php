@@ -41,7 +41,7 @@ test('reference posts come from the server, not a sample catalogue', function ()
     // The client catalogue is gone: posts are scraped per province and shipped as a page prop.
     expect(file_exists(resource_path('js/configs/instagram-posts.ts')))->toBeFalse();
 
-    $page = file_get_contents(resource_path('js/pages/create.tsx'));
+    $page = file_get_contents(resource_path('js/components/simedia/create/CreateFlow.tsx'));
 
     expect($page)->toContain('instagramPosts: InstagramPost[]')
         ->and($page)->not->toContain('/mock/');
@@ -78,7 +78,7 @@ test('no sample art is left in public', function () {
 
 test('a new draft carries its account template instead of saving null', function () {
     $file = file_get_contents(resource_path('js/components/simedia/wizard/CreateWizard.tsx'));
-    $page = file_get_contents(resource_path('js/pages/create.tsx'));
+    $page = file_get_contents(resource_path('js/components/simedia/create/CreateFlow.tsx'));
 
     // Without this every saved draft stored `template_id: null`, so nothing downstream could show
     // the design the post was written for — the grid fell back to the raw photo.

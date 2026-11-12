@@ -7,6 +7,7 @@ import {
   CheckCircleIcon,
   CheckIcon,
   InfoIcon,
+  MapPinIcon,
   NewspaperIcon,
   WarningCircleIcon
 } from '@phosphor-icons/react'
@@ -234,7 +235,16 @@ export const CreatePickDialog = ({
         // Pressing this button is the operator asking for fresh rows, so the server is told to spend
         // the Apify call even inside the freshness window. Opening the step costs nothing; only this
         // press does. The province narrows the work to the account being picked from.
-        body: isPost ? JSON.stringify({ force: true, ...(location ? { location } : {}) }) : undefined
+        body: isPost
+          ? JSON.stringify({
+              force: true,
+              ...(location ? { location, async: true } : {})
+            })
+          : scope === 'local' && location
+            ? JSON.stringify({ location })
+            : scope === 'national'
+              ? JSON.stringify({ scope: 'national' })
+              : undefined
       })
 
       if (!response.ok) {
@@ -252,14 +262,54 @@ export const CreatePickDialog = ({
         )
       }
 
-      if (isPost) {
-        // A scrape that learned nothing answers its reason instead of an empty list, so the
-        // operator does not read a quiet province as a broken button.
-        const { data } = (await response.json()) as { data: { warnings: string[] } }
+      if (isPost && response.status === 202) {
+        const queued = (await response.json()) as { data: { status_url: string } }
+        const deadline = Date.now() + 60_000
 
-        if (data.warnings.length > 0) {
-          setRefreshNotice(data.warnings[0])
+        while (Date.now() < deadline) {
+          await new Promise((resolve) => window.setTimeout(resolve, 1_500))
+
+          const statusResponse = await fetch(queued.data.status_url, {
+            headers: {
+              Accept: 'application/json',
+              'X-Requested-With': 'XMLHttpRequest'
+            }
+          })
+
+          if (!statusResponse.ok) {
+            throw new Error(`The refresh status could not be read (HTTP ${statusResponse.status}).`)
+          }
+
+          const { data: status } = (await statusResponse.json()) as {
+            data: { status: string; warning: string | null }
+          }
+
+          if (status.status === 'done') {
+            if (status.warning) {
+              setRefreshNotice(status.warning)
+            }
+
+            onRefreshed?.()
+
+            return
+          }
+
+          if (status.status === 'failed') {
+            throw new Error(status.warning ?? 'The refresh failed.')
+          }
         }
+
+        throw new Error('The refresh is still running. Start the queue worker and try again.')
+      }
+
+      // Both sources answer the reason a refresh changed nothing; the notice is informational,
+      // not a failed request.
+      const { data } = (await response.json()) as { data: { warnings?: string[] } }
+
+      const warnings = data.warnings ?? []
+
+      if (warnings.length > 0) {
+        setRefreshNotice(warnings[0])
       }
 
       onRefreshed?.()
@@ -297,6 +347,13 @@ export const CreatePickDialog = ({
         ) : (
           <span className='text-muted-foreground min-w-0 truncate text-xs'>Follows the account province</span>
         )}
+
+        {kind === 'news' && scope === 'local' ? (
+          <span className='text-muted-foreground flex min-w-0 items-center gap-1 text-xs'>
+            <MapPinIcon aria-hidden='true' className='size-3.5 shrink-0' />
+            <span className='truncate'>Local edition · {location ?? 'No province set'}</span>
+          </span>
+        ) : null}
 
         <div className='ml-auto flex items-center gap-2'>
           <span className='text-muted-foreground hidden text-xs sm:inline'>

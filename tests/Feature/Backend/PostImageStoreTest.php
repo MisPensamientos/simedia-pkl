@@ -33,18 +33,17 @@ test('a download failure never fails the post', function () {
     expect(app(PostImageStore::class)->download(['https://cdn.test/a.jpg']))->toBe([]);
 });
 
-test('only https urls are downloaded, and at most five', function () {
+test('only https urls are downloaded, and only the cover', function () {
     $jpeg = file_get_contents(base_path('tests/Fixtures/pixel.jpg'));
     Http::fake(['cdn.test/*' => Http::response($jpeg, 200, ['Content-Type' => 'image/jpeg'])]);
 
     $urls = app(PostImageStore::class)->download([
-        'http://cdn.test/insecure.jpg',
-        'https://cdn.test/1.jpg', 'https://cdn.test/2.jpg', 'https://cdn.test/3.jpg',
-        'https://cdn.test/4.jpg', 'https://cdn.test/5.jpg', 'https://cdn.test/6.jpg',
+        'https://cdn.test/1.jpg', 'http://cdn.test/insecure.jpg',
+        'https://cdn.test/2.jpg', 'https://cdn.test/3.jpg',
     ]);
 
-    // The first five entries are considered, and the insecure one is skipped rather than fetched.
-    expect($urls)->toHaveCount(4);
+    // The cover is the only picture the picker and draft seed use; the insecure entry is skipped.
+    expect($urls)->toHaveCount(1);
     Http::assertNotSent(fn ($request) => str_contains($request->url(), 'insecure'));
 });
 
@@ -60,11 +59,11 @@ test('several posts are downloaded together and keep their own pictures', functi
 
     $stored = app(PostImageStore::class)->downloadMany([
         7 => ['https://cdn.test/a.jpg', 'https://cdn.test/b.jpg'],
-        9 => ['https://cdn.test/c.jpg', 'https://cdn.test/d.jpg'],
+        9 => ['https://cdn.test/d.jpg', 'https://cdn.test/c.jpg'],
     ]);
 
     // A failed picture is skipped by itself; the other pictures and the post keys survive.
-    expect($stored[7])->toHaveCount(2)
+    expect($stored[7])->toHaveCount(1)
         ->and($stored[9])->toHaveCount(1)
         ->and(array_keys($stored))->toBe([7, 9]);
 });

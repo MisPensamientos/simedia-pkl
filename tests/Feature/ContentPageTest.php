@@ -64,11 +64,11 @@ test('the header carries no publish action and both tab branches open the dialog
     // Publishing starts from Create, reached from the sidebar; a second shortcut in this header
     // only competed with the filters and the Select control that now sit under it.
     expect($header)->not->toContain('Publish')
-        ->and($page)->not->toContain('/simedia/content/create\' />}')
+        ->and($page)->not->toContain('/simedia/content/create')
         ->and($page)->toContain('ContentDetailDialog')
         ->and($page)->toContain('findPublicationRow')
-        // Draft editing still hands off to the wizard through its own route.
-        ->and($page)->toContain('router.visit(`/simedia/content/create?draft=${id}`)')
+        // Draft editing opens the shared Create flow with that draft's id.
+        ->and($page)->toContain('openCreate(id)')
         ->and(substr_count($page, 'onOpen={setSelectedId}'))->toBe(3);
 });
 

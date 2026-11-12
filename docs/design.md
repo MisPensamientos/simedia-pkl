@@ -244,11 +244,11 @@ Tabel akun memuat tiga kolom saja: `Account`, `Location`, dan `Status`. Template
 
 ### Alur Create
 
-Create dibuka sebagai satu dialog setup berisi satu pertanyaan per layar, lalu proses AI bila dipilih, lalu wizard. Layarnya berganti di tempat; dialognya tidak bertumpuk.
+Create dibuka sebagai satu dialog setup di atas halaman yang sedang aktif — Dashboard, Content, Schedule, Accounts, atau Analytics — lalu proses AI bila dipilih, lalu wizard. `CreateProvider` di `AppLayout` yang memiliki state modal; overlay dialog menutup seluruh halaman, dan query `?create=1` (plus `&draft=<id>`) menyimpan state agar Back dan refresh bekerja. Layarnya berganti di tempat; dialognya tidak bertumpuk.
 
 | Urutan | Tahap | Lebar | Isi |
 | --- | --- | --- | --- |
-| 1 | Account | 510px | Daftar akun Instagram, cek di baris terpilih, status tertulis |
+| 1 | Account | 510px, tinggi 540px (desktop) | Daftar akun Instagram: handle, provinsi, status; cek di baris terpilih; daftar menggulir bila akun bertambah |
 | 2 | How | 510px | Dua baris mode: Manual dan Generate with AI; baris `Slides` (1–5) muncul di baris AI setelah dipilih |
 | 3 | Source | 510px | Dua baris saja: From an article dan From Instagram; hanya pada jalur Generate with AI |
 | 4 | Reference | 770px | Kisi dua kolom di ponsel, strip gulir horizontal di desktop: kartu ala feed, gambar 4:3, judul tiga baris, waktu relatif, sumber; baris Start from scratch; tombol `Refresh` di kaki dialog |
@@ -258,6 +258,7 @@ Create dibuka sebagai satu dialog setup berisi satu pertanyaan per layar, lalu p
 Aturan alur Create:
 
 - Keempat pertanyaan setup berbagi satu cangkang `CreateSetupDialog`: judul `text-2xl` serif, deskripsi `text-sm`, baris dengan garis bawah, fokus `ring-2 ring-ring` di dalam baris.
+- Langkah Account memakai tinggi tetap 540px di desktop; daftar akun menggulir di dalam isi, sementara judul dan footer tetap. Di ponsel tinggi tetap itu tidak dipakai. Baris akun menampilkan handle sebagai judul, lalu provinsi dan status di bawahnya — username tidak diulang; akun tanpa lokasi menulis `No location set`.
 - Indikator langkah pada setup adalah milik wizard (`flowSteps`, `flowSetupCount`), sehingga setup dan wizard terbaca sebagai satu perjalanan, bukan dua stepper. Sebelum mode dipilih, indikator menampilkan jalur terpanjang; memilih Manual menghapus terlihat dua pertanyaan yang tidak akan ditanyakan.
 - `Next` baru aktif setelah pertanyaan di layar itu dijawab. `Prev` tidak tampil di layar pertama, dan tombol tutup selalu ada; keduanya satu-satunya jalan keluar bersama Escape.
 - Aplikasi ponsel memakai header setinggi `h-14` berisi nama langkah, `Prev`, tutup, dan `Next`/`Start`, ditambah bilah progres tipis; desktop memakai header judul-deskripsi dan footer. Layar ponsel adalah kartu ringkas, kecuali langkah Reference yang memakai layar penuh karena kisi dua kolomnya memang memenuhi layar.
@@ -266,10 +267,11 @@ Aturan alur Create:
 - Kartu terpilih ditandai cek di pojok dan garis tepi `border-ring`; latar kartu tidak berubah, sama dengan baris akun.
 - Video yang diunggah menjadi Reels: satu video, tidak ada carousel, dan template menggambar satu cover 9:16 dari frame pertama. Media step menampilkan pemutar video, bukan crop foto.
 - Kartu referensi berbentuk kartu feed: gambar `4:3` di atas, judul maksimal tiga baris, lalu waktu relatif dan nama sumber di kaki. Tiga baris judul selalu dicadangkan dan kaki kartu memakai `mt-auto`, sehingga waktu dan nama sumber sejajar di semua kartu.
-- Kartu post memakai `preview_urls` (`/storage/...`) agar gambar tetap tampil saat host media publik mati. Verdict classifier tampil sebagai satu baris status di atas judul: lingkaran 16px berisi ikon cek dengan warna `brand` untuk `Good reference`, atau ikon peringatan dengan warna `destructive` untuk `Not recommended`. Tidak ada pill mengambang, tidak ada garis tepi berwarna, dan baris lama tanpa verdict tidak diberi penanda. Peringatan server tampil netral dengan `InfoIcon`; hanya kegagalan permintaan yang memakai warna `destructive`.
+- Kartu post memakai `preview_urls` (`/storage/...`) agar gambar tetap tampil saat host media publik mati. Verdict classifier tampil sebagai satu baris status di atas judul: lingkaran 16px berisi ikon cek dengan warna `brand` untuk `Good reference`, atau ikon peringatan dengan warna `destructive` untuk `Not recommended`. Tidak ada pill mengambang, tidak ada garis tepi berwarna, dan baris lama tanpa verdict tidak diberi penanda. Peringatan server tampil netral dengan `InfoIcon`; hanya kegagalan permintaan yang memakai warna `destructive`. Bila refresh lokal tidak menemukan URL baru, server mengirim warning `no new local articles` dan picker menampilkannya sebagai notice netral, bukan galat. Edisi lokal hanya memuat artikel tiga hari terakhir; refresh mempertahankan yang terbaru dan mengganti yang paling lama, tetap sepuluh bila tersedia.
 - Baris `Start from scratch` selalu ada agar jalur Generate with AI tidak terjebak bila tidak ada referensi yang dipilih; menekannya langsung menyelesaikan setup.
 - Tombol `Refresh` di kaki dialog pemilih meminta server mengambil data baru — artikel lewat `POST /api/v1/news/refresh`, post lewat `POST /api/v1/instagram-posts/refresh` dengan `force: true` dan `location` provinsi akun yang dipilih — lalu memuat ulang props, tanpa menutup dialog: operator sedang memilih, dan menutupnya membuang referensi yang hampir dipilih. Satu tekan hanya memproses satu provinsi, bukan semua provinsi akun. Tanpa `force`, server menjawab dari baris post yang kurang dari 6 jam dengan peringatan dan tidak membayar pencarian Apify; membuka langkah atau memilih tidak membelanjakan apa pun. Selama berjalan ikon berputar dan tombol nonaktif; kegagalan permintaan tampil sebagai baris `role="alert"`, sedangkan peringatan server tampil netral sebagai `role="status"` dengan `InfoIcon`.
 - Cakupan nasional/lokal pindah ke langkah Reference, bukan langkah Source: memilih post Instagram mengunci cakupan ke lokal karena post hanya ada di provinsi akun.
+- Saat cakupan `Local`, toolbar pemilih menyebut `Local edition · <province>` dengan ikon pin di samping radio; cakupan `National` tidak menampilkan lokasi. Akun tanpa provinsi menampilkan `No province set` dan empty state setup yang sudah ada.
 - Draf yang terisi dari referensi langsung membuka tahap Detail.
 - `Manual` melewati langkah Source dan Reference sepenuhnya.
 - Panah kiri di tahap Media meninggalkan wizard dan kembali ke tahap setup; bila draf sudah berubah, muncul dialog konfirmasi yang sama dengan tombol tutup.

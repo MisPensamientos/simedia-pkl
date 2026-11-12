@@ -1,14 +1,11 @@
-import { useMemo, useState } from 'react'
+import { useState } from 'react'
 
-import { Link, router, usePage } from '@inertiajs/react'
-import { ArrowLeftIcon } from '@phosphor-icons/react'
 import { toast } from 'sonner'
 
 import AiProcessView from '@/components/simedia/create/AiProcessView'
 import CreateSetupDialog, { type SetupResult } from '@/components/simedia/create/CreateSetupDialog'
 import CreateWizard from '@/components/simedia/wizard/CreateWizard'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
-import { Toaster } from '@/components/ui/sonner'
 import type { CreateMode } from '@/components/simedia/create/CreateModeDialog'
 import type { ReferenceKind } from '@/components/simedia/create/CreateSourceDialog'
 import {
@@ -28,10 +25,14 @@ import { captureVideoCover } from '@/lib/video'
 import type { InstagramAccount, InstagramPost, NewsItem } from '@/types/narvia-types'
 import type { WizardDraft, WizardMedia, WizardReference, WizardSavePayload } from '@/types/wizard'
 
-type CreatePageProps = {
+export type CreateFlowProps = {
   accounts: InstagramAccount[]
   news: NewsItem[]
   instagramPosts: InstagramPost[]
+  initialDraftId: number | null
+  onClose: () => void
+  onRefresh: () => void
+  onSaved: (contentId: number) => void
 }
 
 type Stage = 'setup' | 'ai-process' | 'wizard'
@@ -306,11 +307,18 @@ const slidesFromSeed = (
  * how it is made. A generated draft asks for a source and a slide count, runs the generation, then
  * opens the wizard on Media. A manual draft goes straight to the wizard.
  */
-const CreatePage = () => {
-  const { accounts, news, instagramPosts } = usePage<CreatePageProps>().props
-  // Editing an existing draft: the Content page stashed it under this id and sent the operator here
-  // with `?draft=<id>`. Read once, so a later visit that only changes state does not re-seed.
-  const editId = useMemo(() => new URLSearchParams(window.location.search).get('draft'), [])
+export const CreateFlow = ({
+  accounts,
+  news,
+  instagramPosts,
+  initialDraftId,
+  onClose,
+  onRefresh,
+  onSaved
+}: CreateFlowProps) => {
+  // Editing an existing draft: the opening page stashed it under this id. Read once, so a later
+  // state change does not re-seed the flow.
+  const editId = initialDraftId === null ? null : String(initialDraftId)
   const [initialDraft] = useState<Partial<WizardDraft> | null>(() => {
     if (!editId) {
       return null
@@ -350,7 +358,7 @@ const CreatePage = () => {
   })
 
   const leave = () => {
-    window.history.back()
+    onClose()
   }
 
   const sourceTitle =
@@ -407,18 +415,7 @@ const CreatePage = () => {
   })
 
   return (
-    <main className='bg-muted/40 flex min-h-svh flex-col px-4 py-6'>
-      {/* This page draws its own shell instead of `AppLayout`, and the Toaster lives in that
-          layout: without this, every `toast` here was silent. */}
-      <Toaster />
-      <div className='mx-auto mb-4 flex w-full max-w-4xl items-center gap-2'>
-        <Link href='/simedia/content' className='text-muted-foreground hover:text-foreground flex items-center gap-1 text-sm'>
-          <ArrowLeftIcon aria-hidden='true' className='size-4' />
-          Back to content
-        </Link>
-      </div>
-
-      <div className='flex flex-1 items-start justify-center'>
+    <>
         {stage === 'setup' && (
           <CreateSetupDialog
             accounts={accounts}
@@ -475,9 +472,7 @@ const CreatePage = () => {
             // Reload the page props in place, without leaving the setup: the picker must stay open
             // while the operator is choosing. `only` keeps it to the one list being browsed, and
             // the picker only renders once a source was picked, so `kind` is set by then.
-            onRefreshed={() =>
-              router.reload({ only: kind === 'instagram' ? ['instagramPosts'] : ['news'] })
-            }
+            onRefreshed={onRefresh}
           />
         )}
 
@@ -579,7 +574,7 @@ const CreatePage = () => {
                   })
                 }
 
-                router.visit('/simedia/content')
+                onSaved(contentId)
               } catch (caught) {
                 // The draft is already saved, so a failed publication still leaves the operator
                 // with their text instead of sending them back to an empty wizard.
@@ -589,9 +584,8 @@ const CreatePage = () => {
             />
           </Dialog>
         )}
-      </div>
-    </main>
+    </>
   )
 }
 
-export default CreatePage
+export default CreateFlow

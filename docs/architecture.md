@@ -124,9 +124,11 @@ Endpoint JSON berada di bawah `/api/v1`. Halaman memakainya untuk mutasi; tiga e
 | POST /instagram-accounts/{id}/reconnect | Memulai sesi link baru untuk akun lama |
 | PATCH /instagram-accounts/{id}/setup | Menyimpan provinsi dan template pilihan wizard |
 | DELETE /instagram-accounts/{id} | Memutuskan akun; `?revoke=1` mencabut di penyedia |
+| GET /create-data | Akun terhubung, berita, dan post referensi untuk flow Create |
 | GET /news | Membaca artikel satu edisi, terbaru dulu |
-| POST /news/refresh | Menyegarkan edisi nasional dan provinsi milik pemanggil; dibatasi 6 panggilan per menit |
-| POST /instagram-posts/refresh | Mengambil ulang post referensi untuk provinsi akun pemanggil lewat Apify; `location` membatasi ke satu provinsi akun; provinsi dengan baris kurang dari 6 jam dijawab dari penyimpanan kecuali `force: true`; dibatasi 6 panggilan per menit |
+| POST /news/refresh | Menyegarkan edisi nasional dan provinsi milik pemanggil; `location` membatasi ke satu provinsi dan `scope: national` hanya menyegarkan edisi nasional; dibatasi 6 panggilan per menit |
+| POST /instagram-posts/refresh | Mengantrekan refresh post referensi untuk satu provinsi akun; `async` menjawab 202 dengan `status_url`; `location` membatasi ke satu provinsi; provinsi dengan baris kurang dari 6 jam dijawab dari penyimpanan kecuali `force: true`; dibatasi 6 panggilan per menit |
+| GET /instagram-posts/refresh/status | Status job refresh post: queued, running, done, atau failed |
 | POST /media | Mengunggah foto atau video (MP4/MOV, maksimal 300 MB) dan mengembalikan `path`, URL publik, `kind`, dan `mime` |
 | POST /media/proxy | Menyalin gambar publik ke origin ini untuk ekspor kanvas; menjawab path `/storage/...`; host privat ditolak |
 | POST /contents | Membuat draf baru |
@@ -175,6 +177,7 @@ Halaman Schedule memanggil `POST /contents/{id}/schedule` sekali per draf dalam 
 | --- | --- |
 | GenerateContentTextJob | Membuat versi teks AI baru lewat gateway; satu percobaan; tidak pernah memilih versi |
 | GenerateImageBatchJob | Membuat satu batch dan satu gambar per slide; mencoba ulang dengan jeda sampai 30 kali; satu penyedia, tanpa cadangan |
+| RefreshInstagramPostsJob | Menjalankan PostRefresher satu provinsi di antrean; status di cache |
 | PublishPublicationJob | Mengunci jadwal, memeriksa slide render (`rendered_media_urls`) dan media publik, menerbitkan lewat Composio, mencatat hasil; satu percobaan, tidak pernah diulang otomatis |
 
 | Perintah | Tugas |
@@ -193,7 +196,7 @@ Perintah `publications:backfill-urls`, `media:backfill-thumbnails`, `accounts:re
 | River lewat gateway 9router | Teks AI | Endpoint gaya OpenAI, `<base>/chat/completions` |
 | Cloudflare Workers AI | Satu-satunya penyedia gambar | Model flux-1-schnell |
 | Apify `apify/instagram-scraper` | Post referensi Pick a post; hashtag provinsi dari `config/regions.php` | `run-sync-get-dataset-items`, `resultsType: posts`, pencarian hashtag saja; satu pencarian per provinsi, dan baris segar 6 jam tidak memanggil ulang kecuali `force` |
-| Penerbit berita | Artikel dan URL gambar berita | Feed RSS Antara, CNN Indonesia, CNBC Indonesia |
+| Penerbit berita | Artikel dan URL gambar berita (edisi lokal hanya 3 hari terakhir) | RSS Antara, CNN Indonesia, CNBC Indonesia; indeks HTML Kompas; sitemap Detik, Kumparan, Narasi TV. Edisi lokal memakai `ProvinceNewsCollector` lintas sumber, dengan desk Antara sebagai basis. Hanya artikel 3 hari terakhir yang dipertahankan; refresh menggabungkan baris lama yang masih muda dengan kandidat baru, lalu memilih 10 terbaru secara seimbang |
 
 Jerouter sudah dibuang: gambar hanya dibuat lewat Cloudflare Workers AI, tanpa rantai cadangan. Composio, River, dan Cloudflare sudah dipanggil kode. Gambar berita disimpan sebagai URL penerbit, belum diunduh ke penyimpanan simedia; itu bagian dari aturan media di PRD §8 yang masih tertunda. Ketersediaan sumber berita dicatat di `todo.md`.
 
@@ -225,14 +228,13 @@ Tidak ada folder `actions/`: pemanggil API untuk mutasi berada di `lib/` dan di 
 | --- | --- |
 | /simedia/home | Dashboard |
 | /simedia/content | Content |
-| /simedia/content/create | Create |
 | /simedia/accounts | Accounts, sekaligus callback penghubungan akun |
 | /simedia/schedule | Schedule |
 | /simedia/analytics | Analytics |
 
 Awalan rute memakai `/simedia`, sama dengan nama sistem, sehingga kode dan alamat tidak memakai nama lama.
 
-Enam rute halaman di atas adalah seluruh rute frontend yang terpasang. Detail akun, onboarding lokasi, onboarding template, dan callback bukan rute sendiri: ketiganya dialog di halaman Accounts, dan Composio kembali ke `/simedia/accounts?connected_account_id=…`. Rute web berjumlah sepuluh: enam halaman itu, rute `/` yang mengalihkan ke `/simedia/home`, `login` GET, `login` POST, dan `logout` POST. Tidak ada rute `/simedia/publication` maupun `/simedia/content/{id}`.
+Lima rute halaman di atas adalah seluruh halaman frontend yang terpasang. Create bukan rute: `CreateProvider` di `AppLayout` membuka flow sebagai dialog di halaman mana pun, dengan state `?create=1` dan `&draft=<id>`. Detail akun, onboarding lokasi, onboarding template, dan callback juga dialog di halaman Accounts, dan Composio kembali ke `/simedia/accounts?connected_account_id=…`. Rute web berjumlah sembilan: lima halaman itu, rute `/` yang mengalihkan ke `/simedia/home`, `login` GET, `login` POST, dan `logout` POST. Tidak ada rute `/simedia/publication` maupun `/simedia/content/{id}`.
 
 ### Prop Analytics
 

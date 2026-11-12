@@ -4,7 +4,6 @@ use App\Models\InstagramAccount;
 use App\Models\InstagramPost;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Inertia\Testing\AssertableInertia as Assert;
 
 uses(RefreshDatabase::class);
 
@@ -14,11 +13,10 @@ test('the create page ships stored posts for the caller accounts', function () {
     InstagramPost::factory()->create(['location' => 'Aceh']);
     InstagramPost::factory()->create(['location' => 'Bali']);
 
-    $this->actingAs($user)->get('/simedia/content/create')
+    $this->actingAs($user)->getJson('/api/v1/create-data')
         ->assertOk()
-        ->assertInertia(fn (Assert $page) => $page
-            ->has('instagramPosts', 1)
-            ->where('instagramPosts.0.location', 'Aceh'));
+        ->assertJsonCount(1, 'data.instagramPosts')
+        ->assertJsonPath('data.instagramPosts.0.location', 'Aceh');
 });
 
 test('posts are ordered by engagement', function () {
@@ -27,16 +25,18 @@ test('posts are ordered by engagement', function () {
     InstagramPost::factory()->create(['location' => 'Aceh', 'likes' => 10, 'comments' => 1]);
     InstagramPost::factory()->create(['location' => 'Aceh', 'likes' => 900, 'comments' => 5]);
 
-    $this->actingAs($user)->get('/simedia/content/create')
-        ->assertInertia(fn (Assert $page) => $page->where('instagramPosts.0.likes', 900));
+    $this->actingAs($user)->getJson('/api/v1/create-data')
+        ->assertOk()
+        ->assertJsonPath('data.instagramPosts.0.likes', 900);
 });
 
 test('a user with no account province receives no posts', function () {
     $user = User::factory()->create();
     InstagramPost::factory()->create(['location' => 'Aceh']);
 
-    $this->actingAs($user)->get('/simedia/content/create')
-        ->assertInertia(fn (Assert $page) => $page->has('instagramPosts', 0));
+    $this->actingAs($user)->getJson('/api/v1/create-data')
+        ->assertOk()
+        ->assertJsonCount(0, 'data.instagramPosts');
 });
 
 test('the picker filters posts by the account province and the static catalogue is gone', function () {
@@ -44,7 +44,7 @@ test('the picker filters posts by the account province and the static catalogue 
     $source = file_get_contents(resource_path('js/components/simedia/create/CreateSourceDialog.tsx'));
 
     expect($picker)->toContain('post.location === location')
-        ->and($picker)->toContain('...(location ? { location } : {})')
+        ->and($picker)->toContain('location, async: true')
         ->and($source)->toContain('From Instagram')
         ->and(file_exists(resource_path('js/configs/instagram-posts.ts')))->toBeFalse();
 });
@@ -61,13 +61,12 @@ test('the picker gets a same-origin preview and the classifier verdict', functio
         'usable' => true,
     ]);
 
-    $this->actingAs($user)->get('/simedia/content/create')
+    $this->actingAs($user)->getJson('/api/v1/create-data')
         ->assertOk()
-        ->assertInertia(fn (Assert $page) => $page
-            ->where('instagramPosts.0.image_urls.0', 'https://simedia.narvia.web.id/storage/media/instagram/a.jpg')
-            ->where('instagramPosts.0.preview_urls.0', '/storage/media/instagram/a.jpg')
-            ->where('instagramPosts.0.preview_urls.1', 'https://cdn.example.test/remote.jpg')
-            ->where('instagramPosts.0.usable', true));
+        ->assertJsonPath('data.instagramPosts.0.image_urls.0', 'https://simedia.narvia.web.id/storage/media/instagram/a.jpg')
+        ->assertJsonPath('data.instagramPosts.0.preview_urls.0', '/storage/media/instagram/a.jpg')
+        ->assertJsonPath('data.instagramPosts.0.preview_urls.1', 'https://cdn.example.test/remote.jpg')
+        ->assertJsonPath('data.instagramPosts.0.usable', true);
 });
 
 test('the picker uses the preview path and shows the verdict as a status line', function () {
@@ -93,4 +92,14 @@ test('a refresh warning is not painted as a request error', function () {
         ->and($picker)->toContain('InfoIcon')
         ->and($picker)->toContain("role='status'")
         ->and($picker)->toContain('text-muted-foreground');
+});
+
+test('the post refresh uses the queued status endpoint', function () {
+    $picker = file_get_contents(resource_path('js/components/simedia/create/CreatePickDialog.tsx'));
+
+    expect($picker)->toContain('async: true')
+        ->and($picker)->toContain('status_url')
+        ->and($picker)->toContain('60_000')
+        ->and($picker)->toContain('1_500')
+        ->and($picker)->toContain("status.status === 'done'");
 });

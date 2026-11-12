@@ -206,7 +206,7 @@ test('a draft card puts edit and delete in the centre on hover', function () {
 
 test('editing a draft reopens the wizard with that draft already filled in', function () {
     $page = file_get_contents(resource_path('js/pages/content.tsx'));
-    $create = file_get_contents(resource_path('js/pages/create.tsx'));
+    $create = file_get_contents(resource_path('js/components/simedia/create/CreateFlow.tsx'));
     $lib = file_get_contents(resource_path('js/lib/wizard.ts'));
 
     // The row the operator pressed becomes the wizard's starting state, so an edit corrects the
@@ -214,8 +214,8 @@ test('editing a draft reopens the wizard with that draft already filled in', fun
     expect($lib)->toContain('export const draftFromContent')
         ->and($lib)->toContain('slideUrls')
         ->and($lib)->toContain('selected_version_id')
-        ->and($page)->toContain('/simedia/content/create?draft=')
-        ->and($create)->toContain("get('draft')")
+        ->and($page)->toContain('openCreate(id)')
+        ->and($create)->toContain('initialDraftId')
         ->and($create)->toContain("initialDraft ? 'wizard' : 'setup'");
 });
 

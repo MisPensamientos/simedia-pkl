@@ -15,6 +15,7 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/compone
 import { useDayRollover } from '@/hooks/use-day-rollover'
 import { usePublicationWatch } from '@/hooks/use-publication-watch'
 import AppLayout from '@/layouts/AppLayout'
+import { useCreate } from '@/components/simedia/create/CreateProvider'
 import { buildPublicationGrid, findPublicationRow, STATE_LABEL, slideUrls, type GridRow } from '@/lib/content-grid'
 import { activityWindow, witaDate } from '@/lib/dashboard'
 import { relativeTime } from '@/lib/relative-time'
@@ -72,6 +73,7 @@ const deleteDrafts = async (ids: number[]): Promise<void> => {
  * shortcut: the edit hand-off still stashes the draft in sessionStorage and opens the wizard.
  */
 const Content = () => {
+  const { openCreate } = useCreate()
   const { contents, publications, accounts, lastDay } = usePage<ContentPageProps>().props
 
   useDayRollover(lastDay)
@@ -121,7 +123,7 @@ const Content = () => {
       )
     )
 
-    router.visit(`/simedia/content/create?draft=${id}`)
+    openCreate(id)
   }
 
   const publishedRows: GridRow[] = grid.published.map((row) => ({

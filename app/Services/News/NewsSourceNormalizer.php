@@ -249,18 +249,21 @@ final class NewsSourceNormalizer
     }
 
     /**
-     * Normalise one feed's candidates.
+     * Normalise feed candidates and pick a balanced list across sources.
+     *
+     * Every candidate is validated once, then kept in its publisher's bucket. The final list takes
+     * one item from each bucket per round, so a single outlet can never fill the strip. The fourth
+     * argument is kept for callers that still pass the old cap; it no longer truncates a source.
      *
      * @param  array<int, mixed>  $candidates
      * @param  array{key: string, scope: string, location_id: string|null, category: string, keywords?: list<string>, fallback_keyword?: string}  $feed
-     * @return array{items: array<int, array<string, mixed>>, rejected: array<int, array<string, string>>, duplicate_count: int}
+     * @return array{items: array<int, array<string, mixed>>, rejected: array<int, array<string, string>>, duplicate_count: int, source_counts: array<string, int>}
      */
-    public function normalize(array $candidates, array $feed, int $limit = 8, int $maxPerSource = 2): array
+    public function normalize(array $candidates, array $feed, int $limit = 10, int $maxPerSource = 2): array
     {
-        $items = [];
+        $buckets = [];
         $rejected = [];
         $seen = [];
-        $sourceCounts = [];
         $duplicates = 0;
         $needles = $this->locationNeedles($feed);
 
@@ -301,12 +304,7 @@ final class NewsSourceNormalizer
                 continue;
             }
 
-            // The edition keeps a story whose headline names the province or one of its regencies.
-            // A desk also republishes the national wire (gold price, rupiah, IHSG); those name no
-            // place and are dropped instead of filling the province's edition with national news.
             if ($feed['scope'] === 'local') {
-                // The headline only. A provincial desk's own URL carries the province name, so
-                // matching the URL would let every national wire story on that desk through.
                 $haystack = strtolower($title);
                 $matches = false;
 
@@ -339,8 +337,6 @@ final class NewsSourceNormalizer
                 continue;
             }
 
-            // A provincial desk and the national wire publish the same story under two URLs, so the
-            // URL alone leaves the same headline in the list twice. The headline is the second key.
             $titleKey = mb_strtolower($title);
 
             if (isset($seen['title:'.$titleKey])) {
@@ -349,19 +345,10 @@ final class NewsSourceNormalizer
                 continue;
             }
 
-            $count = $sourceCounts[$source] ?? 0;
-
-            if ($count >= $maxPerSource) {
-                $rejected[] = ['title' => $title, 'url' => $url, 'reason' => 'source-limit'];
-
-                continue;
-            }
-
             $seen[$url] = true;
             $seen['title:'.$titleKey] = true;
-            $sourceCounts[$source] = $count + 1;
 
-            $items[] = [
+            $buckets[$source][] = [
                 'external_id' => 'news-'.$feed['key'].'-'.$this->stableHash($url),
                 'scope' => $feed['scope'],
                 'location_id' => $feed['location_id'] ?? null,
@@ -376,13 +363,98 @@ final class NewsSourceNormalizer
             ];
         }
 
-        usort($items, fn (array $a, array $b): int => strtotime($b['published_at']) <=> strtotime($a['published_at']));
+        foreach ($buckets as &$bucket) {
+            usort($bucket, fn (array $a, array $b): int => strtotime($b['published_at']) <=> strtotime($a['published_at']));
+        }
+        unset($bucket);
+
+        $items = [];
+        $sourceCounts = [];
+        $limit = max(1, $limit);
+
+        while (count($items) < $limit) {
+            $taken = false;
+
+            foreach (array_keys($buckets) as $source) {
+                if ($buckets[$source] === []) {
+                    continue;
+                }
+
+                $items[] = array_shift($buckets[$source]);
+                $sourceCounts[$source] = ($sourceCounts[$source] ?? 0) + 1;
+                $taken = true;
+
+                if (count($items) >= $limit) {
+                    break;
+                }
+            }
+
+            if (! $taken) {
+                break;
+            }
+        }
 
         return [
-            'items' => array_slice($items, 0, max(1, $limit)),
+            'items' => $items,
             'rejected' => $rejected,
             'duplicate_count' => $duplicates,
+            'source_counts' => $sourceCounts,
         ];
+    }
+
+    /**
+     * Pick a balanced list from already-normalised items.
+     *
+     * Used by the local merge, where old rows and fresh rows are one pool: newest first inside each
+     * source, then one per source per round.
+     *
+     * @param  array<int, array<string, mixed>>  $items
+     * @return array{items: array<int, array<string, mixed>>, source_counts: array<string, int>}
+     */
+    public function pickBalanced(array $items, int $limit = 10): array
+    {
+        $buckets = [];
+
+        foreach ($items as $item) {
+            $source = (string) ($item['source'] ?? '');
+
+            if ($source !== '') {
+                $buckets[$source][] = $item;
+            }
+        }
+
+        foreach ($buckets as &$bucket) {
+            usort($bucket, fn (array $a, array $b): int => strtotime((string) $b['published_at']) <=> strtotime((string) $a['published_at']));
+        }
+        unset($bucket);
+
+        $picked = [];
+        $counts = [];
+        $limit = max(1, $limit);
+
+        while (count($picked) < $limit) {
+            $taken = false;
+
+            foreach (array_keys($buckets) as $source) {
+                if ($buckets[$source] === []) {
+                    continue;
+                }
+
+                $picked[] = array_shift($buckets[$source]);
+                $counts[$source] = ($counts[$source] ?? 0) + 1;
+                $taken = true;
+
+                if (count($picked) >= $limit) {
+                    break;
+                }
+            }
+
+            if (! $taken) {
+                break;
+            }
+        }
+
+        return ['items' => $picked, 'source_counts' => $counts];
     }
 
     /**

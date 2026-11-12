@@ -9,20 +9,18 @@ use App\Http\Resources\Api\V1\NewsItemResource;
 use App\Models\InstagramAccount;
 use App\Models\InstagramPost;
 use App\Models\NewsItem;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Inertia\Inertia;
-use Inertia\Response;
 
 /**
- * The Create page.
+ * The data the Create flow needs when it opens over whatever page the operator is on.
  *
- * It needs the accounts to publish from and the articles to start from. Templates and sample
- * Instagram posts are still client definitions: the server owns neither list, so sending them back
- * would only create a second source of truth.
+ * This is a JSON read, not an Inertia page: the flow can be opened from any module, and none of
+ * those pages should carry the accounts, feeds, and scraped posts for a dialog they may never show.
  */
 class CreateController extends Controller
 {
-    public function index(Request $request): Response
+    public function data(Request $request): JsonResponse
     {
         $accounts = InstagramAccount::query()
             ->where('user_id', $request->user()->id)
@@ -45,10 +43,12 @@ class CreateController extends Controller
             ->orderByDesc('published_at')
             ->get();
 
-        return Inertia::render('create', [
-            'accounts' => InstagramAccountResource::collection($accounts)->resolve(),
-            'news' => NewsItemResource::collection($news)->resolve(),
-            'instagramPosts' => InstagramPostResource::collection($posts)->resolve(),
+        return response()->json([
+            'data' => [
+                'accounts' => InstagramAccountResource::collection($accounts)->resolve(),
+                'news' => NewsItemResource::collection($news)->resolve(),
+                'instagramPosts' => InstagramPostResource::collection($posts)->resolve(),
+            ],
         ]);
     }
 }

@@ -17,7 +17,7 @@ use Illuminate\Support\Str;
  */
 class PostImageStore
 {
-    private const MAX_IMAGES = 5;
+    private const MAX_IMAGES = 1;
 
     private const MAX_BYTES = 10_485_760;
 

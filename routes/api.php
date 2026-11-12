@@ -8,6 +8,7 @@ use App\Http\Controllers\Api\V1\InstagramPostController;
 use App\Http\Controllers\Api\V1\MediaController;
 use App\Http\Controllers\Api\V1\NewsController;
 use App\Http\Controllers\Api\V1\PublicationController;
+use App\Http\Controllers\Simedia\CreateController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -42,6 +43,11 @@ Route::middleware(['web', 'auth', 'throttle:60,1'])->prefix('v1')->name('api.v1.
     Route::post('/instagram-posts/refresh', [InstagramPostController::class, 'refresh'])
         ->middleware('throttle:6,1')
         ->name('instagram-posts.refresh');
+    Route::get('/instagram-posts/refresh/status', [InstagramPostController::class, 'status'])
+        ->middleware('throttle:60,1')
+        ->name('instagram-posts.refresh.status');
+
+    Route::get('/create-data', [CreateController::class, 'data'])->name('create.data');
 
     Route::get('/news', [NewsController::class, 'index'])->name('news.index');
     // No schedule: the article picker asks for a refresh, so the work happens when an operator

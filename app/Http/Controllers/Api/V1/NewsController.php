@@ -11,6 +11,7 @@ use App\Services\News\NewsRefresher;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
+use Illuminate\ValidationException;
 
 /**
  * The scraped articles, filtered to one edition.
@@ -57,6 +58,15 @@ class NewsController extends Controller
      */
     public function refresh(Request $request, NewsRefresher $refresher): JsonResponse
     {
+        // A province search reads several publishers and their article pages; the old 30-second
+        // web limit cut the refresh before the rows were written.
+        @set_time_limit(180);
+
+        $validated = $request->validate([
+            'location' => ['sometimes', 'nullable', 'string', 'max:100'],
+            'scope' => ['sometimes', 'string', Rule::in(['national', 'local'])],
+        ]);
+
         $provinces = InstagramAccount::query()
             ->where('user_id', $request->user()->id)
             ->whereNotNull('location')
@@ -67,11 +77,27 @@ class NewsController extends Controller
             ->values()
             ->all();
 
-        $result = $refresher->refresh(provinces: $provinces);
+        $requested = trim((string) ($validated['location'] ?? ''));
+        $scope = $validated['scope'] ?? null;
+
+        if ($scope === 'national') {
+            $result = $refresher->refresh(only: 'national', provinces: $provinces);
+        } elseif ($requested !== '') {
+            if (! in_array($requested, $provinces, true)) {
+                throw ValidationException::withMessages([
+                    'location' => 'That province is not set on one of your Instagram accounts.',
+                ]);
+            }
+
+            $result = $refresher->refresh(only: 'loc-'.$requested, provinces: [$requested]);
+        } else {
+            $result = $refresher->refresh(provinces: $provinces);
+        }
 
         return response()->json([
             'data' => [
                 'stored' => $result['stored'],
+                'created' => $result['created'],
                 'editions' => $result['lines'],
                 'warnings' => $result['warnings'],
             ],

@@ -1,9 +1,11 @@
 <?php
 
+use App\Jobs\RefreshInstagramPostsJob;
 use App\Models\InstagramAccount;
 use App\Models\User;
 use App\Services\Instagram\PostRefresher;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Queue;
 
 uses(RefreshDatabase::class);
 
@@ -114,4 +116,26 @@ test('the command passes --force through to the refresher', function () {
     });
 
     $this->artisan('instagram-posts:refresh', ['--force' => true])->assertSuccessful();
+});
+
+test('an async refresh queues the province and reports status', function () {
+    Queue::fake();
+
+    $user = User::factory()->create();
+    InstagramAccount::factory()->for($user)->create(['location' => 'DKI Jakarta']);
+
+    $this->actingAs($user)->postJson('/api/v1/instagram-posts/refresh', [
+        'location' => 'DKI Jakarta',
+        'force' => true,
+        'async' => true,
+    ])
+        ->assertStatus(202)
+        ->assertJsonPath('data.queued', true)
+        ->assertJsonPath('data.location', 'DKI Jakarta');
+
+    Queue::assertPushed(RefreshInstagramPostsJob::class, fn ($job) => $job->province === 'DKI Jakarta' && $job->force === true);
+
+    $this->actingAs($user)->getJson('/api/v1/instagram-posts/refresh/status?location=DKI Jakarta')
+        ->assertOk()
+        ->assertJsonPath('data.status', 'queued');
 });

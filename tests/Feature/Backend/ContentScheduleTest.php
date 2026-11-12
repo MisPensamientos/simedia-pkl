@@ -21,7 +21,7 @@ test('scheduling a draft with no connected account answers on the account field'
 });
 
 test('the create page acts on the action the wizard reported', function () {
-    $page = file_get_contents(resource_path('js/pages/create.tsx'));
+    $page = file_get_contents(resource_path('js/components/simedia/create/CreateFlow.tsx'));
 
     // `Schedule` and `Publish now` used to save a draft and nothing else.
     expect($page)->toContain('onSave={async (draft, submission)')

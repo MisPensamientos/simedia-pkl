@@ -19,13 +19,12 @@ test('the picker offers a refresh that stays open and reports failure', function
 });
 
 test('refreshing reloads the news props without leaving the picker', function () {
-    $page = file_get_contents(resource_path('js/pages/create.tsx'));
+    $page = file_get_contents(resource_path('js/components/simedia/create/CreateFlow.tsx'));
 
-    // Leaving the stage would close the dialog the operator is choosing in. Only the list being
-    // browsed is reloaded; `kind` is still nullable on the page, so Instagram is the one case that
-    // is named, and everything else falls back to the article list.
-    expect($page)->toContain("kind === 'instagram' ? ['instagramPosts'] : ['news']")
-        ->and($page)->not->toContain('onRefreshed={() => router.visit');
+    // Leaving the stage would close the dialog the operator is choosing in. The provider refetches
+    // the create data in place; the setup never navigates away.
+    expect($page)->toContain('onRefreshed={onRefresh}')
+        ->and($page)->not->toContain('router.reload');
 });
 
 test('the refresh endpoint is not scheduled', function () {
@@ -33,4 +32,18 @@ test('the refresh endpoint is not scheduled', function () {
 
     // PO asked for no schedule: the button is the trigger.
     expect($console)->not->toContain('news:refresh');
+});
+
+test('the news refresh sends the selected province', function () {
+    $picker = file_get_contents(resource_path('js/components/simedia/create/CreatePickDialog.tsx'));
+
+    expect($picker)->toContain('JSON.stringify({ location })');
+});
+
+test('the news refresh scopes national and local separately', function () {
+    $picker = file_get_contents(resource_path('js/components/simedia/create/CreatePickDialog.tsx'));
+
+    expect($picker)->toContain("JSON.stringify({ scope: 'national' })")
+        ->and($picker)->toContain('JSON.stringify({ location })')
+        ->and($picker)->toContain('const warnings = data.warnings ?? []');
 });
