@@ -5,9 +5,9 @@ import { ArrowLeftIcon, ArrowRightIcon } from '@phosphor-icons/react'
 import SlideDots from '@/components/simedia/SlideDots'
 import SlideTrack from '@/components/simedia/SlideTrack'
 import TemplateSlide from '@/components/simedia/wizard/TemplateSlide'
-import { Button } from '@/components/ui/button'
 import { useSlideSwipe } from '@/hooks/use-slide-swipe'
 import { DEFAULT_TEXT_STYLE } from '@/lib/text-style'
+import { cn } from '@/lib/utils'
 import { DEFAULT_FRAMING, displayAccountHandle } from '@/lib/wizard'
 import type { NarviaTemplate } from '@/types/narvia-types'
 import type { WizardAspect } from '@/types/wizard'
@@ -51,7 +51,6 @@ export const AccountTemplateCarousel = ({
       onTouchStart={swipe.onTouchStart}
       onTouchEnd={swipe.onTouchEnd}
       className='bg-muted relative h-full w-full overflow-hidden'
-      style={{ aspectRatio: PREVIEW_ASPECT.replace('/', ' / ') }}
     >
       <SlideTrack index={active}>
         {SLIDES.map((slide) => (
@@ -71,33 +70,44 @@ export const AccountTemplateCarousel = ({
             handle={displayAccountHandle(handle)}
             textStyle={DEFAULT_TEXT_STYLE}
             role={slide.role}
+            className='h-full! w-full!'
           />
         ))}
       </SlideTrack>
 
-      <Button
+      <button
         type='button'
-        variant='secondary'
-        size='icon'
         aria-label='Previous slide'
         disabled={active === 0}
         onClick={() => setActive((value) => Math.max(0, value - 1))}
-        className='bg-background/80 hover:bg-background absolute top-1/2 left-3 z-20 -translate-y-1/2 rounded-full shadow-sm backdrop-blur'
+        className='group absolute inset-y-0 left-0 z-20 flex w-16 items-center justify-start pl-3 focus-visible:outline-none disabled:cursor-default'
       >
-        <ArrowLeftIcon aria-hidden='true' className='size-4' />
-      </Button>
+        <span
+          className={cn(
+            'bg-background/80 flex size-11 items-center justify-center rounded-full shadow-sm backdrop-blur group-focus-visible:ring-2 group-focus-visible:ring-ring',
+            active === 0 && 'opacity-40'
+          )}
+        >
+          <ArrowLeftIcon aria-hidden='true' className='size-4' />
+        </span>
+      </button>
 
-      <Button
+      <button
         type='button'
-        variant='secondary'
-        size='icon'
         aria-label='Next slide'
         disabled={active === SLIDES.length - 1}
         onClick={() => setActive((value) => Math.min(SLIDES.length - 1, value + 1))}
-        className='bg-background/80 hover:bg-background absolute top-1/2 right-3 z-20 -translate-y-1/2 rounded-full shadow-sm backdrop-blur'
+        className='group absolute inset-y-0 right-0 z-20 flex w-16 items-center justify-end pr-3 focus-visible:outline-none disabled:cursor-default'
       >
-        <ArrowRightIcon aria-hidden='true' className='size-4' />
-      </Button>
+        <span
+          className={cn(
+            'bg-background/80 flex size-11 items-center justify-center rounded-full shadow-sm backdrop-blur group-focus-visible:ring-2 group-focus-visible:ring-ring',
+            active === SLIDES.length - 1 && 'opacity-40'
+          )}
+        >
+          <ArrowRightIcon aria-hidden='true' className='size-4' />
+        </span>
+      </button>
 
       {/* Bottom-centred, the same place the content detail puts them: one position for slide
           position across the app. */}

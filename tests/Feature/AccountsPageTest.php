@@ -95,21 +95,32 @@ test('the detail dialog shows the account facts with a half hidden secret', func
         ->and($dialog)->toContain('dialog-account-detail');
 });
 
-test('the detail dialog reads as one picture beside one column of facts, with no tabs', function () {
+test('the account detail is a flip card with the template in front and the facts behind', function () {
     $dialog = file_get_contents(resource_path('js/components/simedia/accounts/AccountDetailDialog.tsx'));
 
-    // Tabs forced the reader to choose between the template and the facts; the content dialog's
-    // two-column shape shows both at once, so the account dialog now matches it.
-    expect($dialog)->toContain('AccountTemplateCarousel')
-        ->and($dialog)->toContain('md:grid-cols-[minmax(0,1fr)_24rem]')
-        ->and($dialog)->toContain('--account-detail-height')
-        ->and($dialog)->not->toContain('Tabs')
-        ->and($dialog)->not->toContain('>Info<')
-        ->and($dialog)->not->toContain('>Template<')
-        ->and($dialog)->not->toContain('tabPanelClassName');
+    // The account dialog now turns like the content dialog: the template is the front, the facts
+    // are the back. There is no second column and no second surface behind the card.
+    expect($dialog)->toContain('CardFlip')
+        ->and($dialog)->toContain('front={front}')
+        ->and($dialog)->toContain('back={back}')
+        ->and($dialog)->toContain("axis='y'")
+        ->and($dialog)->toContain('Flip for details')
+        ->and($dialog)->toContain('AccountTemplateCarousel')
+        ->and($dialog)->toContain('min(520px, calc(100vw - 2rem))')
+        ->and($dialog)->toContain('[--flip-height:min(640px,calc(100dvh-8rem))]')
+        ->and($dialog)->toContain('overflow-y-auto')
+        ->and($dialog)->toContain('truncate')
+        ->and($dialog)->toContain('break-words')
+        ->and($dialog)->toContain('bg-transparent')
+        ->and($dialog)->toContain('ring-0')
+        ->and($dialog)->toContain('setFlipped(false)')
+        ->and($dialog)->not->toContain('md:grid-cols-[minmax(0,1fr)_24rem]')
+        ->and($dialog)->not->toContain('--account-detail-width')
+        ->and($dialog)->not->toContain('--account-detail-height')
+        ->and($dialog)->not->toContain('Tabs');
 });
 
-test('the template preview fills the left column with dots and arrows', function () {
+test('the template preview fills the flip card with the content card controls', function () {
     $carousel = file_get_contents(resource_path('js/components/simedia/accounts/AccountTemplateCarousel.tsx'));
 
     // The thumbnail strip repeated what the preview already showed and cost 96px of height. One
@@ -126,7 +137,12 @@ test('the template preview fills the left column with dots and arrows', function
         ->and($carousel)->toContain('disabled={active === 0}')
         ->and($carousel)->toContain('disabled={active === SLIDES.length - 1}')
         ->and($carousel)->toContain('aria-live')
-        ->and($carousel)->toContain('overflow-hidden')
+        ->and($carousel)->toContain('Slide {active + 1} of {SLIDES.length}')
+        ->and($carousel)->toContain("className='bg-muted relative h-full w-full overflow-hidden'")
+        ->and($carousel)->toContain("className='h-full! w-full!'")
+        ->and($carousel)->not->toContain('style={{ aspectRatio')
+        ->and($carousel)->toContain('inset-y-0 left-0')
+        ->and($carousel)->toContain('inset-y-0 right-0')
         ->and($carousel)->not->toContain('w-14')
         ->and($carousel)->not->toContain('aria-current')
         ->and($carousel)->not->toContain('w-[22rem]')

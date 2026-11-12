@@ -1,7 +1,8 @@
-import type { CSSProperties } from 'react'
+import { useEffect, useState } from 'react'
 
-import { XIcon } from '@phosphor-icons/react'
+import { FlipHorizontalIcon, XIcon } from '@phosphor-icons/react'
 
+import CardFlip from '@/components/kokonutui/card-flip'
 import AccountTemplateCarousel from '@/components/simedia/accounts/AccountTemplateCarousel'
 import { Button } from '@/components/ui/button'
 import {
@@ -12,25 +13,19 @@ import {
   DialogTitle
 } from '@/components/ui/dialog'
 import { platforms } from '@/configs/platforms'
+import { TEMPLATES } from '@/configs/templates'
 import { formatDate, maskSecret, templateFor } from '@/lib/accounts'
 import type { AccountRow } from '@/lib/accounts'
-import { TEMPLATES } from '@/configs/templates'
 import { cn } from '@/lib/utils'
 
 /**
- * Read-only facts for one account, opened from its table row.
+ * The account detail is the same flip card as the content detail.
  *
- * One picture beside one column of facts, the same shape as `ContentDetailDialog`: the template is
- * what the account will publish with, so it belongs next to the facts rather than behind a second
- * click. Splitting them across two panes put the preview and the facts in each other's way, and only
- * one of them could be read at a time.
- *
- * The width classes are copied from `ContentDetailDialog`: `sm:max-w-none` has to come along because
- * the primitive's own `sm:max-w-md` would otherwise win between 640 and 767 px.
+ * The template is what the account publishes with, so it is the front — the face the operator
+ * checks before turning the card. The facts sit on the back: identity, template, connection dates
+ * and the action that changes the connection. The dialog panel is transparent because a turn
+ * narrows the card by projection; any panel background would show as a frame behind it.
  */
-const dialogClassName =
-  'max-md:top-0 max-md:left-0 max-md:h-dvh max-md:max-h-dvh max-md:w-full max-md:max-w-none max-md:translate-x-0 max-md:translate-y-0 max-md:items-start max-md:rounded-none gap-0 overflow-y-auto p-0 sm:max-w-none md:w-[var(--account-detail-width)] md:max-w-[calc(100vw-2rem)] md:overflow-hidden'
-
 export const AccountDetailDialog = ({
   account,
   onOpenChange,
@@ -41,32 +36,154 @@ export const AccountDetailDialog = ({
   /** Flips the account's connection state; the page owns the value and every read of it. */
   onToggleConnection?: (id: number) => void
 }) => {
+  const [flipped, setFlipped] = useState(false)
+
+  // Inertia keeps this component mounted across rows: a new account always starts face up.
+  useEffect(() => {
+    setFlipped(false)
+  }, [account?.id])
+
   if (!account) {
     return null
   }
 
   const platform = platforms.find((entry) => entry.value === account.platform)
   const template = templateFor(account, TEMPLATES)
+  const initial = account.handle.slice(0, 1).toUpperCase()
 
-  // One shape for every account: the preview is always the default 4:5, so the dialog's height and
-  // width never change with the template. The preview gets the height it can have, and the panel
-  // keeps its 24rem beside it.
-  const mediaHeight = 'min(720px, calc(100dvh - 3rem), calc((100vw - 2rem - 24rem) * 1.25))'
-  const mediaWidth = 'calc(var(--account-detail-height) * 0.8 + 24rem)'
+  const front = (
+    <div className='relative flex h-full w-full flex-col'>
+      <div className='bg-muted relative min-h-0 w-full flex-1 overflow-hidden'>
+        <AccountTemplateCarousel template={template} handle={account.handle} />
+      </div>
 
-  const dialogStyle = {
-    '--account-detail-height': mediaHeight,
-    '--account-detail-width': mediaWidth
-  } as CSSProperties
+      {/* The face says it can be turned; the hint is inside the card's click area. */}
+      <div className='text-muted-foreground flex items-center justify-between gap-2 px-4 py-2.5'>
+        <div className='flex min-w-0 items-center gap-2'>
+          {account.profilePictureUrl ? (
+            <img
+              src={account.profilePictureUrl}
+              alt=''
+              width={24}
+              height={24}
+              decoding='async'
+              className='size-6 shrink-0 rounded-full object-cover'
+            />
+          ) : (
+            <span
+              aria-hidden='true'
+              className='bg-muted text-muted-foreground flex size-6 shrink-0 items-center justify-center rounded-full text-[10px] font-bold'
+            >
+              {initial}
+            </span>
+          )}
+
+          <p className='truncate text-xs font-medium'>{account.handle}</p>
+        </div>
+
+        <span className='flex items-center gap-1.5 text-xs'>
+          Flip for details
+          <FlipHorizontalIcon aria-hidden='true' className='size-3.5' />
+        </span>
+      </div>
+    </div>
+  )
+
+  const back = (
+    <div className='flex h-full w-full flex-col'>
+      {/* `pr-14` keeps the header text clear of the dialog's close button, which floats over this corner. */}
+      <div className='flex items-center gap-3 border-b py-3 pr-14 pl-4'>
+        {account.profilePictureUrl ? (
+          <img
+            src={account.profilePictureUrl}
+            alt=''
+            width={32}
+            height={32}
+            decoding='async'
+            className='size-8 shrink-0 rounded-full object-cover'
+          />
+        ) : (
+          <span
+            aria-hidden='true'
+            className='bg-muted text-muted-foreground flex size-8 shrink-0 items-center justify-center rounded-full text-xs font-bold'
+          >
+            {initial}
+          </span>
+        )}
+
+        <div className='flex min-w-0 flex-1 flex-col'>
+          <p className='truncate text-sm font-semibold'>{account.handle}</p>
+          <p className='text-muted-foreground truncate text-xs'>{account.location}</p>
+        </div>
+
+        <p className='flex shrink-0 items-center gap-1.5 text-xs'>
+          <span
+            aria-hidden='true'
+            className={cn('size-1.5 rounded-full', account.connected ? 'bg-brand' : 'bg-destructive')}
+          />
+          {account.connected ? 'Connected' : 'Disconnected'}
+        </p>
+      </div>
+
+      {/* The facts scroll on their own, so a long template description never grows the card. */}
+      <div className='flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-5 py-5'>
+        <div className='text-sm'>
+          <p className='font-medium break-words'>{template.name}</p>
+          <p className='text-muted-foreground text-xs leading-relaxed break-words'>{template.description}</p>
+        </div>
+
+        <dl className='grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1.5 text-xs'>
+          <dt className='text-muted-foreground'>Username</dt>
+          <dd className='break-all'>{account.username}</dd>
+
+          <dt className='text-muted-foreground'>Password</dt>
+          <dd className='font-mono break-all'>{maskSecret(account.mockSecret)}</dd>
+
+          <dt className='text-muted-foreground'>Platform</dt>
+          <dd>{platform?.label ?? account.platform}</dd>
+
+          <dt className='text-muted-foreground'>Connected at</dt>
+          <dd>{formatDate(account.connectedAt)}</dd>
+
+          <dt className='text-muted-foreground'>Last verified</dt>
+          <dd>{formatDate(account.lastVerifiedAt)}</dd>
+        </dl>
+      </div>
+
+      {/* The status sits in the header, so the action that changes it sits at the foot of the card. */}
+      {onToggleConnection ? (
+        <div className='bg-muted/60 shrink-0 border-t px-5 py-4'>
+          {account.connected ? (
+            <Button
+              type='button'
+              variant='outline'
+              onClick={() => onToggleConnection(account.id)}
+              className='text-destructive hover:text-destructive w-full'
+            >
+              Disconnect
+            </Button>
+          ) : (
+            <Button type='button' onClick={() => onToggleConnection(account.id)} className='w-full'>
+              Connect again
+            </Button>
+          )}
+        </div>
+      ) : null}
+    </div>
+  )
 
   return (
     <Dialog open onOpenChange={onOpenChange}>
       <DialogContent
         showCloseButton={false}
-        style={dialogStyle}
-        className={dialogClassName}
         data-testid='dialog-account-detail'
+        // The panel keeps position, focus and Escape, but paints nothing: the card is the surface.
+        className='gap-0 bg-transparent p-0 ring-0 sm:max-w-none'
+        style={{ width: 'min(520px, calc(100vw - 2rem))', maxWidth: 'calc(100vw - 2rem)' }}
       >
+        <DialogTitle className='sr-only'>Account details</DialogTitle>
+        <DialogDescription className='sr-only'>Details for {account.handle}.</DialogDescription>
+
         <DialogClose
           render={
             <Button
@@ -81,97 +198,15 @@ export const AccountDetailDialog = ({
           <span className='sr-only'>Close</span>
         </DialogClose>
 
-        <div className='grid min-h-0 max-md:h-auto max-md:self-start md:h-[var(--account-detail-height)] md:grid-cols-[minmax(0,1fr)_24rem] md:overflow-hidden'>
-          <AccountTemplateCarousel template={template} handle={account.handle} />
-
-          <div className='bg-popover flex min-h-0 w-full flex-col md:w-[24rem]'>
-            <div className='flex items-center gap-3 border-b px-4 py-3 pr-14'>
-              {account.profilePictureUrl ? (
-                <img
-                  src={account.profilePictureUrl}
-                  alt=''
-                  width={32}
-                  height={32}
-                  decoding='async'
-                  className='size-8 shrink-0 rounded-full object-cover'
-                />
-              ) : (
-                <span
-                  aria-hidden='true'
-                  className='bg-muted text-muted-foreground flex size-8 shrink-0 items-center justify-center rounded-full text-xs font-bold'
-                >
-                  {account.handle.slice(0, 1).toUpperCase()}
-                </span>
-              )}
-
-              <div className='flex min-w-0 flex-1 flex-col'>
-                <DialogTitle className='truncate text-sm font-semibold'>{account.handle}</DialogTitle>
-                <DialogDescription className='sr-only'>
-                  Details for {account.handle}.
-                </DialogDescription>
-                <p className='text-muted-foreground truncate text-xs'>{account.location}</p>
-              </div>
-
-              <p className='flex shrink-0 items-center gap-1.5 text-xs'>
-                <span
-                  aria-hidden='true'
-                  className={cn(
-                    'size-1.5 rounded-full',
-                    account.connected ? 'bg-brand' : 'bg-destructive'
-                  )}
-                />
-                {account.connected ? 'Connected' : 'Disconnected'}
-              </p>
-            </div>
-
-            <div className='flex flex-col gap-4 px-4 py-4 md:min-h-0 md:flex-1 md:overflow-y-auto'>
-              <div className='text-sm'>
-                <p className='font-medium'>{template.name}</p>
-                <p className='text-muted-foreground text-xs leading-relaxed'>
-                  {template.description}
-                </p>
-              </div>
-
-              <dl className='grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1.5 text-xs'>
-                <dt className='text-muted-foreground'>Username</dt>
-                <dd className='break-all'>{account.username}</dd>
-
-                <dt className='text-muted-foreground'>Password</dt>
-                <dd className='font-mono break-all'>{maskSecret(account.mockSecret)}</dd>
-
-                <dt className='text-muted-foreground'>Platform</dt>
-                <dd>{platform?.label ?? account.platform}</dd>
-
-                <dt className='text-muted-foreground'>Connected at</dt>
-                <dd>{formatDate(account.connectedAt)}</dd>
-
-                <dt className='text-muted-foreground'>Last verified</dt>
-                <dd>{formatDate(account.lastVerifiedAt)}</dd>
-              </dl>
-            </div>
-
-            {/* The status is in the header, so the action that changes it sits in the footer of the
-                same panel — never behind a menu. */}
-            {onToggleConnection ? (
-              <div className='border-t px-4 py-3'>
-                {account.connected ? (
-                  <Button
-                    type='button'
-                    variant='outline'
-                    onClick={() => onToggleConnection(account.id)}
-                    className='text-destructive hover:text-destructive w-full'
-                  >
-                    Disconnect
-                  </Button>
-                ) : (
-                  <Button type='button' onClick={() => onToggleConnection(account.id)} className='w-full'>
-                    Connect again
-                  </Button>
-                )}
-              </div>
-            ) : null}
-          </div>
-        </div>
+        <CardFlip
+          front={front}
+          back={back}
+          axis='y'
+          flipped={flipped}
+          onFlippedChange={setFlipped}
+          label={`${account.handle}, account details`}
+          className='[--flip-height:min(640px,calc(100dvh-8rem))] aspect-auto! h-[var(--flip-height)] w-full rounded-xl'
+        />
       </DialogContent>
     </Dialog>
   )
