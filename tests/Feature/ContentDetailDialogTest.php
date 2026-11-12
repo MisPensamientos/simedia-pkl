@@ -69,8 +69,7 @@ test('the front face carries the post and its carousel', function () {
     expect($file)->toContain('slides.length > 1')
         ->and($file)->toContain('{many && (')
         ->and($file)->toContain('aria-live')
-        ->and($file)->toContain('ArrowLeftIcon')
-        ->and($file)->toContain('ArrowRightIcon')
+        ->and($file)->toContain('CarouselArrow')
         ->and($file)->toContain('SlideTrack')
         ->and($file)->toContain('ContentPreview')
         ->and($file)->toContain('SlideDots')
@@ -135,4 +134,28 @@ test('a failed publication can be retried from the detail card', function () {
         ->and($file)->toContain("fetch('/api/v1/contents/publish'")
         ->and($file)->toContain('router.reload()')
         ->and($file)->toContain('ArrowsClockwiseIcon');
+});
+
+test('every carousel uses the shared inverse-circle arrow', function () {
+    $arrow = file_get_contents(resource_path('js/components/simedia/CarouselArrow.tsx'));
+
+    expect($arrow)->toContain('bg-foreground text-background')
+        ->and($arrow)->toContain('z-[5]')
+        ->and($arrow)->toContain('CaretLeftIcon')
+        ->and($arrow)->toContain('CaretRightIcon')
+        ->and($arrow)->toContain("variant === 'compact'");
+
+    foreach ([
+        'js/components/simedia/accounts/AccountTemplateCarousel.tsx',
+        'js/components/simedia/content/ContentDetailDialog.tsx',
+        'js/components/simedia/content/DraftStrip.tsx',
+        'js/components/simedia/create/CreatePickDialog.tsx',
+        'js/components/simedia/wizard/DetailStep.tsx',
+        'js/components/simedia/wizard/PublicationStep.tsx',
+    ] as $file) {
+        expect(file_get_contents(resource_path($file)))
+            ->toContain('CarouselArrow')
+            ->not->toContain('CaretLeftIcon')
+            ->not->toContain('CaretRightIcon');
+    }
 });

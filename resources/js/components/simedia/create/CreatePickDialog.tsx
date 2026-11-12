@@ -3,8 +3,6 @@ import { useEffect, useRef, useState } from 'react'
 import {
   ArrowSquareOutIcon,
   ArrowsClockwiseIcon,
-  CaretLeftIcon,
-  CaretRightIcon,
   CheckCircleIcon,
   CheckIcon,
   InfoIcon,
@@ -13,6 +11,7 @@ import {
   WarningCircleIcon
 } from '@phosphor-icons/react'
 
+import CarouselArrow from '@/components/simedia/CarouselArrow'
 import { SimediaEmptyState } from '@/components/simedia/SimediaUi'
 import { Button } from '@/components/ui/button'
 import { relativeTime } from '@/lib/relative-time'
@@ -520,25 +519,23 @@ export const CreatePickDialog = ({
 
               They sit outside the masked box, so they never fade with the strip, and they are
               desktop-only: the phone layout is a grid that scrolls down, with no sideways edge. */}
-          <button
-            type='button'
-            aria-label={`Previous ${noun}s`}
+          <CarouselArrow
+            direction='left'
+            label={`Previous ${noun}s`}
+            variant='compact'
             disabled={atStart}
             onClick={() => nudge(-1)}
-            className='text-foreground absolute top-1/2 left-1 z-20 hidden size-8 -translate-y-1/2 items-center justify-center rounded-full transition-opacity disabled:pointer-events-none disabled:opacity-0 md:flex'
-          >
-            <CaretLeftIcon aria-hidden='true' className='size-6' weight='bold' />
-          </button>
+            className='hidden md:flex'
+          />
 
-          <button
-            type='button'
-            aria-label={`More ${noun}s`}
+          <CarouselArrow
+            direction='right'
+            label={`More ${noun}s`}
+            variant='compact'
             disabled={atEnd}
             onClick={() => nudge(1)}
-            className='text-foreground absolute top-1/2 right-1 z-20 hidden size-8 -translate-y-1/2 items-center justify-center rounded-full transition-opacity disabled:pointer-events-none disabled:opacity-0 md:flex'
-          >
-            <CaretRightIcon aria-hidden='true' className='size-6' weight='bold' />
-          </button>
+            className='hidden md:flex'
+          />
         </div>
       )}
 

@@ -47,11 +47,11 @@ test('the reference list is a two-column grid on a phone and a strip on desktop'
         ->and($pick)->toContain('md:touch-pan-x')
         ->and($pick)->not->toContain("addEventListener('wheel'")
         // The chevrons belong to the strip only; a grid has no sideways edge.
-        ->and($pick)->toContain('CaretLeftIcon')
-        ->and($pick)->toContain('CaretRightIcon')
+        ->and($pick)->toContain('CarouselArrow')
         ->and($pick)->toContain('disabled={atStart}')
         ->and($pick)->toContain('disabled={atEnd}')
-        ->and($pick)->toContain('hidden size-8 -translate-y-1/2 items-center justify-center rounded-full transition-opacity disabled:pointer-events-none disabled:opacity-0 md:flex')
+        ->and($pick)->toContain("variant='compact'")
+        ->and($pick)->toContain("className='hidden md:flex'")
         // A hidden scrollbar needs an edge cue, as a mask on the element that owns the clip (`ul`),
         // not overlay spans above it: a span is a second composited layer, and at a fractional DPR
         // its edge drifted from the clipped card edge, leaving a sliver of card as a hard line.
@@ -66,6 +66,6 @@ test('the reference list is a two-column grid on a phone and a strip on desktop'
         ->and($pick)->toContain('ring-primary ring-2 ring-inset')
         ->and($pick)->not->toContain('ring-primary ring-2 ring-offset-2')
         // The chevron ink is the surface's opposite, so it stays visible on top of the fade.
-        ->and($pick)->toContain('text-foreground absolute top-1/2 left-1')
-        ->and($pick)->toContain('text-foreground absolute top-1/2 right-1');
+        ->and($pick)->toContain("direction='left'")
+        ->and($pick)->toContain("direction='right'");
 });

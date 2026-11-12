@@ -1,13 +1,11 @@
 import { useState } from 'react'
 
-import { ArrowLeftIcon, ArrowRightIcon } from '@phosphor-icons/react'
-
+import CarouselArrow from '@/components/simedia/CarouselArrow'
 import SlideDots from '@/components/simedia/SlideDots'
 import SlideTrack from '@/components/simedia/SlideTrack'
 import TemplateSlide from '@/components/simedia/wizard/TemplateSlide'
 import { useSlideSwipe } from '@/hooks/use-slide-swipe'
 import { DEFAULT_TEXT_STYLE } from '@/lib/text-style'
-import { cn } from '@/lib/utils'
 import { DEFAULT_FRAMING, displayAccountHandle } from '@/lib/wizard'
 import type { NarviaTemplate } from '@/types/narvia-types'
 import type { WizardAspect } from '@/types/wizard'
@@ -75,39 +73,19 @@ export const AccountTemplateCarousel = ({
         ))}
       </SlideTrack>
 
-      <button
-        type='button'
-        aria-label='Previous slide'
+      <CarouselArrow
+        direction='left'
+        label='Previous slide'
         disabled={active === 0}
         onClick={() => setActive((value) => Math.max(0, value - 1))}
-        className='group absolute inset-y-0 left-0 z-20 flex w-16 items-center justify-start pl-3 focus-visible:outline-none disabled:cursor-default'
-      >
-        <span
-          className={cn(
-            'bg-background/80 flex size-11 items-center justify-center rounded-full shadow-sm backdrop-blur group-focus-visible:ring-2 group-focus-visible:ring-ring',
-            active === 0 && 'opacity-40'
-          )}
-        >
-          <ArrowLeftIcon aria-hidden='true' className='size-4' />
-        </span>
-      </button>
+      />
 
-      <button
-        type='button'
-        aria-label='Next slide'
+      <CarouselArrow
+        direction='right'
+        label='Next slide'
         disabled={active === SLIDES.length - 1}
         onClick={() => setActive((value) => Math.min(SLIDES.length - 1, value + 1))}
-        className='group absolute inset-y-0 right-0 z-20 flex w-16 items-center justify-end pr-3 focus-visible:outline-none disabled:cursor-default'
-      >
-        <span
-          className={cn(
-            'bg-background/80 flex size-11 items-center justify-center rounded-full shadow-sm backdrop-blur group-focus-visible:ring-2 group-focus-visible:ring-ring',
-            active === SLIDES.length - 1 && 'opacity-40'
-          )}
-        >
-          <ArrowRightIcon aria-hidden='true' className='size-4' />
-        </span>
-      </button>
+      />
 
       {/* Bottom-centred, the same place the content detail puts them: one position for slide
           position across the app. */}

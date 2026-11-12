@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 
-import { CaretLeftIcon, CaretRightIcon, PaperPlaneTiltIcon } from '@phosphor-icons/react'
+import { PaperPlaneTiltIcon } from '@phosphor-icons/react'
 
+import CarouselArrow from '@/components/simedia/CarouselArrow'
 import MediaTile from '@/components/simedia/content/MediaTile'
 import ContentPreview from '@/components/simedia/content/ContentPreview'
 import { SimediaEmptyState } from '@/components/simedia/SimediaUi'
@@ -143,25 +144,23 @@ export const DraftStrip = ({
           {/* The same chevrons the reference strip uses: outside the masked box so they never
               fade, and hidden at the end they would only repeat the edge cue. A phone keeps the
               swipe; the arrows are desktop-only. */}
-          <button
-            type='button'
-            aria-label='Previous drafts'
+          <CarouselArrow
+            direction='left'
+            label='Previous drafts'
+            variant='compact'
             disabled={atStart}
             onClick={() => nudge(-1)}
-            className='text-foreground absolute top-1/2 left-1 z-20 hidden size-8 -translate-y-1/2 items-center justify-center rounded-full transition-opacity disabled:pointer-events-none disabled:opacity-0 md:flex'
-          >
-            <CaretLeftIcon aria-hidden='true' className='size-6' weight='bold' />
-          </button>
+            className='hidden md:flex'
+          />
 
-          <button
-            type='button'
-            aria-label='More drafts'
+          <CarouselArrow
+            direction='right'
+            label='More drafts'
+            variant='compact'
             disabled={atEnd}
             onClick={() => nudge(1)}
-            className='text-foreground absolute top-1/2 right-1 z-20 hidden size-8 -translate-y-1/2 items-center justify-center rounded-full transition-opacity disabled:pointer-events-none disabled:opacity-0 md:flex'
-          >
-            <CaretRightIcon aria-hidden='true' className='size-6' weight='bold' />
-          </button>
+            className='hidden md:flex'
+          />
         </div>
       )}
     </section>

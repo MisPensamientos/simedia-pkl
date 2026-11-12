@@ -237,8 +237,7 @@ test('the draft strip shows arrows and fades at the scrolling edges', function (
     // The scrollbar is deliberately hidden, so the strip carries the reference's two cues: a mask
     // that fades only the side with more cards, and chevrons that disappear at the ends.
     expect($file)->toContain('edgeMask(atStart, atEnd)')
-        ->and($file)->toContain('CaretLeftIcon')
-        ->and($file)->toContain('CaretRightIcon')
+        ->and($file)->toContain('CarouselArrow')
         ->and($file)->toContain('atStart')
         ->and($file)->toContain('atEnd')
         ->and($file)->toContain('onScroll')

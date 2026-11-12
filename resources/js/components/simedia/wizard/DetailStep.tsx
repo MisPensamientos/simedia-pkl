@@ -1,5 +1,6 @@
-import { CaretLeftIcon, CaretRightIcon, CircleDashedIcon, ImageSquareIcon, WarningIcon } from '@phosphor-icons/react'
+import { CircleDashedIcon, ImageSquareIcon, WarningIcon } from '@phosphor-icons/react'
 
+import CarouselArrow from '@/components/simedia/CarouselArrow'
 import TemplateSlide, { type TemplateRole } from '@/components/simedia/wizard/TemplateSlide'
 import TextField from '@/components/simedia/wizard/TextField'
 import SlideDots from '@/components/simedia/SlideDots'
@@ -152,25 +153,21 @@ export const DetailStep = ({
 
         {total > 1 && (
           <>
-            <button
-              type='button'
-              aria-label='Previous slide'
+            <CarouselArrow
+              direction='left'
+              label='Previous slide'
+              variant='compact'
               disabled={safeIndex === 0}
               onClick={() => onActiveSlide(safeIndex - 1)}
-              className='bg-foreground/60 text-background hover:bg-foreground/80 disabled:opacity-30 absolute top-1/2 left-2 z-20 flex size-8 -translate-y-1/2 items-center justify-center rounded-full transition-colors'
-            >
-              <CaretLeftIcon aria-hidden='true' className='size-4' />
-            </button>
+            />
 
-            <button
-              type='button'
-              aria-label='Next slide'
+            <CarouselArrow
+              direction='right'
+              label='Next slide'
+              variant='compact'
               disabled={safeIndex >= total - 1}
               onClick={() => onActiveSlide(safeIndex + 1)}
-              className='bg-foreground/60 text-background hover:bg-foreground/80 disabled:opacity-30 absolute top-1/2 right-2 z-20 flex size-8 -translate-y-1/2 items-center justify-center rounded-full transition-colors'
-            >
-              <CaretRightIcon aria-hidden='true' className='size-4' />
-            </button>
+            />
 
             <span
               aria-live='polite'

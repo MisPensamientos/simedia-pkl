@@ -4,8 +4,6 @@ import { router } from '@inertiajs/react'
 import { toast } from 'sonner'
 
 import {
-  ArrowLeftIcon,
-  ArrowRightIcon,
   ArrowsClockwiseIcon,
   FlipHorizontalIcon,
   ImageSquareIcon,
@@ -14,6 +12,7 @@ import {
   XIcon
 } from '@phosphor-icons/react'
 
+import CarouselArrow from '@/components/simedia/CarouselArrow'
 import CardFlip from '@/components/kokonutui/card-flip'
 import ContentPreview from '@/components/simedia/content/ContentPreview'
 import SlideDots from '@/components/simedia/SlideDots'
@@ -188,39 +187,19 @@ export const ContentDetailDialog = ({
 
         {many && (
           <>
-            <button
-              type='button'
-              aria-label='Previous slide'
+            <CarouselArrow
+              direction='left'
+              label='Previous slide'
               disabled={index === 0}
               onClick={() => setActive((value) => Math.max(0, value - 1))}
-              className='group absolute inset-y-0 left-0 z-20 flex w-16 items-center justify-start pl-3 focus-visible:outline-none disabled:cursor-default'
-            >
-              <span
-                className={cn(
-                  'bg-background/80 flex size-11 items-center justify-center rounded-full shadow-sm backdrop-blur group-focus-visible:ring-2 group-focus-visible:ring-ring',
-                  index === 0 && 'opacity-40'
-                )}
-              >
-                <ArrowLeftIcon aria-hidden='true' className='size-4' />
-              </span>
-            </button>
+            />
 
-            <button
-              type='button'
-              aria-label='Next slide'
+            <CarouselArrow
+              direction='right'
+              label='Next slide'
               disabled={index === slides.length - 1}
               onClick={() => setActive((value) => Math.min(slides.length - 1, value + 1))}
-              className='group absolute inset-y-0 right-0 z-20 flex w-16 items-center justify-end pr-3 focus-visible:outline-none disabled:cursor-default'
-            >
-              <span
-                className={cn(
-                  'bg-background/80 flex size-11 items-center justify-center rounded-full shadow-sm backdrop-blur group-focus-visible:ring-2 group-focus-visible:ring-ring',
-                  index === slides.length - 1 && 'opacity-40'
-                )}
-              >
-                <ArrowRightIcon aria-hidden='true' className='size-4' />
-              </span>
-            </button>
+            />
 
             <div
               aria-live='polite'
