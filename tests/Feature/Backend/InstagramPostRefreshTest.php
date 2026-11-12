@@ -50,6 +50,36 @@ test('a forced refresh spends the Apify call even when the rows are fresh', func
         ->assertJsonPath('data.stored', 10);
 });
 
+test('a refresh can be narrowed to the picked province', function () {
+    $user = User::factory()->create();
+    InstagramAccount::factory()->for($user)->create(['location' => 'Aceh']);
+    InstagramAccount::factory()->for($user)->create(['location' => 'Bali']);
+
+    $this->mock(PostRefresher::class, function ($mock) {
+        $mock->shouldReceive('refresh')->once()->with('Bali', true)
+            ->andReturn(['stored' => 10, 'warning' => null]);
+    });
+
+    $this->actingAs($user)->postJson('/api/v1/instagram-posts/refresh', [
+        'force' => true,
+        'location' => 'Bali',
+    ])
+        ->assertCreated()
+        ->assertJsonPath('data.stored', 10)
+        ->assertJsonPath('data.provinces', ['Bali']);
+});
+
+test('a province outside the caller accounts is refused', function () {
+    $user = User::factory()->create();
+    InstagramAccount::factory()->for($user)->create(['location' => 'Aceh']);
+
+    $this->mock(PostRefresher::class, fn ($mock) => $mock->shouldNotReceive('refresh'));
+
+    $this->actingAs($user)->postJson('/api/v1/instagram-posts/refresh', ['location' => 'Bali'])
+        ->assertStatus(422)
+        ->assertJsonValidationErrors('location');
+});
+
 test('an account with no province is reported, not silently skipped', function () {
     $user = User::factory()->create();
     InstagramAccount::factory()->for($user)->create(['location' => null]);

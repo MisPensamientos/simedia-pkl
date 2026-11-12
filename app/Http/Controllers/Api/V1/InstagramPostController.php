@@ -20,7 +20,29 @@ class InstagramPostController extends Controller
 {
     public function refresh(Request $request, PostRefresher $refresher): JsonResponse
     {
+        // One province plus parallel pictures fits the web limit; the old all-provinces request
+        // could not. The ceiling stays as a guard for a slow Apify run.
+        @set_time_limit(120);
+
+        $validated = $request->validate([
+            'location' => ['nullable', 'string', 'max:255'],
+        ]);
+
+        $requested = trim((string) ($validated['location'] ?? ''));
         $provinces = $this->provincesFor($request);
+
+        if ($requested !== '') {
+            $provinces = array_values(array_filter(
+                $provinces,
+                static fn (string $province): bool => $province === $requested,
+            ));
+
+            if ($provinces === []) {
+                throw ValidationException::withMessages([
+                    'location' => 'That province is not set on one of your Instagram accounts.',
+                ]);
+            }
+        }
 
         if ($provinces === []) {
             throw ValidationException::withMessages([

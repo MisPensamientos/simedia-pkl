@@ -47,3 +47,24 @@ test('only https urls are downloaded, and at most five', function () {
     expect($urls)->toHaveCount(4);
     Http::assertNotSent(fn ($request) => str_contains($request->url(), 'insecure'));
 });
+
+test('several posts are downloaded together and keep their own pictures', function () {
+    $jpeg = file_get_contents(base_path('tests/Fixtures/pixel.jpg'));
+
+    Http::fake([
+        'cdn.test/a.jpg' => Http::response($jpeg, 200, ['Content-Type' => 'image/jpeg']),
+        'cdn.test/b.jpg' => Http::response($jpeg, 200, ['Content-Type' => 'image/jpeg']),
+        'cdn.test/c.jpg' => Http::response('', 500),
+        'cdn.test/d.jpg' => Http::response($jpeg, 200, ['Content-Type' => 'image/jpeg']),
+    ]);
+
+    $stored = app(PostImageStore::class)->downloadMany([
+        7 => ['https://cdn.test/a.jpg', 'https://cdn.test/b.jpg'],
+        9 => ['https://cdn.test/c.jpg', 'https://cdn.test/d.jpg'],
+    ]);
+
+    // A failed picture is skipped by itself; the other pictures and the post keys survive.
+    expect($stored[7])->toHaveCount(2)
+        ->and($stored[9])->toHaveCount(1)
+        ->and(array_keys($stored))->toBe([7, 9]);
+});

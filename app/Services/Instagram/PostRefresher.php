@@ -142,9 +142,15 @@ class PostRefresher
             $selected = array_merge($selected, array_slice($this->rank($fill), 0, self::KEEP - count($selected)));
         }
 
+        $selected = array_slice($selected, 0, self::KEEP);
+        $images = $this->images->downloadMany(array_map(
+            static fn (array $post): array => $post['image_urls'],
+            $selected,
+        ));
+
         $rows = [];
 
-        foreach (array_slice($selected, 0, self::KEEP) as $post) {
+        foreach ($selected as $index => $post) {
             $rows[] = [
                 'short_code' => $post['short_code'],
                 'owner_username' => $post['owner_username'],
@@ -154,7 +160,8 @@ class PostRefresher
                 'comments' => $post['comments'],
                 'type' => $post['type'],
                 'slide_count' => $post['slide_count'],
-                'image_urls' => $this->images->download($post['image_urls']),
+                'image_urls' => $images[$index] ?? [],
+                'usable' => isset($accepted[$post['short_code']]),
                 'published_at' => $post['published_at'],
                 'synced_at' => now(),
             ];
