@@ -6,6 +6,7 @@ import {
   HeartIcon,
   ImageSquareIcon,
   PencilSimpleIcon,
+  PlayCircleIcon,
   SquareIcon,
   TrashIcon
 } from '@phosphor-icons/react'
@@ -39,6 +40,7 @@ export const MediaTile = ({
   meta,
   platform,
   slideCount,
+  isReel = false,
   stats,
   onOpen,
   onEdit,
@@ -61,6 +63,8 @@ export const MediaTile = ({
   platform?: Platform['value']
   /** Slides in the post; a badge marks the card as a carousel when there is more than one. */
   slideCount?: number
+  /** A Reel is a video; the tile says so instead of pretending it is a still. */
+  isReel?: boolean
   stats?: { likes: number; comments: number; views: number }
   onOpen: () => void
   /** Drafts only: opened beside the picture so the card itself still opens the detail. */
@@ -97,6 +101,7 @@ export const MediaTile = ({
           stats ? '' : time,
           stats ? '' : meta,
           isCarousel ? `${slideCount} slides` : '',
+          isReel ? 'Reel' : '',
           stats ? `${stats.views} views, ${stats.likes} likes, ${stats.comments} comments` : ''
         ]
           .filter(Boolean)
@@ -142,6 +147,13 @@ export const MediaTile = ({
       {isCarousel ? (
         <span className='bg-background/90 text-foreground absolute top-2 right-2 z-20 flex size-6 items-center justify-center rounded-md shadow-sm'>
           <CardsIcon aria-hidden='true' className='size-3.5' weight='fill' />
+        </span>
+      ) : null}
+
+      {isReel ? (
+        <span className='bg-background/90 text-foreground absolute right-2 bottom-2 z-20 flex items-center gap-1 rounded-full px-2 py-1 text-xs shadow-sm'>
+          <PlayCircleIcon aria-hidden='true' className='size-3.5' weight='fill' />
+          Reel
         </span>
       ) : null}
 

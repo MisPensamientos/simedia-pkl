@@ -121,8 +121,20 @@ export const DetailStep = ({
                 footerBackground={template?.footerBackground}
                 // A slide with no picture still shows what the template looks like, and the
                 // backdrop says so instead of pretending to be a photograph.
-                backdrop={draft.media[slideIndex]?.url ? undefined : template?.backdrop}
-                imageUrl={draft.media[slideIndex]?.url ?? null}
+                backdrop={
+                  draft.media[slideIndex]?.kind === 'video'
+                    ? draft.media[slideIndex]?.coverUrl
+                      ? undefined
+                      : template?.backdrop
+                    : draft.media[slideIndex]?.url
+                      ? undefined
+                      : template?.backdrop
+                }
+                imageUrl={
+                  draft.media[slideIndex]?.kind === 'video'
+                    ? (draft.media[slideIndex]?.coverUrl ?? null)
+                    : (draft.media[slideIndex]?.url ?? null)
+                }
                 framing={
                   draft.media[slideIndex]?.framing ??
                   row?.framing ?? { fit: 'cover', x: 50, y: 50, zoom: 1 }

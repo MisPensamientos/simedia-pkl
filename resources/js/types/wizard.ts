@@ -53,6 +53,12 @@ export type WizardMedia = {
   publicUrl?: string
   source: 'upload' | 'news' | 'instagram' | 'ai'
   framing: MediaFraming
+  /** A video is a Reel; images keep the existing formats. */
+  kind?: 'image' | 'video'
+  /** The original file of an upload, so a video is sent as bytes rather than converted to JPEG. */
+  file?: File
+  /** The first frame used behind the Reel cover. */
+  coverUrl?: string
 }
 
 export type WizardSlide = {
@@ -77,9 +83,9 @@ export type WizardVersion = {
   createdAt: string
 }
 
-export type WizardFormat = 'Single Image' | 'Carousel'
+export type WizardFormat = 'Single Image' | 'Carousel' | 'Reels'
 
-export type WizardAspect = '4/5' | '1/1'
+export type WizardAspect = '4/5' | '1/1' | '9/16'
 
 export type TextStyleKey = 'cover_title' | 'cover_opening' | 'slide_title' | 'slide_body' | 'cta_text'
 

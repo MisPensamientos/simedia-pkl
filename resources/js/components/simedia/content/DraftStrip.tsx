@@ -87,6 +87,7 @@ export const DraftStrip = ({
                 time={content.updated_at ? relativeTime(content.updated_at) : ''}
                 meta={content.title}
                 slideCount={slideUrls(content).length}
+                isReel={content.content_type === 'Reels'}
                 onOpen={() => onOpen(content.id)}
                 onEdit={selectable ? undefined : onEdit ? () => onEdit(content.id) : undefined}
                 onDelete={selectable ? undefined : onDelete ? () => onDelete(content.id) : undefined}

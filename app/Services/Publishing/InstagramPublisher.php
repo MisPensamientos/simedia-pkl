@@ -36,25 +36,44 @@ class InstagramPublisher
         $userId = $this->userIds->forUser($schedule->user);
         $connectedAccountId = (string) $account->connected_account_id;
         $caption = $this->caption($content);
-        $mediaUrls = $this->mediaUrls($schedule);
+        $isReel = $content->content_type === ContentType::Reels;
+        $mediaUrls = [];
+        $reelUrls = [];
 
-        if ($mediaUrls === []) {
-            throw new ComposioException('The content has no target media to publish.');
+        if ($isReel) {
+            $reelUrls = $this->reelUrls($schedule);
+            $this->assertMediaReachable($reelUrls);
+        } else {
+            $mediaUrls = $this->mediaUrls($schedule);
+
+            if ($mediaUrls === []) {
+                throw new ComposioException('The content has no target media to publish.');
+            }
+
+            $this->assertMediaReachable($mediaUrls);
         }
-
-        $this->assertMediaReachable($mediaUrls);
 
         $containerId = $schedule->latestAttempt?->external_container_id;
 
         if (! is_string($containerId) || $containerId === '') {
-            $containerId = $content->content_type === ContentType::Carousel
-                ? $this->createCarouselContainer($connectedAccountId, $userId, $mediaUrls, $caption)
-                : $this->createContainer($connectedAccountId, $userId, $mediaUrls[0], $caption, $content);
+            if ($isReel) {
+                $containerId = $this->createReelContainer($connectedAccountId, $userId, $reelUrls[0], $reelUrls[1], $caption);
+            } elseif ($content->content_type === ContentType::Carousel) {
+                $containerId = $this->createCarouselContainer($connectedAccountId, $userId, $mediaUrls, $caption);
+            } else {
+                $containerId = $this->createContainer($connectedAccountId, $userId, $mediaUrls[0], $caption, $content);
+            }
 
             $schedule->latestAttempt?->forceFill(['external_container_id' => $containerId])->save();
         }
 
-        $published = $this->client->postIgUserMediaPublish('me', $containerId, $connectedAccountId, $userId, maxWaitSeconds: 90);
+        $published = $this->client->postIgUserMediaPublish(
+            'me',
+            $containerId,
+            $connectedAccountId,
+            $userId,
+            maxWaitSeconds: $isReel ? 300 : 90,
+        );
         $postId = (string) ($published['data']['id'] ?? '');
 
         if ($postId === '') {
@@ -111,6 +130,57 @@ class InstagramPublisher
         return trim($version->caption."\n\n".$hashtags);
     }
 
+    /**
+     * The video and the rendered cover for one Reel.
+     *
+     * @return array{0: string, 1: string}
+     */
+    private function reelUrls(Schedule $schedule): array
+    {
+        $target = $schedule->content->targets
+            ->firstWhere('instagram_account_id', $schedule->instagram_account_id);
+
+        $video = array_values(array_filter(
+            is_array($target?->media_urls) ? $target->media_urls : [],
+            fn (mixed $url): bool => is_string($url) && str_starts_with($url, 'https://'),
+        ))[0] ?? null;
+
+        $cover = array_values(array_filter(
+            is_array($target?->rendered_media_urls) ? $target->rendered_media_urls : [],
+            fn (mixed $url): bool => is_string($url) && str_starts_with($url, 'https://'),
+        ))[0] ?? null;
+
+        if (! is_string($video) || ! is_string($cover)) {
+            throw new ComposioException('A Reel needs one video and one rendered cover before it can publish.');
+        }
+
+        return [$video, $cover];
+    }
+
+    private function createReelContainer(
+        string $connectedAccountId,
+        string $userId,
+        string $videoUrl,
+        string $coverUrl,
+        string $caption,
+    ): string {
+        $response = $this->client->postIgUserMedia('me', [
+            'media_type' => 'REELS',
+            'video_url' => $videoUrl,
+            'cover_url' => $coverUrl,
+            'caption' => $caption,
+            'share_to_feed' => true,
+        ], $connectedAccountId, $userId);
+
+        $id = (string) ($response['data']['id'] ?? '');
+
+        if ($id === '') {
+            throw new ComposioException('Composio returned no Reels container id.');
+        }
+
+        return $id;
+    }
+
     private function createContainer(string $connectedAccountId, string $userId, string $imageUrl, string $caption, Content $content): string
     {
         $params = $content->content_type === ContentType::SingleImage
@@ -155,7 +225,7 @@ class InstagramPublisher
      */
     private function resolvePublicationUrl(Content $content, string $postId, string $connectedAccountId, string $userId): ?string
     {
-        if ($content->content_type !== ContentType::SingleImage && $content->content_type !== ContentType::Carousel) {
+        if (! in_array($content->content_type, [ContentType::SingleImage, ContentType::Carousel, ContentType::Reels], true)) {
             return null;
         }
 

@@ -21,7 +21,7 @@ export const missingForStep = (step: WizardStep, draft: WizardDraft): MissingFie
 
   if (step === 0) {
     if (draft.media.length === 0) {
-      missing.push({ label: 'Add a photo', fieldId: 'media-upload', tab: 'text' })
+      missing.push({ label: 'Add a photo or video', fieldId: 'media-upload', tab: 'text' })
     }
 
     return missing

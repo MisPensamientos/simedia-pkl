@@ -24,6 +24,7 @@ import {
 import { snapshotSlide } from '@/lib/slide-snapshot'
 import { useAiGeneration } from '@/lib/use-ai-generation'
 import { TEMPLATES } from '@/configs/templates'
+import { captureVideoCover } from '@/lib/video'
 import type { InstagramAccount, InstagramPost, NewsItem } from '@/types/narvia-types'
 import type { WizardDraft, WizardMedia, WizardReference, WizardSavePayload } from '@/types/wizard'
 
@@ -103,7 +104,13 @@ const uploadMedia = async (
 
       const body = new FormData()
 
-      body.append('file', await blobForUpload(item.url, item.name), `${item.name}.jpg`)
+      if (item.kind === 'video' && item.file) {
+        // The reel is the video itself; converting it through the image canvas would drop the audio
+        // and the motion.
+        body.append('file', item.file, item.name)
+      } else {
+        body.append('file', await blobForUpload(item.url, item.name), `${item.name}.jpg`)
+      }
 
       const uploaded = await fetch('/api/v1/media', {
         method: 'POST',
@@ -117,7 +124,7 @@ const uploadMedia = async (
       })
 
       if (!uploaded.ok) {
-        throw new Error('The photo could not be uploaded.')
+        throw new Error(item.kind === 'video' ? 'The video could not be uploaded.' : 'The photo could not be uploaded.')
       }
 
       return ((await uploaded.json()) as { data: { url: string } }).data.url
@@ -188,8 +195,20 @@ const renderSlides = async (
   account: InstagramAccount | null,
   mediaUrls: (string | null)[]
 ): Promise<string[]> => {
-  const total = Math.max(1, draft.media.length)
+  const reel = draft.format === 'Reels'
+  const total = reel ? 1 : Math.max(1, draft.media.length)
   const handle = account?.handle ? `@${account.handle.replace(/^@/, '')}` : ''
+
+  let reelCover: string | null = reel ? await proxied(draft.media[0]?.coverUrl ?? null) : null
+
+  if (reel && reelCover === null) {
+    try {
+      reelCover = await captureVideoCover(draft.media[0]?.url ?? '')
+    } catch {
+      // The template backdrop still gives the cover a designed ground.
+      reelCover = null
+    }
+  }
 
   const urls: string[] = []
 
@@ -201,9 +220,9 @@ const renderSlides = async (
 
     try {
       const blob = await snapshotSlide({
-        aspect: draft.aspect,
+        aspect: reel ? '9/16' : draft.aspect,
         templateId: draft.templateId,
-        imageUrl: await proxied(mediaUrls[index] ?? media?.url ?? null),
+        imageUrl: reel ? reelCover : await proxied(mediaUrls[index] ?? media?.url ?? null),
         framing: media?.framing ?? DEFAULT_FRAMING,
         category: draft.category || 'NEWS',
         headline: cover || closing ? draft.headline : (row?.headline ?? ''),

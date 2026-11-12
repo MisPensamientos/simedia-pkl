@@ -45,7 +45,8 @@ export type TemplateSlideProps = {
   className?: string
 }
 
-const scaleFor = (aspect: WizardAspect) => (aspect === '1/1' ? 0.85 : 1)
+const scaleFor = (aspect: WizardAspect) =>
+  aspect === '9/16' ? 0.9 : aspect === '1/1' ? 0.85 : 1
 
 const tokens = (aspect: WizardAspect, style: TextStyle) => {
   const scale = scaleFor(aspect)
@@ -94,7 +95,7 @@ const estimateCopyScale = ({
   aspect: WizardAspect
   style: TextStyle
 }): number => {
-  const scale = aspect === '1/1' ? 0.85 : 1
+  const scale = scaleFor(aspect)
   const titleScale = isContent ? textStyleScale(style, 'slide_title') : textStyleScale(style, 'cover_title')
   const bodyScale = isContent ? textStyleScale(style, 'slide_body') : textStyleScale(style, 'cover_opening')
   const titleFont = isContent ? textStyleCqw('slide_title', style, aspect) : textStyleCqw('cover_title', style, aspect)
@@ -107,7 +108,7 @@ const estimateCopyScale = ({
   const tagHeight = 4.7 * scale
   const gaps = (isContent ? 2.4 : 3.6 + 1.8) * scale + 1.2 * scale
   const estimatedHeight = titleLines * titleFont * 1.09 + bodyLines * bodyFont * 1.42 + gaps + (isContent ? 0 : tagHeight)
-  const maxHeight = (aspect === '1/1' ? 100 : 125) * COPY_MAX_RATIO
+  const maxHeight = (aspect === '9/16' ? 177 : aspect === '1/1' ? 100 : 125) * COPY_MAX_RATIO
   const fitFloor = Math.max(0.78, 0.78 / titleScale, body ? 0.78 / bodyScale : 0)
 
   return Math.max(fitFloor, Math.min(1, maxHeight / Math.max(estimatedHeight * 1.06, 1)))
@@ -124,7 +125,7 @@ const Photo = ({
   aspect: WizardAspect
   backdrop?: TemplateBackdrop
 }) => {
-  const frameAspect = aspect === '1/1' ? 1 : 4 / 5
+  const frameAspect = aspect === '9/16' ? 9 / 16 : aspect === '1/1' ? 1 : 4 / 5
   // Until the image decodes the frame's own ratio stands in; the first paint then matches what
   // `cover` shows anyway, and the loaded ratio takes over without a jump.
   const [naturalAspect, setNaturalAspect] = useState<number | null>(null)

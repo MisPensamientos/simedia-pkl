@@ -102,6 +102,17 @@ class StoreContentRequest extends FormRequest
     public function withValidator(Validator $validator): void
     {
         $validator->after(function (Validator $validator): void {
+            $type = $this->input('content_type');
+            $aspect = $this->input('aspect');
+
+            if ($type === ContentType::Reels->value && $aspect !== ContentAspect::Reels->value) {
+                $validator->errors()->add('aspect', 'A Reel uses the 9/16 aspect.');
+            }
+
+            if ($type !== ContentType::Reels->value && $aspect === ContentAspect::Reels->value) {
+                $validator->errors()->add('aspect', 'Only a Reel uses the 9/16 aspect.');
+            }
+
             if ($this->input('content_type') !== ContentType::Carousel->value) {
                 return;
             }

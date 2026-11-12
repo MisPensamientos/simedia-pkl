@@ -105,7 +105,7 @@ export const framingTravelPixels = (
   return { x: travel.x * frameWidth, y: travel.y * frameHeight }
 }
 
-export const SUPPORTED_FORMATS: WizardFormat[] = ['Single Image', 'Carousel']
+export const SUPPORTED_FORMATS: WizardFormat[] = ['Single Image', 'Carousel', 'Reels']
 
 /** Handle ready for display; exactly one leading @. */
 export const displayAccountHandle = (value: string): string => {
@@ -122,12 +122,16 @@ export const accountHandleForPayload = (value: string): string | null => {
 }
 
 export const UNSUPPORTED_REASONS: Record<string, string> = {
-  Reels: 'Reels are not supported: video publication is unverified.',
   Story: 'Story is postponed and no Story template exists.'
 }
 
-export const mediaRange = (format: WizardFormat): { min: number; max: number } =>
-  format === 'Single Image' ? { min: 1, max: 1 } : { min: 2, max: 5 }
+const MEDIA_RANGES: Record<WizardFormat, { min: number; max: number }> = {
+  'Single Image': { min: 1, max: 1 },
+  Carousel: { min: 2, max: 5 },
+  Reels: { min: 1, max: 1 }
+}
+
+export const mediaRange = (format: WizardFormat): { min: number; max: number } => MEDIA_RANGES[format]
 
 /** Format follows the media count; there is no separate format picker. */
 export const formatForMediaCount = (count: number): WizardFormat => (count <= 1 ? 'Single Image' : 'Carousel')
@@ -137,7 +141,7 @@ export const isValidMediaCount = (count: number): boolean => count === 1 || (cou
 
 /** Slides the wizard renders: one per picture, and a carousel never drops below its smallest size. */
 export const carouselSlideCount = (draft: Pick<WizardDraft, 'format' | 'slideCount' | 'media'>): number =>
-  draft.format === 'Carousel' ? Math.max(2, draft.media.length) : 1
+  draft.format === 'Reels' ? 1 : draft.format === 'Carousel' ? Math.max(2, draft.media.length) : 1
 
 /** One slide per media slot; empty slots are kept so they can be filled later. */
 export const slidesFor = (
@@ -166,6 +170,10 @@ export const stepComplete = (step: WizardStep, draft: WizardDraft): boolean => {
 
       if (!isValidMediaCount(count)) {
         return false
+      }
+
+      if (draft.format === 'Reels') {
+        return count === 1
       }
 
       if (count === 1) {
@@ -327,23 +335,40 @@ export const draftSeedForReference = (
  * lives on the content's selected version, which is the one the detail dialog shows.
  */
 export const draftFromContent = (content: Content, accountHandle: string): Partial<WizardDraft> => {
-  const media: WizardDraft['media'] = slideUrls(content).flatMap((url, index) =>
-    typeof url === 'string' && url !== ''
+  const isReel = content.content_type === 'Reels'
+  const reelCover = content.targets?.[0]?.rendered_media_urls?.[0] ?? null
+  const media: WizardDraft['media'] = isReel
+    ? content.media_url
       ? [{
-          id: `content-${content.id}-media-${index}`,
-          name: `slide-${index + 1}`,
+          id: `content-${content.id}-reel`,
+          name: 'reel.mp4',
           size: 0,
-          mime: 'image/svg+xml',
-          url,
-          source: content.news_source ? ('news' as const) : ('upload' as const),
-          framing: DEFAULT_FRAMING
+          mime: 'video/mp4',
+          url: content.media_url,
+          source: 'upload' as const,
+          framing: DEFAULT_FRAMING,
+          kind: 'video' as const,
+          coverUrl: reelCover ?? undefined
         }]
       : []
-  )
+    : slideUrls(content).flatMap((url, index) =>
+        typeof url === 'string' && url !== ''
+          ? [{
+              id: `content-${content.id}-media-${index}`,
+              name: `slide-${index + 1}`,
+              size: 0,
+              mime: 'image/svg+xml',
+              url,
+              source: content.news_source ? ('news' as const) : ('upload' as const),
+              framing: DEFAULT_FRAMING,
+              kind: 'image' as const
+            }]
+          : []
+      )
   const version =
     content.versions?.find((entry) => entry.id === content.selected_version_id) ?? content.versions?.[0]
-  const total = Math.max(1, media.length)
-  const format = content.content_type === 'Carousel' ? 'Carousel' : 'Single Image'
+  const total = isReel ? 1 : Math.max(1, media.length)
+  const format = isReel ? 'Reels' : content.content_type === 'Carousel' ? 'Carousel' : 'Single Image'
   // The saved copy lives on the selected version; a slide keeps its own words so editing never
   // replaces the operator's text with blanks.
   const seeds = slidesFor(total, [], carouselSlideCount({ format, slideCount: total, media }))

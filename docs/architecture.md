@@ -101,7 +101,7 @@ Catatan penamaan: nama tabel memakai pola lama dan sengaja tidak diganti. Pada t
 | --- | --- |
 | Status konten | Draft, Published |
 | Tipe konten | Reels, Single Image, Carousel, Story |
-| Rasio | 4/5, 1/1 |
+| Rasio | 4/5, 1/1, 9/16 |
 | Sumber versi | User, AI |
 | Status publikasi | PENDING, SUBMITTING, PUBLISHED, FAILED, UNKNOWN, CANCELLED |
 | Status teks AI | pending, processing, completed, failed |
@@ -109,7 +109,7 @@ Catatan penamaan: nama tabel memakai pola lama dan sengaja tidak diganti. Pada t
 | Penyedia gambar | cloudflare |
 | Gaya gambar | photo, realistic, anime, cinematic, digital, 3d, cyberpunk, fantasy |
 
-Tipe konten Reels dan Story tetap ada di kode warisan. Keduanya tidak ditawarkan di antarmuka dan tidak diterima oleh guard publikasi.
+Reels ditawarkan sebagai satu video dengan satu cover template 9:16. Story tetap ada di kode warisan, tidak ditawarkan di antarmuka, dan tidak diterima oleh guard publikasi.
 
 ## 6. API
 
@@ -127,7 +127,7 @@ Endpoint JSON berada di bawah `/api/v1`. Halaman memakainya untuk mutasi; tiga e
 | GET /news | Membaca artikel satu edisi, terbaru dulu |
 | POST /news/refresh | Menyegarkan edisi nasional dan provinsi milik pemanggil; dibatasi 6 panggilan per menit |
 | POST /instagram-posts/refresh | Mengambil ulang post referensi untuk provinsi akun pemanggil lewat Apify; `location` membatasi ke satu provinsi akun; provinsi dengan baris kurang dari 6 jam dijawab dari penyimpanan kecuali `force: true`; dibatasi 6 panggilan per menit |
-| POST /media | Mengunggah foto dan mengembalikan `path` serta URL publik |
+| POST /media | Mengunggah foto atau video (MP4/MOV, maksimal 300 MB) dan mengembalikan `path`, URL publik, `kind`, dan `mime` |
 | POST /media/proxy | Menyalin gambar publik ke origin ini untuk ekspor kanvas; menjawab path `/storage/...`; host privat ditolak |
 | POST /contents | Membuat draf baru |
 | GET /contents/{id} | Membaca satu konten milik pengguna |
@@ -189,7 +189,7 @@ Perintah `publications:backfill-urls`, `media:backfill-thumbnails`, `accounts:re
 
 | Layanan | Dipakai untuk | Tool atau endpoint |
 | --- | --- | --- |
-| Composio | Akun Instagram dan penerbitan | INSTAGRAM_GET_USER_INFO, INSTAGRAM_POST_IG_USER_MEDIA, INSTAGRAM_CREATE_CAROUSEL_CONTAINER, INSTAGRAM_POST_IG_USER_MEDIA_PUBLISH, INSTAGRAM_GET_IG_MEDIA |
+| Composio | Akun Instagram dan penerbitan | INSTAGRAM_GET_USER_INFO, INSTAGRAM_POST_IG_USER_MEDIA (termasuk `media_type: REELS`), INSTAGRAM_CREATE_CAROUSEL_CONTAINER, INSTAGRAM_POST_IG_USER_MEDIA_PUBLISH, INSTAGRAM_GET_IG_MEDIA |
 | River lewat gateway 9router | Teks AI | Endpoint gaya OpenAI, `<base>/chat/completions` |
 | Cloudflare Workers AI | Satu-satunya penyedia gambar | Model flux-1-schnell |
 | Apify `apify/instagram-scraper` | Post referensi Pick a post; hashtag provinsi dari `config/regions.php` | `run-sync-get-dataset-items`, `resultsType: posts`, pencarian hashtag saja; satu pencarian per provinsi, dan baris segar 6 jam tidak memanggil ulang kecuali `force` |

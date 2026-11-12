@@ -100,7 +100,8 @@ test('the header names the account location rather than the content type and mod
     // "Single Image · Manual" restated the wizard's choices; the location is the fact a reader
     // needs to know which outlet this post belongs to.
     expect($file)->toContain('account?.location')
-        ->and($file)->not->toContain('content.content_type')
+        // The content type is read only for the Reels play mark, never printed as the header.
+        ->and($file)->not->toContain('{content.content_type}')
         ->and($file)->not->toContain('publication?.mode');
 });
 

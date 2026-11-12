@@ -19,7 +19,7 @@ use Illuminate\Validation\ValidationException;
  */
 class PublicationGuard
 {
-    public const SUPPORTED_TYPES = [ContentType::SingleImage->value, ContentType::Carousel->value];
+    public const SUPPORTED_TYPES = [ContentType::SingleImage->value, ContentType::Carousel->value, ContentType::Reels->value];
 
     /**
      * The full set of rules for a new publication.
@@ -153,6 +153,22 @@ class PublicationGuard
         $urls = is_array($target?->media_urls) ? $target->media_urls : [];
         $urls = array_values(array_filter($urls, fn (mixed $url): bool => is_string($url) && str_starts_with($url, 'https://')));
         $count = count($urls);
+
+        if ($content->content_type === ContentType::Reels) {
+            if ($count !== 1) {
+                throw ValidationException::withMessages([
+                    'content_id' => 'A Reel needs exactly one video per target account.',
+                ]);
+            }
+
+            if (count($rendered) !== 1) {
+                throw ValidationException::withMessages([
+                    'content_id' => 'A Reel needs exactly one rendered cover per target account.',
+                ]);
+            }
+
+            return;
+        }
 
         if ($content->content_type === ContentType::Carousel) {
             if ($count < 2 || $count > 5) {

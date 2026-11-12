@@ -488,3 +488,25 @@ test('an instagram reference previews from the local path and saves the public u
         ->and($wizard)->toContain("'instagram', post.image_urls[0]")
         ->and($wizard)->toContain('media.publicUrl ?? media.url');
 });
+
+test('video upload switches the wizard to a one-slide reel', function () {
+    $wizard = file_get_contents(resource_path('js/components/simedia/wizard/CreateWizard.tsx'));
+    $media = file_get_contents(resource_path('js/components/simedia/wizard/MediaStep.tsx'));
+
+    expect($wizard)->toContain("format: 'Reels'")
+        ->and($wizard)->toContain("aspect: '9/16'")
+        ->and($wizard)->toContain('coverUrl')
+        ->and($media)->toContain("kind === 'video'")
+        ->and($media)->toContain('Reel video');
+});
+
+test('the media upload shows a photo mark and a video mark', function () {
+    $upload = file_get_contents(resource_path('js/components/simedia/wizard/MediaUpload.tsx'));
+
+    expect($upload)->toContain('ImageSquareIcon')
+        ->and($upload)->toContain('PlayIcon')
+        ->and($upload)->toContain('-right-2')
+        ->and($upload)->toContain('-bottom-2')
+        ->and($upload)->toContain("aria-hidden='true'")
+        ->and($upload)->not->toContain('-translate-x-2');
+});

@@ -264,6 +264,7 @@ Aturan alur Create:
 - Langkah Reference selebar tahap Detail wizard (770px) karena kartu referensi dinilai dari gambarnya.
 - Kotak gulir horizontal memakai `snap-x snap-mandatory`, scrollbar tersembunyi, kartu `shrink-0`; di ponsel daftar yang sama menjadi kisi dua kolom.
 - Kartu terpilih ditandai cek di pojok dan garis tepi `border-ring`; latar kartu tidak berubah, sama dengan baris akun.
+- Video yang diunggah menjadi Reels: satu video, tidak ada carousel, dan template menggambar satu cover 9:16 dari frame pertama. Media step menampilkan pemutar video, bukan crop foto.
 - Kartu referensi berbentuk kartu feed: gambar `4:3` di atas, judul maksimal tiga baris, lalu waktu relatif dan nama sumber di kaki. Tiga baris judul selalu dicadangkan dan kaki kartu memakai `mt-auto`, sehingga waktu dan nama sumber sejajar di semua kartu.
 - Kartu post memakai `preview_urls` (`/storage/...`) agar gambar tetap tampil saat host media publik mati. Verdict classifier tampil sebagai satu baris status di atas judul: lingkaran 16px berisi ikon cek dengan warna `brand` untuk `Good reference`, atau ikon peringatan dengan warna `destructive` untuk `Not recommended`. Tidak ada pill mengambang, tidak ada garis tepi berwarna, dan baris lama tanpa verdict tidak diberi penanda. Peringatan server tampil netral dengan `InfoIcon`; hanya kegagalan permintaan yang memakai warna `destructive`.
 - Baris `Start from scratch` selalu ada agar jalur Generate with AI tidak terjebak bila tidak ada referensi yang dipilih; menekannya langsung menyelesaikan setup.
@@ -272,7 +273,8 @@ Aturan alur Create:
 - Draf yang terisi dari referensi langsung membuka tahap Detail.
 - `Manual` melewati langkah Source dan Reference sepenuhnya.
 - Panah kiri di tahap Media meninggalkan wizard dan kembali ke tahap setup; bila draf sudah berubah, muncul dialog konfirmasi yang sama dengan tombol tutup.
-- `Next` di tahap Media tidak berjalan tanpa gambar; notice menyebut `Add a photo` dan kotak unggah mendapat fokus.
+- `Next` di tahap Media tidak berjalan tanpa media; notice menyebut `Add a photo or video` dan kotak unggah mendapat fokus.
+- Empty state Media menampilkan satu tanda foto dengan lencana putar bulat di sudut kanan bawah. Keduanya dekoratif; teks `Drop a photo or video here` tetap satu-satunya instruksi.
 - `Cover title`, `Opening text`, dan `Hashtags` wajib pada Single Image maupun Carousel, karena kanvas menggambar ketiganya di kedua format. Notice harus menyebut kolom yang kosong sebelum cabang format, bukan setelahnya.
 - Langkah Publication menutup kolom fakta dengan switch `Schedule content`, dan switch itu memilih satu aksi terminal per keadaan. Saat tertutup muncul tombol `Publish now`; saat terbuka muncul kolom `Date` dan `Time` tanpa tombol. Kolomnya dirender bersyarat, bukan disembunyikan, sehingga tab tidak pernah berhenti di kolom yang tidak terlihat.
 - Switch yang sama mengganti aksi tombol di bilah atas: `Save draft` menjadi `Schedule`. Bilah atas merender aksi bernama apa pun sebagai teks, dan aksi generik `Next` tetap berupa panah. Tiga aksi memanggil `onSave` dengan `submission.action` berisi `draft`, `schedule`, atau `publish`.

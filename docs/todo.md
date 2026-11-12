@@ -10,7 +10,7 @@ Terakhir diperbarui: 2026-11-11, pada commit `ef7b8ad`.
 
 | Hal | Keadaan |
 | --- | --- |
-| Test | `php artisan test --compact`: **482 lulus**, 2.831 assertion |
+| Test | `php artisan test --compact`: **491 lulus**, 2.864 assertion |
 | Type check, lint, build | `npm run typecheck`, `npx eslint resources/js`, `npm run build` — bersih |
 | Berkas test / berkas frontend | 75 berkas test, 108 berkas `.ts`/`.tsx` |
 | Halaman | Enam: Dashboard, Content, Create, Schedule, Accounts, Analytics, plus login |
@@ -59,6 +59,7 @@ Berlaku untuk semua pekerjaan, termasuk agen.
 | Post referensi dari Apify per provinsi | [x] | `PostRefresher`, `POST /api/v1/instagram-posts/refresh`, `instagram-posts:refresh`; 10 post per provinsi; baris kurang dari 6 jam dijawab dari penyimpanan; test `the best ten posts replace the province rows`, `the picker filters posts by the account province and the static catalogue is gone`, `a province whose rows are still fresh costs no Apify call` |
 | Refresh referensi sekali bayar | [x] | `PostRefresher::FRESH_HOURS` 6 jam; tombol picker mengirim `force: true`; perintah `instagram-posts:refresh --force`; test `forcing refresh spends the call even inside the freshness window`, `the command passes --force through to the refresher` |
 | Refresh satu provinsi dan unduhan paralel | [x] | `location` membatasi request ke provinsi akun terpilih; `set_time_limit(120)`; `PostImageStore::downloadMany` mengunduh gambar satu pool (10 concurrent) alih-alih satu per satu; test `a refresh can be narrowed to the picked province`, `a province outside the caller accounts is refused`, `several posts are downloaded together and keep their own pictures` |
+| Reels dari satu video | [x] | `ContentType::Reels`, aspect `9/16`; unggah video MP4/MOV maksimal 300 MB; wizard memaksa satu slide dan menampilkan pemutar video; template menggambar cover 9:16 dari frame pertama; simpan `media_urls[0]` video + `rendered_media_urls[0]` cover; test `a reels draft accepts the reels type and the nine by sixteen aspect`, `a ready reel saves with exactly one video`, `a ready reel refuses a second video`, `a video upload is stored and answered with its kind` |
 | Gambar picker dan verdict referensi | [x] | `preview_urls` same-origin membetulkan gambar saat `MEDIA_PUBLIC_URL` mati; `usable` menyimpan verdict classifier; status line `Good reference`/`Not recommended` tanpa pill; peringatan server netral; test `the picker gets a same-origin preview and the classifier verdict`, `classifier picks are usable and engagement fill-ups are not` |
 | Wizard tiga langkah terkunci | [x] | `CreateWizard`, `WizardStepNav`, `stepComplete` |
 | Kanvas template dengan aksen per template | [x] | `TemplateSlide` menulis `--template-accent`, `--template-tag-bg`, `--template-footer-bg` |
@@ -151,7 +152,7 @@ Berlaku untuk semua pekerjaan, termasuk agen.
 | Jadwal | [x] | `POST /contents/{id}/schedule` dan `PATCH /publications/{id}/schedule` (hanya `PENDING`); `reschedule()` menolak waktu lampau; test `a pending publication can be moved to another time`, `a changed hour goes through the reschedule endpoint` |
 | AI teks | [x] | `RiverTextGenerator` lewat gateway OpenAI-compatible |
 | AI gambar | [x] | `CloudflareImageGenerator`, `ImageDraftWriter`, `ImageBatchRateLimiter` |
-| Publikasi | [!] | `InstagramPublisher` lewat Composio, diuji dengan `Http::fake` (`PublicationTest`); terbit ke Instagram nyata belum dibuktikan dan menunggu terowongan media publik |
+| Publikasi | [!] | `InstagramPublisher` lewat Composio, termasuk container `REELS` dengan `video_url`, `cover_url`, dan `share_to_feed`; diuji dengan `Http::fake` (`PublicationTest`); terbit ke Instagram nyata belum dibuktikan dan menunggu terowongan media publik |
 | Metrik | [!] | `post_metrics` ada; sumbernya masih data contoh |
 
 ### 4a. Sumber berita
@@ -203,18 +204,19 @@ Diurutkan dari yang paling menghalangi.
 | Aset Vite | [x] | Build lulus; dev server dijalankan `npm run dev` |
 | Database | [x] | PostgreSQL 18.6 lewat compose simedia (`simedia-postgres`, 127.0.0.1:5432); SQLite hanya untuk test |
 | Cache | [x] | Redis 8.2.10 lewat compose simedia (`simedia-redis`, 127.0.0.1:6379), `CACHE_STORE=redis`; sesi dan antrean tetap `database` |
-| Test backend | [x] | `php artisan test --compact`: 482 lulus, 2.831 assertion. `phpunit.xml` memaksa SQLite `:memory:` dan `APP_ENV=testing` lewat `<server>`, sehingga `DB_CONNECTION=pgsql` dari shell tidak menyentuh database pengembangan |
+| Test backend | [x] | `php artisan test --compact`: 491 lulus, 2.864 assertion. `phpunit.xml` memaksa SQLite `:memory:` dan `APP_ENV=testing` lewat `<server>`, sehingga `DB_CONNECTION=pgsql` dari shell tidak menyentuh database pengembangan |
 | Worker antrean | [ ] | Tidak ada proses `queue:work`/`queue:listen` |
 | Penjadwal | [ ] | `schedule:run` tidak berjalan. `routes/console.php` hanya menjadwalkan `publications:process-scheduled`. `artisan dev` menyalakan `queue:listen` tetapi **tidak** `schedule:work`, jadi jadwal `Auto Schedule` tidak pernah terkirim tanpa proses terpisah |
 | Gateway AI | [x] | 9router di `http://localhost:20128/v1`, 44 model, generasi ±1 detik |
 | Image provider | [x] | Cloudflare `flux-1-schnell`, ±4 detik, keluaran 1024×1024 (persegi; template yang memotong) |
 | Terowongan media publik | [ ] | Instagram menarik media dari URL publik |
+| Batas unggah video | [!] | `upload_max_filesize=12M` dan `post_max_size=16M`; Reels 300 MB butuh minimal 320M di runtime PHP dan batas body web server |
 
 `composer dev` menjalankan `artisan dev`, yang menyalakan server, `queue:listen`, dan Vite sekaligus. Menjalankan `artisan serve` saja tidak menyalakan worker.
 
 ## 7. Tidak termasuk tahap ini
 
-Peran admin dan alur peninjauan; situs publik dan SEO; panel Template dan CRUD template; Reels dan Story; terbit otomatis tanpa memilih waktu; koneksi akun selain Instagram; metrik selain Instagram; pelanggan, komentar, pembayaran, pemberitahuan.
+Peran admin dan alur peninjauan; situs publik dan SEO; panel Template dan CRUD template; Story; terbit otomatis tanpa memilih waktu; koneksi akun selain Instagram; metrik selain Instagram; pelanggan, komentar, pembayaran, pemberitahuan.
 
 ## 8. Catatan
 

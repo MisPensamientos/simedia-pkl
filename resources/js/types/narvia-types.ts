@@ -10,7 +10,7 @@ export type ContentStatus = 'Draft' | 'Published'
 
 export type ContentType = 'Reels' | 'Single Image' | 'Carousel' | 'Story'
 
-export type ContentAspect = '4/5' | '1/1'
+export type ContentAspect = '4/5' | '1/1' | '9/16'
 
 export type VersionSource = 'User' | 'AI'
 
@@ -43,6 +43,7 @@ export type ContentTarget = {
   account_id: string
   template_id: string | null
   media_urls: string[]
+  rendered_media_urls: string[]
   preview_url: string | null
 }
 

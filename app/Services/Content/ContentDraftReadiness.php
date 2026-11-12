@@ -56,7 +56,29 @@ class ContentDraftReadiness
         return match ($content->content_type) {
             ContentType::SingleImage => $this->singleImageProblems($content, $problems),
             ContentType::Carousel => $this->carouselProblems($version->slide_media_urls, $version->slide_bodies, $version->slide_headlines, $problems),
+            ContentType::Reels => $this->reelsProblems($content, $version->slide_media_urls, $problems),
         };
+    }
+
+    /**
+     * A reel has one video. The template cover is rendered later, so readiness only checks the
+     * source video that the operator uploads.
+     *
+     * @param  array<int, mixed>|null  $mediaUrls
+     * @param  array<string, string>  $problems
+     * @return array<string, string>
+     */
+    private function reelsProblems(Content $content, ?array $mediaUrls, array $problems): array
+    {
+        if (! $this->isHttpsUrl($content->media_url)) {
+            $problems['media_url'] = 'A reel needs its video before it can be saved as a draft.';
+        }
+
+        if (! is_array($mediaUrls) || count($mediaUrls) !== 1 || ! $this->isHttpsUrl($mediaUrls[0] ?? null)) {
+            $problems['slide_media_urls'] = 'A reel needs exactly one video.';
+        }
+
+        return $problems;
     }
 
     /**

@@ -152,6 +152,7 @@ Aturan tambahan:
 | Masuk dan sesi | Peran admin dan alur peninjauan |
 | Dashboard | Situs publik dan SEO |
 | Content dan Create | Template CRUD dan panel Template |
+| Reels dari satu video dengan cover template | Story |
 | Accounts dengan lima platform | Koneksi akun selain Instagram |
 | Schedule dan publikasi lengkap | Terbit otomatis tanpa memilih waktu |
 | Analytics dari Instagram | Metrik dari platform lain |
@@ -163,7 +164,7 @@ Aturan tambahan:
 | --- | --- |
 | Koneksi TikTok, X, Threads, Facebook, YouTube | Belum dirancang; butuh tool dan izin per platform |
 | Metrik dari platform selain Instagram | Belum dirancang |
-| Reels dan Story | Dikecualikan; butuh keputusan baru |
+| Story | Dikecualikan; butuh keputusan baru |
 | Analisis berita mendalam | Belum dirancang |
 
 Rencana di tabel ini bukan fitur tersedia dan tidak boleh dipakai sebagai janji.

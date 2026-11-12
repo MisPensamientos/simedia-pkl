@@ -49,3 +49,32 @@ test('a guest cannot upload', function () {
     $this->postJson('/api/v1/media', ['file' => UploadedFile::fake()->image('a.png')])
         ->assertStatus(401);
 });
+
+test('a video upload is stored and answered with its kind', function () {
+    Storage::fake('public');
+
+    $file = new UploadedFile(base_path('tests/Fixtures/reel.mp4'), 'reel.mp4', 'video/mp4', null, true);
+
+    $response = $this->actingAs(User::factory()->create())
+        ->postJson('/api/v1/media', ['file' => $file])
+        ->assertCreated();
+
+    $path = $response->json('data.path');
+
+    expect($response->json('data.kind'))->toBe('video')
+        ->and($response->json('data.mime'))->toBe('video/mp4')
+        ->and($path)->toStartWith('media/');
+
+    Storage::disk('public')->assertExists($path);
+});
+
+test('a video larger than 300 MB is refused', function () {
+    Storage::fake('public');
+
+    $file = UploadedFile::fake()->create('huge.mp4', 307201, 'video/mp4');
+
+    $this->actingAs(User::factory()->create())
+        ->postJson('/api/v1/media', ['file' => $file])
+        ->assertStatus(422)
+        ->assertJsonValidationErrors('file');
+});

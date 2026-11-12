@@ -72,6 +72,7 @@ export const ContentGrid = ({
                 meta={row.meta}
                 platform={row.platform}
                 slideCount={row.slideCount}
+                isReel={row.content?.content_type === 'Reels'}
                 stats={row.stats}
                 onOpen={() => onOpen(row.id)}
                 onEdit={selectable ? undefined : onEdit ? () => onEdit(row.id) : undefined}

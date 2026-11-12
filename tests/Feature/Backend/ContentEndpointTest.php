@@ -172,3 +172,61 @@ test('the wizard save keeps the slide media on the target account', function () 
     expect(ContentTarget::query()->first()->media_urls)
         ->toBe(['https://example.test/1.jpg', 'https://example.test/2.jpg', 'https://example.test/3.jpg']);
 });
+
+test('a reels draft accepts the reels type and the nine by sixteen aspect', function () {
+    $user = User::factory()->create();
+    $account = InstagramAccount::factory()->for($user)->create();
+
+    $this->actingAs($user)->postJson('/api/v1/contents', [
+        'title' => 'Harbour at dusk',
+        'content_type' => 'Reels',
+        'aspect' => '9/16',
+        'headline' => 'Harbour at dusk',
+        'caption' => 'A short reel.',
+        'hashtags' => [],
+        'media_url' => 'https://example.test/reel.mp4',
+        'slide_media_urls' => ['https://example.test/reel.mp4'],
+        'targets' => [[
+            'account_id' => $account->id,
+            'template_id' => 'simedia-single-portal',
+            'media_urls' => ['https://example.test/reel.mp4'],
+        ]],
+        'draft_ready' => false,
+    ])->assertCreated()
+        ->assertJsonPath('data.content_type', 'Reels')
+        ->assertJsonPath('data.aspect', '9/16');
+});
+
+test('a ready reel saves with exactly one video', function () {
+    $user = User::factory()->create();
+
+    $this->actingAs($user)->postJson('/api/v1/contents', [
+        'title' => 'Harbour at dusk',
+        'content_type' => 'Reels',
+        'aspect' => '9/16',
+        'headline' => 'Harbour at dusk',
+        'caption' => 'A short reel.',
+        'hashtags' => [],
+        'media_url' => 'https://example.test/reel.mp4',
+        'slide_media_urls' => ['https://example.test/reel.mp4'],
+        'draft_ready' => true,
+    ])->assertCreated()
+        ->assertJsonPath('data.draft_ready', true);
+});
+
+test('a ready reel refuses a second video', function () {
+    $user = User::factory()->create();
+
+    $this->actingAs($user)->postJson('/api/v1/contents', [
+        'title' => 'Harbour at dusk',
+        'content_type' => 'Reels',
+        'aspect' => '9/16',
+        'headline' => 'Harbour at dusk',
+        'caption' => 'A short reel.',
+        'hashtags' => [],
+        'media_url' => 'https://example.test/reel.mp4',
+        'slide_media_urls' => ['https://example.test/reel.mp4', 'https://example.test/second.mp4'],
+        'draft_ready' => true,
+    ])->assertStatus(422)
+        ->assertJsonValidationErrors('slide_media_urls');
+});

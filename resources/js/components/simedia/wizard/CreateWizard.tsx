@@ -20,6 +20,7 @@ import {
 } from '@/lib/wizard'
 import { DEFAULT_TEXT_STYLE } from '@/lib/text-style'
 import { cn } from '@/lib/utils'
+import { captureVideoCover } from '@/lib/video'
 import type { InstagramAccount, NarviaTemplate } from '@/types/narvia-types'
 import type {
   MediaFraming,
@@ -151,6 +152,49 @@ export const CreateWizard = ({ accounts, account, initialDraft, startAt, templat
   }
 
   const addFiles = (files: File[]) => {
+    const video = files.find((file) => file.type.startsWith('video/'))
+
+    if (video) {
+      const url = URL.createObjectURL(video)
+
+      objectUrls.current.push(url)
+
+      const media: WizardMedia = {
+        id: `upload-${Date.now()}-video`,
+        name: video.name,
+        size: video.size,
+        mime: video.type,
+        url,
+        source: 'upload',
+        framing: DEFAULT_FRAMING,
+        kind: 'video',
+        file: video
+      }
+
+      setDirty(true)
+      setDraft((current) => ({
+        ...current,
+        media: [media],
+        format: 'Reels',
+        aspect: '9/16',
+        slideCount: 1,
+        slides: slidesFor(1, current.slides)
+      }))
+      setMediaStage('crop')
+
+      // The cover preview uses the first frame; the save step re-captures it if this fails.
+      void captureVideoCover(url)
+        .then((coverUrl) => {
+          setDraft((current) => ({
+            ...current,
+            media: current.media.map((item) => (item.id === media.id ? { ...item, coverUrl } : item))
+          }))
+        })
+        .catch(() => undefined)
+
+      return
+    }
+
     const added: WizardMedia[] = files.map((file, index) => {
       const url = URL.createObjectURL(file)
 
@@ -169,7 +213,10 @@ export const CreateWizard = ({ accounts, account, initialDraft, startAt, templat
 
     setDirty(true)
     setDraft((current) => {
-      const media = [...current.media, ...added].slice(0, 5)
+      // A Reel is one video; dropping photos after it replaces the reel rather than mixing formats.
+      const media = current.media.some((item) => item.kind === 'video')
+        ? added.slice(0, 5)
+        : [...current.media, ...added].slice(0, 5)
       const format = formatForMediaCount(media.length)
 
       return {

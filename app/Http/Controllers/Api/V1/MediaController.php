@@ -23,26 +23,37 @@ class MediaController extends Controller
 {
     public function store(Request $request): JsonResponse
     {
+        $file = $request->file('file');
+        $mime = $file === null ? '' : (@mime_content_type($file->getRealPath()) ?: (string) $file->getMimeType());
+        $isVideo = $file !== null && (
+            str_starts_with($mime, 'video/')
+            || in_array(strtolower($file->getClientOriginalExtension()), ['mp4', 'mov'], true)
+        );
+
         $request->validate([
-            'file' => ['required', 'file', 'image', 'mimes:jpg,jpeg,png,webp', 'max:10240'],
+            'file' => $isVideo
+                ? ['required', 'file', 'mimetypes:video/mp4,video/quicktime', 'max:307200']
+                : ['required', 'file', 'image', 'mimes:jpg,jpeg,png,webp', 'max:10240'],
         ]);
 
         $file = $request->file('file');
 
-        $dimensions = @getimagesize($file->getRealPath());
+        if (! $isVideo) {
+            $dimensions = @getimagesize($file->getRealPath());
 
-        if ($dimensions === false) {
-            throw ValidationException::withMessages([
-                'file' => 'The file must be a valid image.',
-            ]);
-        }
+            if ($dimensions === false) {
+                throw ValidationException::withMessages([
+                    'file' => 'The file must be a valid image.',
+                ]);
+            }
 
-        [$width, $height] = $dimensions;
+            [$width, $height] = $dimensions;
 
-        if ($width < 1 || $height < 1 || ($width * $height) > 40_000_000) {
-            throw ValidationException::withMessages([
-                'file' => 'The image dimensions are not supported.',
-            ]);
+            if ($width < 1 || $height < 1 || ($width * $height) > 40_000_000) {
+                throw ValidationException::withMessages([
+                    'file' => 'The image dimensions are not supported.',
+                ]);
+            }
         }
 
         $disk = config('filesystems.media_disk', 'public');
@@ -54,6 +65,8 @@ class MediaController extends Controller
             'data' => [
                 'path' => $path,
                 'url' => Storage::disk($disk)->url($path),
+                'kind' => $isVideo ? 'video' : 'image',
+                'mime' => $mime,
             ],
         ], 201);
     }

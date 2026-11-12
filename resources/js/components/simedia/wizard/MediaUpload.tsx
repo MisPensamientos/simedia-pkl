@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react'
 
-import { ImageSquareIcon, UploadSimpleIcon } from '@phosphor-icons/react'
+import { ImageSquareIcon, PlayIcon, UploadSimpleIcon } from '@phosphor-icons/react'
 
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
@@ -22,16 +22,18 @@ export const MediaUpload = ({ onFiles }: { onFiles: (files: File[]) => void }) =
       return
     }
 
-    const images = Array.from(files).filter((file) => file.type.startsWith('image/'))
+    const media = Array.from(files).filter(
+      (file) => file.type.startsWith('image/') || file.type.startsWith('video/')
+    )
 
-    if (images.length === 0) {
-      setMessage('Choose an image file.')
+    if (media.length === 0) {
+      setMessage('Choose an image or video file.')
 
       return
     }
 
     setMessage(null)
-    onFiles(images)
+    onFiles(media)
   }
 
   return (
@@ -55,13 +57,19 @@ export const MediaUpload = ({ onFiles }: { onFiles: (files: File[]) => void }) =
           dragging && 'ring-primary ring-2 ring-inset'
         )}
       >
-        <span className='bg-background text-muted-foreground flex size-16 items-center justify-center rounded-full border'>
-          <ImageSquareIcon aria-hidden='true' className='size-8' />
+        <span aria-hidden='true' className='flex size-16 items-center justify-center'>
+          <span className='relative'>
+            <ImageSquareIcon className='text-muted-foreground size-12' />
+
+            <span className='bg-foreground text-background absolute -right-2 -bottom-2 flex size-8 items-center justify-center rounded-full ring-2 ring-background'>
+              <PlayIcon className='size-4' weight='fill' />
+            </span>
+          </span>
         </span>
 
         <div className='flex flex-col gap-1'>
-          <p className='text-foreground text-base leading-6 font-medium'>Drop a photo here</p>
-          <p className='text-muted-foreground text-sm'>or choose one from your computer</p>
+          <p className='text-foreground text-base leading-6 font-medium'>Drop a photo or video here</p>
+          <p className='text-muted-foreground text-sm'>One Reel video, or photos for a post</p>
         </div>
 
         <Button
@@ -74,14 +82,14 @@ export const MediaUpload = ({ onFiles }: { onFiles: (files: File[]) => void }) =
           }}
         >
           <UploadSimpleIcon aria-hidden='true' />
-          Choose photo
+          Choose media
         </Button>
       </div>
 
       <input
         ref={inputRef}
         type='file'
-        accept='image/*'
+        accept='image/*,video/mp4,video/quicktime'
         multiple
         hidden
         onChange={(event) => {

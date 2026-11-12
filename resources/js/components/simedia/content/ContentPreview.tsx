@@ -28,7 +28,10 @@ export const ContentPreview = ({
   const template = templateId === null ? null : (TEMPLATES.find((entry) => entry.id === templateId) ?? null)
   const version =
     content.versions?.find((entry) => entry.id === content.selected_version_id) ?? content.versions?.[0]
-  const imageUrl = slideUrls(content)[slideIndex] ?? content.media_url
+  const isReel = content.content_type === 'Reels'
+  const imageUrl = isReel
+    ? (content.targets?.[0]?.rendered_media_urls?.[0] ?? null)
+    : (slideUrls(content)[slideIndex] ?? content.media_url)
 
   if (template === null) {
     return <img src={imageUrl ?? content.media_url ?? ''} alt='' decoding='async' className={className} />
@@ -38,7 +41,7 @@ export const ContentPreview = ({
 
   return (
     <TemplateSlide
-      aspect={content.aspect as WizardAspect}
+      aspect={(isReel ? '9/16' : content.aspect) as WizardAspect}
       accent={template.accent}
       tagBackground={template.tagBackground}
       footerBackground={template.footerBackground}

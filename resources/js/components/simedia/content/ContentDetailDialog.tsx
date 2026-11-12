@@ -6,6 +6,7 @@ import {
   FlipHorizontalIcon,
   ImageSquareIcon,
   InstagramLogoIcon,
+  PlayCircleIcon,
   XIcon
 } from '@phosphor-icons/react'
 
@@ -140,6 +141,13 @@ export const ContentDetailDialog = ({
             </div>
           </div>
         )}
+
+        {content.content_type === 'Reels' ? (
+          <span className='bg-background/90 text-foreground absolute right-3 bottom-3 z-20 flex items-center gap-1 rounded-full px-2 py-1 text-xs shadow-sm'>
+            <PlayCircleIcon aria-hidden='true' className='size-3.5' weight='fill' />
+            Reel
+          </span>
+        ) : null}
 
         {many && (
           <>

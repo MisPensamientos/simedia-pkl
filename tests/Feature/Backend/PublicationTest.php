@@ -74,6 +74,44 @@ function publishableContent(User $user): Content
     return $content->refresh();
 }
 
+function publishableReels(User $user): Content
+{
+    $account = InstagramAccount::factory()->for($user)->create([
+        'connected_account_id' => 'ca_123',
+        'ig_user_id' => '17841400000',
+        'username' => 'sample.newsroom',
+        'status' => InstagramAccount::STATUS_CONNECTED,
+    ]);
+
+    $content = Content::factory()->for($user)->create([
+        'title' => 'Harbour at dusk',
+        'content_type' => ContentType::Reels,
+        'status' => ContentStatus::Draft,
+        'media_url' => 'https://example.test/reel.mp4',
+        'draft_ready_at' => now(),
+    ]);
+
+    $version = $content->versions()->create([
+        'label' => 'Versi User #1',
+        'source' => VersionSource::User,
+        'headline' => 'Harbour at dusk',
+        'caption' => 'A caption',
+        'hashtags' => ['#harbour'],
+        'user_edited' => true,
+    ]);
+
+    $content->forceFill(['selected_version_id' => $version->id, 'aspect' => '9/16'])->save();
+
+    $content->targets()->create([
+        'instagram_account_id' => $account->id,
+        'template_id' => 'simedia-single-portal',
+        'media_urls' => ['https://example.test/reel.mp4'],
+        'rendered_media_urls' => ['https://example.test/cover.png'],
+    ]);
+
+    return $content->refresh();
+}
+
 function composioPublishOk(): array
 {
     return [
@@ -379,6 +417,25 @@ test('another user cannot schedule this draft', function () {
             'scheduled_at' => now()->addDay()->toIso8601String(),
         ])
         ->assertNotFound();
+});
+
+test('a reels draft creates a reels container and publishes it', function () {
+    Queue::fake();
+    Http::fake(composioPublishOk());
+
+    $user = User::factory()->create();
+    $content = publishableReels($user);
+
+    $this->actingAs($user)->postJson('/api/v1/contents/publish', ['ids' => [$content->id]])->assertOk();
+    $schedule = Schedule::query()->where('content_id', $content->id)->first();
+
+    (new PublishPublicationJob($schedule->id))->handle(app(InstagramPublisher::class));
+
+    Http::assertSent(fn ($request) => $request->url() === 'https://composio.test/api/v3.1/tools/execute/INSTAGRAM_POST_IG_USER_MEDIA'
+        && $request['arguments']['media_type'] === 'REELS'
+        && $request['arguments']['video_url'] === 'https://example.test/reel.mp4'
+        && $request['arguments']['cover_url'] === 'https://example.test/cover.png'
+        && $request['arguments']['share_to_feed'] === true);
 });
 
 test('a two slide carousel can be published', function () {

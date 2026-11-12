@@ -99,3 +99,12 @@ test('editing a saved draft restores its opening, category, slide copy and text 
         ->and($file)->toContain('version?.slide_bodies')
         ->and($file)->toContain('normalizeTextStyle(content.text_style)');
 });
+
+test('the reels template canvas is nine by sixteen and has one slide', function () {
+    $slide = file_get_contents(resource_path('js/components/simedia/wizard/TemplateSlide.tsx'));
+    $wizard = file_get_contents(resource_path('js/lib/wizard.ts'));
+
+    expect($slide)->toContain("aspect === '9/16'")
+        ->and($wizard)->toContain('Reels: { min: 1, max: 1 }')
+        ->and($wizard)->toContain("format === 'Reels' ? 1");
+});
