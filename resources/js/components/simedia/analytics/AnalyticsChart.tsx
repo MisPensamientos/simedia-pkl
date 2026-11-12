@@ -15,16 +15,17 @@ import { SimediaEmptyState } from '@/components/simedia/SimediaUi'
 import { axisDate, formatCount, tooltipDate } from '@/lib/analytics'
 import type { MetricPoint } from '@/types/narvia-types'
 
-const seriesLabel = (value: string): string => (value === 'likes' ? 'Likes' : 'Comments')
+const seriesLabel = (value: string): string =>
+  value === 'views' ? 'Views' : value === 'likes' ? 'Likes' : 'Comments'
 
-// The reference has no colour: the primary series is ink and the secondary is muted ink, so the
-// two read apart by tone alone and follow the theme in both modes.
+// The reference has no colour: views and likes are ink, comments muted ink. Views sit on their own
+// scale, so the tone and the two axes, not a third colour, keep the three series apart.
 const seriesColor = (value: string): string =>
-  value === 'likes' ? 'var(--color-foreground)' : 'var(--color-muted-foreground)'
+  value === 'comments' ? 'var(--color-muted-foreground)' : 'var(--color-foreground)'
 
 /**
- * Tooltip that always lists both series, so a day with zero comments still shows a zero instead of
- * silently dropping the row the reader wants to compare against.
+ * Tooltip that lists every series, including a zero. The two scales are different, so the value is
+ * the number itself; the left/right axis is the reader's cue for which scale it came from.
  *
  * `TooltipContentProps` marks its payload props required because recharts injects them at render
  * time; the element is created without them, so the props are read as partial here.
@@ -58,14 +59,14 @@ const ChartTooltip = ({ active, payload, label }: Partial<TooltipContentProps<nu
 }
 
 /**
- * Likes and comments over the chosen window.
+ * Views, likes, and comments over the chosen window, in one chart.
  *
- * Two filled areas rather than bare lines, matching the reference the Product Owner supplied. The
- * legend is left off because the card title names both metrics and the tooltip labels every row;
- * `docs/design.md` asks for a legend only when those cues are missing.
+ * Views are an order of magnitude larger than engagement, so they keep their own left axis while
+ * likes and comments share the right axis. One card means one window and one tooltip; a third
+ * colour is unnecessary because the axes and the tooltip already name each series.
  *
- * No period control here: the page's filter row owns the window for both charts at once, and a
- * second control inside a card would let the two disagree about which range they plot.
+ * No period control here: the page's filter row owns the window, and a second control inside a
+ * card would let the numbers disagree about which range they plot.
  */
 export const AnalyticsChart = ({
   points,
@@ -78,13 +79,13 @@ export const AnalyticsChart = ({
   loading?: boolean
 }) => {
   // Recharts draws an empty axis for an empty window; a sentence is the honest thing to show.
-  const peaked = points.some((point) => point.likes > 0 || point.comments > 0)
+  const peaked = points.some((point) => point.views > 0 || point.likes > 0 || point.comments > 0)
 
   return (
     <Card className='gap-4'>
       <CardHeader>
-        <CardTitle>{'Likes and comments'}</CardTitle>
-        <CardDescription>{`Total for ${rangeLabel}`}</CardDescription>
+        <CardTitle>{'Views, likes and comments'}</CardTitle>
+        <CardDescription>{`Views on the left, engagement on the right — total for ${rangeLabel}`}</CardDescription>
       </CardHeader>
 
       <div className='h-64 w-full px-2 md:h-72'>
@@ -93,7 +94,7 @@ export const AnalyticsChart = ({
         ) : !peaked ? (
           <SimediaEmptyState
             title='No metrics in this period'
-            description='No post in this window has likes or comments yet. Try a longer period.'
+            description='No post in this window has views, likes, or comments yet. Try a longer period.'
           />
         ) : (
           <ResponsiveContainer
@@ -101,58 +102,87 @@ export const AnalyticsChart = ({
             height='100%'
             initialDimension={{ width: 320, height: 160 }}
           >
-          <AreaChart data={points} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
-            <defs>
-              <linearGradient id='analytics-likes' x1='0' y1='0' x2='0' y2='1'>
-                <stop offset='0%' stopColor='var(--color-foreground)' stopOpacity={0.85} />
-                <stop offset='100%' stopColor='var(--color-foreground)' stopOpacity={0} />
-              </linearGradient>
-              <linearGradient id='analytics-comments' x1='0' y1='0' x2='0' y2='1'>
-                <stop offset='0%' stopColor='var(--color-muted-foreground)' stopOpacity={0.45} />
-                <stop offset='100%' stopColor='var(--color-muted-foreground)' stopOpacity={0} />
-              </linearGradient>
-            </defs>
+            <AreaChart data={points} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
+              <defs>
+                <linearGradient id='analytics-views' x1='0' y1='0' x2='0' y2='1'>
+                  <stop offset='0%' stopColor='var(--color-foreground)' stopOpacity={0.22} />
+                  <stop offset='100%' stopColor='var(--color-foreground)' stopOpacity={0} />
+                </linearGradient>
+                <linearGradient id='analytics-likes' x1='0' y1='0' x2='0' y2='1'>
+                  <stop offset='0%' stopColor='var(--color-foreground)' stopOpacity={0.55} />
+                  <stop offset='100%' stopColor='var(--color-foreground)' stopOpacity={0} />
+                </linearGradient>
+                <linearGradient id='analytics-comments' x1='0' y1='0' x2='0' y2='1'>
+                  <stop offset='0%' stopColor='var(--color-muted-foreground)' stopOpacity={0.35} />
+                  <stop offset='100%' stopColor='var(--color-muted-foreground)' stopOpacity={0} />
+                </linearGradient>
+              </defs>
 
-            <CartesianGrid stroke='var(--color-border)' strokeDasharray='3 3' vertical={false} />
+              <CartesianGrid stroke='var(--color-border)' strokeDasharray='3 3' vertical={false} />
 
-            <XAxis
-              dataKey='date'
-              tickFormatter={axisDate}
-              tickLine={false}
-              axisLine={false}
-              minTickGap={24}
-              tick={{ fill: 'var(--color-muted-foreground)', fontSize: 11 }}
-            />
+              <XAxis
+                dataKey='date'
+                tickFormatter={axisDate}
+                tickLine={false}
+                axisLine={false}
+                minTickGap={24}
+                tick={{ fill: 'var(--color-muted-foreground)', fontSize: 11 }}
+              />
 
-            <YAxis
-              tickLine={false}
-              axisLine={false}
-              width={36}
-              tick={{ fill: 'var(--color-muted-foreground)', fontSize: 11 }}
-            />
+              <YAxis
+                yAxisId='views'
+                tickLine={false}
+                axisLine={false}
+                width={44}
+                tickFormatter={formatCount}
+                tick={{ fill: 'var(--color-muted-foreground)', fontSize: 11 }}
+              />
 
-            <Tooltip content={<ChartTooltip />} cursor={{ stroke: 'var(--color-border)' }} />
+              <YAxis
+                yAxisId='engagement'
+                orientation='right'
+                tickLine={false}
+                axisLine={false}
+                width={36}
+                tickFormatter={formatCount}
+                tick={{ fill: 'var(--color-muted-foreground)', fontSize: 11 }}
+              />
 
-            <Area
-              type='monotone'
-              dataKey='likes'
-              name='Likes'
-              stroke='var(--color-foreground)'
-              strokeWidth={2}
-              fill='url(#analytics-likes)'
-              dot={false}
-            />
+              <Tooltip content={<ChartTooltip />} cursor={{ stroke: 'var(--color-border)' }} />
 
-            <Area
-              type='monotone'
-              dataKey='comments'
-              name='Comments'
-              stroke='var(--color-muted-foreground)'
-              strokeWidth={2}
-              fill='url(#analytics-comments)'
-              dot={false}
-            />
-          </AreaChart>
+              <Area
+                yAxisId='views'
+                type='monotone'
+                dataKey='views'
+                name='Views'
+                stroke='var(--color-foreground)'
+                strokeWidth={2}
+                fill='url(#analytics-views)'
+                dot={false}
+              />
+
+              <Area
+                yAxisId='engagement'
+                type='monotone'
+                dataKey='likes'
+                name='Likes'
+                stroke='var(--color-foreground)'
+                strokeWidth={2}
+                fill='url(#analytics-likes)'
+                dot={false}
+              />
+
+              <Area
+                yAxisId='engagement'
+                type='monotone'
+                dataKey='comments'
+                name='Comments'
+                stroke='var(--color-muted-foreground)'
+                strokeWidth={2}
+                fill='url(#analytics-comments)'
+                dot={false}
+              />
+            </AreaChart>
           </ResponsiveContainer>
         )}
       </div>

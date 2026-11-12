@@ -8,6 +8,7 @@ use App\Http\Controllers\Api\V1\InstagramPostController;
 use App\Http\Controllers\Api\V1\MediaController;
 use App\Http\Controllers\Api\V1\NewsController;
 use App\Http\Controllers\Api\V1\PublicationController;
+use App\Http\Controllers\Simedia\AnalyticsController;
 use App\Http\Controllers\Simedia\CreateController;
 use Illuminate\Support\Facades\Route;
 
@@ -48,6 +49,11 @@ Route::middleware(['web', 'auth', 'throttle:60,1'])->prefix('v1')->name('api.v1.
         ->name('instagram-posts.refresh.status');
 
     Route::get('/create-data', [CreateController::class, 'data'])->name('create.data');
+
+    // Insights are fetched only when the Analytics button asks; there is no scheduler.
+    Route::post('/analytics/refresh', [AnalyticsController::class, 'refresh'])
+        ->middleware('throttle:6,1')
+        ->name('analytics.refresh');
 
     Route::get('/news', [NewsController::class, 'index'])->name('news.index');
     // No schedule: the article picker asks for a refresh, so the work happens when an operator

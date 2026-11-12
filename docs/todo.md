@@ -10,7 +10,7 @@ Terakhir diperbarui: 2026-11-11, pada commit `ef7b8ad`.
 
 | Hal | Keadaan |
 | --- | --- |
-| Test | `php artisan test --compact`: **509 lulus**, 2.908 assertion |
+| Test | `php artisan test --compact`: **518 lulus**, 2.947 assertion |
 | Type check, lint, build | `npm run typecheck`, `npx eslint resources/js`, `npm run build` — bersih |
 | Berkas test / berkas frontend | 75 berkas test, 108 berkas `.ts`/`.tsx` |
 | Halaman | Lima: Dashboard, Content, Schedule, Accounts, Analytics; Create adalah modal di halaman mana pun |
@@ -45,7 +45,7 @@ Berlaku untuk semua pekerjaan, termasuk agen.
 | Create | [x] | Setup satu dialog berisi satu pertanyaan per layar, pilih referensi, wizard tiga langkah, AI |
 | Schedule | [x] | Kalender minggu, bulan, dan daftar; jam ditulis di dalam kartu; dialog tambah draf; test `SchedulePageTest` |
 | Accounts | [x] | Tabel, KPI, dialog detail, wizard setup |
-| Analytics | [x] | Empat KPI, dua grafik, kisi pos terverifikasi |
+| Analytics | [x] | Empat KPI, satu grafik gabungan, kisi pos terverifikasi |
 | Audit PO per modul | [!] | Menunggu Product Owner |
 
 ### 3a. Create
@@ -130,12 +130,12 @@ Berlaku untuk semua pekerjaan, termasuk agen.
 
 | Butir | Status | Bukti |
 | --- | --- | --- |
-| Empat KPI, dua grafik, pemilih akun | [x] | `AnalyticsKpiRow`, `AnalyticsChart`, `AnalyticsViewsChart` |
+| Empat KPI, satu grafik gabungan | [x] | `AnalyticsKpiRow`, `AnalyticsChart` dengan sumbu views dan engagement |
 | Kisi pos dengan metrik saat hover | [x] | `MediaTile` dengan prop `stats` |
 | Metrik tidak tersedia ditandai, bukan nol | [!] | Menunggu sumber metrik nyata (PRD §11) |
 | Seri harian penuh 90 hari, hari kosong nol | [x] | `AnalyticsController`, test jendela |
 | Satu aturan tanggal terbit | [x] | `publishedAt` di `lib/content-grid.ts` |
-| Grafik kosong memakai keadaan kosong | [x] | `AnalyticsChart`, `AnalyticsViewsChart` |
+| Grafik kosong memakai keadaan kosong | [x] | `AnalyticsChart` |
 | Dashboard satu snapshot | [x] | `lib/dashboard.ts` |
 | Strip perhatian hanya saat ada kegagalan | [x] | Mengembalikan `null` saat `count === 0` |
 | Audit PO Analytics dan Dashboard | [!] | Menunggu PO |
@@ -154,7 +154,7 @@ Berlaku untuk semua pekerjaan, termasuk agen.
 | AI teks | [x] | `RiverTextGenerator` lewat gateway OpenAI-compatible |
 | AI gambar | [x] | `CloudflareImageGenerator`, `ImageDraftWriter`, `ImageBatchRateLimiter` |
 | Publikasi | [!] | `InstagramPublisher` lewat Composio, termasuk container `REELS` dengan `video_url`, `cover_url`, dan `share_to_feed`; diuji dengan `Http::fake` (`PublicationTest`); terbit ke Instagram nyata belum dibuktikan dan menunggu terowongan media publik |
-| Metrik | [!] | `post_metrics` ada; sumbernya masih data contoh |
+| Metrik | [x] | `post_metrics` diisi manual dari `INSTAGRAM_GET_IG_MEDIA_INSIGHTS` lewat tombol Analytics; tanpa scheduler |
 
 ### 4a. Sumber berita
 
@@ -168,6 +168,7 @@ Berlaku untuk semua pekerjaan, termasuk agen.
 | Refresh berita lebih cepat | [x] | Sumber dan halaman artikel diambil lewat `Http::pool`; feed nasional di-cache per refresh; `KompasIndexReader` paralel. Live: Nasional 7 detik, DKI lokal 13 detik (sebelumnya 26–40 detik) |
 | Lebar referensi | [x] | Langkah Reference 920px agar empat kartu 208px muat penuh; langkah lain tidak berubah |
 | Prev setup | [x] | Media kembali ke Reference (AI) atau How (manual); Reference kembali ke Source; Source tetap dianggap dijawab |
+| Retry publikasi | [x] | Kartu detail menampilkan `Retry publication` saat publikasi `FAILED` dan konten masih draf; memanggil endpoint publish lalu reload |
 | Rasio detail konten | [x] | Dialog detail menurunkan lebar dari rasio dan tinggi, lalu tinggi dari lebar; canvas 4:5/1:1/9:16 tidak diregangkan dan menyusut dengan rasio tetap |
 | External link referensi | [x] | Kartu artikel dan post punya ikon tautan di kiri atas; membuka tab baru tanpa memilih kartu |
 | Akun picker dan seed | [x] | Subtitle akun memakai provinsi, bukan username; langkah Account tinggi 540px di desktop dan daftar menggulir; seed demo menjadi 10 akun di 10 provinsi |
@@ -217,7 +218,7 @@ Diurutkan dari yang paling menghalangi.
 | Aset Vite | [x] | Build lulus; dev server dijalankan `npm run dev` |
 | Database | [x] | PostgreSQL 18.6 lewat compose simedia (`simedia-postgres`, 127.0.0.1:5432); SQLite hanya untuk test |
 | Cache | [x] | Redis 8.2.10 lewat compose simedia (`simedia-redis`, 127.0.0.1:6379), `CACHE_STORE=redis`; sesi dan antrean tetap `database` |
-| Test backend | [x] | `php artisan test --compact`: 509 lulus, 2.908 assertion. `phpunit.xml` memaksa SQLite `:memory:` dan `APP_ENV=testing` lewat `<server>`, sehingga `DB_CONNECTION=pgsql` dari shell tidak menyentuh database pengembangan |
+| Test backend | [x] | `php artisan test --compact`: 518 lulus, 2.947 assertion. `phpunit.xml` memaksa SQLite `:memory:` dan `APP_ENV=testing` lewat `<server>`, sehingga `DB_CONNECTION=pgsql` dari shell tidak menyentuh database pengembangan |
 | Worker antrean | [ ] | Tidak ada proses `queue:work`/`queue:listen` |
 | Penjadwal | [ ] | `schedule:run` tidak berjalan. `routes/console.php` hanya menjadwalkan `publications:process-scheduled`. `artisan dev` menyalakan `queue:listen` tetapi **tidak** `schedule:work`, jadi jadwal `Auto Schedule` tidak pernah terkirim tanpa proses terpisah |
 | Gateway AI | [x] | 9router di `http://localhost:20128/v1`, 44 model, generasi ±1 detik |

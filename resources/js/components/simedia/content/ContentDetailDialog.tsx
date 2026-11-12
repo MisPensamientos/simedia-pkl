@@ -1,8 +1,12 @@
 import { useEffect, useState } from 'react'
 
+import { router } from '@inertiajs/react'
+import { toast } from 'sonner'
+
 import {
   ArrowLeftIcon,
   ArrowRightIcon,
+  ArrowsClockwiseIcon,
   FlipHorizontalIcon,
   ImageSquareIcon,
   InstagramLogoIcon,
@@ -56,6 +60,7 @@ export const ContentDetailDialog = ({
 }) => {
   const [active, setActive] = useState(0)
   const [flipped, setFlipped] = useState(false)
+  const [retrying, setRetrying] = useState(false)
 
   const slides = content ? slideUrls(content) : []
   const many = slides.length > 1
@@ -111,6 +116,37 @@ export const ContentDetailDialog = ({
   const handle = account?.handle ?? 'Unassigned'
   const stateLabel = publication ? STATE_LABEL[publication.state] : 'Draft'
   const size = cardSize(content.aspect)
+
+  const retryPublication = async () => {
+    setRetrying(true)
+
+    try {
+      const response = await fetch('/api/v1/contents/publish', {
+        method: 'POST',
+        headers: {
+          Accept: 'application/json',
+          'Content-Type': 'application/json',
+          'X-Requested-With': 'XMLHttpRequest',
+          // `(?:^|;\s*)` anchors the name so the logout cookie `XSRF-TOKEN-DELETED` is not read instead.
+          'X-XSRF-TOKEN': decodeURIComponent(document.cookie.match(/(?:^|;\s*)XSRF-TOKEN=([^;]+)/)?.[1] ?? '')
+        },
+        body: JSON.stringify({ ids: [content.id] })
+      })
+
+      if (!response.ok) {
+        const payload = (await response.json().catch(() => null)) as { message?: string } | null
+
+        throw new Error(payload?.message ?? `The publication could not be retried (HTTP ${response.status}).`)
+      }
+
+      toast.success('Publication queued again.')
+      router.reload()
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'The publication could not be retried.')
+    } finally {
+      setRetrying(false)
+    }
+  }
 
   const front = (
     <div className='relative flex h-full w-full flex-col'>
@@ -304,6 +340,18 @@ export const ContentDetailDialog = ({
             </>
           ) : null}
         </dl>
+
+        {publication?.state === 'FAILED' && content.status === 'Draft' ? (
+          <div className='mt-4'>
+            <Button size='sm' className='w-full gap-1.5' disabled={retrying} onClick={() => void retryPublication()}>
+              <ArrowsClockwiseIcon
+                aria-hidden='true'
+                className={cn('size-4', retrying && 'animate-spin motion-reduce:animate-none')}
+              />
+              {retrying ? 'Retrying…' : 'Retry publication'}
+            </Button>
+          </div>
+        ) : null}
 
         {publication?.publication_url && (
           <div className='mt-4'>

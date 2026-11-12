@@ -21,7 +21,6 @@ test('list and dialog images decode off the main path', function () {
 test('the charts never mount into a zero sized container', function () {
     $charts = [
         'js/components/simedia/analytics/AnalyticsChart.tsx',
-        'js/components/simedia/analytics/AnalyticsViewsChart.tsx',
         'js/components/simedia/dashboard/ContentCompositionChart.tsx',
         'js/components/simedia/dashboard/PublishingActivityChart.tsx',
     ];
@@ -39,7 +38,6 @@ test('the charts never mount into a zero sized container', function () {
 test('the charts reserve their space while the data is still loading', function () {
     $charts = [
         'js/components/simedia/analytics/AnalyticsChart.tsx',
-        'js/components/simedia/analytics/AnalyticsViewsChart.tsx',
         'js/components/simedia/dashboard/ContentCompositionChart.tsx',
         'js/components/simedia/dashboard/PublishingActivityChart.tsx',
     ];

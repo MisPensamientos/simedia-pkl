@@ -1,11 +1,11 @@
 import { useState } from 'react'
 
-import { ChartBarIcon } from '@phosphor-icons/react'
-import { usePage } from '@inertiajs/react'
+import { ArrowsClockwiseIcon, ChartBarIcon } from '@phosphor-icons/react'
+import { router, usePage } from '@inertiajs/react'
+import { toast } from 'sonner'
 
 import AnalyticsChart from '@/components/simedia/analytics/AnalyticsChart'
 import AnalyticsKpiRow from '@/components/simedia/analytics/AnalyticsKpiRow'
-import AnalyticsViewsChart from '@/components/simedia/analytics/AnalyticsViewsChart'
 import ContentDetailDialog from '@/components/simedia/content/ContentDetailDialog'
 import ContentFilters, {
   DEFAULT_FILTERS,
@@ -13,6 +13,7 @@ import ContentFilters, {
   type ContentFiltersState
 } from '@/components/simedia/content/ContentFilters'
 import ContentGrid from '@/components/simedia/content/ContentGrid'
+import { Button } from '@/components/ui/button'
 import { SimediaEmptyState, SimediaPageHeader } from '@/components/simedia/SimediaUi'
 import { useDayRollover } from '@/hooks/use-day-rollover'
 import { usePublicationWatch } from '@/hooks/use-publication-watch'
@@ -20,6 +21,7 @@ import { activityWindow, witaDate } from '@/lib/dashboard'
 import { analyticsSummary, seriesForDays } from '@/lib/analytics'
 import { STATE_LABEL, buildPublicationGrid, findPublicationRow, publishedAt, slideUrls, type GridRow } from '@/lib/content-grid'
 import { relativeTime } from '@/lib/relative-time'
+import { cn } from '@/lib/utils'
 import AppLayout from '@/layouts/AppLayout'
 import type { Platform } from '@/configs/platforms'
 import type { AccountRow } from '@/lib/accounts'
@@ -53,6 +55,7 @@ const Analytics = () => {
   useDayRollover(lastDay)
   const [filters, setFilters] = useState<ContentFiltersState>(DEFAULT_FILTERS)
   const [selectedId, setSelectedId] = useState<number | null>(null)
+  const [refreshingMetrics, setRefreshingMetrics] = useState(false)
 
   const grid = buildPublicationGrid(contents, publications, serverAccounts)
   const metricsById = new Map(metrics.map((row) => [row.content_id, row]))
@@ -155,12 +158,78 @@ const Analytics = () => {
   const filterActive =
     filters.accountId !== 'all' || filters.platform !== 'all' || filters.days !== 'all'
 
+  /**
+   * The only trigger for provider insights. Nothing on page load calls Composio: the button is
+   * explicit, and the server cooldown keeps a double press from spending the same call twice.
+   */
+  const refreshMetrics = async () => {
+    setRefreshingMetrics(true)
+
+    try {
+      const response = await fetch('/api/v1/analytics/refresh', {
+        method: 'POST',
+        headers: {
+          Accept: 'application/json',
+          'Content-Type': 'application/json',
+          'X-Requested-With': 'XMLHttpRequest',
+          // `(?:^|;\s*)` anchors the name so the logout cookie `XSRF-TOKEN-DELETED` is not read.
+          'X-XSRF-TOKEN': decodeURIComponent(document.cookie.match(/(?:^|;\s*)XSRF-TOKEN=([^;]+)/)?.[1] ?? '')
+        },
+        body: JSON.stringify({})
+      })
+
+      const payload = (await response.json().catch(() => null)) as
+        | { data?: { refreshed?: number; skipped?: number; cooldown?: number; warnings?: string[] }; message?: string }
+        | null
+
+      if (!response.ok) {
+        throw new Error(payload?.message ?? `Metrics could not be refreshed (HTTP ${response.status}).`)
+      }
+
+      const data = payload?.data
+      const warnings = data?.warnings ?? []
+
+      if (warnings.length > 0) {
+        toast.warning(warnings[0])
+      } else if ((data?.refreshed ?? 0) === 0) {
+        if ((data?.cooldown ?? 0) > 0) {
+          toast.info('Metrics were refreshed recently. Try again in a minute.')
+        } else {
+          toast.info('No provider metrics to refresh yet.')
+        }
+      } else {
+        toast.success(`Refreshed metrics for ${data?.refreshed} post${data?.refreshed === 1 ? '' : 's'}.`)
+      }
+
+      router.reload({ only: ['metrics', 'series'] })
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Metrics could not be refreshed.')
+    } finally {
+      setRefreshingMetrics(false)
+    }
+  }
+
   return (
     <AppLayout>
       <div className='flex flex-col gap-6'>
         <SimediaPageHeader
           title='Analytics'
           description='How your published posts performed over a chosen period.'
+          actions={
+            <Button
+              variant='outline'
+              size='sm'
+              className='h-9 gap-1.5'
+              disabled={refreshingMetrics}
+              onClick={() => void refreshMetrics()}
+            >
+              <ArrowsClockwiseIcon
+                aria-hidden='true'
+                className={cn('size-4', refreshingMetrics && 'animate-spin motion-reduce:animate-none')}
+              />
+              {refreshingMetrics ? 'Refreshing…' : 'Refresh metrics'}
+            </Button>
+          }
         />
 
         <ContentFilters
@@ -174,8 +243,6 @@ const Analytics = () => {
         <AnalyticsKpiRow summary={summary} />
 
         <AnalyticsChart points={points} rangeLabel={rangeLabel} />
-
-        <AnalyticsViewsChart points={points} rangeLabel={rangeLabel} />
 
         {rows.length === 0 ? (
           <SimediaEmptyState

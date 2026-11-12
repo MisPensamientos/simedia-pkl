@@ -238,6 +238,7 @@ Lima rute halaman di atas adalah seluruh halaman frontend yang terpasang. Create
 
 ### Prop Analytics
 
+`POST /api/v1/analytics/refresh` menyegarkan insights publication milik pemanggil hanya saat tombol Analytics ditekan. Hanya publication `PUBLISHED` dengan `external_post_id` yang diproses; `INSTAGRAM_GET_IG_MEDIA_INSIGHTS` memberi total lifetime, lalu delta terhadap `post_metrics` yang sudah ada ditulis ke baris hari ini. Cooldown 1 menit per publication mencegah panggilan ganda. Tidak ada scheduler atau polling metrik.
 Halaman Analytics menerima prop `series` berupa peta akun ke titik harian, ditambah kunci `all` untuk gabungan. Setiap seri berisi tepat 90 titik, berakhir pada `lastDay`; hari tanpa metrik bernilai nol, bukan hilang, supaya grafik memegang slotnya dan `All time` tidak menarik hari dari luar jendela. Metrik yang lebih lama dari 90 hari tidak dikirim. Akun yang belum punya metrik tidak mendapat kunci, sehingga kartu grafik menampilkan keadaan kosong.
 
 ### Alur Content di frontend

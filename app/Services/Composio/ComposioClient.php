@@ -85,6 +85,28 @@ class ComposioClient
     }
 
     /**
+     * @param  list<string>  $metrics
+     * @return array<string, mixed>
+     */
+    public function getIgMediaInsights(
+        string $igMediaId,
+        array $metrics,
+        string $connectedAccountId,
+        string $userId,
+    ): array {
+        return $this->executeTool(
+            'INSTAGRAM_GET_IG_MEDIA_INSIGHTS',
+            [
+                'ig_media_id' => $igMediaId,
+                'metric' => $metrics,
+                'period' => 'lifetime',
+            ],
+            $connectedAccountId,
+            $userId,
+        );
+    }
+
+    /**
      * @param  list<string>  $fields
      * @return array<string, mixed>
      */

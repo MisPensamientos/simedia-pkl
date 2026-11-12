@@ -125,3 +125,14 @@ test('the detail card keeps its aspect instead of stretching to a fixed box', fu
         ->and($file)->not->toContain('[--flip-height:min(640px')
         ->and($file)->not->toContain('const dialogWidth =');
 });
+
+test('a failed publication can be retried from the detail card', function () {
+    $file = file_get_contents(resource_path('js/components/simedia/content/ContentDetailDialog.tsx'));
+
+    expect($file)->toContain("publication?.state === 'FAILED'")
+        ->and($file)->toContain("content.status === 'Draft'")
+        ->and($file)->toContain('Retry publication')
+        ->and($file)->toContain("fetch('/api/v1/contents/publish'")
+        ->and($file)->toContain('router.reload()')
+        ->and($file)->toContain('ArrowsClockwiseIcon');
+});

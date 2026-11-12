@@ -11,6 +11,8 @@ use App\Models\Content;
 use App\Models\InstagramAccount;
 use App\Models\PostMetric;
 use App\Models\Schedule;
+use App\Services\Analytics\PublicationInsightRefresher;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -24,6 +26,16 @@ use Inertia\Response;
  */
 class AnalyticsController extends Controller
 {
+    public function refresh(Request $request, PublicationInsightRefresher $refresher): JsonResponse
+    {
+        // Manual only: the page's button calls this, and no schedule or page load spends a provider call.
+        @set_time_limit(120);
+
+        return response()->json([
+            'data' => $refresher->refresh($request->user()),
+        ]);
+    }
+
     public function index(Request $request): Response
     {
         $userId = $request->user()->id;

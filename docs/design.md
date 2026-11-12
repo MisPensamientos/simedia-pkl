@@ -176,7 +176,7 @@ Satu daftar konfigurasi menjadi sumber label, ikon, dan status platform. Label R
 | Content | ContentFilters, ContentPreview, MediaTile, DraftStrip, ContentGrid, ContentTabs, ContentDetailDialog |
 | Schedule | ScheduleCalendar, ScheduleCard, ScheduleAddDialog |
 | Accounts | AccountDetailDialog, AccountSetupWizard, AccountLocationStep, AccountTemplateStep, AccountTemplateCarousel |
-| Analytics | AnalyticsKpiRow, AnalyticsChart, AnalyticsViewsChart |
+| Analytics | AnalyticsKpiRow, AnalyticsChart |
 | Dashboard | DashboardAttentionStrip, DashboardKpiRow, ContentCompositionChart, PublishingActivityChart, RecentPublications |
 
 Aturan komponen:
@@ -208,7 +208,7 @@ Aturan komponen:
 | Create | Kepala halaman, dialog setup satu pertanyaan per layar, wizard tiga langkah, panel isi, ringkasan | Menyimpan draft, menerbitkan, atau menjadwalkan |
 | Schedule | Kepala halaman, `Add drafts`, toolbar kalender dengan tiga tampilan, kalender minggu/bulan/daftar | Menempatkan draf pada hari dan menulis jamnya |
 | Accounts | Kepala halaman, tiga KPI, tabel tiga kolom (Account, Location, Status), dialog detail dua kolom | Membuka detail akun |
-| Analytics | Kepala halaman, baris filter yang sama dengan Content, empat KPI, dua grafik, kisi pos, detail pos | Menyaring akun, platform, dan rentang |
+| Analytics | Kepala halaman, baris filter yang sama dengan Content, empat KPI, satu grafik gabungan, kisi pos, detail pos | Menyaring akun, platform, dan rentang |
 
 Aturan pola:
 
@@ -310,6 +310,8 @@ Aturan alur Content:
 - Tab `All` menampilkan strip draf di atas kisi terbit. Tab `Published` dan `Drafts` menampilkan satu kisi 4:5 yang sama, tanpa strip.
 - Paginasi delapan kartu per halaman dan tombol `Load more` hanya muncul bila ada sisa. Berpindah tab mengembalikan halaman ke yang pertama.
 - Dialog detail menghitung lebar kartu dari rasio konten dan tinggi yang tersedia, lalu tinggi kartu dari lebar itu. Canvas 4:5, 1:1, dan 9:16 tidak pernah diregangkan; pada layar sempit kartu menyusut dengan rasio tetap. Footer akun 44px termasuk tinggi kartu, bukan bagian rasio canvas.
+- Header Analytics punya tombol `Refresh metrics`; tidak ada jadwal atau polling metrik. Tombol memanggil `POST /api/v1/analytics/refresh`, menulis delta lifetime ke baris `post_metrics` hari ini, lalu memuat ulang `metrics` dan `series`. Cooldown 1 menit per publication mencegah tekan ganda membelanjakan panggilan Composio.
+- Bila publikasi berstatus `FAILED` dan konten masih draf, sisi belakang kartu menampilkan `Retry publication`. Tombol memanggil `POST /api/v1/contents/publish` dengan id konten, lalu memuat ulang props; status `PENDING` dipantau `usePublicationWatch`.
 - Kisi memakai satu bentuk baris datar untuk ketiga sumber tab, sehingga tab `Drafts` tidak memerlukan komponen kisi kedua.
 - Pos dengan lebih dari satu slide ditandai ikon `Cards` di pojok kanan atas kartu, selalu terlihat dan tanpa hover. Badge ini juga muncul di strip draf, karena jumlah slide adalah fakta tentang pos, bukan sesuatu yang perlu dicari dengan menyorot kartu.
 - Status duduk di atas gambar sebagai chip dengan latar token terang. Badge waktu tidak dipakai lagi: waktu relatif hanya berulang di dialog detail.
@@ -401,13 +403,13 @@ Aturan grafik: warna hanya dari token, bidang datar tanpa bayangan, kisi tipis m
 
 ### Alur Analytics
 
-Kepala halaman memuat judul dan deskripsi. Di bawahnya kontrol filter yang sama dengan halaman Content — satu tombol `Filters` berisi akun, platform, dan rentang waktu — lalu empat KPI, dua grafik, dan kisi post. Semuanya membaca filter yang sama, sehingga angka di layar selalu menggambarkan himpunan post yang sama.
+Kepala halaman memuat judul dan deskripsi. Di bawahnya kontrol filter yang sama dengan halaman Content — satu tombol `Filters` berisi akun, platform, dan rentang waktu — lalu empat KPI, satu grafik gabungan, dan kisi post. Semuanya membaca filter yang sama, sehingga angka di layar selalu menggambarkan himpunan post yang sama.
 
-Views punya kartu grafik sendiri, bukan seri ketiga di grafik likes dan komentar: views lebih besar satu orde, jadi bila berbagi sumbu, likes dan komentar akan menempel di garis nol.
+Views, likes, dan comments berbagi satu kartu. Views memakai sumbu kiri karena lebih besar satu orde; likes dan comments memakai sumbu kanan. Tooltip menampilkan ketiganya, jadi satu kartu tetap terbaca tanpa seri yang menempel di garis nol.
 
-Grafik tidak lagi punya kontrol periode sendiri. Rentang waktu dimiliki baris filter, jadi kedua kartu tidak mungkin menampilkan rentang yang berbeda, dan "7 hari" berarti jendela yang sama seperti di halaman Content. Kartu hanya menulis rentangnya di deskripsi. Karena grafik selalu memplot sejumlah hari tetap, `All time` menggambar 90 hari terakhir dan kartunya menulis demikian — bukan "all time", yang akan menjanjikan lebih dari yang digambar. Grafiknya monokrom: seri Likes `--color-foreground`, Comments `--color-muted-foreground`, tanpa warna chart.
+Grafik tidak lagi punya kontrol periode sendiri. Rentang waktu dimiliki baris filter, jadi kartu tidak mungkin menampilkan rentang yang berbeda, dan "7 hari" berarti jendela yang sama seperti di halaman Content. Kartu hanya menulis rentangnya di deskripsi. Karena grafik selalu memplot sejumlah hari tetap, `All time` menggambar 90 hari terakhir dan kartunya menulis demikian — bukan "all time", yang akan menjanjikan lebih dari yang digambar. Grafiknya monokrom: Views dan Likes memakai `--color-foreground`, Comments memakai `--color-muted-foreground`, tanpa warna chart.
 
-Dengan `All time`, kisi dan KPI memuat seluruh pos terbit, sedangkan kedua grafik tetap menggambar 90 hari terakhir dan kartunya menulis rentang itu. Jendela tanpa metrik menampilkan keadaan kosong, bukan sumbu kosong: recharts menggambar bidang kosong untuk data kosong, dan pesan lebih jujur.
+Dengan `All time`, kisi dan KPI memuat seluruh pos terbit, sedangkan grafik tetap menggambar 90 hari terakhir dan kartunya menulis rentang itu. Jendela tanpa metrik menampilkan keadaan kosong, bukan sumbu kosong: recharts menggambar bidang kosong untuk data kosong, dan pesan lebih jujur.
 
 ### Tab
 

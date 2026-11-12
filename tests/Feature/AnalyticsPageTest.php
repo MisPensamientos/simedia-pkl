@@ -49,6 +49,7 @@ test('the engagement chart draws likes and comments as monochrome token series',
     expect($file)->toContain("from 'recharts'")
         ->and($file)->toContain('ResponsiveContainer')
         ->and($file)->toContain('AreaChart')
+        ->and($file)->toContain("dataKey='views'")
         ->and($file)->toContain("dataKey='likes'")
         ->and($file)->toContain("dataKey='comments'")
         // The Product Owner asked for the reference's white-to-black gradient: the series are ink
@@ -66,31 +67,17 @@ test('the engagement chart draws likes and comments as monochrome token series',
         ->and($file)->toContain('axisDate')
         ->and($file)->toContain('tooltipDate')
         // Both rows stay in the tooltip even when one series is zero.
+        ->and($file)->toContain("name='Views'")
         ->and($file)->toContain("name='Likes'")
         ->and($file)->toContain("name='Comments'")
         ->and($file)->toContain('min-w-[20rem]');
 });
 
-test('views has its own chart card, so the engagement chart stays readable', function () {
-    $file = file_get_contents(resource_path('js/components/simedia/analytics/AnalyticsViewsChart.tsx'));
-
-    expect($file)->toContain('AreaChart')
-        ->and($file)->toContain("dataKey='views'")
-        ->and($file)->toContain('var(--color-foreground)')
-        ->and($file)->not->toContain('var(--chart-')
-        ->and($file)->toContain("'Views'")
-        // The label now comes from the page, so the card itself no longer names a fixed period.
-        ->and($file)->toContain('rangeLabel')
-        ->and($file)->toContain('Total for ')
-        ->and($file)->toContain('axisDate')
-        ->and($file)->toContain('formatCount');
-});
-
 test('the chart card names its metric and the window it plots', function () {
     $file = file_get_contents(resource_path('js/components/simedia/analytics/AnalyticsChart.tsx'));
 
-    expect($file)->toContain("'Likes and comments'")
-        ->and($file)->toContain('Total for ')
+    expect($file)->toContain("'Views, likes and comments'")
+        ->and($file)->toContain('total for ')
         // No control inside the card: the page's filter row owns the window for both charts, so a
         // second control could not disagree with it.
         ->and($file)->not->toContain('Tabs')
@@ -102,7 +89,6 @@ test('the analytics page composes kpi, charts, one filter row and the post grid'
 
     expect($page)->toContain('AnalyticsKpiRow')
         ->and($page)->toContain('AnalyticsChart')
-        ->and($page)->toContain('AnalyticsViewsChart')
         ->and($page)->toContain('ContentGrid')
         ->and($page)->toContain('seriesForDays')
         ->and($page)->toContain('analyticsSummary')
@@ -208,28 +194,30 @@ test('the chart still names the window it plots under all time', function () {
 });
 
 test('a window without metrics shows an empty chart card, not an empty axis', function () {
-    $engagement = file_get_contents(resource_path('js/components/simedia/analytics/AnalyticsChart.tsx'));
-    $views = file_get_contents(resource_path('js/components/simedia/analytics/AnalyticsViewsChart.tsx'));
+    $chart = file_get_contents(resource_path('js/components/simedia/analytics/AnalyticsChart.tsx'));
 
-    expect($engagement)->toContain('SimediaEmptyState')
-        ->and($engagement)->toContain('points.some(')
-        ->and($engagement)->toContain('point.likes > 0 || point.comments > 0')
-        ->and($views)->toContain('SimediaEmptyState')
-        ->and($views)->toContain('points.some(')
-        ->and($views)->toContain('point.views > 0')
+    expect($chart)->toContain('SimediaEmptyState')
+        ->and($chart)->toContain('points.some(')
+        ->and($chart)->toContain('point.views > 0 || point.likes > 0 || point.comments > 0')
         // The loading state still comes first: skeleton, then empty, then the chart.
-        ->and($engagement)->toContain('loading ? (')
-        ->and($views)->toContain('loading ? (')
-        ->and($engagement)->toContain('No metrics in this period')
-        ->and($views)->toContain('No metrics in this period');
+        ->and($chart)->toContain('loading ? (')
+        ->and($chart)->toContain('No metrics in this period');
 });
 
-test('both chart cards take a loading flag and render a skeleton for it', function () {
-    foreach (['AnalyticsChart', 'AnalyticsViewsChart'] as $name) {
-        $file = file_get_contents(resource_path("js/components/simedia/analytics/{$name}.tsx"));
+test('the combined chart takes a loading flag and renders a skeleton for it', function () {
+    $file = file_get_contents(resource_path('js/components/simedia/analytics/AnalyticsChart.tsx'));
 
-        // A comment claiming the states are deferred proves nothing; the branch has to exist.
-        expect($file)->toContain('loading?: boolean')
-            ->and($file)->toContain('<Skeleton');
-    }
+    // A comment claiming the states are deferred proves nothing; the branch has to exist.
+    expect($file)->toContain('loading?: boolean')
+        ->and($file)->toContain('<Skeleton');
+});
+
+test('analytics refreshes metrics only from the header button', function () {
+    $page = file_get_contents(resource_path('js/pages/analytics.tsx'));
+
+    expect($page)->toContain('Refresh metrics')
+        ->and($page)->toContain('/api/v1/analytics/refresh')
+        ->and($page)->toContain('ArrowsClockwiseIcon')
+        ->and($page)->toContain("only: ['metrics', 'series']")
+        ->and($page)->not->toContain('usePoll');
 });
