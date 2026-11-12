@@ -10,7 +10,7 @@ Terakhir diperbarui: 2026-11-11, pada commit `ef7b8ad`.
 
 | Hal | Keadaan |
 | --- | --- |
-| Test | `php artisan test --compact`: **508 lulus**, 2.903 assertion |
+| Test | `php artisan test --compact`: **509 lulus**, 2.908 assertion |
 | Type check, lint, build | `npm run typecheck`, `npx eslint resources/js`, `npm run build` — bersih |
 | Berkas test / berkas frontend | 75 berkas test, 108 berkas `.ts`/`.tsx` |
 | Halaman | Lima: Dashboard, Content, Schedule, Accounts, Analytics; Create adalah modal di halaman mana pun |
@@ -166,6 +166,9 @@ Berlaku untuk semua pekerjaan, termasuk agen.
 | Identitas baris: url + edisi | [x] | Indeks unik `news_items_url_scope_location_id_unique` pada `(url, scope, COALESCE(location_id, ''))`; test `a national article can be stored once but not twice` lulus di PostgreSQL dan SQLite |
 | Edisi lokal per provinsi akun | [x] | Satu edisi per provinsi tempat akun terhubung; `ProvinceNewsCollector` membaca desk Antara, Kompas, Detik, Kumparan, Narasi, CNN, dan CNBC |
 | Refresh berita lebih cepat | [x] | Sumber dan halaman artikel diambil lewat `Http::pool`; feed nasional di-cache per refresh; `KompasIndexReader` paralel. Live: Nasional 7 detik, DKI lokal 13 detik (sebelumnya 26–40 detik) |
+| Lebar referensi | [x] | Langkah Reference 920px agar empat kartu 208px muat penuh; langkah lain tidak berubah |
+| Rasio detail konten | [x] | Dialog detail menurunkan lebar dari rasio dan tinggi, lalu tinggi dari lebar; canvas 4:5/1:1/9:16 tidak diregangkan dan menyusut dengan rasio tetap |
+| External link referensi | [x] | Kartu artikel dan post punya ikon tautan di kiri atas; membuka tab baru tanpa memilih kartu |
 | Akun picker dan seed | [x] | Subtitle akun memakai provinsi, bukan username; langkah Account tinggi 540px di desktop dan daftar menggulir; seed demo menjadi 10 akun di 10 provinsi |
 | Label lokasi picker | [x] | Cakupan `Local` menyebut provinsi di toolbar dengan `MapPinIcon`; `National` tidak menampilkan lokasi; tanpa provinsi menampilkan `No province set` |
 | Refresh post Instagram cepat | [x] | `PostImageStore` menyimpan satu cover per post; refresh async lewat `RefreshInstagramPostsJob`, endpoint status, picker polling. Worker antrean wajib hidup |
@@ -213,7 +216,7 @@ Diurutkan dari yang paling menghalangi.
 | Aset Vite | [x] | Build lulus; dev server dijalankan `npm run dev` |
 | Database | [x] | PostgreSQL 18.6 lewat compose simedia (`simedia-postgres`, 127.0.0.1:5432); SQLite hanya untuk test |
 | Cache | [x] | Redis 8.2.10 lewat compose simedia (`simedia-redis`, 127.0.0.1:6379), `CACHE_STORE=redis`; sesi dan antrean tetap `database` |
-| Test backend | [x] | `php artisan test --compact`: 508 lulus, 2.903 assertion. `phpunit.xml` memaksa SQLite `:memory:` dan `APP_ENV=testing` lewat `<server>`, sehingga `DB_CONNECTION=pgsql` dari shell tidak menyentuh database pengembangan |
+| Test backend | [x] | `php artisan test --compact`: 509 lulus, 2.908 assertion. `phpunit.xml` memaksa SQLite `:memory:` dan `APP_ENV=testing` lewat `<server>`, sehingga `DB_CONNECTION=pgsql` dari shell tidak menyentuh database pengembangan |
 | Worker antrean | [ ] | Tidak ada proses `queue:work`/`queue:listen` |
 | Penjadwal | [ ] | `schedule:run` tidak berjalan. `routes/console.php` hanya menjadwalkan `publications:process-scheduled`. `artisan dev` menyalakan `queue:listen` tetapi **tidak** `schedule:work`, jadi jadwal `Auto Schedule` tidak pernah terkirim tanpa proses terpisah |
 | Gateway AI | [x] | 9router di `http://localhost:20128/v1`, 44 model, generasi ±1 detik |

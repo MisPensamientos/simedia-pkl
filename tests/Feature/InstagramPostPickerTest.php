@@ -80,8 +80,7 @@ test('the picker uses the preview path and shows the verdict as a status line', 
         ->and($picker)->toContain('bg-brand text-brand-foreground')
         ->and($picker)->toContain('bg-destructive text-destructive-foreground')
         ->and($picker)->toContain('text-white')
-        ->and($picker)->not->toContain('rounded-full px-2 py-1 text-xs font-medium')
-        ->and($picker)->not->toContain('absolute top-2 left-2');
+        ->and($picker)->not->toContain('rounded-full px-2 py-1 text-xs font-medium');
 });
 
 test('a refresh warning is not painted as a request error', function () {
@@ -102,4 +101,15 @@ test('the post refresh uses the queued status endpoint', function () {
         ->and($picker)->toContain('60_000')
         ->and($picker)->toContain('1_500')
         ->and($picker)->toContain("status.status === 'done'");
+});
+
+test('reference cards open the publisher in a new tab', function () {
+    $picker = file_get_contents(resource_path('js/components/simedia/create/CreatePickDialog.tsx'));
+
+    expect($picker)->toContain('ArrowSquareOutIcon')
+        ->and($picker)->toContain("target='_blank'")
+        ->and($picker)->toContain("rel='noopener noreferrer'")
+        ->and($picker)->toContain('https://www.instagram.com/p/')
+        ->and($picker)->toContain("'Open article in a new tab'")
+        ->and($picker)->toContain("'Open post on Instagram'");
 });

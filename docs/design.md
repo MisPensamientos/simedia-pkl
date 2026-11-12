@@ -251,7 +251,7 @@ Create dibuka sebagai satu dialog setup di atas halaman yang sedang aktif — Da
 | 1 | Account | 510px, tinggi 540px (desktop) | Daftar akun Instagram: handle, provinsi, status; cek di baris terpilih; daftar menggulir bila akun bertambah |
 | 2 | How | 510px | Dua baris mode: Manual dan Generate with AI; baris `Slides` (1–5) muncul di baris AI setelah dipilih |
 | 3 | Source | 510px | Dua baris saja: From an article dan From Instagram; hanya pada jalur Generate with AI |
-| 4 | Reference | 770px | Kisi dua kolom di ponsel, strip gulir horizontal di desktop: kartu ala feed, gambar 4:3, judul tiga baris, waktu relatif, sumber; baris Start from scratch; tombol `Refresh` di kaki dialog |
+| 4 | Reference | 920px | Kisi dua kolom di ponsel, strip gulir horizontal di desktop: kartu ala feed, gambar 4:3, judul tiga baris, waktu relatif, sumber; baris Start from scratch; tombol `Refresh` di kaki dialog |
 | 5 | Generate with AI | 770px | Lima tahap berurutan dengan bar progres datar, menggantikan isi setup, lalu wizard terbuka |
 | 6 | CreateWizard | 510px dan 770px | Media, Detail, Publication; lebar mengikuti tahap |
 
@@ -262,11 +262,12 @@ Aturan alur Create:
 - Indikator langkah pada setup adalah milik wizard (`flowSteps`, `flowSetupCount`), sehingga setup dan wizard terbaca sebagai satu perjalanan, bukan dua stepper. Sebelum mode dipilih, indikator menampilkan jalur terpanjang; memilih Manual menghapus terlihat dua pertanyaan yang tidak akan ditanyakan.
 - `Next` baru aktif setelah pertanyaan di layar itu dijawab. `Prev` tidak tampil di layar pertama, dan tombol tutup selalu ada; keduanya satu-satunya jalan keluar bersama Escape.
 - Aplikasi ponsel memakai header setinggi `h-14` berisi nama langkah, `Prev`, tutup, dan `Next`/`Start`, ditambah bilah progres tipis; desktop memakai header judul-deskripsi dan footer. Layar ponsel adalah kartu ringkas, kecuali langkah Reference yang memakai layar penuh karena kisi dua kolomnya memang memenuhi layar.
-- Langkah Reference selebar tahap Detail wizard (770px) karena kartu referensi dinilai dari gambarnya.
+- Langkah Reference memakai 920px agar empat kartu 208px, tiga gap, dan gutter muat penuh di desktop; langkah Detail/Publication tetap 770px.
 - Kotak gulir horizontal memakai `snap-x snap-mandatory`, scrollbar tersembunyi, kartu `shrink-0`; di ponsel daftar yang sama menjadi kisi dua kolom.
 - Kartu terpilih ditandai cek di pojok dan garis tepi `border-ring`; latar kartu tidak berubah, sama dengan baris akun.
 - Video yang diunggah menjadi Reels: satu video, tidak ada carousel, dan template menggambar satu cover 9:16 dari frame pertama. Media step menampilkan pemutar video, bukan crop foto.
 - Kartu referensi berbentuk kartu feed: gambar `4:3` di atas, judul maksimal tiga baris, lalu waktu relatif dan nama sumber di kaki. Tiga baris judul selalu dicadangkan dan kaki kartu memakai `mt-auto`, sehingga waktu dan nama sumber sejajar di semua kartu.
+- Kartu artikel dan post punya tombol ikon external link di kiri atas. Tombol membuka halaman penerbit atau post Instagram di tab baru tanpa ikut memilih kartu; ikon memakai surface aplikasi agar tetap terbaca di atas foto.
 - Kartu post memakai `preview_urls` (`/storage/...`) agar gambar tetap tampil saat host media publik mati. Verdict classifier tampil sebagai satu baris status di atas judul: lingkaran 16px berisi ikon cek dengan warna `brand` untuk `Good reference`, atau ikon peringatan dengan warna `destructive` untuk `Not recommended`. Tidak ada pill mengambang, tidak ada garis tepi berwarna, dan baris lama tanpa verdict tidak diberi penanda. Peringatan server tampil netral dengan `InfoIcon`; hanya kegagalan permintaan yang memakai warna `destructive`. Bila refresh lokal tidak menemukan URL baru, server mengirim warning `no new local articles` dan picker menampilkannya sebagai notice netral, bukan galat. Edisi lokal hanya memuat artikel tiga hari terakhir; refresh mempertahankan yang terbaru dan mengganti yang paling lama, tetap sepuluh bila tersedia.
 - Baris `Start from scratch` selalu ada agar jalur Generate with AI tidak terjebak bila tidak ada referensi yang dipilih; menekannya langsung menyelesaikan setup.
 - Tombol `Refresh` di kaki dialog pemilih meminta server mengambil data baru — artikel lewat `POST /api/v1/news/refresh`, post lewat `POST /api/v1/instagram-posts/refresh` dengan `force: true` dan `location` provinsi akun yang dipilih — lalu memuat ulang props, tanpa menutup dialog: operator sedang memilih, dan menutupnya membuang referensi yang hampir dipilih. Satu tekan hanya memproses satu provinsi, bukan semua provinsi akun. Tanpa `force`, server menjawab dari baris post yang kurang dari 6 jam dengan peringatan dan tidak membayar pencarian Apify; membuka langkah atau memilih tidak membelanjakan apa pun. Selama berjalan ikon berputar dan tombol nonaktif; kegagalan permintaan tampil sebagai baris `role="alert"`, sedangkan peringatan server tampil netral sebagai `role="status"` dengan `InfoIcon`.
@@ -307,6 +308,7 @@ Aturan alur Content:
 
 - Tab `All` menampilkan strip draf di atas kisi terbit. Tab `Published` dan `Drafts` menampilkan satu kisi 4:5 yang sama, tanpa strip.
 - Paginasi delapan kartu per halaman dan tombol `Load more` hanya muncul bila ada sisa. Berpindah tab mengembalikan halaman ke yang pertama.
+- Dialog detail menghitung lebar kartu dari rasio konten dan tinggi yang tersedia, lalu tinggi kartu dari lebar itu. Canvas 4:5, 1:1, dan 9:16 tidak pernah diregangkan; pada layar sempit kartu menyusut dengan rasio tetap. Footer akun 44px termasuk tinggi kartu, bukan bagian rasio canvas.
 - Kisi memakai satu bentuk baris datar untuk ketiga sumber tab, sehingga tab `Drafts` tidak memerlukan komponen kisi kedua.
 - Pos dengan lebih dari satu slide ditandai ikon `Cards` di pojok kanan atas kartu, selalu terlihat dan tanpa hover. Badge ini juga muncul di strip draf, karena jumlah slide adalah fakta tentang pos, bukan sesuatu yang perlu dicari dengan menyorot kartu.
 - Status duduk di atas gambar sebagai chip dengan latar token terang. Badge waktu tidak dipakai lagi: waktu relatif hanya berulang di dialog detail.

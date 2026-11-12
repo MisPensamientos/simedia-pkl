@@ -19,7 +19,7 @@
  * changes at once for a reader who asked for less movement.
  */
 
-import { type KeyboardEvent, type ReactNode, useId, useState } from "react";
+import { type CSSProperties, type KeyboardEvent, type ReactNode, useId, useState } from "react";
 import { cn } from "@/lib/utils";
 
 // A press that starts on a control is that control's: the card only turns when it starts on the card.
@@ -45,6 +45,8 @@ export interface CardFlipProps {
   className?: string;
   /** Classes for both faces, such as background, border and radius. */
   faceClassName?: string;
+  /** Outer box, when the caller sizes the card from its content ratio. */
+  style?: CSSProperties;
 }
 
 export default function CardFlip({
@@ -57,6 +59,7 @@ export default function CardFlip({
   label = "Card",
   className,
   faceClassName,
+  style,
 }: CardFlipProps) {
   const isControlled = flipped !== undefined;
   const [internalFlipped, setInternalFlipped] = useState(defaultFlipped);
@@ -112,6 +115,7 @@ export default function CardFlip({
         "focus-visible:ring-ring focus-visible:ring-2",
         className
       )}
+      style={style}
       onClick={onClick}
       onKeyDown={onKeyDown}
       role="group"

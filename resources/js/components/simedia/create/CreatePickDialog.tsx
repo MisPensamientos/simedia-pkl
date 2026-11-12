@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 
 import {
+  ArrowSquareOutIcon,
   ArrowsClockwiseIcon,
   CaretLeftIcon,
   CaretRightIcon,
@@ -28,6 +29,8 @@ type PickItem = {
   /** Time since publication, in words. */
   ago: string
   imageUrl: string | null
+  /** The publisher's page, opened in a new tab; null when the row has no public link. */
+  url: string | null
   /** Classifier verdict for a reference post; news carries none. */
   quality: 'good' | 'poor' | null
 }
@@ -39,6 +42,7 @@ const newsItems = (news: NewsItem[]): PickItem[] =>
     source: item.source,
     ago: relativeTime(item.publishedAt),
     imageUrl: item.imageUrl,
+    url: item.url,
     quality: null
   }))
 
@@ -57,6 +61,7 @@ const postItems = (posts: InstagramPost[], location: string | null): PickItem[] 
       source: `${post.handle ?? 'Instagram'} · ${post.likes + post.comments} interactions`,
       ago: post.published_at === null ? '' : relativeTime(post.published_at),
       imageUrl: post.preview_urls[0] ?? post.image_urls[0] ?? null,
+      url: post.short_code ? `https://www.instagram.com/p/${post.short_code}/` : null,
       quality: post.usable === true ? 'good' : post.usable === false ? 'poor' : null
     }))
 
@@ -422,7 +427,7 @@ export const CreatePickDialog = ({
               const meta = [item.source, item.ago].filter(Boolean).join(' · ')
 
               return (
-                <li key={item.id} className='min-w-0 md:w-[208px] md:shrink-0 md:snap-start'>
+                <li key={item.id} className='relative min-w-0 md:w-[208px] md:shrink-0 md:snap-start'>
                   <button
                     type='button'
                     aria-pressed={active}
@@ -489,6 +494,18 @@ export const CreatePickDialog = ({
                       </span>
                     ) : null}
                   </button>
+
+                  {item.url ? (
+                    <a
+                      href={item.url}
+                      target='_blank'
+                      rel='noopener noreferrer'
+                      aria-label={kind === 'news' ? 'Open article in a new tab' : 'Open post on Instagram'}
+                      className='bg-background text-foreground focus-visible:ring-ring absolute top-2 left-2 z-20 flex size-7 items-center justify-center rounded-md shadow-sm transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:outline-none'
+                    >
+                      <ArrowSquareOutIcon aria-hidden='true' className='size-4' />
+                    </a>
+                  ) : null}
                 </li>
               )
             })}

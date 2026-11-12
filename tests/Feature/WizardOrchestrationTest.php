@@ -249,9 +249,9 @@ test('the wizard is a full screen on a phone, the setup steps are cards', functi
         ->and($setup)->toContain('max-md:flex! max-md:flex-col!')
         ->and($setup)->toContain('md:hidden');
 
-    // Reference is judged from its pictures, so on desktop it is as wide as the wizard's Detail
-    // step; the other setup steps stay at the setup's own width.
-    expect($setup)->toContain("current === 'reference' ? 'w-[770px]!' : 'w-[510px]!'")
+    // Reference is judged from its pictures. Four 208px cards plus gaps and gutters need 908px,
+    // so the dialog uses 920px; the other setup steps stay at the setup's own width.
+    expect($setup)->toContain("current === 'reference' ? 'w-[920px]!' : 'w-[510px]!'")
         ->and($wizard)->toContain('(flowLabels ?? WIZARD_STEPS)[step + flowOffset]');
 });
 

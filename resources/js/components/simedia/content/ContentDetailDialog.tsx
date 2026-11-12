@@ -110,6 +110,7 @@ export const ContentDetailDialog = ({
   const opening = version?.supporting_text?.trim() ?? ''
   const handle = account?.handle ?? 'Unassigned'
   const stateLabel = publication ? STATE_LABEL[publication.state] : 'Draft'
+  const size = cardSize(content.aspect)
 
   const front = (
     <div className='relative flex h-full w-full flex-col'>
@@ -328,7 +329,7 @@ export const ContentDetailDialog = ({
         // card by projection, and any panel background or ring would show as a grey frame behind it.
         className='gap-0 bg-transparent p-0 ring-0 sm:max-w-none'
         // Wide enough for the post at its real ratio, short enough to leave the grid visible.
-        style={{ width: dialogWidth(content.aspect), maxWidth: 'calc(100vw - 2rem)' }}
+        style={{ width: size.width, maxWidth: 'calc(100vw - 2rem)' }}
       >
         {/* Both faces hide their own copy from assistive tech while turned away, so the dialog's
             accessible name lives here, outside the card, and never turns with it. */}
@@ -357,7 +358,8 @@ export const ContentDetailDialog = ({
           flipped={flipped}
           onFlippedChange={setFlipped}
           label={`${content.title}, ${stateLabel}`}
-          className='[--flip-height:min(640px,calc(100dvh-8rem))] aspect-auto! h-[var(--flip-height)] w-full rounded-xl'
+          className='aspect-auto! w-full rounded-xl'
+          style={{ height: size.height }}
         />
       </DialogContent>
     </Dialog>
@@ -389,10 +391,23 @@ const FlippedAccount = ({ account, handle }: { account: InstagramAccount | null;
   </div>
 )
 
-/** The card is the post's own shape: a 1:1 post gets a square-ish card, a 4:5 post a taller one. */
-const dialogWidth = (aspect: ContentAspect): string =>
-  aspect === '1/1'
-    ? 'min(560px, calc(100vw - 2rem))'
-    : 'min(520px, calc(100vw - 2rem))'
+const CARD_MAX_HEIGHT = 'min(640px, calc(100dvh - 8rem))'
+const CARD_FOOTER = 44
+
+/**
+ * The card is the post's own ratio, and its width is the only free dimension.
+ *
+ * The available height is the height cap minus the account footer. Multiplying that by the
+ * aspect gives the widest canvas that still fits; the viewport and the design maximum cap it.
+ * Height then comes back from that width, so the canvas can never be stretched by a fixed box.
+ */
+const cardSize = (aspect: ContentAspect): { width: string; height: string } => {
+  const maxWidth = aspect === '1/1' ? 560 : 520
+  const ratio = aspect === '1/1' ? 1 : aspect === '9/16' ? 9 / 16 : 4 / 5
+  const width = `min(${maxWidth}px, calc((${CARD_MAX_HEIGHT} - ${CARD_FOOTER}px) * ${ratio}), calc(100vw - 2rem))`
+  const height = `calc(${width} * ${(1 / ratio).toFixed(4)} + ${CARD_FOOTER}px)`
+
+  return { width, height }
+}
 
 export default ContentDetailDialog

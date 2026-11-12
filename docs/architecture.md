@@ -252,7 +252,7 @@ Rute `/simedia/content/create` merangkai tiga tahap di `pages/create.tsx`: setup
 
 | Tahap | Komponen | Lebar | Kapan muncul |
 | --- | --- | --- | --- |
-| `setup` | `create/CreateSetupDialog` | 510px, 770px pada langkah referensi | Selalu, pertama; berisi langkah `account`, `how`, `source`, `reference` |
+| `setup` | `create/CreateSetupDialog` | 510px, 920px pada langkah referensi | Selalu, pertama; berisi langkah `account`, `how`, `source`, `reference` |
 | `ai-process` | `create/AiProcessView` | 770px | Bila mode `ai` dan referensi dipilih, bukan Start from scratch |
 | `wizard` | `wizard/CreateWizard` | 510px dan 770px | Terakhir |
 
