@@ -85,7 +85,7 @@ Berlaku untuk semua pekerjaan, termasuk agen.
 
 | Butir | Status | Bukti |
 | --- | --- | --- |
-| Kisi 4:5 dan strip draf | [x] | `ContentGrid`, `DraftStrip`, `MediaTile` |
+| Kisi 4:5 dan strip draf | [x] | `ContentGrid`, `DraftStrip`, `MediaTile`; strip memakai panah chevron dan mask dua sisi seperti referensi |
 | Tab All, Published, Drafts dengan jumlah | [x] | `ContentTabs` |
 | Paginasi delapan kartu | [x] | `PAGE_SIZE = 8` |
 | Dialog detail dengan carousel | [x] | `ContentDetailDialog`, `SlideTrack`, `SlideDots`, `useSlideSwipe` |

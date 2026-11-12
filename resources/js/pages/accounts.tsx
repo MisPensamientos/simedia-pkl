@@ -258,15 +258,16 @@ const Accounts = () => {
         ) : (
           <div className='border-border overflow-x-auto rounded-lg border'>
             {/* Fixed layout: the handle is `truncate`, so auto layout would size the column to the
-                longest name. Account takes the remaining width while Location and Status keep
-                enough room for `Disconnected` and its padding, down to a phone screen. */}
+                longest name. On `sm` the columns split 48/32/20, so Location has room for
+                `Kepulauan Bangka Belitung` and Account stops taking half the table; the phone
+                keeps the narrower fixed columns and lets the handle take the rest. */}
             <table className='w-full table-fixed text-sm'>
               <caption className='sr-only'>Accounts</caption>
               <thead className='bg-muted/50 text-muted-foreground text-left text-xs'>
                 <tr>
-                  <th scope='col' className='w-full px-3 py-2 font-medium sm:px-4'>Account</th>
-                  <th scope='col' className='w-32 px-3 py-2 font-medium sm:px-4'>Location</th>
-                  <th scope='col' className='w-32 px-3 py-2 font-medium sm:w-36 sm:px-4'>Status</th>
+                  <th scope='col' className='w-full px-3 py-2 font-medium sm:w-[48%] sm:px-4'>Account</th>
+                  <th scope='col' className='w-32 px-3 py-2 font-medium sm:w-[32%] sm:px-4'>Location</th>
+                  <th scope='col' className='w-32 px-3 py-2 font-medium sm:w-[20%] sm:px-4'>Status</th>
                 </tr>
               </thead>
               <tbody>
@@ -310,7 +311,7 @@ const Accounts = () => {
                       </div>
                     </td>
 
-                    <td className='truncate px-3 py-2 sm:px-4'>{row.location}</td>
+                    <td className='truncate px-3 py-2 sm:px-4' title={row.location}>{row.location}</td>
 
                     <td className='px-3 py-2 sm:px-4'>
                       <span className='flex items-center gap-1.5'>

@@ -497,7 +497,7 @@ export const TemplateSlide = ({
             <p
               className='w-full max-w-full font-extrabold break-words'
               style={{
-                color: isContent ? 'var(--template-ink)' : 'var(--template-ink-muted)',
+                color: 'var(--template-ink)',
                 fontSize: `calc(${isContent ? t.contentTitleFont : t.titleFont} * var(--copy-fit, 1))`,
                 letterSpacing: isContent ? '-0.04em' : '-0.02em',
                 lineHeight: 1.09,

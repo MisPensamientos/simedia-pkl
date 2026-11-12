@@ -298,7 +298,7 @@ Content menggabungkan draf dan pos terbit dalam satu halaman. Tidak ada halaman 
 | Bagian | Ketentuan |
 | --- | --- |
 | Tab | Tiga tab `All`, `Published`, dan `Drafts` dengan jumlah baris di sebelah label |
-| Strip draf | Hanya di tab `All`; satu baris bergulir horizontal, kartu 212px, `snap-x snap-mandatory`, scrollbar tersembunyi |
+| Strip draf | Hanya di tab `All`; satu baris bergulir horizontal, kartu 212px; mask memudar di sisi yang masih punya kartu dan panah chevron muncul selama strip bisa digulir, `snap-x snap-mandatory`, scrollbar tersembunyi |
 | Kisi | Kartu 4:5 penuh; gambarnya adalah post-nya sendiri — template konten dengan judul, kategori, dan handle di atas fotonya; dua kolom di layar kecil, empat kolom mulai `md` |
 | Paginasi | Delapan kartu per halaman; tombol `Load more` hanya muncul bila masih ada sisa baris |
 | Filter | Satu tombol `Filters`; panelnya berisi tiga sumbu `Account`, `Platform`, dan `Time range`, plus `Clear all` selama ada filter aktif |
