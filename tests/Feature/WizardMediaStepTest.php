@@ -135,7 +135,6 @@ test('the crop toolbar sits below the canvas rather than over it', function () {
         ->and($crop)->toContain('flex h-full min-h-0 flex-col');
 });
 
-
 test('video media uses a draggable clip timeline', function () {
     $trim = file_get_contents(resource_path('js/components/simedia/wizard/VideoTimeline.tsx'));
 
@@ -152,9 +151,8 @@ test('the crop frame animates its ratio while the menu highlight is instant', fu
     $crop = file_get_contents(resource_path('js/components/simedia/wizard/MediaCropScreen.tsx'));
 
     expect($crop)->toContain('ResizeObserver')
-        ->and($crop)->toContain('frameAnimating')
+        ->and($crop)->toContain('aspectRatio: aspect.replace')
         ->and($crop)->toContain('width 320ms cubic-bezier(0.22, 1, 0.36, 1)')
-        ->and($crop)->toContain('prefers-reduced-motion: reduce')
         ->and($crop)->not->toContain('bandOpen')
         ->and($crop)->not->toContain('scaleY(')
         ->and($crop)->toContain("aspect === item.value ? 'bg-muted text-foreground font-medium'")

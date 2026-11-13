@@ -85,6 +85,8 @@ class StoreContentRequest extends FormRequest
             'slide_audio.*' => ['nullable', 'boolean'],
             'slide_covers' => ['sometimes', 'nullable', 'array', 'max:10'],
             'slide_covers.*' => ['nullable', 'string', 'starts_with:https://', 'url', 'max:2048'],
+            'slide_cover_selected' => ['sometimes', 'nullable', 'array', 'max:10'],
+            'slide_cover_selected.*' => ['nullable', 'boolean'],
             'slide_template_overlays' => ['sometimes', 'nullable', 'array', 'max:10'],
             'slide_template_overlays.*' => ['nullable', 'string', 'starts_with:https://', 'url', 'max:2048'],
             'targets' => ['sometimes', 'array', 'max:10'],

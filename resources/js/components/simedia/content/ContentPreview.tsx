@@ -39,6 +39,8 @@ export const ContentPreview = ({
   // Reels keep the raw frame, like every other format keeps its raw photo. The rendered cover
   // already carries the template, so using it here would draw the design twice.
   const rawReelCover = isReel ? (version?.slide_covers?.[0]?.trim() || null) : null
+  const rawCover = version?.slide_covers?.[slideIndex]?.trim() || null
+  const coverSelected = version?.slide_cover_selected?.[slideIndex] === true
   const sourceSlides = slideUrls(content)
   const imageUrl = isReel ? rawReelCover : (sourceSlides[slideIndex] ?? content.media_url)
   const isVideoSlide = isReel || version?.slide_media_types?.[slideIndex] === 'video'
@@ -72,7 +74,7 @@ export const ContentPreview = ({
       footerBackground={template.footerBackground}
       imageUrl={imageUrl}
       videoUrl={videoUrl ?? undefined}
-      videoPoster={rawReelCover}
+      videoPoster={coverSelected ? rawCover : null}
       videoKeepAudio={false}
       videoClipStart={clip?.start}
       videoClipEnd={clip?.end}

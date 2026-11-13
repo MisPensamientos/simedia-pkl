@@ -379,7 +379,7 @@ export const draftFromContent = (content: Content, accountHandle: string): Parti
   const isReel = content.content_type === 'Reels'
   const version =
     content.versions?.find((entry) => entry.id === content.selected_version_id) ?? content.versions?.[0]
-  const reelCover = content.targets?.[0]?.rendered_media_urls?.[0] ?? null
+  const reelCover = version?.slide_covers?.[0]?.trim() || null
   const reelClip = isReel ? (version?.slide_clips?.[0] ?? null) : null
   const media: WizardDraft['media'] = isReel
     ? content.media_url
@@ -393,6 +393,7 @@ export const draftFromContent = (content: Content, accountHandle: string): Parti
           framing: DEFAULT_FRAMING,
           kind: 'video' as const,
           coverUrl: reelCover ?? undefined,
+          coverSelected: version?.slide_cover_selected?.[0] === true,
           ...(reelClip ? { clipStart: reelClip.start, clipEnd: reelClip.end, duration: reelClip.end } : {})
         }]
       : []
@@ -483,6 +484,9 @@ export const buildSavePayload = (
     slide_audio: draft.media.map((media) => (media.kind === 'video' ? media.keepAudio !== false : null)),
     slide_covers: draft.media.map((media) =>
       media.kind === 'video' && media.coverUrl?.startsWith('https://') ? media.coverUrl : null
+    ),
+    slide_cover_selected: draft.media.map((media) =>
+      media.kind === 'video' ? media.coverSelected === true : null
     ),
     slide_template_overlays: draft.media.map((media) => (media.kind === 'video' ? (media.overlayUrl ?? null) : null)),
     draft_ready: true

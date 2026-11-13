@@ -204,7 +204,7 @@ const renderSlides = async (
 
   if (reel && reelCover === null) {
     try {
-      reelCover = await captureVideoCover(draft.media[0]?.url ?? '')
+      reelCover = await captureVideoCover(draft.media[0]?.url ?? '', draft.aspect)
     } catch {
       // The template backdrop still gives the cover a designed ground.
       reelCover = null
@@ -294,7 +294,7 @@ const uploadVideoOverlays = async (
 const uploadVideoCovers = async (draft: WizardDraft): Promise<(string | null)[]> =>
   Promise.all(
     draft.media.map(async (media, index) => {
-      if (media.kind !== 'video' || !media.coverUrl) {
+      if (media.kind !== 'video' || !media.coverUrl || media.coverSelected !== true) {
         return null
       }
 
@@ -302,7 +302,7 @@ const uploadVideoCovers = async (draft: WizardDraft): Promise<(string | null)[]>
         return media.coverUrl
       }
 
-      return uploadBlob(await blobForUpload(media.coverUrl, `cover-${index + 1}`), `cover-${index + 1}.jpg`)
+      return uploadBlob(await blobForUpload(media.coverUrl, `cover-${index + 1}`), `cover-${index + 1}.png`)
     })
   )
 

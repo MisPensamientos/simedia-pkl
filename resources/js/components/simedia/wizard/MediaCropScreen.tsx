@@ -81,11 +81,7 @@ export const MediaCropScreen = ({
   const [overIndex, setOverIndex] = useState<number | null>(null)
   const videoRef = useRef<HTMLVideoElement>(null)
   const canvasRef = useRef<HTMLDivElement>(null)
-  const lastAspect = useRef(aspect)
-  const transitionTimer = useRef<number | null>(null)
   const [canvasSize, setCanvasSize] = useState<{ width: number; height: number } | null>(null)
-  const [frameSize, setFrameSize] = useState<{ width: number; height: number } | null>(null)
-  const [frameAnimating, setFrameAnimating] = useState(false)
 
   useEffect(() => {
     const element = canvasRef.current
@@ -106,34 +102,7 @@ export const MediaCropScreen = ({
     return () => observer.disconnect()
   }, [])
 
-  useEffect(() => {
-    if (!canvasSize || canvasSize.width === 0 || canvasSize.height === 0) {
-      return
-    }
 
-    const ratio = aspect === '1/1' ? 1 : aspect === '9/16' ? 9 / 16 : aspect === '16/9' ? 16 / 9 : 4 / 5
-    const width = Math.min(canvasSize.width, canvasSize.height * ratio)
-    const height = width / ratio
-    const animate = lastAspect.current !== aspect && !window.matchMedia('(prefers-reduced-motion: reduce)').matches
-
-    lastAspect.current = aspect
-    setFrameSize({ width, height })
-    setFrameAnimating(animate)
-
-    if (transitionTimer.current !== null) {
-      window.clearTimeout(transitionTimer.current)
-    }
-
-    if (animate) {
-      transitionTimer.current = window.setTimeout(() => setFrameAnimating(false), 320)
-    }
-
-    return () => {
-      if (transitionTimer.current !== null) {
-        window.clearTimeout(transitionTimer.current)
-      }
-    }
-  }, [aspect, canvasSize])
 
   const total = media.length
   const safeIndex = Math.min(activeIndex, Math.max(0, total - 1))
@@ -142,6 +111,8 @@ export const MediaCropScreen = ({
   const active = media[safeIndex] ?? null
   const frame = active?.framing ?? DEFAULT_FRAMING
   const frameAspect = aspect === '1/1' ? 1 : aspect === '9/16' ? 9 / 16 : aspect === '16/9' ? 16 / 9 : 4 / 5
+  const frameWidth = canvasSize ? Math.min(canvasSize.width, canvasSize.height * frameAspect) : undefined
+  const frameHeight = frameWidth === undefined ? undefined : frameWidth / frameAspect
 
   const photo = framingStyle(frame, frameAspect, naturalAspect ?? frameAspect)
 
@@ -330,10 +301,9 @@ export const MediaCropScreen = ({
             )}
             style={{
               '--crop-aspect': aspect.replace('/', ' / '),
-              ...(frameSize ? { width: frameSize.width, height: frameSize.height } : {}),
-              transition: frameAnimating
-                ? 'width 320ms cubic-bezier(0.22, 1, 0.36, 1), height 320ms cubic-bezier(0.22, 1, 0.36, 1)'
-                : 'none'
+              aspectRatio: aspect.replace('/', ' / '),
+              ...(frameWidth ? { width: frameWidth, height: frameHeight } : {}),
+              transition: 'width 320ms cubic-bezier(0.22, 1, 0.36, 1), height 320ms cubic-bezier(0.22, 1, 0.36, 1)'
             } as React.CSSProperties}
             onPointerDown={handlePointerDown}
             onPointerMove={handlePointerMove}
@@ -350,12 +320,11 @@ export const MediaCropScreen = ({
                 <video
                   ref={videoRef}
                   src={active.url}
-                  poster={active.coverUrl ?? undefined}
                   muted={active.keepAudio === false}
                   playsInline
                   preload='metadata'
                   aria-hidden='true'
-                  className={cn('absolute top-1/2 left-1/2 select-none border-0 outline-none', photo.imageClass)}
+                  className={cn('absolute top-1/2 left-1/2 select-none border-0 object-cover outline-none', photo.imageClass)}
                   style={{ transform: `translate(-50%, -50%) ${photo.image}` }}
                   onLoadedMetadata={(event) => {
                     const video = event.currentTarget
@@ -391,7 +360,7 @@ export const MediaCropScreen = ({
 
                     setNaturalAspect(image.naturalWidth / image.naturalHeight)
                   }}
-                  className={cn('absolute top-1/2 left-1/2 select-none border-0 outline-none', photo.imageClass)}
+                  className={cn('absolute top-1/2 left-1/2 select-none border-0 object-cover outline-none', photo.imageClass)}
                   style={{ transform: `translate(-50%, -50%) ${photo.image}` }}
                 />
               )}

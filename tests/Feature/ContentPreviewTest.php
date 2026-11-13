@@ -70,3 +70,16 @@ test('video previews can be played and paused in every surface', function () {
         ->and($crop)->not->toContain("aria-label='Play video'")
         ->and($crop)->toContain('videoRef.current?.paused');
 });
+
+test('the selected cover is used in detail, publication, and the detail card', function () {
+    $media = file_get_contents(resource_path('js/components/simedia/wizard/MediaCropScreen.tsx'));
+    $detail = file_get_contents(resource_path('js/components/simedia/wizard/DetailStep.tsx'));
+    $publication = file_get_contents(resource_path('js/components/simedia/wizard/PublicationStep.tsx'));
+    $preview = file_get_contents(resource_path('js/components/simedia/content/ContentPreview.tsx'));
+
+    expect($media)->not->toContain('poster={active.coverUrl')
+        ->and($detail)->toContain('media.coverSelected ?')
+        ->and($publication)->toContain('media.coverSelected ?')
+        ->and($preview)->toContain('slide_cover_selected')
+        ->and($preview)->toContain('videoPoster={coverSelected ? rawCover : null}');
+});

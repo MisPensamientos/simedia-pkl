@@ -198,7 +198,7 @@ export const CreateWizard = ({ accounts, account, initialDraft, startAt, templat
     incoming
       .filter((item) => item.kind === 'video')
       .forEach((item) => {
-        void captureVideoCover(item.url)
+        void captureVideoCover(item.url, draft.aspect)
           .then((coverUrl) => {
             setDraft((current) => ({
               ...current,
@@ -354,7 +354,7 @@ export const CreateWizard = ({ accounts, account, initialDraft, startAt, templat
     })
 
     if (isVideo) {
-      void captureVideoCover(url)
+      void captureVideoCover(url, draft.aspect)
         .then((coverUrl) => {
           setDraft((current) => ({
             ...current,

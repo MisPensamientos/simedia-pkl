@@ -14,8 +14,10 @@ import { Label } from '@/components/ui/label'
 import { Switch } from '@/components/ui/switch'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { useCoverFrames } from '@/hooks/use-cover-frames'
+import { captureVideoFrame } from '@/lib/video'
 import { useVideoFrames } from '@/hooks/use-video-frames'
 import { useSlideSwipe } from '@/hooks/use-slide-swipe'
+import { toast } from 'sonner'
 import { carouselSlideCount, displayAccountHandle } from '@/lib/wizard'
 import { videoMaxSeconds } from '@/lib/video-limits'
 import { cn } from '@/lib/utils'
@@ -97,6 +99,7 @@ export const DetailStep = ({
   const previewVideo = useRef<HTMLVideoElement>(null)
   const [playhead, setPlayhead] = useState(0)
   const [videoPlaying, setVideoPlaying] = useState(false)
+  const coverRequest = useRef(0)
   const tabs = isVideo ? [{ id: 'crop' as const, label: 'Crop' }, ...DETAIL_TABS] : DETAIL_TABS
   const activeTab = tabs.some((item) => item.id === tab) ? tab : 'text'
   const isCoverSlide = safeIndex === 0
@@ -147,7 +150,7 @@ export const DetailStep = ({
                     footerBackground={template?.footerBackground}
                     imageUrl={media.coverUrl ?? null}
                     videoUrl={media.url}
-                    videoPoster={media.coverUrl}
+                    videoPoster={media.coverSelected ? (media.coverUrl ?? null) : null}
                     videoKeepAudio={media.keepAudio !== false}
                     videoClipStart={media.clipStart}
                     videoClipEnd={media.clipEnd}
@@ -416,9 +419,32 @@ export const DetailStep = ({
                       previewVideo.current.currentTime = time
                     }
                   }}
-                  onChange={(coverUrl, coverFrameTime) =>
-                    onMediaChange(activeMedia.id, { coverUrl, coverFrameTime })
-                  }
+                  onChange={(coverUrl, coverFrameTime) => {
+                    if (coverFrameTime === undefined) {
+                      onMediaChange(activeMedia.id, { coverUrl, coverSelected: true })
+
+                      return
+                    }
+
+                    const request = coverRequest.current + 1
+                    coverRequest.current = request
+
+                    void captureVideoFrame(activeMedia.url, coverFrameTime, draft.aspect)
+                      .then((fullCover) => {
+                        if (coverRequest.current === request) {
+                          onMediaChange(activeMedia.id, {
+                            coverUrl: fullCover,
+                            coverFrameTime,
+                            coverSelected: true
+                          })
+                        }
+                      })
+                      .catch(() => {
+                        if (coverRequest.current === request) {
+                          toast.error('The cover frame could not be captured.')
+                        }
+                      })
+                  }}
                 />
 
                 <div className='flex flex-col gap-2'>

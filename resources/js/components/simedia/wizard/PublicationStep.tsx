@@ -160,7 +160,7 @@ export const PublicationStep = ({
                   row?.framing ?? { fit: 'cover', x: 50, y: 50, zoom: 1 }
                 }
                 videoUrl={playingSlide && media?.kind === 'video' ? media.url : undefined}
-                videoPoster={media?.kind === 'video' ? (media.coverUrl ?? null) : null}
+                videoPoster={media?.kind === 'video' && media.coverSelected ? (media.coverUrl ?? null) : null}
                 videoKeepAudio={media?.keepAudio !== false}
                 videoClipStart={media?.clipStart}
                 videoClipEnd={media?.clipEnd}

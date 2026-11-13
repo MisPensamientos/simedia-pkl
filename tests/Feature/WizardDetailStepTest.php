@@ -47,7 +47,6 @@ test('every detail field shares one grey fill', function () {
         ->and($field)->toContain('bg-muted dark:bg-muted');
 });
 
-
 test('detail plays the selected video inside its template', function () {
     $detail = file_get_contents(resource_path('js/components/simedia/wizard/DetailStep.tsx'));
     $template = file_get_contents(resource_path('js/components/simedia/wizard/TemplateSlide.tsx'));
@@ -62,7 +61,7 @@ test('detail plays the selected video inside its template', function () {
         ->and($template)->toContain('muted={muted}')
         ->and($template)->toContain('clipStart')
         ->and($template)->toContain('clipEnd')
-        ->and($template)->toContain('poster={poster');
+        ->and($template)->toContain('poster && !playing');
 });
 
 test('video detail has a crop tab with cover, trim, and original audio', function () {
@@ -92,6 +91,8 @@ test('cover picker is a draggable strip and trim can move as a whole', function 
         ->and($cover)->toContain('onPointerMove')
         ->and($cover)->toContain('frames.map')
         ->and($cover)->toContain('coverFrameTime')
+        ->and($cover)->toContain('media.coverSelected')
+        ->and($cover)->not->toContain('onChange(frames[index]')
         ->and($cover)->toContain('onPreview')
         ->and($coverFrames)->toContain('media?.clipStart')
         ->and($coverFrames)->toContain('media?.clipEnd')
@@ -118,4 +119,23 @@ test('the slide track clips each slide to one frame', function () {
     expect($track)->toContain('min-w-full')
         ->and($track)->toContain('basis-full')
         ->and($track)->toContain('overflow-hidden');
+});
+
+test('the selected poster stays visible until playback starts', function () {
+    $template = file_get_contents(resource_path('js/components/simedia/wizard/TemplateSlide.tsx'));
+
+    expect($template)->toContain('Keep the chosen poster visible until the operator presses play')
+        ->and($template)->toContain('if (clipStart !== undefined && event.currentTarget.currentTime < clipStart)')
+        ->and($template)->not->toContain("setNaturalAspect(element.videoWidth / element.videoHeight)\n            element.currentTime = clipStart");
+});
+
+test('a chosen cover is recaptured at full resolution for the selected ratio', function () {
+    $detail = file_get_contents(resource_path('js/components/simedia/wizard/DetailStep.tsx'));
+    $video = file_get_contents(resource_path('js/lib/video.ts'));
+
+    expect($detail)->toContain('captureVideoFrame(activeMedia.url, coverFrameTime, draft.aspect)')
+        ->and($detail)->toContain('coverRequest.current === request')
+        ->and($video)->toContain('captureVideoFrame')
+        ->and($video)->toContain('targetWidth = Math.min(1080, sourceWidth)')
+        ->and($video)->toContain('context.drawImage(video, sx, sy, sw, sh, 0, 0, targetWidth, targetHeight)');
 });

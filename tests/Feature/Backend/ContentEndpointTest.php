@@ -234,12 +234,14 @@ test('video clip metadata is saved with the version', function () {
         'slide_clips' => [['start' => 3.5, 'end' => 40.5]],
         'slide_audio' => [false],
         'slide_covers' => ['https://example.test/cover.jpg'],
+        'slide_cover_selected' => [true],
         'slide_template_overlays' => ['https://example.test/overlay.png'],
         'draft_ready' => false,
     ])->assertCreated()
         ->assertJsonPath('data.versions.0.slide_media_types.0', 'video')
         ->assertJsonPath('data.versions.0.slide_clips.0.end', 40.5)
         ->assertJsonPath('data.versions.0.slide_audio.0', false)
+        ->assertJsonPath('data.versions.0.slide_cover_selected.0', true)
         ->assertJsonPath('data.versions.0.slide_template_overlays.0', 'https://example.test/overlay.png');
 });
 

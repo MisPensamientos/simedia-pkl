@@ -410,6 +410,7 @@ const VideoLayer = ({
   onPlayingChange?: (playing: boolean) => void
 }) => {
   const [naturalAspect, setNaturalAspect] = useState<number | null>(null)
+  const [playing, setPlaying] = useState(false)
   const frameAspect = aspect === '9/16' ? 9 / 16 : aspect === '1/1' ? 1 : aspect === '16/9' ? 16 / 9 : 4 / 5
   const media = framingStyle(framing, frameAspect, naturalAspect ?? frameAspect)
 
@@ -419,7 +420,6 @@ const VideoLayer = ({
         <video
           ref={videoRef}
           src={url}
-          poster={poster ?? undefined}
           muted={muted}
           playsInline
           preload='metadata'
@@ -428,7 +428,6 @@ const VideoLayer = ({
           onLoadedMetadata={(event) => {
             const element = event.currentTarget
             setNaturalAspect(element.videoWidth / element.videoHeight)
-            element.currentTime = clipStart ?? 0
           }}
           onTimeUpdate={(event) => {
             onTimeUpdate?.(event.currentTarget.currentTime)
@@ -437,10 +436,34 @@ const VideoLayer = ({
               event.currentTarget.pause()
             }
           }}
-          onPlay={() => onPlayingChange?.(true)}
-          onPause={() => onPlayingChange?.(false)}
+          onPlay={(event) => {
+            // Keep the chosen poster visible until the operator presses play; seeking on metadata
+            // replaces the poster with the first frame before playback starts.
+            if (clipStart !== undefined && event.currentTarget.currentTime < clipStart) {
+              event.currentTarget.currentTime = clipStart
+            }
+
+            setPlaying(true)
+            onPlayingChange?.(true)
+          }}
+          onPause={() => {
+            setPlaying(false)
+            onPlayingChange?.(false)
+          }}
+          onEnded={() => {
+            setPlaying(false)
+            onPlayingChange?.(false)
+          }}
         />
       </div>
+      {poster && !playing ? (
+        <img
+          src={poster}
+          alt=''
+          aria-hidden='true'
+          className='pointer-events-none absolute inset-0 size-full object-cover'
+        />
+      ) : null}
       <div
         aria-hidden='true'
         className='absolute inset-0'

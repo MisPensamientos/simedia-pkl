@@ -23,7 +23,7 @@ export const VideoCoverPicker = ({
   const input = useRef<HTMLInputElement>(null)
   const customUrl = useRef<string | null>(null)
   const dragging = useRef(false)
-  const [active, setActive] = useState(0)
+  const [active, setActive] = useState(-1)
 
   const nearest = (time: number): number =>
     frames.reduce((best, frame, index) => (Math.abs(frame.time - time) < Math.abs(frames[best].time - time) ? index : best), 0)
@@ -33,13 +33,14 @@ export const VideoCoverPicker = ({
       return
     }
 
-    const index = nearest(media.coverFrameTime ?? media.clipStart ?? 0)
-    setActive(index)
+    if (media.coverFrameTime === undefined) {
+      setActive(-1)
 
-    if (media.coverFrameTime === undefined || media.coverFrameTime < (media.clipStart ?? 0) || media.coverFrameTime > (media.clipEnd ?? media.duration ?? 0)) {
-      onChange(frames[index].url, frames[index].time)
+      return
     }
-  }, [frames, media.coverFrameTime, media.clipStart, media.clipEnd, media.duration])
+
+    setActive(nearest(media.coverFrameTime))
+  }, [frames, media.coverFrameTime])
 
   useEffect(() => () => {
     if (customUrl.current) {
@@ -60,6 +61,10 @@ export const VideoCoverPicker = ({
   const commit = (index: number) => {
     const frame = frames[index]
 
+    if (index < 0) {
+      return
+    }
+
     if (!frame) {
       return
     }
@@ -69,7 +74,10 @@ export const VideoCoverPicker = ({
     onChange(frame.url, frame.time)
   }
 
-  const custom = media.coverUrl && !frames.some((frame) => frame.url === media.coverUrl) ? media.coverUrl : null
+  const custom =
+    media.coverSelected && media.coverUrl && !frames.some((frame) => frame.url === media.coverUrl)
+      ? media.coverUrl
+      : null
 
   return (
     <div className='flex flex-col gap-3'>
@@ -96,7 +104,7 @@ export const VideoCoverPicker = ({
           aria-label='Cover frame'
           aria-valuemin={0}
           aria-valuemax={Math.max(0, frames.length - 1)}
-          aria-valuenow={active}
+          aria-valuenow={Math.max(0, active)}
           aria-valuetext={formatClipTime(frames[active]?.time ?? 0)}
           className='no-scrollbar relative flex h-24 touch-none select-none items-center gap-1 overflow-x-auto rounded-md py-2'
           onPointerDown={(event) => {
@@ -151,7 +159,7 @@ export const VideoCoverPicker = ({
               aria-hidden='true'
               className={cn(
                 'h-full min-w-0 flex-1 overflow-hidden rounded-md border-2 transition-transform duration-150',
-                !custom && index === active
+                media.coverSelected && !custom && index === active
                   ? '-translate-y-1 scale-105 border-[3px] border-foreground shadow-md'
                   : 'border-transparent'
               )}

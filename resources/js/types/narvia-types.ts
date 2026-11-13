@@ -41,6 +41,7 @@ export type ContentVersion = {
   slide_clips?: ({ start: number; end: number } | null)[]
   slide_audio?: (boolean | null)[]
   slide_covers?: (string | null)[]
+  slide_cover_selected?: (boolean | null)[]
   slide_template_overlays?: (string | null)[]
 }
 

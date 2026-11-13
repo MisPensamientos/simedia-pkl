@@ -492,6 +492,7 @@ test('video upload switches the wizard to a one-slide reel', function () {
     $wizard = file_get_contents(resource_path('js/components/simedia/wizard/CreateWizard.tsx'));
     $media = file_get_contents(resource_path('js/components/simedia/wizard/MediaStep.tsx'));
     $crop = file_get_contents(resource_path('js/components/simedia/wizard/MediaCropScreen.tsx'));
+    $video = file_get_contents(resource_path('js/lib/video.ts'));
 
     expect($wizard)->toContain('formatForMedia')
         ->and($wizard)->toContain('defaultAspectForMedia')
@@ -500,6 +501,9 @@ test('video upload switches the wizard to a one-slide reel', function () {
         ->and($media)->not->toContain('Reel video')
         ->and($crop)->toContain('isVideo')
         ->and($crop)->toContain('<video')
+        ->and($crop)->toContain('object-cover')
+        ->and($video)->toContain("toDataURL('image/png')")
+        ->and($video)->toContain("imageSmoothingQuality = 'high'")
         // The crop canvas toggles on a click, so a drag can move the frame without playing.
         ->and($crop)->toContain('dragMoved')
         ->and($crop)->not->toContain("aria-label='Play video'");
