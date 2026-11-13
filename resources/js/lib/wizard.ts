@@ -377,7 +377,10 @@ export const draftSeedForReference = (
  */
 export const draftFromContent = (content: Content, accountHandle: string): Partial<WizardDraft> => {
   const isReel = content.content_type === 'Reels'
+  const version =
+    content.versions?.find((entry) => entry.id === content.selected_version_id) ?? content.versions?.[0]
   const reelCover = content.targets?.[0]?.rendered_media_urls?.[0] ?? null
+  const reelClip = isReel ? (version?.slide_clips?.[0] ?? null) : null
   const media: WizardDraft['media'] = isReel
     ? content.media_url
       ? [{
@@ -389,7 +392,8 @@ export const draftFromContent = (content: Content, accountHandle: string): Parti
           source: 'upload' as const,
           framing: DEFAULT_FRAMING,
           kind: 'video' as const,
-          coverUrl: reelCover ?? undefined
+          coverUrl: reelCover ?? undefined,
+          ...(reelClip ? { clipStart: reelClip.start, clipEnd: reelClip.end, duration: reelClip.end } : {})
         }]
       : []
     : slideUrls(content).flatMap((url, index) =>
@@ -406,8 +410,6 @@ export const draftFromContent = (content: Content, accountHandle: string): Parti
             }]
           : []
       )
-  const version =
-    content.versions?.find((entry) => entry.id === content.selected_version_id) ?? content.versions?.[0]
   const total = isReel ? 1 : Math.max(1, media.length)
   const format = isReel ? 'Reels' : content.content_type === 'Carousel' ? 'Carousel' : 'Single Image'
   // The saved copy lives on the selected version; a slide keeps its own words so editing never

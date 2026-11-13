@@ -214,6 +214,8 @@ test('editing a draft reopens the wizard with that draft already filled in', fun
     expect($lib)->toContain('export const draftFromContent')
         ->and($lib)->toContain('slideUrls')
         ->and($lib)->toContain('selected_version_id')
+        ->and($lib)->toContain('slide_clips')
+        ->and($lib)->toContain('clipStart: reelClip.start')
         ->and($page)->toContain('openCreate(id)')
         ->and($create)->toContain('initialDraftId')
         ->and($create)->toContain("initialDraft ? 'wizard' : 'setup'");

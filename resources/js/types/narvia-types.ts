@@ -37,6 +37,11 @@ export type ContentVersion = {
   slide_headlines?: string[]
   slide_bodies?: string[]
   slide_media_urls?: (string | null)[]
+  slide_media_types?: ('image' | 'video')[]
+  slide_clips?: ({ start: number; end: number } | null)[]
+  slide_audio?: (boolean | null)[]
+  slide_covers?: (string | null)[]
+  slide_template_overlays?: (string | null)[]
 }
 
 export type ContentTarget = {
