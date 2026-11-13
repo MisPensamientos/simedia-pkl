@@ -491,12 +491,16 @@ test('an instagram reference previews from the local path and saves the public u
 test('video upload switches the wizard to a one-slide reel', function () {
     $wizard = file_get_contents(resource_path('js/components/simedia/wizard/CreateWizard.tsx'));
     $media = file_get_contents(resource_path('js/components/simedia/wizard/MediaStep.tsx'));
+    $crop = file_get_contents(resource_path('js/components/simedia/wizard/MediaCropScreen.tsx'));
 
     expect($wizard)->toContain("format: 'Reels'")
         ->and($wizard)->toContain("aspect: '9/16'")
         ->and($wizard)->toContain('coverUrl')
-        ->and($media)->toContain("kind === 'video'")
-        ->and($media)->toContain('Reel video');
+        ->and($media)->toContain('MediaCropScreen')
+        ->and($media)->not->toContain('Reel video')
+        ->and($crop)->toContain('isVideo')
+        ->and($crop)->toContain('<video')
+        ->and($crop)->toContain("aria-label='Play video'");
 });
 
 test('the media upload shows a photo mark and a video mark', function () {

@@ -4,6 +4,7 @@ import {
   CropIcon,
   ImageSquareIcon,
   MagnifyingGlassPlusIcon,
+  PlayIcon,
   PlusIcon,
   XIcon
 } from '@phosphor-icons/react'
@@ -11,12 +12,17 @@ import {
 import { Button } from '@/components/ui/button'
 import { Slider } from '@/components/ui/slider'
 import { DEFAULT_FRAMING, framingStyle, framingTravelPixels, normalizeFraming } from '@/lib/wizard'
+import { VIDEO_INPUT_MAX_SECONDS } from '@/lib/video-limits'
 import { cn } from '@/lib/utils'
 import type { MediaFraming, WizardAspect, WizardMedia } from '@/types/wizard'
 
 const ASPECTS: { value: WizardAspect; label: string }[] = [
   { value: '4/5', label: '4:5' },
   { value: '1/1', label: '1:1' }
+]
+const VIDEO_ASPECTS: { value: WizardAspect; label: string }[] = [
+  { value: '9/16', label: '9:16' },
+  ...ASPECTS
 ]
 
 /** Rule-of-thirds guides: two 1px lines per axis, in the canvas ink token. */
@@ -46,7 +52,10 @@ export const MediaCropScreen = ({
   onFramingChange,
   onAspectChange,
   onAddFiles,
-  onRemove
+  onRemove,
+  onVideoMeta,
+  onClipChange,
+  maxClipSeconds
 }: {
   media: WizardMedia[]
   activeIndex: number
@@ -56,6 +65,9 @@ export const MediaCropScreen = ({
   onAspectChange: (aspect: WizardAspect) => void
   onAddFiles: (files: File[]) => void
   onRemove: (id: string) => void
+  onVideoMeta?: (id: string, duration: number) => void
+  onClipChange?: (id: string, range: { clipStart: number; clipEnd: number }) => void
+  maxClipSeconds?: number
 }) => {
   const inputRef = useRef<HTMLInputElement>(null)
   const frameRef = useRef<HTMLDivElement>(null)
@@ -63,10 +75,13 @@ export const MediaCropScreen = ({
   const [message, setMessage] = useState<string | null>(null)
   const [dragging, setDragging] = useState(false)
   const [naturalAspect, setNaturalAspect] = useState<number | null>(null)
+  const [videoPlaying, setVideoPlaying] = useState(false)
+  const videoRef = useRef<HTMLVideoElement>(null)
 
   const total = media.length
   const safeIndex = Math.min(activeIndex, Math.max(0, total - 1))
-  const aspectIndex = Math.max(0, ASPECTS.findIndex((item) => item.value === aspect))
+  const isVideo = media[safeIndex]?.kind === 'video'
+  const aspectIndex = Math.max(0, (isVideo ? VIDEO_ASPECTS : ASPECTS).findIndex((item) => item.value === aspect))
   const [bandIndex, setBandIndex] = useState(aspectIndex)
   const [bandOpen, setBandOpen] = useState(true)
 
@@ -95,11 +110,19 @@ export const MediaCropScreen = ({
     return () => window.clearTimeout(timer)
   }, [aspectIndex, bandIndex])
   const active = media[safeIndex] ?? null
+  const aspects = isVideo ? VIDEO_ASPECTS : ASPECTS
+  const ratioLocked = isVideo && total === 1
   const frame = active?.framing ?? DEFAULT_FRAMING
-  const square = aspect === '1/1'
-  const frameAspect = square ? 1 : 4 / 5
+  const frameAspect = aspect === '1/1' ? 1 : aspect === '9/16' ? 9 / 16 : 4 / 5
 
   const photo = framingStyle(frame, frameAspect, naturalAspect ?? frameAspect)
+
+  // A lone video is a Reel: 9:16 is the only publishable ratio until it becomes a carousel.
+  useEffect(() => {
+    if (ratioLocked && aspect !== '9/16') {
+      onAspectChange('9/16')
+    }
+  }, [ratioLocked, aspect, onAspectChange])
 
   // Any press outside an open menu closes it; a press on the canvas closes it and starts a pan in
   // the same gesture.
@@ -152,8 +175,13 @@ export const MediaCropScreen = ({
       return
     }
 
-    // A press on the photo closes an open menu and starts the pan in the same gesture.
+    // A press on the media closes an open menu and starts the pan in the same gesture.
     setPanel(null)
+
+    if (active.kind === 'video') {
+      videoRef.current?.pause()
+      setVideoPlaying(false)
+    }
 
     const box = frameRef.current.getBoundingClientRect()
 
@@ -186,6 +214,8 @@ export const MediaCropScreen = ({
       start.height
     )
 
+    // Pan only: x/y move the media inside the fixed frame. Zoom is owned by the slider, so a
+    // drag never rescales or re-crops the source.
     patchFrame({
       x: start.startFrameX - dragPercent(event.clientX - start.startX, start.width, travel.x),
       y: start.startFrameY - dragPercent(event.clientY - start.startY, start.height, travel.y)
@@ -204,10 +234,10 @@ export const MediaCropScreen = ({
       return
     }
 
-    const images = Array.from(files).filter((file) => file.type.startsWith('image/'))
+    const images = Array.from(files).filter((file) => file.type.startsWith('image/') || file.type.startsWith('video/'))
 
     if (images.length === 0) {
-      setMessage('Choose an image file.')
+      setMessage('Choose an image or video file.')
 
       return
     }
@@ -239,7 +269,7 @@ export const MediaCropScreen = ({
           <div
             ref={frameRef}
             role='img'
-            aria-label={`Photo ${safeIndex + 1} of ${total}`}
+            aria-label={`Media ${safeIndex + 1} of ${total}`}
             className={cn(
               'relative touch-none cursor-grab overflow-hidden shadow-lg active:cursor-grabbing',
               // The frame fits the crop area at its ratio: whichever dimension runs out first caps
@@ -247,7 +277,7 @@ export const MediaCropScreen = ({
               // the ratio, so both choices measured the same on a phone.
               'aspect-[var(--crop-aspect)] w-[min(100cqw,calc(100cqh*var(--crop-aspect)))] shrink-0'
             )}
-            style={{ '--crop-aspect': square ? '1 / 1' : '4 / 5' } as React.CSSProperties}
+            style={{ '--crop-aspect': aspect.replace('/', ' / ') } as React.CSSProperties}
             onPointerDown={handlePointerDown}
             onPointerMove={handlePointerMove}
             onPointerUp={handlePointerUp}
@@ -259,23 +289,75 @@ export const MediaCropScreen = ({
               className='absolute inset-0 transition-transform duration-75'
               style={{ transform: photo.wrapper }}
             >
-              <img
-                src={active.url}
-                alt=''
-                aria-hidden='true'
-                draggable={false}
-                onLoad={(event) => {
-                  const image = event.currentTarget
+              {isVideo ? (
+                <video
+                  ref={videoRef}
+                  src={active.url}
+                  poster={active.coverUrl ?? undefined}
+                  muted={active.keepAudio === false}
+                  playsInline
+                  preload='metadata'
+                  aria-hidden='true'
+                  className={cn('absolute top-1/2 left-1/2 select-none', photo.imageClass)}
+                  style={{ transform: `translate(-50%, -50%) ${photo.image}` }}
+                  onLoadedMetadata={(event) => {
+                    const video = event.currentTarget
+                    setNaturalAspect(video.videoWidth / video.videoHeight)
 
-                  setNaturalAspect(image.naturalWidth / image.naturalHeight)
-                }}
-                className={cn('absolute top-1/2 left-1/2 select-none', photo.imageClass)}
-                style={{ transform: `translate(-50%, -50%) ${photo.image}` }}
-              />
+                    if (video.duration > VIDEO_INPUT_MAX_SECONDS) {
+                      setMessage('Video must be 20 minutes or shorter.')
+
+                      return
+                    }
+
+                    setMessage(null)
+                    onVideoMeta?.(active.id, video.duration)
+
+                    if (active.clipEnd === undefined) {
+                      onClipChange?.(active.id, {
+                        clipStart: 0,
+                        clipEnd: Math.min(video.duration, maxClipSeconds ?? video.duration)
+                      })
+                    }
+                  }}
+                  onPlay={() => setVideoPlaying(true)}
+                  onPause={() => setVideoPlaying(false)}
+                />
+              ) : (
+                <img
+                  src={active.url}
+                  alt=''
+                  aria-hidden='true'
+                  draggable={false}
+                  onLoad={(event) => {
+                    const image = event.currentTarget
+
+                    setNaturalAspect(image.naturalWidth / image.naturalHeight)
+                  }}
+                  className={cn('absolute top-1/2 left-1/2 select-none', photo.imageClass)}
+                  style={{ transform: `translate(-50%, -50%) ${photo.image}` }}
+                />
+              )}
             </div>
 
             {/* Rule-of-thirds guides: only while dragging, so they never sit between the operator
                 and the photo they are judging. They are drawn, not exported. */}
+            {isVideo && !videoPlaying ? (
+              <button
+                type='button'
+                aria-label='Play video'
+                onClick={(event) => {
+                  event.stopPropagation()
+                  void videoRef.current?.play()
+                }}
+                className='absolute top-1/2 left-1/2 z-10 flex size-16 -translate-x-1/2 -translate-y-1/2 items-center justify-center'
+              >
+                <span className='text-[var(--template-ink)] flex size-16 items-center justify-center drop-shadow-lg'>
+                  <PlayIcon aria-hidden='true' className='size-16' weight='fill' />
+                </span>
+              </button>
+            ) : null}
+
             {dragging && (
               <div data-crop-grid aria-hidden='true' className='pointer-events-none absolute inset-0'>
                 {THIRDS.map((line) => (
@@ -316,7 +398,7 @@ export const MediaCropScreen = ({
 
         <button
           type='button'
-          aria-label='Photos'
+          aria-label='Gallery'
           aria-expanded={panel === 'photos'}
           data-crop-trigger
           onClick={() => setPanel((current) => (current === 'photos' ? null : 'photos'))}
@@ -342,13 +424,19 @@ export const MediaCropScreen = ({
               }}
             />
 
-            {ASPECTS.map((item) => (
+            {aspects.map((item) => (
               <button
                 key={item.value}
                 type='button'
                 role='menuitemradio'
                 aria-checked={aspect === item.value}
+                disabled={ratioLocked && item.value !== '9/16'}
+                aria-disabled={ratioLocked && item.value !== '9/16'}
                 onClick={() => {
+                  if (ratioLocked && item.value !== '9/16') {
+                    return
+                  }
+
                   onAspectChange(item.value)
 
                   if (item.value === '1/1') {
@@ -356,7 +444,7 @@ export const MediaCropScreen = ({
                   }
                 }}
                 className={cn(
-                  'hover:bg-muted relative z-10 flex h-9 w-full items-center justify-between gap-2 rounded-md px-2 text-xs transition-colors',
+                  'hover:bg-muted relative z-10 flex h-9 w-full items-center justify-between gap-2 rounded-md px-2 text-xs transition-colors disabled:pointer-events-none disabled:opacity-40',
                   aspect === item.value ? 'text-foreground font-medium' : 'text-muted-foreground'
                 )}
               >
@@ -366,7 +454,7 @@ export const MediaCropScreen = ({
                   aria-hidden='true'
                   className={cn(
                     'block h-5 rounded-[2px] border',
-                    item.value === '4/5' ? 'aspect-[4/5]' : 'aspect-square'
+                    item.value === '4/5' ? 'aspect-[4/5]' : item.value === '9/16' ? 'aspect-[9/16]' : 'aspect-square'
                   )}
                   style={{ borderColor: 'currentColor' }}
                 />
@@ -393,7 +481,7 @@ export const MediaCropScreen = ({
                     patchFrame({ zoom: first / 100 })
                   }
                 }}
-                aria-label='Zoom photo'
+                aria-label='Zoom media'
                 className='min-w-0 flex-1'
               />
               <span className='text-muted-foreground w-9 shrink-0 text-right font-mono text-xs tabular-nums'>
@@ -414,19 +502,19 @@ export const MediaCropScreen = ({
                   type='button'
                   onClick={() => onActiveIndexChange(index)}
                   aria-current={index === safeIndex ? 'true' : undefined}
-                  aria-label={`Choose photo ${index + 1}`}
+                  aria-label={`Choose media ${index + 1}`}
                   className={cn(
                     'block size-16 overflow-hidden rounded-md border-2 transition-colors',
                     index === safeIndex ? 'border-background' : 'border-transparent'
                   )}
                 >
-                  <img src={item.url} alt='' className='size-full object-cover' />
+                  <img src={item.kind === 'video' ? (item.coverUrl ?? item.url) : item.url} alt='' className='size-full object-cover' />
                 </button>
                 <Button
                   type='button'
                   variant='ghost'
                   size='icon-xs'
-                  aria-label={`Remove photo ${index + 1}`}
+                  aria-label={`Remove media ${index + 1}`}
                   onClick={() => onRemove(item.id)}
                   className='bg-foreground text-background absolute -top-1.5 -right-1.5 size-5 rounded-full p-0'
                 >
@@ -438,7 +526,7 @@ export const MediaCropScreen = ({
             {total < 5 && (
               <button
                 type='button'
-                aria-label='Add photo'
+                aria-label='Add media'
                 onClick={() => inputRef.current?.click()}
                 className='border-background/50 text-background hover:bg-background/10 flex size-16 shrink-0 items-center justify-center rounded-md border border-dashed transition-colors'
               >
@@ -459,7 +547,7 @@ export const MediaCropScreen = ({
       <input
         ref={inputRef}
         type='file'
-        accept='image/*'
+        accept='image/*,video/*'
         multiple
         hidden
         onChange={(event) => {

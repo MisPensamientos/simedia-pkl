@@ -138,6 +138,15 @@ export const mediaRange = (format: WizardFormat): { min: number; max: number } =
 /** Format follows the media count; there is no separate format picker. */
 export const formatForMediaCount = (count: number): WizardFormat => (count <= 1 ? 'Single Image' : 'Carousel')
 
+/** A lone video is a Reel; any other one-item draft is a single image. */
+export const formatForMedia = (media: Pick<WizardMedia, 'kind'>[]): WizardFormat => {
+  if (media.length === 1 && media[0]?.kind === 'video') {
+    return 'Reels'
+  }
+
+  return media.length > 1 ? 'Carousel' : 'Single Image'
+}
+
 /** Media counts that may continue: one for a single image, three to five for a carousel. */
 export const isValidMediaCount = (count: number): boolean => count === 1 || (count >= 2 && count <= 5)
 

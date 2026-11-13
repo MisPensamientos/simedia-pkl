@@ -101,7 +101,7 @@ test('cover picker is a draggable strip and trim can move as a whole', function 
 
 test('the source video is limited to twenty minutes', function () {
     $limits = file_get_contents(resource_path('js/lib/video-limits.ts'));
-    $media = file_get_contents(resource_path('js/components/simedia/wizard/MediaStep.tsx'));
+    $media = file_get_contents(resource_path('js/components/simedia/wizard/MediaCropScreen.tsx'));
 
     expect($limits)->toContain('VIDEO_INPUT_MAX_SECONDS = 20 * 60')
         ->and($media)->toContain('VIDEO_INPUT_MAX_SECONDS')

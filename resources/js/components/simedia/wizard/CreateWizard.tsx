@@ -13,6 +13,7 @@ import {
   DEFAULT_FRAMING,
   WIZARD_STEPS,
   carouselSlideCount,
+  formatForMedia,
   formatForMediaCount,
   normalizeFraming,
   slidesFor,
@@ -283,12 +284,14 @@ export const CreateWizard = ({ accounts, account, initialDraft, startAt, templat
     setDirty(true)
     setDraft((current) => {
       const media = current.media.filter((item) => item.id !== id)
-      const format = formatForMediaCount(media.length)
+      const format = formatForMedia(media)
+      const nextAspect = format === 'Reels' ? '9/16' : format === 'Carousel' ? '4/5' : current.aspect === '9/16' ? '4/5' : current.aspect
 
       return {
         ...current,
         media,
         format,
+        aspect: nextAspect,
         slideCount: Math.max(1, media.length),
         slides: slidesFor(media.length, current.slides, carouselSlideCount({ format, slideCount: media.length, media }))
       }

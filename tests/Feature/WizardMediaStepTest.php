@@ -95,7 +95,8 @@ test('the crop frame takes its ratio from the chosen aspect', function () {
     // help either — the crop area is 374 wide, so the derived 616 width was clamped back to 374.
     // The width now fits inside the container query box, and the height follows the ratio.
     expect($crop)->toContain('--crop-aspect')
-        ->and($crop)->toContain("square ? '1 / 1' : '4 / 5'")
+        ->and($crop)->toContain("aspect === '1/1' ? 1")
+        ->and($crop)->toContain("aspect.replace('/', ' / ')")
         ->and($crop)->toContain('aspect-[var(--crop-aspect)]')
         ->and($crop)->toContain('100cqw')
         ->and($crop)->toContain('100cqh')
@@ -170,4 +171,37 @@ test('media controls turn white when active and fade when inactive', function ()
         ->and($crop)->toContain('bg-background text-foreground shadow-sm')
         ->and($crop)->toContain('bg-foreground/40 text-background/70')
         ->and($crop)->toContain('panel === null');
+});
+
+test('a lone video routes through the same crop controls as a photo', function () {
+    $step = file_get_contents(resource_path('js/components/simedia/wizard/MediaStep.tsx'));
+    $crop = file_get_contents(resource_path('js/components/simedia/wizard/MediaCropScreen.tsx'));
+    $wizard = file_get_contents(resource_path('js/lib/wizard.ts'));
+
+    expect($step)->toContain('MediaCropScreen')
+        ->and($step)->not->toContain('Reel video')
+        ->and($crop)->toContain("aspect === '1/1' ? 1")
+        ->and($crop)->toContain('object-cover')
+        ->and($crop)->toContain("aria-label='Gallery'")
+        ->and($crop)->toContain("aria-label='Zoom media'")
+        ->and($crop)->toContain('VIDEO_ASPECTS')
+        ->and($wizard)->toContain('formatForMedia');
+});
+
+test('dragging media pans without changing its scale', function () {
+    $crop = file_get_contents(resource_path('js/components/simedia/wizard/MediaCropScreen.tsx'));
+
+    expect($crop)->toContain('Pan only: x/y move the media')
+        ->and($crop)->toContain('start.startFrameX')
+        ->and($crop)->toContain('photo.imageClass')
+        ->and($crop)->not->toContain("className='absolute inset-0 size-full select-none object-cover'");
+});
+
+test('a lone video locks the ratio to nine by sixteen until it becomes a carousel', function () {
+    $crop = file_get_contents(resource_path('js/components/simedia/wizard/MediaCropScreen.tsx'));
+
+    expect($crop)->toContain('const ratioLocked = isVideo && total === 1')
+        ->and($crop)->toContain("onAspectChange('9/16')")
+        ->and($crop)->toContain("disabled={ratioLocked && item.value !== '9/16'}")
+        ->and($crop)->toContain("aria-disabled={ratioLocked && item.value !== '9/16'}");
 });
