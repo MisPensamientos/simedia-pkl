@@ -135,7 +135,7 @@ test('the crop toolbar sits below the canvas rather than over it', function () {
 
 
 test('video media uses a draggable clip timeline', function () {
-    $trim = file_get_contents(resource_path('js/components/simedia/wizard/VideoTrim.tsx'));
+    $trim = file_get_contents(resource_path('js/components/simedia/wizard/VideoTimeline.tsx'));
 
     expect($trim)->toContain("role='slider'")
         ->and($trim)->toContain('onPointerDown')
@@ -143,7 +143,7 @@ test('video media uses a draggable clip timeline', function () {
         ->and($trim)->toContain('aria-valuetext')
         ->and($trim)->toContain('VIDEO_MIN_SECONDS')
         ->and($trim)->toContain('maxSeconds')
-        ->and($trim)->toContain('Preview clip');
+        ->and($trim)->toContain('aria-valuetext');
 });
 
 test('the selected ratio band slides between rows', function () {

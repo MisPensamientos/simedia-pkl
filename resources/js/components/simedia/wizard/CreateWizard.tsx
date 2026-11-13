@@ -8,7 +8,7 @@ import DetailStep from '@/components/simedia/wizard/DetailStep'
 import MediaStep from '@/components/simedia/wizard/MediaStep'
 import PublicationStep from '@/components/simedia/wizard/PublicationStep'
 import WizardTopBar from '@/components/simedia/wizard/WizardTopBar'
-import WizardValidationNotice, { missingForStep, type MissingField } from '@/components/simedia/wizard/WizardValidationNotice'
+import WizardValidationNotice, { missingForStep, type DetailTabKey, type MissingField } from '@/components/simedia/wizard/WizardValidationNotice'
 import {
   DEFAULT_FRAMING,
   WIZARD_STEPS,
@@ -127,7 +127,7 @@ export const CreateWizard = ({ accounts, account, initialDraft, startAt, templat
   /** Which exit the discard dialog confirms: closing the wizard, or going back a stage. */
   const [confirmExit, setConfirmExit] = useState<'close' | 'back' | null>(null)
   const [noticeVisible, setNoticeVisible] = useState(false)
-  const [detailTab, setDetailTab] = useState<"text" | "caption">("text")
+  const [detailTab, setDetailTab] = useState<DetailTabKey>("text")
   const objectUrls = useRef<string[]>([])
 
   useEffect(
@@ -543,6 +543,10 @@ export const CreateWizard = ({ accounts, account, initialDraft, startAt, templat
             onHashtags={(value) => patch({ hashtags: value })}
             onSlideField={setSlideField}
             onTextStyle={setTextStyle}
+            onMediaChange={(id, patch) => setDraft((current) => ({
+              ...current,
+              media: current.media.map((item) => (item.id === id ? { ...item, ...patch } : item))
+            }))}
             tab={detailTab}
             onTabChange={setDetailTab}
             invalidFields={missing.map((field) => field.fieldId)}

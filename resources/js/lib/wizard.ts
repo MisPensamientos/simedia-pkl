@@ -17,7 +17,7 @@ import type {
   WizardStep
 } from '@/types/wizard'
 import type { Content, InstagramPost, NewsItem } from '@/types/narvia-types'
-import { VIDEO_MIN_SECONDS, videoMaxSeconds } from '@/lib/video-limits'
+import { VIDEO_INPUT_MAX_SECONDS, VIDEO_MIN_SECONDS, videoMaxSeconds } from '@/lib/video-limits'
 import { slideUrls } from '@/lib/content-grid'
 import { normalizeTextStyle } from '@/lib/text-style'
 
@@ -173,7 +173,10 @@ const videoClipValid = (media: WizardMedia | undefined, format: WizardFormat): b
   const start = media.clipStart ?? 0
   const end = media.clipEnd ?? media.duration
 
-  return end !== undefined && end - start >= VIDEO_MIN_SECONDS && end <= videoMaxSeconds(format)
+  return end !== undefined
+    && (media.duration === undefined || media.duration <= VIDEO_INPUT_MAX_SECONDS)
+    && end - start >= VIDEO_MIN_SECONDS
+    && end <= videoMaxSeconds(format)
 }
 
 export const stepComplete = (step: WizardStep, draft: WizardDraft): boolean => {

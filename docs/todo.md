@@ -10,7 +10,7 @@ Terakhir diperbarui: 2026-11-11, pada commit `ef7b8ad`.
 
 | Hal | Keadaan |
 | --- | --- |
-| Test | `php artisan test --compact`: **524 lulus**, 3.007 assertion |
+| Test | `php artisan test --compact`: **527 lulus**, 3.046 assertion |
 | Type check, lint, build | `npm run typecheck`, `npx eslint resources/js`, `npm run build` — bersih |
 | Berkas test / berkas frontend | 75 berkas test, 108 berkas `.ts`/`.tsx` |
 | Halaman | Lima: Dashboard, Content, Schedule, Accounts, Analytics; Create adalah modal di halaman mana pun |
@@ -173,7 +173,7 @@ Berlaku untuk semua pekerjaan, termasuk agen.
 | External link referensi | [x] | Kartu artikel dan post punya ikon tautan di kiri atas; membuka tab baru tanpa memilih kartu |
 | Akun picker dan seed | [x] | Subtitle akun memakai provinsi, bukan username; langkah Account tinggi 540px di desktop dan daftar menggulir; seed demo menjadi 10 akun di 10 provinsi |
 | Animasi pita rasio | [x] | Satu highlight bergeser 200ms antar rasio; reduced motion dimatikan |
-| Video trim | [!] | Timeline dua handle dan batas Reels/Carousel di wizard Media; encoding/persistensi clip menunggu FFmpeg |
+| Video trim | [!] | Tab Crop di Detail: cover, timeline dua handle, original audio; encoding/persistensi menunggu FFmpeg |
 | Panah carousel seragam | [x] | `CarouselArrow` dipakai di picker, draft strip, detail konten, template akun, Detail, dan Publication |
 | Label lokasi picker | [x] | Cakupan `Local` menyebut provinsi di toolbar dengan `MapPinIcon`; `National` tidak menampilkan lokasi; tanpa provinsi menampilkan `No province set` |
 | Refresh post Instagram cepat | [x] | `PostImageStore` menyimpan satu cover per post; refresh async lewat `RefreshInstagramPostsJob`, endpoint status, picker polling. Worker antrean wajib hidup |
@@ -221,7 +221,7 @@ Diurutkan dari yang paling menghalangi.
 | Aset Vite | [x] | Build lulus; dev server dijalankan `npm run dev` |
 | Database | [x] | PostgreSQL 18.6 lewat compose simedia (`simedia-postgres`, 127.0.0.1:5432); SQLite hanya untuk test |
 | Cache | [x] | Redis 8.2.10 lewat compose simedia (`simedia-redis`, 127.0.0.1:6379), `CACHE_STORE=redis`; sesi dan antrean tetap `database` |
-| Test backend | [x] | `php artisan test --compact`: 524 lulus, 3.007 assertion. `phpunit.xml` memaksa SQLite `:memory:` dan `APP_ENV=testing` lewat `<server>`, sehingga `DB_CONNECTION=pgsql` dari shell tidak menyentuh database pengembangan |
+| Test backend | [x] | `php artisan test --compact`: 527 lulus, 3.046 assertion. `phpunit.xml` memaksa SQLite `:memory:` dan `APP_ENV=testing` lewat `<server>`, sehingga `DB_CONNECTION=pgsql` dari shell tidak menyentuh database pengembangan |
 | Worker antrean | [ ] | Tidak ada proses `queue:work`/`queue:listen` |
 | Penjadwal | [ ] | `schedule:run` tidak berjalan. `routes/console.php` hanya menjadwalkan `publications:process-scheduled`. `artisan dev` menyalakan `queue:listen` tetapi **tidak** `schedule:work`, jadi jadwal `Auto Schedule` tidak pernah terkirim tanpa proses terpisah |
 | Gateway AI | [x] | 9router di `http://localhost:20128/v1`, 44 model, generasi ±1 detik |

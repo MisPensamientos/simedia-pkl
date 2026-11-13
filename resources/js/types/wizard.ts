@@ -64,6 +64,10 @@ export type WizardMedia = {
   /** Selected clip, in seconds; only video media carry these. */
   clipStart?: number
   clipEnd?: number
+  /** Whether the source audio is kept; defaults to true. */
+  keepAudio?: boolean
+  /** Source-video second chosen as the cover frame. */
+  coverFrameTime?: number
 }
 
 export type WizardSlide = {

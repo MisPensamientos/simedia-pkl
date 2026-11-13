@@ -1,3 +1,5 @@
+import { useRef, useState } from 'react'
+
 import { CircleDashedIcon, ImageSquareIcon, WarningIcon } from '@phosphor-icons/react'
 
 import CarouselArrow from '@/components/simedia/CarouselArrow'
@@ -5,15 +7,22 @@ import TemplateSlide, { type TemplateRole } from '@/components/simedia/wizard/Te
 import TextField from '@/components/simedia/wizard/TextField'
 import SlideDots from '@/components/simedia/SlideDots'
 import SlideTrack from '@/components/simedia/SlideTrack'
+import VideoCoverPicker from '@/components/simedia/wizard/VideoCoverPicker'
+import VideoPreview from '@/components/simedia/wizard/VideoPreview'
+import { VideoTimeline, formatClipTime } from '@/components/simedia/wizard/VideoTimeline'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Label } from '@/components/ui/label'
+import { Switch } from '@/components/ui/switch'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { useCoverFrames } from '@/hooks/use-cover-frames'
+import { useVideoFrames } from '@/hooks/use-video-frames'
 import { useSlideSwipe } from '@/hooks/use-slide-swipe'
 import { carouselSlideCount, displayAccountHandle } from '@/lib/wizard'
+import { videoMaxSeconds } from '@/lib/video-limits'
 import { cn } from '@/lib/utils'
 import type { NarviaTemplate } from '@/types/narvia-types'
 import type { DetailTabKey } from '@/components/simedia/wizard/WizardValidationNotice'
-import type { TextStyleKey, WizardDraft } from '@/types/wizard'
+import type { TextStyleKey, WizardDraft, WizardMedia } from '@/types/wizard'
 
 const DETAIL_TABS = [
   { id: 'text', label: 'Text' },
@@ -57,6 +66,7 @@ export const DetailStep = ({
   onHashtags,
   onSlideField,
   onTextStyle,
+  onMediaChange,
   tab,
   onTabChange,
   invalidFields = []
@@ -69,6 +79,7 @@ export const DetailStep = ({
   onHashtags: (value: string) => void
   onSlideField: (slideId: string, field: 'headline' | 'body', value: string) => void
   onTextStyle: (key: TextStyleKey, percent: number) => void
+  onMediaChange: (id: string, patch: Partial<WizardMedia>) => void
   tab: DetailTabKey
   onTabChange: (tab: DetailTabKey) => void
   /** Ids of fields that are still empty after a blocked Next. */
@@ -80,6 +91,14 @@ export const DetailStep = ({
   const safeIndex = Math.min(activeSlide, total - 1)
   const swipe = useSlideSwipe({ count: total, index: safeIndex, onChange: onActiveSlide })
   const slide = draft.slides[safeIndex] ?? null
+  const activeMedia = draft.media[safeIndex] ?? null
+  const isVideo = activeMedia?.kind === 'video'
+  const videoFrames = useVideoFrames(isVideo ? activeMedia : null)
+  const coverFrames = useCoverFrames(isVideo ? activeMedia : null)
+  const previewVideo = useRef<HTMLVideoElement>(null)
+  const [playhead, setPlayhead] = useState(0)
+  const tabs = isVideo ? [{ id: 'crop' as const, label: 'Crop' }, ...DETAIL_TABS] : DETAIL_TABS
+  const activeTab = tabs.some((item) => item.id === tab) ? tab : 'text'
   const isCoverSlide = safeIndex === 0
   const isCtaSlide = draft.format === 'Carousel' && safeIndex === total - 1
   const overflow = estimateOverflow(draft.headline, draft.opening, draft.aspect)
@@ -117,22 +136,11 @@ export const DetailStep = ({
 
             if (media?.kind === 'video') {
               return (
-                <video
+                <VideoPreview
                   key={media.id}
-                  src={media.url}
-                  poster={media.coverUrl ?? undefined}
-                  controls
-                  playsInline
-                  preload='metadata'
-                  className='h-full w-full bg-background object-contain'
-                  onLoadedMetadata={(event) => {
-                    event.currentTarget.currentTime = media.clipStart ?? 0
-                  }}
-                  onTimeUpdate={(event) => {
-                    if (media.clipEnd !== undefined && event.currentTarget.currentTime >= media.clipEnd) {
-                      event.currentTarget.pause()
-                    }
-                  }}
+                  media={media}
+                  videoRef={previewVideo}
+                  onTimeUpdate={setPlayhead}
                 />
               )
             }
@@ -208,13 +216,13 @@ export const DetailStep = ({
       </div>
 
       <Tabs
-        value={tab}
+        value={activeTab}
         // Base UI's value is `string | number | null`; the only values rendered here are ours.
         onValueChange={(next) => setTab(next as DetailTabKey)}
         className='flex min-h-0 w-full min-w-0 flex-1 flex-col gap-2 overflow-hidden md:flex-none md:w-[274px]'
       >
         <TabsList variant='line' aria-label='Detail sections' className='h-auto min-h-14 w-full shrink-0 p-1'>
-          {DETAIL_TABS.map((item) => (
+          {tabs.map((item) => (
             <TabsTrigger key={item.id} value={item.id} className='min-h-11 text-xs'>
               {item.label}
             </TabsTrigger>
@@ -363,6 +371,83 @@ export const DetailStep = ({
               </p>
             </div>
           </TabsContent>
+
+          {isVideo && activeMedia ? (
+            <TabsContent value='crop'>
+              <div className='flex flex-col gap-5'>
+                <VideoCoverPicker
+                  media={activeMedia}
+                  frames={coverFrames.frames}
+                  loading={coverFrames.loading}
+                  onPreview={(time) => {
+                    if (previewVideo.current) {
+                      previewVideo.current.currentTime = time
+                    }
+                  }}
+                  onChange={(coverUrl, coverFrameTime) =>
+                    onMediaChange(activeMedia.id, { coverUrl, coverFrameTime })
+                  }
+                />
+
+                <div className='flex flex-col gap-2'>
+                  <div className='flex items-baseline justify-between gap-3'>
+                    <p className='text-sm font-medium'>Trim</p>
+                    <span className='text-muted-foreground text-xs tabular-nums'>
+                      {formatClipTime(activeMedia.clipStart ?? 0)} – {formatClipTime(activeMedia.clipEnd ?? activeMedia.duration ?? 0)}
+                    </span>
+                  </div>
+
+                  {activeMedia.duration ? (
+                    <VideoTimeline
+                      duration={activeMedia.duration}
+                      start={activeMedia.clipStart ?? 0}
+                      end={activeMedia.clipEnd ?? activeMedia.duration}
+                      maxSeconds={videoMaxSeconds(draft.format)}
+                      frames={videoFrames.frames}
+                      playhead={playhead}
+                      onScrubStart={(time) => {
+                        const element = previewVideo.current
+
+                        if (element) {
+                          element.currentTime = time
+                          void element.play()
+                        }
+                      }}
+                      onScrub={(time) => {
+                        const element = previewVideo.current
+
+                        if (element && !element.paused) {
+                          element.currentTime = time
+                        }
+                      }}
+                      onScrubEnd={(time) => {
+                        const element = previewVideo.current
+
+                        if (element) {
+                          element.pause()
+                          element.currentTime = time
+                        }
+                      }}
+                      onChange={(range) => onMediaChange(activeMedia.id, range)}
+                    />
+                  ) : (
+                    <p className='text-muted-foreground text-xs'>Video is still loading.</p>
+                  )}
+                </div>
+
+                <div className='flex items-center justify-between gap-3'>
+                  <Label htmlFor='video-original-audio' className='text-sm font-medium'>
+                    Original audio
+                  </Label>
+                  <Switch
+                    id='video-original-audio'
+                    checked={activeMedia.keepAudio !== false}
+                    onCheckedChange={(keepAudio) => onMediaChange(activeMedia.id, { keepAudio })}
+                  />
+                </div>
+              </div>
+            </TabsContent>
+          ) : null}
         </div>
       </Tabs>
     </div>

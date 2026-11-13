@@ -3,7 +3,7 @@ import { CaretDownIcon } from '@phosphor-icons/react'
 import { cn } from '@/lib/utils'
 import type { WizardDraft, WizardStep } from '@/types/wizard'
 
-export type DetailTabKey = 'text' | 'caption'
+export type DetailTabKey = 'text' | 'caption' | 'crop'
 
 /** A field that still needs filling, with where to send the operator when they click it. */
 export type MissingField = {
