@@ -2,6 +2,10 @@
 
 return [
 
+    'ffmpeg' => [
+        'path' => env('FFMPEG_PATH') ?: 'ffmpeg',
+    ],
+
     /*
     |--------------------------------------------------------------------------
     | Third Party Services

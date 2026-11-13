@@ -68,6 +68,25 @@ class StoreContentRequest extends FormRequest
             'slide_framings.*.x' => ['required', 'numeric', 'between:0,100'],
             'slide_framings.*.y' => ['required', 'numeric', 'between:0,100'],
             'slide_framings.*.zoom' => ['required', 'numeric', 'between:1,4'],
+            'slide_media_types' => ['sometimes', 'nullable', 'array', 'max:10'],
+            'slide_media_types.*' => ['string', Rule::in(['image', 'video'])],
+            'slide_clips' => ['sometimes', 'nullable', 'array', 'max:10'],
+            'slide_clips.*' => ['nullable', 'array:start,end'],
+            'slide_clips.*.start' => ['required', 'numeric', 'min:0'],
+            'slide_clips.*.end' => ['required', 'numeric', function (string $attribute, mixed $value, \Closure $fail): void {
+                $index = explode('.', $attribute)[1] ?? null;
+                $start = request()->input("slide_clips.{$index}.start");
+
+                if (is_numeric($start) && is_numeric($value) && $value <= $start) {
+                    $fail('The clip end must be greater than its start.');
+                }
+            }],
+            'slide_audio' => ['sometimes', 'nullable', 'array', 'max:10'],
+            'slide_audio.*' => ['nullable', 'boolean'],
+            'slide_covers' => ['sometimes', 'nullable', 'array', 'max:10'],
+            'slide_covers.*' => ['nullable', 'string', 'starts_with:https://', 'url', 'max:2048'],
+            'slide_template_overlays' => ['sometimes', 'nullable', 'array', 'max:10'],
+            'slide_template_overlays.*' => ['nullable', 'string', 'starts_with:https://', 'url', 'max:2048'],
             'targets' => ['sometimes', 'array', 'max:10'],
             'targets.*.account_id' => [
                 'required', 'integer', 'distinct',

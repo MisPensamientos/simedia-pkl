@@ -28,3 +28,14 @@ test('both the draft strip and the detail dialog render the preview', function (
         // The raw photo is the source material, not the post.
         ->and($dialog)->not->toContain("className='h-full w-full object-cover'");
 });
+
+test('the template overlay is exported transparently for video rendering', function () {
+    $lib = file_get_contents(resource_path('js/lib/slide-snapshot.ts'));
+    $slide = file_get_contents(resource_path('js/components/simedia/wizard/TemplateSlide.tsx'));
+
+    expect($lib)->toContain('snapshotTemplateOverlay')
+        ->and($lib)->toContain('backgroundColor: \'transparent\'')
+        ->and($lib)->toContain('transparent: true')
+        ->and($slide)->toContain('transparent?: boolean')
+        ->and($slide)->toContain('transparent ? null : videoUrl');
+});

@@ -33,6 +33,8 @@ export type TemplateSlideProps = {
    */
   backdrop?: TemplateBackdrop
   imageUrl: string | null
+  /** Draw only the template layers, with no photo or canvas background, for a video overlay. */
+  transparent?: boolean
   /** When present, the photo layer plays this video instead of drawing a picture. */
   videoUrl?: string
   videoPoster?: string | null
@@ -456,6 +458,7 @@ export const TemplateSlide = ({
   footerBackground,
   backdrop,
   imageUrl,
+  transparent = false,
   videoUrl,
   videoPoster,
   videoKeepAudio = true,
@@ -557,12 +560,12 @@ export const TemplateSlide = ({
       ref={shellRef}
       data-template-slide
       data-slide-role={resolvedRole}
-      className={cn('relative isolate max-w-full shrink-0 overflow-hidden border-0 bg-neutral-950 text-white ring-0', className)}
+      className={cn('relative isolate max-w-full shrink-0 overflow-hidden border-0 text-white ring-0', transparent ? 'bg-transparent' : 'bg-neutral-950', className)}
       style={shellStyle}
       role='img'
       aria-label={`Canvas ${aspect}. ${isCta ? 'CTA' : isContent ? 'Slide' : 'Cover'}: ${title || 'no title yet'}`}
     >
-      {videoUrl ? (
+      {transparent ? null : videoUrl ? (
         <VideoLayer
           url={videoUrl}
           poster={videoPoster ?? null}

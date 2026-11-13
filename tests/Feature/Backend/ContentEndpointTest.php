@@ -197,6 +197,32 @@ test('a reels draft accepts the reels type and the nine by sixteen aspect', func
         ->assertJsonPath('data.aspect', '9/16');
 });
 
+test('video clip metadata is saved with the version', function () {
+    $user = User::factory()->create();
+
+    $this->actingAs($user)->postJson('/api/v1/contents', [
+        'title' => 'Harbour at dusk',
+        'content_type' => 'Reels',
+        'aspect' => '9/16',
+        'headline' => 'Harbour at dusk',
+        'caption' => 'A short reel.',
+        'hashtags' => [],
+        'media_url' => 'https://example.test/reel.mp4',
+        'slide_media_urls' => ['https://example.test/reel.mp4'],
+        'slide_framings' => [['fit' => 'cover', 'x' => 50, 'y' => 50, 'zoom' => 1]],
+        'slide_media_types' => ['video'],
+        'slide_clips' => [['start' => 3.5, 'end' => 40.5]],
+        'slide_audio' => [false],
+        'slide_covers' => ['https://example.test/cover.jpg'],
+        'slide_template_overlays' => ['https://example.test/overlay.png'],
+        'draft_ready' => false,
+    ])->assertCreated()
+        ->assertJsonPath('data.versions.0.slide_media_types.0', 'video')
+        ->assertJsonPath('data.versions.0.slide_clips.0.end', 40.5)
+        ->assertJsonPath('data.versions.0.slide_audio.0', false)
+        ->assertJsonPath('data.versions.0.slide_template_overlays.0', 'https://example.test/overlay.png');
+});
+
 test('a ready reel saves with exactly one video', function () {
     $user = User::factory()->create();
 
@@ -209,6 +235,7 @@ test('a ready reel saves with exactly one video', function () {
         'hashtags' => [],
         'media_url' => 'https://example.test/reel.mp4',
         'slide_media_urls' => ['https://example.test/reel.mp4'],
+        'slide_template_overlays' => ['https://example.test/overlay.png'],
         'draft_ready' => true,
     ])->assertCreated()
         ->assertJsonPath('data.draft_ready', true);

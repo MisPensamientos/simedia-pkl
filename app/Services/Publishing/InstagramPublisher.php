@@ -8,6 +8,7 @@ use App\Models\Content;
 use App\Models\Schedule;
 use App\Services\Composio\ComposioClient;
 use App\Services\Composio\ComposioUserIdResolver;
+use App\Services\Video\VideoRenderer;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use RuntimeException;
@@ -24,6 +25,7 @@ class InstagramPublisher
         private readonly ComposioClient $client,
         private readonly ComposioUserIdResolver $userIds,
         private readonly PublicationGuard $guard,
+        private readonly VideoRenderer $renderer,
     ) {}
 
     public function publish(Schedule $schedule): PublicationResult
@@ -154,7 +156,33 @@ class InstagramPublisher
             throw new ComposioException('A Reel needs one video and one rendered cover before it can publish.');
         }
 
-        return [$video, $cover];
+        $renderedVideo = $target?->rendered_video_url;
+
+        if (! is_string($renderedVideo) || ! str_starts_with($renderedVideo, 'https://')) {
+            $version = $schedule->content->selectedVersion;
+            $overlay = is_array($version?->slide_template_overlays)
+                ? ($version->slide_template_overlays[0] ?? null)
+                : null;
+            $clip = is_array($version?->slide_clips) && is_array($version->slide_clips[0] ?? null)
+                ? $version->slide_clips[0]
+                : null;
+
+            if (! is_string($overlay) || ! str_starts_with($overlay, 'https://')) {
+                throw new ComposioException('This Reel has no template overlay, so it cannot be rendered. Save it in the wizard again.');
+            }
+
+            $renderedVideo = $this->renderer->render(
+                $video,
+                $overlay,
+                $clip,
+                (bool) ($version?->slide_audio[0] ?? true),
+                $schedule->content->aspect->value,
+            );
+
+            $target?->forceFill(['rendered_video_url' => $renderedVideo])->save();
+        }
+
+        return [$renderedVideo, $cover];
     }
 
     private function createReelContainer(

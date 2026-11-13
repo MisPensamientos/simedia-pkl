@@ -10,6 +10,8 @@ import type { MediaFraming, TextStyle, WizardAspect } from '@/types/wizard'
 /** The design canvas: every template is drawn at this width, so the export is the same size. */
 export const CANVAS_WIDTH = 1080
 
+export type SlideOverlaySnapshot = Omit<SlideSnapshot, 'imageUrl' | 'framing'>
+
 export type SlideSnapshot = {
   aspect: WizardAspect
   templateId: string | null
@@ -98,6 +100,74 @@ export const snapshotSlide = async (slide: SlideSnapshot): Promise<Blob> => {
 
     if (blob === null) {
       throw new Error('The slide could not be exported.')
+    }
+
+    return blob
+  } finally {
+    root.unmount()
+    host.remove()
+  }
+}
+
+/**
+ * Rasterise only the template layers as a transparent PNG. The publish-time renderer overlays this
+ * file on the clipped video; no photo or canvas background is included.
+ */
+export const snapshotTemplateOverlay = async (slide: SlideOverlaySnapshot): Promise<Blob> => {
+  const template =
+    slide.templateId === null
+      ? null
+      : (TEMPLATES.find((entry) => entry.id === slide.templateId) ?? null)
+
+  const width = CANVAS_WIDTH
+  const height = slideHeight(slide.aspect)
+
+  const host = document.createElement('div')
+  host.setAttribute('aria-hidden', 'true')
+  host.style.cssText = `position:fixed;left:-10000px;top:0;width:${width}px;height:${height}px;pointer-events:none;background:transparent`
+  document.body.appendChild(host)
+  const root = createRoot(host)
+
+  try {
+    root.render(
+      createElement(TemplateSlide, {
+        aspect: slide.aspect,
+        accent: template?.accent,
+        tagBackground: template?.tagBackground,
+        footerBackground: template?.footerBackground,
+        imageUrl: null,
+        transparent: true,
+        framing: { fit: 'cover', x: 50, y: 50, zoom: 1 },
+        category: slide.category,
+        headline: slide.headline,
+        opening: slide.body,
+        handle: slide.handle,
+        textStyle: slide.textStyle,
+        role: slide.role,
+        className:
+          slide.aspect === '9/16'
+            ? 'w-[1080px]! h-[1920px]!'
+            : slide.aspect === '16/9'
+              ? 'w-[1080px]! h-[608px]!'
+              : 'w-[1080px]! h-[1350px]!'
+      })
+    )
+
+    const node = await waitForElement(host, '[data-template-slide]')
+    await fontsReady()
+    await nextFrame()
+    await nextFrame()
+
+    const blob = await toBlob(node as HTMLElement, {
+      width,
+      height,
+      pixelRatio: 1,
+      cacheBust: true,
+      backgroundColor: 'transparent'
+    })
+
+    if (blob === null) {
+      throw new Error('The template overlay could not be exported.')
     }
 
     return blob

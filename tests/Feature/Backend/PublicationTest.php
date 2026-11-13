@@ -12,6 +12,7 @@ use App\Models\Schedule;
 use App\Models\User;
 use App\Services\Publishing\InstagramPublisher;
 use App\Services\Publishing\PublicationService;
+use App\Services\Video\VideoRenderer;
 use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
@@ -107,6 +108,7 @@ function publishableReels(User $user): Content
         'template_id' => 'simedia-single-portal',
         'media_urls' => ['https://example.test/reel.mp4'],
         'rendered_media_urls' => ['https://example.test/cover.png'],
+        'rendered_video_url' => 'https://example.test/rendered-reel.mp4',
     ]);
 
     return $content->refresh();
@@ -433,9 +435,50 @@ test('a reels draft creates a reels container and publishes it', function () {
 
     Http::assertSent(fn ($request) => $request->url() === 'https://composio.test/api/v3.1/tools/execute/INSTAGRAM_POST_IG_USER_MEDIA'
         && $request['arguments']['media_type'] === 'REELS'
-        && $request['arguments']['video_url'] === 'https://example.test/reel.mp4'
+        && $request['arguments']['video_url'] === 'https://example.test/rendered-reel.mp4'
         && $request['arguments']['cover_url'] === 'https://example.test/cover.png'
         && $request['arguments']['share_to_feed'] === true);
+});
+
+test('a reel without a rendered video renders the clip before publishing', function () {
+    Queue::fake();
+    Http::fake(composioPublishOk());
+
+    $user = User::factory()->create();
+    $content = publishableReels($user);
+    $content->targets()->first()->forceFill(['rendered_video_url' => null])->save();
+    $content->selectedVersion->forceFill([
+        'slide_template_overlays' => ['https://example.test/overlay.png'],
+        'slide_clips' => [['start' => 2.0, 'end' => 12.0]],
+        'slide_audio' => [false],
+    ])->save();
+
+    $renderer = Mockery::mock(VideoRenderer::class);
+    $renderer->shouldReceive('render')
+        ->once()
+        ->with(
+            'https://example.test/reel.mp4',
+            'https://example.test/overlay.png',
+            ['start' => 2.0, 'end' => 12.0],
+            false,
+            '9/16',
+        )
+        ->andReturn('https://example.test/rendered-reel.mp4');
+    app()->instance(VideoRenderer::class, $renderer);
+    app()->forgetInstance(InstagramPublisher::class);
+
+    $publisher = app(InstagramPublisher::class);
+
+    $this->actingAs($user)->postJson('/api/v1/contents/publish', ['ids' => [$content->id]])->assertOk();
+    $schedule = Schedule::query()->where('content_id', $content->id)->first();
+
+    (new PublishPublicationJob($schedule->id))->handle($publisher);
+
+    expect($content->targets()->first()->refresh()->rendered_video_url)
+        ->toBe('https://example.test/rendered-reel.mp4');
+
+    Http::assertSent(fn ($request) => $request->url() === 'https://composio.test/api/v3.1/tools/execute/INSTAGRAM_POST_IG_USER_MEDIA'
+        && $request['arguments']['video_url'] === 'https://example.test/rendered-reel.mp4');
 });
 
 test('a two slide carousel can be published', function () {

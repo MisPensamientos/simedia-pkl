@@ -68,6 +68,8 @@ export type WizardMedia = {
   keepAudio?: boolean
   /** Source-video second chosen as the cover frame. */
   coverFrameTime?: number
+  /** Transparent template PNG used by the publish-time renderer. */
+  overlayUrl?: string
 }
 
 export type WizardSlide = {
@@ -142,5 +144,10 @@ export type WizardSavePayload = {
   slide_bodies: string[]
   slide_media_urls: string[]
   slide_framings: MediaFraming[]
+  slide_media_types: ('image' | 'video')[]
+  slide_clips: ({ start: number; end: number } | null)[]
+  slide_audio: (boolean | null)[]
+  slide_covers: (string | null)[]
+  slide_template_overlays: (string | null)[]
   draft_ready: true
 }

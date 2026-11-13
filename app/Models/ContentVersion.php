@@ -16,7 +16,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 #[Fillable([
     'content_id', 'label', 'source', 'headline', 'caption', 'hashtags', 'supporting_text',
     'cover_category', 'cover_handle', 'slide_headlines', 'slide_bodies', 'slide_media_urls',
-    'slide_framings', 'user_edited',
+    'slide_framings', 'slide_media_types', 'slide_clips', 'slide_audio', 'slide_covers', 'slide_template_overlays', 'user_edited',
 ])]
 class ContentVersion extends Model
 {
@@ -29,6 +29,11 @@ class ContentVersion extends Model
             'slide_bodies' => 'array',
             'slide_media_urls' => 'array',
             'slide_framings' => 'array',
+            'slide_media_types' => 'array',
+            'slide_clips' => 'array',
+            'slide_audio' => 'array',
+            'slide_covers' => 'array',
+            'slide_template_overlays' => 'array',
             'user_edited' => 'boolean',
         ];
     }

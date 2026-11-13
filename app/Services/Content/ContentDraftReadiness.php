@@ -4,6 +4,7 @@ namespace App\Services\Content;
 
 use App\Enums\ContentType;
 use App\Models\Content;
+use App\Models\ContentVersion;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -56,7 +57,7 @@ class ContentDraftReadiness
         return match ($content->content_type) {
             ContentType::SingleImage => $this->singleImageProblems($content, $problems),
             ContentType::Carousel => $this->carouselProblems($version->slide_media_urls, $version->slide_bodies, $version->slide_headlines, $problems),
-            ContentType::Reels => $this->reelsProblems($content, $version->slide_media_urls, $problems),
+            ContentType::Reels => $this->reelsProblems($content, $version, $problems),
         };
     }
 
@@ -68,14 +69,23 @@ class ContentDraftReadiness
      * @param  array<string, string>  $problems
      * @return array<string, string>
      */
-    private function reelsProblems(Content $content, ?array $mediaUrls, array $problems): array
+    private function reelsProblems(Content $content, ContentVersion $version, array $problems): array
     {
+        $mediaUrls = $version->slide_media_urls;
         if (! $this->isHttpsUrl($content->media_url)) {
             $problems['media_url'] = 'A reel needs its video before it can be saved as a draft.';
         }
 
         if (! is_array($mediaUrls) || count($mediaUrls) !== 1 || ! $this->isHttpsUrl($mediaUrls[0] ?? null)) {
             $problems['slide_media_urls'] = 'A reel needs exactly one video.';
+        }
+
+        $overlay = is_array($version->slide_template_overlays)
+            ? ($version->slide_template_overlays[0] ?? null)
+            : null;
+
+        if (! $this->isHttpsUrl($overlay)) {
+            $problems['slide_template_overlays'] = 'A reel needs its rendered template overlay.';
         }
 
         return $problems;

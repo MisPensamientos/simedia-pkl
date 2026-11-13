@@ -18,7 +18,7 @@ import {
   formatForMediaCount,
   slidesFor
 } from '@/lib/wizard'
-import { snapshotSlide } from '@/lib/slide-snapshot'
+import { snapshotSlide, snapshotTemplateOverlay } from '@/lib/slide-snapshot'
 import { useAiGeneration } from '@/lib/use-ai-generation'
 import { TEMPLATES } from '@/configs/templates'
 import { captureVideoCover } from '@/lib/video'
@@ -246,6 +246,43 @@ const renderSlides = async (
   }
 
   return urls
+}
+
+/**
+ * Draw the template alone, without the video frame, for every video slide.
+ *
+ * The publish renderer overlays these transparent PNGs after it crops and clips the video. Image
+ * slides keep `null` so the array stays positional.
+ */
+const uploadVideoOverlays = async (
+  draft: WizardDraft,
+  account: InstagramAccount | null
+): Promise<(string | null)[]> => {
+  const handle = account?.handle ? `@${account.handle.replace(/^@/, '')}` : ''
+
+  return Promise.all(
+    draft.media.map(async (media, index) => {
+      if (media.kind !== 'video') {
+        return null
+      }
+
+      const row = draft.slides[index] ?? null
+      const cover = index === 0
+      const closing = draft.format === 'Carousel' && index === draft.media.length - 1
+      const blob = await snapshotTemplateOverlay({
+        aspect: draft.format === 'Reels' ? '9/16' : draft.aspect,
+        templateId: draft.templateId,
+        category: draft.category || 'NEWS',
+        headline: cover || closing ? draft.headline : (row?.headline ?? ''),
+        body: cover ? draft.opening : (row?.body ?? ''),
+        handle,
+        textStyle: draft.textStyle,
+        role: closing ? 'cta' : cover ? (draft.format === 'Carousel' ? 'cover' : 'single') : 'content'
+      })
+
+      return uploadBlob(blob, `overlay-${index + 1}.png`)
+    })
+  )
 }
 
 /**
@@ -539,6 +576,7 @@ export const CreateFlow = ({
               const media = await uploadMedia(draft)
               // Rendered from the uploaded copies: a `blob:` preview exists only in this tab.
               const rendered = await renderSlides(draft, account, media.slide_media_urls as (string | null)[])
+              const overlays = await uploadVideoOverlays(draft, account)
 
               // A generated draft already exists on the server; the wizard fills that row rather than
               // leaving the seed behind as a second, invisible draft. The target carries the same
@@ -546,6 +584,7 @@ export const CreateFlow = ({
               const body = {
                 ...payload,
                 ...media,
+                slide_template_overlays: overlays,
                 targets: account
                   ? [
                       {

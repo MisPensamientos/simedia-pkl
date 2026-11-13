@@ -9,7 +9,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /** Where a post goes, and the frozen assets for that destination. */
-#[Fillable(['instagram_account_id', 'template_id', 'media_urls', 'rendered_media_urls', 'preview_url'])]
+#[Fillable(['instagram_account_id', 'template_id', 'media_urls', 'rendered_media_urls', 'rendered_video_url', 'preview_url'])]
 class ContentTarget extends Model
 {
     /** @use HasFactory<ContentTargetFactory> */

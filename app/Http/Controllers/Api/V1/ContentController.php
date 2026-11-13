@@ -127,6 +127,8 @@ class ContentController extends Controller
                         'template_id' => $target['template_id'] ?? null,
                         'media_urls' => $target['media_urls'] ?? null,
                         'rendered_media_urls' => $target['rendered_media_urls'] ?? null,
+                        // A new edit invalidates the last publish render.
+                        'rendered_video_url' => null,
                     ]
                 );
             }
@@ -166,7 +168,7 @@ class ContentController extends Controller
             'user_edited' => true,
         ];
 
-        foreach (['supporting_text', 'cover_category', 'cover_handle', 'slide_headlines', 'slide_bodies', 'slide_media_urls', 'slide_framings'] as $element) {
+        foreach (['supporting_text', 'cover_category', 'cover_handle', 'slide_headlines', 'slide_bodies', 'slide_media_urls', 'slide_framings', 'slide_media_types', 'slide_clips', 'slide_audio', 'slide_covers', 'slide_template_overlays'] as $element) {
             if (array_key_exists($element, $validated)) {
                 $payload[$element] = $this->normalizeEmptySlots($validated[$element]);
             }

@@ -474,6 +474,15 @@ export const buildSavePayload = (
     slide_bodies: isCarousel ? draft.slides.map((slide) => slide.body.trim()) : [],
     slide_media_urls: draft.media.map((media) => media.publicUrl ?? media.url),
     slide_framings: draft.media.map((media) => media.framing),
+    slide_media_types: draft.media.map((media) => media.kind ?? 'image'),
+    slide_clips: draft.media.map((media) =>
+      media.kind === 'video' ? { start: media.clipStart ?? 0, end: media.clipEnd ?? media.duration ?? 0 } : null
+    ),
+    slide_audio: draft.media.map((media) => (media.kind === 'video' ? media.keepAudio !== false : null)),
+    slide_covers: draft.media.map((media) =>
+      media.kind === 'video' && media.coverUrl?.startsWith('https://') ? media.coverUrl : null
+    ),
+    slide_template_overlays: draft.media.map((media) => (media.kind === 'video' ? (media.overlayUrl ?? null) : null)),
     draft_ready: true
   }
 }
