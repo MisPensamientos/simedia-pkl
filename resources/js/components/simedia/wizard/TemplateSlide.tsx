@@ -415,7 +415,7 @@ const VideoLayer = ({
 
   return (
     <>
-      <div className='absolute inset-0' style={{ transform: media.wrapper }}>
+      <div className='absolute inset-[1px] overflow-hidden' style={{ transform: media.wrapper }}>
         <video
           ref={videoRef}
           src={url}

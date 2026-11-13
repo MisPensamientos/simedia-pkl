@@ -44,6 +44,7 @@ test('the template overlay is exported transparently for video rendering', funct
         ->and($slide)->toContain('transparent?: boolean')
         ->and($slide)->toContain('transparent ? null : videoUrl')
         ->and($slide)->toContain('PHOTO_SCRIM')
+        ->and($slide)->toContain('inset-[1px] overflow-hidden')
         ->and($slide)->toContain('REELS_BOTTOM_SAFE')
         ->and($slide)->toContain('${REELS_BOTTOM_SAFE}')
         ->and($slide)->toContain("transparent && aspect === '9/16'")
