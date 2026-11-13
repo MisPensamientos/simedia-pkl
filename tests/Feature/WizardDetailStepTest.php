@@ -48,17 +48,21 @@ test('every detail field shares one grey fill', function () {
 });
 
 
-test('detail plays the selected video clip', function () {
+test('detail plays the selected video inside its template', function () {
     $detail = file_get_contents(resource_path('js/components/simedia/wizard/DetailStep.tsx'));
-    $preview = file_get_contents(resource_path('js/components/simedia/wizard/VideoPreview.tsx'));
+    $template = file_get_contents(resource_path('js/components/simedia/wizard/TemplateSlide.tsx'));
 
-    expect($detail)->toContain('VideoPreview')
-        ->and($preview)->toContain('<video')
-        ->and($preview)->toContain('playsInline')
-        ->and($preview)->toContain('muted={media.keepAudio === false}')
-        ->and($preview)->toContain('clipStart')
-        ->and($preview)->toContain('clipEnd')
-        ->and($preview)->toContain('poster={media.coverUrl');
+    expect($detail)->toContain('relative flex h-full w-full items-center justify-center')
+        ->and($detail)->toContain('videoUrl={media.url}')
+        ->and($detail)->toContain('aspect={draft.aspect}')
+        ->and($detail)->toContain('framing={media.framing}')
+        ->and($detail)->toContain('onVideoTimeUpdate={setPlayhead}')
+        ->and($template)->toContain('const VideoLayer')
+        ->and($template)->toContain('playsInline')
+        ->and($template)->toContain('muted={muted}')
+        ->and($template)->toContain('clipStart')
+        ->and($template)->toContain('clipEnd')
+        ->and($template)->toContain('poster={poster');
 });
 
 test('video detail has a crop tab with cover, trim, and original audio', function () {

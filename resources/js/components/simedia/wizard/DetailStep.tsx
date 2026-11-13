@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react'
 
-import { CircleDashedIcon, ImageSquareIcon, WarningIcon } from '@phosphor-icons/react'
+import { CircleDashedIcon, ImageSquareIcon, PlayIcon, WarningIcon } from '@phosphor-icons/react'
 
 import CarouselArrow from '@/components/simedia/CarouselArrow'
 import TemplateSlide, { type TemplateRole } from '@/components/simedia/wizard/TemplateSlide'
@@ -8,7 +8,6 @@ import TextField from '@/components/simedia/wizard/TextField'
 import SlideDots from '@/components/simedia/SlideDots'
 import SlideTrack from '@/components/simedia/SlideTrack'
 import VideoCoverPicker from '@/components/simedia/wizard/VideoCoverPicker'
-import VideoPreview from '@/components/simedia/wizard/VideoPreview'
 import { VideoTimeline, formatClipTime } from '@/components/simedia/wizard/VideoTimeline'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Label } from '@/components/ui/label'
@@ -97,6 +96,7 @@ export const DetailStep = ({
   const coverFrames = useCoverFrames(isVideo ? activeMedia : null)
   const previewVideo = useRef<HTMLVideoElement>(null)
   const [playhead, setPlayhead] = useState(0)
+  const [videoPlaying, setVideoPlaying] = useState(false)
   const tabs = isVideo ? [{ id: 'crop' as const, label: 'Crop' }, ...DETAIL_TABS] : DETAIL_TABS
   const activeTab = tabs.some((item) => item.id === tab) ? tab : 'text'
   const isCoverSlide = safeIndex === 0
@@ -136,12 +136,43 @@ export const DetailStep = ({
 
             if (media?.kind === 'video') {
               return (
-                <VideoPreview
-                  key={media.id}
-                  media={media}
-                  videoRef={previewVideo}
-                  onTimeUpdate={setPlayhead}
-                />
+                <div key={media.id} className='relative flex h-full w-full items-center justify-center'>
+                  <TemplateSlide
+                    aspect={draft.aspect}
+                    accent={template?.accent}
+                    tagBackground={template?.tagBackground}
+                    footerBackground={template?.footerBackground}
+                    imageUrl={media.coverUrl ?? null}
+                    videoUrl={media.url}
+                    videoPoster={media.coverUrl}
+                    videoKeepAudio={media.keepAudio !== false}
+                    videoClipStart={media.clipStart}
+                    videoClipEnd={media.clipEnd}
+                    videoRef={previewVideo}
+                    onVideoTimeUpdate={setPlayhead}
+                    onVideoPlayingChange={setVideoPlaying}
+                    framing={media.framing}
+                    category={draft.category || 'NEWS'}
+                    headline={isCover ? draft.headline : (row?.headline ?? '')}
+                    opening={isCover ? draft.opening : (row?.body ?? '')}
+                    handle={displayAccountHandle(draft.accountName)}
+                    textStyle={draft.textStyle}
+                    role={role}
+                  />
+
+                  {!videoPlaying ? (
+                    <button
+                      type='button'
+                      aria-label='Play video'
+                      onClick={() => void previewVideo.current?.play()}
+                      className='absolute inset-0 z-20 flex items-center justify-center'
+                    >
+                      <span className='text-[var(--template-ink)] flex size-16 items-center justify-center drop-shadow-lg'>
+                        <PlayIcon aria-hidden='true' className='size-16' weight='fill' />
+                      </span>
+                    </button>
+                  ) : null}
+                </div>
               )
             }
 

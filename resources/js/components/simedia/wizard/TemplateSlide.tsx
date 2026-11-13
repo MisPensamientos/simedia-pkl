@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import type { CSSProperties } from 'react'
+import type { CSSProperties, RefObject } from 'react'
 
 import { ArrowRightIcon } from '@phosphor-icons/react'
 
@@ -33,6 +33,15 @@ export type TemplateSlideProps = {
    */
   backdrop?: TemplateBackdrop
   imageUrl: string | null
+  /** When present, the photo layer plays this video instead of drawing a picture. */
+  videoUrl?: string
+  videoPoster?: string | null
+  videoKeepAudio?: boolean
+  videoClipStart?: number
+  videoClipEnd?: number
+  videoRef?: RefObject<HTMLVideoElement | null>
+  onVideoTimeUpdate?: (time: number) => void
+  onVideoPlayingChange?: (playing: boolean) => void
   framing: MediaFraming
   category?: string
   headline: string
@@ -370,6 +379,73 @@ const CtaPanel = ({
   )
 }
 
+const VideoLayer = ({
+  url,
+  poster,
+  framing,
+  aspect,
+  muted,
+  clipStart,
+  clipEnd,
+  videoRef,
+  onTimeUpdate,
+  onPlayingChange
+}: {
+  url: string
+  poster: string | null
+  framing: MediaFraming
+  aspect: WizardAspect
+  muted: boolean
+  clipStart?: number
+  clipEnd?: number
+  videoRef?: RefObject<HTMLVideoElement | null>
+  onTimeUpdate?: (time: number) => void
+  onPlayingChange?: (playing: boolean) => void
+}) => {
+  const [naturalAspect, setNaturalAspect] = useState<number | null>(null)
+  const frameAspect = aspect === '9/16' ? 9 / 16 : aspect === '1/1' ? 1 : 4 / 5
+  const media = framingStyle(framing, frameAspect, naturalAspect ?? frameAspect)
+
+  return (
+    <>
+      <div className='absolute inset-0' style={{ transform: media.wrapper }}>
+        <video
+          ref={videoRef}
+          src={url}
+          poster={poster ?? undefined}
+          muted={muted}
+          playsInline
+          preload='metadata'
+          className={cn('absolute top-1/2 left-1/2 object-cover', media.imageClass)}
+          style={{ transform: `translate(-50%, -50%) ${media.image}` }}
+          onLoadedMetadata={(event) => {
+            const element = event.currentTarget
+            setNaturalAspect(element.videoWidth / element.videoHeight)
+            element.currentTime = clipStart ?? 0
+          }}
+          onTimeUpdate={(event) => {
+            onTimeUpdate?.(event.currentTarget.currentTime)
+
+            if (clipEnd !== undefined && event.currentTarget.currentTime >= clipEnd) {
+              event.currentTarget.pause()
+            }
+          }}
+          onPlay={() => onPlayingChange?.(true)}
+          onPause={() => onPlayingChange?.(false)}
+        />
+      </div>
+      <div
+        aria-hidden='true'
+        className='absolute inset-0'
+        style={{
+          background:
+            'linear-gradient(to top, rgba(0,0,0,0.96) 0%, rgba(0,0,0,0.85) 28%, rgba(0,0,0,0.55) 48%, rgba(0,0,0,0.18) 68%, rgba(0,0,0,0) 82%)'
+        }}
+      />
+    </>
+  )
+}
+
 /** One canvas, rendered from data. Geometry follows the 1080px design canvas via `cqw`. */
 export const TemplateSlide = ({
   aspect,
@@ -378,6 +454,14 @@ export const TemplateSlide = ({
   footerBackground,
   backdrop,
   imageUrl,
+  videoUrl,
+  videoPoster,
+  videoKeepAudio = true,
+  videoClipStart,
+  videoClipEnd,
+  videoRef,
+  onVideoTimeUpdate,
+  onVideoPlayingChange,
   framing,
   category = 'NEWS',
   headline,
@@ -476,7 +560,22 @@ export const TemplateSlide = ({
       role='img'
       aria-label={`Canvas ${aspect}. ${isCta ? 'CTA' : isContent ? 'Slide' : 'Cover'}: ${title || 'no title yet'}`}
     >
-      <Photo url={imageUrl} framing={framing} aspect={aspect} backdrop={backdrop} />
+      {videoUrl ? (
+        <VideoLayer
+          url={videoUrl}
+          poster={videoPoster ?? null}
+          framing={framing}
+          aspect={aspect}
+          muted={!videoKeepAudio}
+          clipStart={videoClipStart}
+          clipEnd={videoClipEnd}
+          videoRef={videoRef}
+          onTimeUpdate={onVideoTimeUpdate}
+          onPlayingChange={onVideoPlayingChange}
+        />
+      ) : (
+        <Photo url={imageUrl} framing={framing} aspect={aspect} backdrop={backdrop} />
+      )}
 
       {isCta ? (
         <CtaPanel values={{ text: body ?? '', keyword: title || undefined }} handle={handle} t={t} square={aspect === '1/1'} />
