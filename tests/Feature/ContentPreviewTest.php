@@ -51,3 +51,21 @@ test('the template overlay is exported transparently for video rendering', funct
         ->and($create)->toContain('slide_covers: covers')
         ->and($create)->toContain('aspect: draft.aspect');
 });
+
+test('video previews can be played and paused in every surface', function () {
+    $detail = file_get_contents(resource_path('js/components/simedia/wizard/DetailStep.tsx'));
+    $publication = file_get_contents(resource_path('js/components/simedia/wizard/PublicationStep.tsx'));
+    $crop = file_get_contents(resource_path('js/components/simedia/wizard/MediaCropScreen.tsx'));
+    $preview = file_get_contents(resource_path('js/components/simedia/content/ContentPreview.tsx'));
+    $toggle = file_get_contents(resource_path('js/components/simedia/VideoPlayToggle.tsx'));
+
+    expect($detail)->toContain('VideoPlayToggle')
+        ->and($publication)->toContain('VideoPlayToggle')
+        ->and($preview)->toContain('playable?: boolean')
+        ->and($preview)->toContain('slide_media_types')
+        ->and($toggle)->toContain("playing ? 'Pause video' : 'Play video'")
+        // The crop canvas has no separate play button; a click toggles unless it was a drag.
+        ->and($crop)->toContain('dragMoved')
+        ->and($crop)->not->toContain("aria-label='Play video'")
+        ->and($crop)->toContain('videoRef.current?.paused');
+});

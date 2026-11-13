@@ -1,9 +1,10 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
 import { CheckCircleIcon, CircleDashedIcon } from '@phosphor-icons/react'
 
 import CarouselArrow from '@/components/simedia/CarouselArrow'
 import TemplateSlide from '@/components/simedia/wizard/TemplateSlide'
+import { VideoPlayToggle } from '@/components/simedia/VideoPlayToggle'
 import SlideDots from '@/components/simedia/SlideDots'
 import SlideTrack from '@/components/simedia/SlideTrack'
 import { Button } from '@/components/ui/button'
@@ -69,6 +70,9 @@ export const PublicationStep = ({
   onPublishNow: () => void
 }) => {
   const [activeSlide, setActiveSlide] = useState(0)
+  const previewVideo = useRef<HTMLVideoElement>(null)
+  const viewportEl = useRef<HTMLDivElement>(null)
+  const [videoPlaying, setVideoPlaying] = useState(false)
 
   const accountLabel = draft.accountName
     ? displayAccountHandle(draft.accountName)
@@ -77,6 +81,12 @@ export const PublicationStep = ({
   const safeIndex = Math.min(activeSlide, total - 1)
   const swipe = useSlideSwipe({ count: total, index: safeIndex, onChange: setActiveSlide })
   const connected = accounts.some((account) => account.connected)
+  const activeMedia = draft.media[safeIndex] ?? null
+
+  useEffect(() => {
+    viewportEl.current?.querySelectorAll('video').forEach((video) => video.pause())
+    setVideoPlaying(false)
+  }, [safeIndex])
 
   // The chosen account has to be able to publish, not merely be connected: a seeded account has no
   // provider reference, so an immediate publish or a schedule would both be refused by the server.
@@ -106,7 +116,10 @@ export const PublicationStep = ({
   return (
     <div className='flex h-full min-h-0 flex-col gap-3 md:flex-row md:gap-4'>
       <div
-        ref={swipe.viewportRef}
+        ref={(element) => {
+          viewportEl.current = element
+          swipe.viewportRef(element)
+        }}
         // A phone gets a thumbnail, not a canvas: 180px leaves room for the facts under it, the way
         // Instagram's own compose screen does. Desktop keeps the full-height canvas.
         className='bg-background relative flex h-[180px] min-h-0 max-h-[180px] shrink-0 items-center justify-center overflow-hidden md:h-full md:max-h-none md:w-[452px] md:flex-none md:basis-auto md:flex-1'
@@ -118,6 +131,8 @@ export const PublicationStep = ({
             const cover = slideIndex === 0
             const closing = draft.format === 'Carousel' && slideIndex === total - 1
             const row = draft.slides[slideIndex] ?? null
+            const media = draft.media[slideIndex]
+            const playingSlide = slideIndex === safeIndex
 
             return (
               <TemplateSlide
@@ -144,6 +159,13 @@ export const PublicationStep = ({
                   draft.media[slideIndex]?.framing ??
                   row?.framing ?? { fit: 'cover', x: 50, y: 50, zoom: 1 }
                 }
+                videoUrl={playingSlide && media?.kind === 'video' ? media.url : undefined}
+                videoPoster={media?.kind === 'video' ? (media.coverUrl ?? null) : null}
+                videoKeepAudio={media?.keepAudio !== false}
+                videoClipStart={media?.clipStart}
+                videoClipEnd={media?.clipEnd}
+                videoRef={playingSlide && media?.kind === 'video' ? previewVideo : undefined}
+                onVideoPlayingChange={playingSlide && media?.kind === 'video' ? setVideoPlaying : undefined}
                 category={draft.category || 'NEWS'}
                 headline={cover || closing ? draft.headline : (row?.headline ?? '')}
                 opening={cover ? draft.opening : (row?.body ?? '')}
@@ -154,6 +176,19 @@ export const PublicationStep = ({
             )
           })}
         </SlideTrack>
+
+        {activeMedia?.kind === 'video' ? (
+          <VideoPlayToggle
+            playing={videoPlaying}
+            onToggle={() => {
+              if (previewVideo.current?.paused) {
+                void previewVideo.current.play()
+              } else {
+                previewVideo.current?.pause()
+              }
+            }}
+          />
+        ) : null}
 
         {total > 1 && (
           <>

@@ -4,6 +4,7 @@ import {
   CropIcon,
   ImageSquareIcon,
   MagnifyingGlassPlusIcon,
+  PauseIcon,
   PlayIcon,
   WarningCircleIcon,
   PlusIcon,
@@ -75,6 +76,7 @@ export const MediaCropScreen = ({
   const [dragging, setDragging] = useState(false)
   const [naturalAspect, setNaturalAspect] = useState<number | null>(null)
   const [videoPlaying, setVideoPlaying] = useState(false)
+  const dragMoved = useRef(false)
   const [dragIndex, setDragIndex] = useState<number | null>(null)
   const [overIndex, setOverIndex] = useState<number | null>(null)
   const videoRef = useRef<HTMLVideoElement>(null)
@@ -197,10 +199,7 @@ export const MediaCropScreen = ({
     // A press on the media closes an open menu and starts the pan in the same gesture.
     setPanel(null)
 
-    if (active.kind === 'video') {
-      videoRef.current?.pause()
-      setVideoPlaying(false)
-    }
+    dragMoved.current = false
 
     const box = frameRef.current.getBoundingClientRect()
 
@@ -225,6 +224,15 @@ export const MediaCropScreen = ({
       return
     }
 
+    if (!dragMoved.current && Math.hypot(event.clientX - start.startX, event.clientY - start.startY) > 6) {
+      dragMoved.current = true
+
+      if (active?.kind === 'video') {
+        videoRef.current?.pause()
+        setVideoPlaying(false)
+      }
+    }
+
     const travel = framingTravelPixels(
       frameAspect,
       naturalAspect ?? frameAspect,
@@ -243,8 +251,18 @@ export const MediaCropScreen = ({
 
   const handlePointerUp = (event: React.PointerEvent<HTMLDivElement>) => {
     if (drag.current?.pointerId === event.pointerId) {
+      const toggled = !dragMoved.current && active?.kind === 'video'
+
       drag.current = null
       setDragging(false)
+
+      if (toggled) {
+        if (videoRef.current?.paused) {
+          void videoRef.current.play()
+        } else {
+          videoRef.current?.pause()
+        }
+      }
     }
   }
 
@@ -307,7 +325,7 @@ export const MediaCropScreen = ({
             role='img'
             aria-label={`Media ${safeIndex + 1} of ${total}`}
             className={cn(
-              'relative touch-none cursor-grab overflow-hidden ring-0 border-0 outline-none active:cursor-grabbing',
+              'group relative touch-none cursor-grab overflow-hidden ring-0 border-0 outline-none active:cursor-grabbing',
               'aspect-[var(--crop-aspect)] w-[min(100cqw,calc(100cqh*var(--crop-aspect)))] shrink-0'
             )}
             style={{
@@ -381,21 +399,25 @@ export const MediaCropScreen = ({
 
             {/* Rule-of-thirds guides: only while dragging, so they never sit between the operator
                 and the photo they are judging. They are drawn, not exported. */}
-            {isVideo && !videoPlaying ? (
-              <button
-                type='button'
-                aria-label='Play video'
-                onClick={(event) => {
-                  event.stopPropagation()
-                  void videoRef.current?.play()
-                }}
-                className='absolute top-1/2 left-1/2 z-10 flex size-16 -translate-x-1/2 -translate-y-1/2 items-center justify-center'
+            {isVideo ? (
+              <span
+                aria-hidden='true'
+                className={cn(
+                  'pointer-events-none absolute inset-0 z-10 flex items-center justify-center transition-opacity duration-150',
+                  videoPlaying ? 'opacity-100' : 'opacity-0 group-hover:opacity-100 pointer-coarse:opacity-100'
+                )}
               >
                 <span className='text-[var(--template-ink)] flex size-16 items-center justify-center drop-shadow-lg'>
-                  <PlayIcon aria-hidden='true' className='size-16' weight='fill' />
+                  {videoPlaying ? (
+                    <PauseIcon aria-hidden='true' className='size-16' weight='fill' />
+                  ) : (
+                    <PlayIcon aria-hidden='true' className='size-16' weight='fill' />
+                  )}
                 </span>
-              </button>
+              </span>
             ) : null}
+
+
 
             {dragging && (
               <div data-crop-grid aria-hidden='true' className='pointer-events-none absolute inset-0'>

@@ -1,9 +1,10 @@
 import { useRef, useState } from 'react'
 
-import { CircleDashedIcon, ImageSquareIcon, PlayIcon, WarningIcon } from '@phosphor-icons/react'
+import { CircleDashedIcon, ImageSquareIcon, WarningIcon } from '@phosphor-icons/react'
 
 import CarouselArrow from '@/components/simedia/CarouselArrow'
 import TemplateSlide, { type TemplateRole } from '@/components/simedia/wizard/TemplateSlide'
+import { VideoPlayToggle } from '@/components/simedia/VideoPlayToggle'
 import TextField from '@/components/simedia/wizard/TextField'
 import SlideDots from '@/components/simedia/SlideDots'
 import VideoCoverPicker from '@/components/simedia/wizard/VideoCoverPicker'
@@ -162,18 +163,16 @@ export const DetailStep = ({
                     role={role}
                   />
 
-                  {!videoPlaying ? (
-                    <button
-                      type='button'
-                      aria-label='Play video'
-                      onClick={() => void previewVideo.current?.play()}
-                      className='absolute inset-0 z-20 flex items-center justify-center'
-                    >
-                      <span className='text-[var(--template-ink)] flex size-16 items-center justify-center drop-shadow-lg'>
-                        <PlayIcon aria-hidden='true' className='size-16' weight='fill' />
-                      </span>
-                    </button>
-                  ) : null}
+                  <VideoPlayToggle
+                    playing={videoPlaying}
+                    onToggle={() => {
+                      if (previewVideo.current?.paused) {
+                        void previewVideo.current.play()
+                      } else {
+                        previewVideo.current?.pause()
+                      }
+                    }}
+                  />
                 </div>
               )
             }

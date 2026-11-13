@@ -1,8 +1,12 @@
+import { useRef, useState } from 'react'
+
 import TemplateSlide from '@/components/simedia/wizard/TemplateSlide'
+import { VideoPlayToggle } from '@/components/simedia/VideoPlayToggle'
 import { TEMPLATES } from '@/configs/templates'
 import { slideUrls } from '@/lib/content-grid'
 import { DEFAULT_TEXT_STYLE } from '@/lib/text-style'
 import { DEFAULT_FRAMING, displayAccountHandle } from '@/lib/wizard'
+import { cn } from '@/lib/utils'
 import type { Content } from '@/types/narvia-types'
 import type { WizardAspect } from '@/types/wizard'
 
@@ -17,12 +21,15 @@ import type { WizardAspect } from '@/types/wizard'
 export const ContentPreview = ({
   content,
   slideIndex = 0,
-  className
+  className,
+  playable = false
 }: {
   content: Content
   /** Which slide to draw: 0 is the cover, matching the detail dialog's carousel position. */
   slideIndex?: number
   className?: string
+  /** The detail dialog may play a Reel or a video slide; cards stay still. */
+  playable?: boolean
 }) => {
   const templateId = content.targets?.[0]?.template_id ?? null
   const template = templateId === null ? null : (TEMPLATES.find((entry) => entry.id === templateId) ?? null)
@@ -32,7 +39,14 @@ export const ContentPreview = ({
   // Reels keep the raw frame, like every other format keeps its raw photo. The rendered cover
   // already carries the template, so using it here would draw the design twice.
   const rawReelCover = isReel ? (version?.slide_covers?.[0]?.trim() || null) : null
-  const imageUrl = isReel ? rawReelCover : (slideUrls(content)[slideIndex] ?? content.media_url)
+  const sourceSlides = slideUrls(content)
+  const imageUrl = isReel ? rawReelCover : (sourceSlides[slideIndex] ?? content.media_url)
+  const isVideoSlide = isReel || version?.slide_media_types?.[slideIndex] === 'video'
+  const videoSource = isReel ? content.media_url : sourceSlides[slideIndex]
+  const videoUrl = (playable && isVideoSlide ? videoSource : null) ?? (isReel && rawReelCover === null ? content.media_url : null)
+  const clip = isVideoSlide ? (version?.slide_clips?.[slideIndex] ?? null) : null
+  const videoRef = useRef<HTMLVideoElement>(null)
+  const [playing, setPlaying] = useState(false)
 
   if (template === null) {
     return isReel && rawReelCover === null ? (
@@ -50,15 +64,20 @@ export const ContentPreview = ({
 
   const isCover = slideIndex === 0
 
-  return (
+  const slide = (
     <TemplateSlide
       aspect={content.aspect as WizardAspect}
       accent={template.accent}
       tagBackground={template.tagBackground}
       footerBackground={template.footerBackground}
       imageUrl={imageUrl}
-      videoUrl={isReel && rawReelCover === null ? (content.media_url ?? undefined) : undefined}
+      videoUrl={videoUrl ?? undefined}
+      videoPoster={rawReelCover}
       videoKeepAudio={false}
+      videoClipStart={clip?.start}
+      videoClipEnd={clip?.end}
+      videoRef={playable && videoUrl ? videoRef : undefined}
+      onVideoPlayingChange={playable && videoUrl ? setPlaying : undefined}
       framing={DEFAULT_FRAMING}
       category={(version?.cover_category ?? 'NEWS').toUpperCase()}
       headline={slideHeadline(content, slideIndex)}
@@ -66,8 +85,28 @@ export const ContentPreview = ({
       handle={displayAccountHandle(version?.cover_handle ?? '')}
       textStyle={DEFAULT_TEXT_STYLE}
       isSlide={!isCover}
-      className={className}
+      className={playable && videoUrl ? 'h-full! w-full!' : className}
     />
+  )
+
+  if (!playable || !videoUrl) {
+    return slide
+  }
+
+  return (
+    <div className={cn('relative', className)}>
+      {slide}
+      <VideoPlayToggle
+        playing={playing}
+        onToggle={() => {
+          if (videoRef.current?.paused) {
+            void videoRef.current.play()
+          } else {
+            videoRef.current?.pause()
+          }
+        }}
+      />
+    </div>
   )
 }
 

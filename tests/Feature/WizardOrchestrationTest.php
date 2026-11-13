@@ -500,7 +500,9 @@ test('video upload switches the wizard to a one-slide reel', function () {
         ->and($media)->not->toContain('Reel video')
         ->and($crop)->toContain('isVideo')
         ->and($crop)->toContain('<video')
-        ->and($crop)->toContain("aria-label='Play video'");
+        // The crop canvas toggles on a click, so a drag can move the frame without playing.
+        ->and($crop)->toContain('dragMoved')
+        ->and($crop)->not->toContain("aria-label='Play video'");
 });
 
 test('the media upload shows a photo mark and a video mark', function () {
