@@ -12,6 +12,9 @@ import type { TemplateBackdrop } from '@/types/narvia-types'
 const SIDE_INSET = '7%'
 const FOOTER_HEIGHT = '12%'
 const COPY_MAX_RATIO = 0.68
+// Instagram covers the bottom of a Reel with its caption, handle, and controls. Keep the template
+// copy above that chrome instead of hiding the headline behind it.
+const REELS_BOTTOM_SAFE = '22%'
 const FONT_FAMILY = 'var(--font-template), ui-sans-serif, system-ui, sans-serif'
 const DEFAULT_CONTENT_BODY = 'A short explanation that makes this point easy to follow.'
 
@@ -125,6 +128,9 @@ const estimateCopyScale = ({
   return Math.max(fitFloor, Math.min(1, maxHeight / Math.max(estimatedHeight * 1.06, 1)))
 }
 
+const PHOTO_SCRIM =
+  'linear-gradient(to top, rgba(0,0,0,0.96) 0%, rgba(0,0,0,0.85) 28%, rgba(0,0,0,0.55) 48%, rgba(0,0,0,0.18) 68%, rgba(0,0,0,0) 82%)'
+
 const Photo = ({
   url,
   framing,
@@ -195,10 +201,7 @@ const Photo = ({
       <div
         aria-hidden='true'
         className='absolute inset-0'
-        style={{
-          background:
-            'linear-gradient(to top, rgba(0,0,0,0.96) 0%, rgba(0,0,0,0.85) 28%, rgba(0,0,0,0.55) 48%, rgba(0,0,0,0.18) 68%, rgba(0,0,0,0) 82%)'
-        }}
+        style={{ background: PHOTO_SCRIM }}
       />
     </>
   )
@@ -582,10 +585,23 @@ export const TemplateSlide = ({
         <Photo url={imageUrl} framing={framing} aspect={aspect} backdrop={backdrop} />
       )}
 
+      {(transparent || videoUrl) && (
+        <div aria-hidden='true' className='absolute inset-0' style={{ background: PHOTO_SCRIM }} />
+      )}
+
       {isCta ? (
         <CtaPanel values={{ text: body ?? '', keyword: title || undefined }} handle={handle} t={t} square={aspect === '1/1'} />
       ) : (
-        <div className='relative z-10 grid h-full' style={{ gridTemplateRows: `minmax(0, 1fr) auto ${FOOTER_HEIGHT}` }}>
+        <div
+          className='relative z-10 grid h-full'
+          style={{
+            // Row percentages resolve against the canvas height, unlike vertical padding.
+            gridTemplateRows:
+              aspect === '9/16'
+                ? `minmax(0, 1fr) auto ${FOOTER_HEIGHT} ${REELS_BOTTOM_SAFE}`
+                : `minmax(0, 1fr) auto ${FOOTER_HEIGHT}`
+          }}
+        >
           <div />
           <div
             ref={copyRef}

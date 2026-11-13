@@ -156,30 +156,45 @@ class InstagramPublisher
             throw new ComposioException('A Reel needs one video and one rendered cover before it can publish.');
         }
 
+        $version = $schedule->content->selectedVersion;
+        $overlay = is_array($version?->slide_template_overlays)
+            ? ($version->slide_template_overlays[0] ?? null)
+            : null;
+        $clip = is_array($version?->slide_clips) && is_array($version->slide_clips[0] ?? null)
+            ? $version->slide_clips[0]
+            : null;
+        $keepAudio = (bool) ($version?->slide_audio[0] ?? true);
+
+        if (! is_string($overlay) || ! str_starts_with($overlay, 'https://')) {
+            throw new ComposioException('This Reel has no template overlay, so it cannot be rendered. Save it in the wizard again.');
+        }
+
+        $aspect = $schedule->content->aspect->value;
+        $fingerprint = hash('sha256', (string) json_encode([
+            $video, $overlay, $clip, $keepAudio, $aspect,
+        ]));
         $renderedVideo = $target?->rendered_video_url;
 
-        if (! is_string($renderedVideo) || ! str_starts_with($renderedVideo, 'https://')) {
-            $version = $schedule->content->selectedVersion;
-            $overlay = is_array($version?->slide_template_overlays)
-                ? ($version->slide_template_overlays[0] ?? null)
-                : null;
-            $clip = is_array($version?->slide_clips) && is_array($version->slide_clips[0] ?? null)
-                ? $version->slide_clips[0]
-                : null;
-
-            if (! is_string($overlay) || ! str_starts_with($overlay, 'https://')) {
-                throw new ComposioException('This Reel has no template overlay, so it cannot be rendered. Save it in the wizard again.');
-            }
-
+        if (! is_string($renderedVideo)
+            || ! str_starts_with($renderedVideo, 'https://')
+            || ! is_string($target?->rendered_video_fingerprint)
+            || ! hash_equals($target->rendered_video_fingerprint, $fingerprint)) {
             $renderedVideo = $this->renderer->render(
                 $video,
                 $overlay,
                 $clip,
-                (bool) ($version?->slide_audio[0] ?? true),
-                $schedule->content->aspect->value,
+                $keepAudio,
+                $aspect,
             );
 
-            $target?->forceFill(['rendered_video_url' => $renderedVideo])->save();
+            if (! str_starts_with($renderedVideo, 'https://')) {
+                throw new ComposioException('The rendered video is not a public HTTPS URL.');
+            }
+
+            $target?->forceFill([
+                'rendered_video_url' => $renderedVideo,
+                'rendered_video_fingerprint' => $fingerprint,
+            ])->save();
         }
 
         return [$renderedVideo, $cover];

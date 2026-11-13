@@ -37,5 +37,9 @@ test('the template overlay is exported transparently for video rendering', funct
         ->and($lib)->toContain('backgroundColor: \'transparent\'')
         ->and($lib)->toContain('transparent: true')
         ->and($slide)->toContain('transparent?: boolean')
-        ->and($slide)->toContain('transparent ? null : videoUrl');
+        ->and($slide)->toContain('transparent ? null : videoUrl')
+        ->and($slide)->toContain('transparent || videoUrl')
+        ->and($slide)->toContain('PHOTO_SCRIM')
+        ->and($slide)->toContain('REELS_BOTTOM_SAFE')
+        ->and($slide)->toContain('${REELS_BOTTOM_SAFE}');
 });

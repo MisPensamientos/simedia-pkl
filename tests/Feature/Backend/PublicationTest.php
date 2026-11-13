@@ -58,6 +58,7 @@ function publishableContent(User $user): Content
         'caption' => 'A caption',
         'hashtags' => ['#harbour'],
         'user_edited' => true,
+        'slide_template_overlays' => ['https://example.test/overlay.png'],
     ]);
 
     $content->forceFill(['selected_version_id' => $version->id])->save();
@@ -99,6 +100,7 @@ function publishableReels(User $user): Content
         'caption' => 'A caption',
         'hashtags' => ['#harbour'],
         'user_edited' => true,
+        'slide_template_overlays' => ['https://example.test/overlay.png'],
     ]);
 
     $content->forceFill(['selected_version_id' => $version->id, 'aspect' => '9/16'])->save();
@@ -109,6 +111,13 @@ function publishableReels(User $user): Content
         'media_urls' => ['https://example.test/reel.mp4'],
         'rendered_media_urls' => ['https://example.test/cover.png'],
         'rendered_video_url' => 'https://example.test/rendered-reel.mp4',
+        'rendered_video_fingerprint' => hash('sha256', (string) json_encode([
+            'https://example.test/reel.mp4',
+            'https://example.test/overlay.png',
+            null,
+            true,
+            '9/16',
+        ])),
     ]);
 
     return $content->refresh();
@@ -479,6 +488,36 @@ test('a reel without a rendered video renders the clip before publishing', funct
 
     Http::assertSent(fn ($request) => $request->url() === 'https://composio.test/api/v3.1/tools/execute/INSTAGRAM_POST_IG_USER_MEDIA'
         && $request['arguments']['video_url'] === 'https://example.test/rendered-reel.mp4');
+});
+
+test('a changed overlay invalidates the cached video render', function () {
+    Queue::fake();
+    Http::fake(composioPublishOk());
+
+    $user = User::factory()->create();
+    $content = publishableReels($user);
+    $content->targets()->first()->forceFill([
+        'rendered_video_url' => 'https://example.test/old-render.mp4',
+        'rendered_video_fingerprint' => 'stale',
+    ])->save();
+
+    $renderer = Mockery::mock(VideoRenderer::class);
+    $renderer->shouldReceive('render')
+        ->once()
+        ->andReturn('https://example.test/new-render.mp4');
+    app()->instance(VideoRenderer::class, $renderer);
+    app()->forgetInstance(InstagramPublisher::class);
+    $publisher = app(InstagramPublisher::class);
+
+    $this->actingAs($user)->postJson('/api/v1/contents/publish', ['ids' => [$content->id]])->assertOk();
+    $schedule = Schedule::query()->where('content_id', $content->id)->first();
+
+    (new PublishPublicationJob($schedule->id))->handle($publisher);
+
+    $target = $content->targets()->first()->refresh();
+    expect($target->rendered_video_url)->toBe('https://example.test/new-render.mp4')
+        ->and($target->rendered_video_fingerprint)->not->toBe('stale')
+        ->and($target->rendered_video_fingerprint)->toHaveLength(64);
 });
 
 test('a two slide carousel can be published', function () {

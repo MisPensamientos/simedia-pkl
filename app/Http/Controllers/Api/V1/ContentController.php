@@ -129,6 +129,7 @@ class ContentController extends Controller
                         'rendered_media_urls' => $target['rendered_media_urls'] ?? null,
                         // A new edit invalidates the last publish render.
                         'rendered_video_url' => null,
+                        'rendered_video_fingerprint' => null,
                     ]
                 );
             }
