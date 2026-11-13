@@ -161,11 +161,11 @@ test('templates carry no ratio, so every template renders at every ratio', funct
     // A template is a design system: the draft owns the ratio and the same template draws whatever
     // shape it is given. Baking a ratio into the template was what grouped them by shape.
     expect(substr_count($templates, 'aspect:'))->toBe(0)
-        ->and($types)->not->toContain("aspect: '4/5' | '1/1'")
+        ->and($types)->not->toContain("aspect: '1/1' | '4/5'")
         ->and($dialog)->not->toContain('template.aspect')
         // The default preview ratio is the wizard's default too.
         ->and(file_get_contents(resource_path('js/components/simedia/wizard/CreateWizard.tsx')))
-        ->toContain("aspect: '4/5'");
+        ->toContain("aspect: '1/1'");
 });
 
 test('the info tab can disconnect and connect the account again', function () {

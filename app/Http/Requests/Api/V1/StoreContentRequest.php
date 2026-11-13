@@ -105,10 +105,6 @@ class StoreContentRequest extends FormRequest
             $type = $this->input('content_type');
             $aspect = $this->input('aspect');
 
-            if ($type === ContentType::Reels->value && $aspect !== ContentAspect::Reels->value) {
-                $validator->errors()->add('aspect', 'A Reel uses the 9/16 aspect.');
-            }
-
             if ($type !== ContentType::Reels->value && $aspect === ContentAspect::Reels->value) {
                 $validator->errors()->add('aspect', 'Only a Reel uses the 9/16 aspect.');
             }

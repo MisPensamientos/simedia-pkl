@@ -139,6 +139,22 @@ export const mediaRange = (format: WizardFormat): { min: number; max: number } =
 export const formatForMediaCount = (count: number): WizardFormat => (count <= 1 ? 'Single Image' : 'Carousel')
 
 /** A lone video is a Reel; any other one-item draft is a single image. */
+export const RATIOS = [
+  { value: '1/1', label: '1:1' },
+  { value: '4/5', label: '4:5' },
+  { value: '16/9', label: '16:9' },
+  { value: '9/16', label: '9:16' }
+] as const
+
+export const ratiosFor = (format: WizardFormat) =>
+  format === 'Reels' ? RATIOS : RATIOS.filter((ratio) => ratio.value !== '9/16')
+
+export const defaultAspectForMedia = (
+  media: Pick<WizardMedia, 'kind'>[],
+  current: WizardAspect
+): WizardAspect =>
+  ratiosFor(formatForMedia(media)).some((ratio) => ratio.value === current) ? current : '1/1'
+
 export const formatForMedia = (media: Pick<WizardMedia, 'kind'>[]): WizardFormat => {
   if (media.length === 1 && media[0]?.kind === 'video') {
     return 'Reels'

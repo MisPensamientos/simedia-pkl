@@ -25,7 +25,7 @@ export type SlideSnapshot = {
 
 /** The design canvas' height, derived from the ratio the draft chose. */
 const slideHeight = (aspect: WizardAspect): number =>
-  Math.round(CANVAS_WIDTH * (aspect === '9/16' ? 16 / 9 : aspect === '1/1' ? 1 : 5 / 4))
+  Math.round(CANVAS_WIDTH * (aspect === '9/16' ? 16 / 9 : aspect === '1/1' ? 1 : aspect === '16/9' ? 9 / 16 : 5 / 4))
 
 /**
  * Draw one slide off-screen and answer it as a PNG.
@@ -72,7 +72,12 @@ export const snapshotSlide = async (slide: SlideSnapshot): Promise<Blob> => {
         textStyle: slide.textStyle,
         role: slide.role,
         // `!` because the canvas sets `height: 100%` inline and the ratio derives the width.
-        className: slide.aspect === '9/16' ? 'w-[1080px]! h-[1920px]!' : 'w-[1080px]! h-[1350px]!'
+        className:
+          slide.aspect === '9/16'
+            ? 'w-[1080px]! h-[1920px]!'
+            : slide.aspect === '16/9'
+              ? 'w-[1080px]! h-[608px]!'
+              : 'w-[1080px]! h-[1350px]!'
       })
     )
 

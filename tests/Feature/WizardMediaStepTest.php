@@ -184,7 +184,7 @@ test('a lone video routes through the same crop controls as a photo', function (
         ->and($crop)->toContain('object-cover')
         ->and($crop)->toContain("aria-label='Gallery'")
         ->and($crop)->toContain("aria-label='Zoom media'")
-        ->and($crop)->toContain('VIDEO_ASPECTS')
+        ->and($crop)->toContain('ratiosFor(format)')
         ->and($wizard)->toContain('formatForMedia');
 });
 
@@ -197,11 +197,40 @@ test('dragging media pans without changing its scale', function () {
         ->and($crop)->not->toContain("className='absolute inset-0 size-full select-none object-cover'");
 });
 
-test('a lone video locks the ratio to nine by sixteen until it becomes a carousel', function () {
+test('all media use one flexible ratio catalogue with square defaults', function () {
     $crop = file_get_contents(resource_path('js/components/simedia/wizard/MediaCropScreen.tsx'));
+    $lib = file_get_contents(resource_path('js/lib/wizard.ts'));
+    $wizard = file_get_contents(resource_path('js/components/simedia/wizard/CreateWizard.tsx'));
 
-    expect($crop)->toContain('const ratioLocked = isVideo && total === 1')
-        ->and($crop)->toContain("onAspectChange('9/16')")
-        ->and($crop)->toContain("disabled={ratioLocked && item.value !== '9/16'}")
-        ->and($crop)->toContain("aria-disabled={ratioLocked && item.value !== '9/16'}");
+    expect($crop)->toContain('ratiosFor(format)')
+        ->and($crop)->toContain("aspect === '16/9'")
+        ->and($crop)->toContain('Reels are native 9:16')
+        ->and($crop)->not->toContain('ratioLocked')
+        ->and($wizard)->toContain("aspect: '1/1'")
+        ->and($lib)->toContain('export const ratiosFor')
+        ->and($lib)->toContain("ratio.value !== '9/16'");
+});
+
+test('media changes recompute the ratio and additions append', function () {
+    $wizard = file_get_contents(resource_path('js/components/simedia/wizard/CreateWizard.tsx'));
+    $lib = file_get_contents(resource_path('js/lib/wizard.ts'));
+
+    expect($lib)->toContain('defaultAspectForMedia')
+        ->and($lib)->toContain('ratiosFor(formatForMedia(media))')
+        ->and($wizard)->toContain('defaultAspectForMedia(media, current.aspect)')
+        ->and($wizard)->toContain('[...current.media, ...incoming]')
+        ->and($wizard)->toContain('const onlyVideo')
+        ->and($wizard)->not->toContain("current.media.some((item) => item.kind === 'video')\n        ? added");
+});
+
+test('the duration rejection is a canvas alert while other media errors toast', function () {
+    $crop = file_get_contents(resource_path('js/components/simedia/wizard/MediaCropScreen.tsx'));
+    $step = file_get_contents(resource_path('js/components/simedia/wizard/MediaStep.tsx'));
+
+    expect($crop)->toContain("File can't be uploaded")
+        ->and($crop)->toContain('Video must be 20 minutes or shorter')
+        ->and($crop)->toContain('Choose another file')
+        ->and($crop)->toContain('onReplaceMedia')
+        ->and($crop)->toContain('toast.error')
+        ->and($step)->toContain('onReplaceMedia');
 });

@@ -55,7 +55,7 @@ export type TemplateSlideProps = {
 }
 
 const scaleFor = (aspect: WizardAspect) =>
-  aspect === '9/16' ? 0.9 : aspect === '1/1' ? 0.85 : 1
+  aspect === '9/16' ? 0.9 : aspect === '1/1' ? 0.85 : aspect === '16/9' ? 0.8 : 1
 
 const tokens = (aspect: WizardAspect, style: TextStyle) => {
   const scale = scaleFor(aspect)
@@ -117,7 +117,7 @@ const estimateCopyScale = ({
   const tagHeight = 4.7 * scale
   const gaps = (isContent ? 2.4 : 3.6 + 1.8) * scale + 1.2 * scale
   const estimatedHeight = titleLines * titleFont * 1.09 + bodyLines * bodyFont * 1.42 + gaps + (isContent ? 0 : tagHeight)
-  const maxHeight = (aspect === '9/16' ? 177 : aspect === '1/1' ? 100 : 125) * COPY_MAX_RATIO
+  const maxHeight = (aspect === '9/16' ? 177 : aspect === '1/1' ? 100 : aspect === '16/9' ? 78 : 125) * COPY_MAX_RATIO
   const fitFloor = Math.max(0.78, 0.78 / titleScale, body ? 0.78 / bodyScale : 0)
 
   return Math.max(fitFloor, Math.min(1, maxHeight / Math.max(estimatedHeight * 1.06, 1)))
@@ -134,12 +134,13 @@ const Photo = ({
   aspect: WizardAspect
   backdrop?: TemplateBackdrop
 }) => {
-  const frameAspect = aspect === '9/16' ? 9 / 16 : aspect === '1/1' ? 1 : 4 / 5
+  const frameAspect = aspect === '9/16' ? 9 / 16 : aspect === '1/1' ? 1 : aspect === '16/9' ? 16 / 9 : 4 / 5
   // Until the image decodes the frame's own ratio stands in; the first paint then matches what
   // `cover` shows anyway, and the loaded ratio takes over without a jump.
   const [naturalAspect, setNaturalAspect] = useState<number | null>(null)
+  const [failed, setFailed] = useState(false)
 
-  if (!url) {
+  if (!url || failed) {
     // A preview without a photo draws the template's own substitute and names it. The label is not
     // hidden from screen readers: it is the statement that this is not a real photograph.
     if (backdrop) {
@@ -184,6 +185,7 @@ const Photo = ({
 
             setNaturalAspect(image.naturalWidth / image.naturalHeight)
           }}
+          onError={() => setFailed(true)}
           className={cn('absolute top-1/2 left-1/2', photo.imageClass)}
           style={{ transform: `translate(-50%, -50%) ${photo.image}` }}
         />
@@ -403,7 +405,7 @@ const VideoLayer = ({
   onPlayingChange?: (playing: boolean) => void
 }) => {
   const [naturalAspect, setNaturalAspect] = useState<number | null>(null)
-  const frameAspect = aspect === '9/16' ? 9 / 16 : aspect === '1/1' ? 1 : 4 / 5
+  const frameAspect = aspect === '9/16' ? 9 / 16 : aspect === '1/1' ? 1 : aspect === '16/9' ? 16 / 9 : 4 / 5
   const media = framingStyle(framing, frameAspect, naturalAspect ?? frameAspect)
 
   return (
@@ -555,7 +557,7 @@ export const TemplateSlide = ({
       ref={shellRef}
       data-template-slide
       data-slide-role={resolvedRole}
-      className={cn('relative isolate max-w-full shrink-0 overflow-hidden bg-neutral-950 text-white ring-1 ring-foreground/10', className)}
+      className={cn('relative isolate max-w-full shrink-0 overflow-hidden bg-neutral-950 text-white', className)}
       style={shellStyle}
       role='img'
       aria-label={`Canvas ${aspect}. ${isCta ? 'CTA' : isContent ? 'Slide' : 'Cover'}: ${title || 'no title yet'}`}

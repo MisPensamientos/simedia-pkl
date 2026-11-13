@@ -6,7 +6,6 @@ import CarouselArrow from '@/components/simedia/CarouselArrow'
 import TemplateSlide, { type TemplateRole } from '@/components/simedia/wizard/TemplateSlide'
 import TextField from '@/components/simedia/wizard/TextField'
 import SlideDots from '@/components/simedia/SlideDots'
-import SlideTrack from '@/components/simedia/SlideTrack'
 import VideoCoverPicker from '@/components/simedia/wizard/VideoCoverPicker'
 import { VideoTimeline, formatClipTime } from '@/components/simedia/wizard/VideoTimeline'
 import { Alert, AlertDescription } from '@/components/ui/alert'
@@ -119,8 +118,11 @@ export const DetailStep = ({
         onTouchStart={swipe.onTouchStart}
         onTouchEnd={swipe.onTouchEnd}
       >
-        <SlideTrack index={safeIndex}>
+        <div className='flex h-full w-full items-center justify-center overflow-hidden'>
           {Array.from({ length: total }, (_, slideIndex) => {
+            if (slideIndex !== safeIndex) {
+              return null
+            }
             const isCover = slideIndex === 0
             const isCta = draft.format === 'Carousel' && slideIndex === total - 1
             const row = draft.slides[slideIndex] ?? null
@@ -212,7 +214,7 @@ export const DetailStep = ({
               />
             )
           })}
-        </SlideTrack>
+        </div>
 
         {total > 1 && (
           <>

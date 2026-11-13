@@ -13,6 +13,7 @@ import {
   DEFAULT_FRAMING,
   WIZARD_STEPS,
   carouselSlideCount,
+  defaultAspectForMedia,
   formatForMedia,
   formatForMediaCount,
   normalizeFraming,
@@ -53,9 +54,9 @@ const emptyDraft = (accountName: string, templateId: string | null): WizardDraft
   title: '',
   category: '',
   format: 'Single Image',
-  // 4:5 is the default output ratio; the operator can still switch to 1:1 on the crop step, and
-  // the template renders at whichever is chosen.
-  aspect: '4/5',
+  // Square is the default; the operator can switch on the crop step, and the template renders
+  // at whichever ratio is chosen.
+  aspect: '1/1',
   slideCount: 1,
   media: [],
   slides: slidesFor(1, []),
@@ -153,51 +154,9 @@ export const CreateWizard = ({ accounts, account, initialDraft, startAt, templat
   }
 
   const addFiles = (files: File[]) => {
-    const video = files.find((file) => file.type.startsWith('video/'))
-
-    if (video) {
-      const url = URL.createObjectURL(video)
-
-      objectUrls.current.push(url)
-
-      const media: WizardMedia = {
-        id: `upload-${Date.now()}-video`,
-        name: video.name,
-        size: video.size,
-        mime: video.type,
-        url,
-        source: 'upload',
-        framing: DEFAULT_FRAMING,
-        kind: 'video',
-        file: video
-      }
-
-      setDirty(true)
-      setDraft((current) => ({
-        ...current,
-        media: [media],
-        format: 'Reels',
-        aspect: '9/16',
-        slideCount: 1,
-        slides: slidesFor(1, current.slides)
-      }))
-      setMediaStage('crop')
-
-      // The cover preview uses the first frame; the save step re-captures it if this fails.
-      void captureVideoCover(url)
-        .then((coverUrl) => {
-          setDraft((current) => ({
-            ...current,
-            media: current.media.map((item) => (item.id === media.id ? { ...item, coverUrl } : item))
-          }))
-        })
-        .catch(() => undefined)
-
-      return
-    }
-
-    const added: WizardMedia[] = files.map((file, index) => {
+    const incoming: WizardMedia[] = files.slice(0, 5).map((file, index) => {
       const url = URL.createObjectURL(file)
+      const video = file.type.startsWith('video/')
 
       objectUrls.current.push(url)
 
@@ -208,27 +167,46 @@ export const CreateWizard = ({ accounts, account, initialDraft, startAt, templat
         mime: file.type,
         url,
         source: 'upload',
-        framing: DEFAULT_FRAMING
+        framing: DEFAULT_FRAMING,
+        ...(video ? { kind: 'video' as const, file } : {})
       }
     })
 
+    if (incoming.length === 0) {
+      return
+    }
+
+    const onlyVideo = incoming.length === 1 && incoming[0].kind === 'video' && draft.media.length === 0
+
     setDirty(true)
     setDraft((current) => {
-      // A Reel is one video; dropping photos after it replaces the reel rather than mixing formats.
-      const media = current.media.some((item) => item.kind === 'video')
-        ? added.slice(0, 5)
-        : [...current.media, ...added].slice(0, 5)
-      const format = formatForMediaCount(media.length)
+      const media = onlyVideo ? incoming : [...current.media, ...incoming].slice(0, 5)
+      const format = formatForMedia(media)
 
       return {
         ...current,
         media,
         format,
+        aspect: defaultAspectForMedia(media, current.aspect),
         slideCount: Math.max(1, media.length),
         slides: slidesFor(media.length, current.slides, carouselSlideCount({ format, slideCount: media.length, media }))
       }
     })
     setMediaStage('crop')
+
+    // Every video needs a cover; a mixed carousel keeps each cover with its own media.
+    incoming
+      .filter((item) => item.kind === 'video')
+      .forEach((item) => {
+        void captureVideoCover(item.url)
+          .then((coverUrl) => {
+            setDraft((current) => ({
+              ...current,
+              media: current.media.map((entry) => (entry.id === item.id ? { ...entry, coverUrl } : entry))
+            }))
+          })
+          .catch(() => undefined)
+      })
   }
 
   const addNewsPhotos = () => {
@@ -285,7 +263,7 @@ export const CreateWizard = ({ accounts, account, initialDraft, startAt, templat
     setDraft((current) => {
       const media = current.media.filter((item) => item.id !== id)
       const format = formatForMedia(media)
-      const nextAspect = format === 'Reels' ? '9/16' : format === 'Carousel' ? '4/5' : current.aspect === '9/16' ? '4/5' : current.aspect
+      const nextAspect = defaultAspectForMedia(media, current.aspect)
 
       return {
         ...current,
@@ -299,6 +277,91 @@ export const CreateWizard = ({ accounts, account, initialDraft, startAt, templat
 
     if (draft.media.length <= 1) {
       setMediaStage('upload')
+    }
+  }
+
+  const reorderMedia = (from: number, to: number) => {
+    if (from === to) {
+      return
+    }
+
+    setDirty(true)
+    setDraft((current) => {
+      if (from < 0 || to < 0 || from >= current.media.length || to >= current.media.length) {
+        return current
+      }
+
+      const media = [...current.media]
+      const slides = [...current.slides]
+      const [movedMedia] = media.splice(from, 1)
+      const [movedSlide] = slides.splice(from, 1)
+
+      media.splice(to, 0, movedMedia)
+
+      if (movedSlide) {
+        slides.splice(to, 0, movedSlide)
+      }
+
+      const format = formatForMedia(media)
+      const aspect = defaultAspectForMedia(media, current.aspect)
+
+      return {
+        ...current,
+        media,
+        slides,
+        format,
+        aspect,
+        slideCount: Math.max(1, media.length)
+      }
+    })
+    setActiveSlide(to)
+  }
+
+  const replaceMedia = (id: string, file: File) => {
+    const url = URL.createObjectURL(file)
+    const isVideo = file.type.startsWith('video/')
+
+    objectUrls.current.push(url)
+    setDirty(true)
+    setDraft((current) => {
+      const index = current.media.findIndex((item) => item.id === id)
+
+      if (index < 0) {
+        return current
+      }
+
+      const media = [...current.media]
+      media[index] = {
+        id: `upload-${Date.now()}-replace`,
+        name: file.name,
+        size: file.size,
+        mime: file.type,
+        url,
+        source: 'upload',
+        framing: DEFAULT_FRAMING,
+        ...(isVideo ? { kind: 'video' as const, file } : {})
+      }
+      const format = formatForMedia(media)
+
+      return {
+        ...current,
+        media,
+        format,
+        aspect: defaultAspectForMedia(media, current.aspect),
+        slideCount: Math.max(1, media.length),
+        slides: slidesFor(media.length, current.slides, carouselSlideCount({ format, slideCount: media.length, media }))
+      }
+    })
+
+    if (isVideo) {
+      void captureVideoCover(url)
+        .then((coverUrl) => {
+          setDraft((current) => ({
+            ...current,
+            media: current.media.map((item) => (item.mime === file.type && item.url === url ? { ...item, coverUrl } : item))
+          }))
+        })
+        .catch(() => undefined)
     }
   }
 
@@ -529,6 +592,8 @@ export const CreateWizard = ({ accounts, account, initialDraft, startAt, templat
             onActiveIndexChange={setActiveSlide}
             onFiles={addFiles}
             onRemoveMedia={removeMedia}
+            onReorderMedia={reorderMedia}
+            onReplaceMedia={replaceMedia}
             onClipChange={setClip}
             onDurationChange={setDuration}
             onFramingChange={setFraming}

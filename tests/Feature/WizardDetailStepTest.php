@@ -111,3 +111,11 @@ test('the source video is limited to twenty minutes', function () {
         ->and($media)->toContain('VIDEO_INPUT_MAX_SECONDS')
         ->and($media)->toContain('20 minutes or shorter');
 });
+
+test('the slide track clips each slide to one frame', function () {
+    $track = file_get_contents(resource_path('js/components/simedia/SlideTrack.tsx'));
+
+    expect($track)->toContain('min-w-full')
+        ->and($track)->toContain('basis-full')
+        ->and($track)->toContain('overflow-hidden');
+});

@@ -493,9 +493,9 @@ test('video upload switches the wizard to a one-slide reel', function () {
     $media = file_get_contents(resource_path('js/components/simedia/wizard/MediaStep.tsx'));
     $crop = file_get_contents(resource_path('js/components/simedia/wizard/MediaCropScreen.tsx'));
 
-    expect($wizard)->toContain("format: 'Reels'")
-        ->and($wizard)->toContain("aspect: '9/16'")
-        ->and($wizard)->toContain('coverUrl')
+    expect($wizard)->toContain('formatForMedia')
+        ->and($wizard)->toContain('defaultAspectForMedia')
+        ->and($wizard)->toContain('captureVideoCover')
         ->and($media)->toContain('MediaCropScreen')
         ->and($media)->not->toContain('Reel video')
         ->and($crop)->toContain('isVideo')

@@ -16,6 +16,8 @@ export const MediaStep = ({
   onActiveIndexChange,
   onFiles,
   onRemoveMedia,
+  onReorderMedia,
+  onReplaceMedia,
   onClipChange,
   onDurationChange,
   onFramingChange,
@@ -27,6 +29,8 @@ export const MediaStep = ({
   onActiveIndexChange: (index: number) => void
   onFiles: (files: File[]) => void
   onRemoveMedia: (id: string) => void
+  onReorderMedia: (from: number, to: number) => void
+  onReplaceMedia: (id: string, file: File) => void
   onClipChange: (id: string, range: { clipStart: number; clipEnd: number }) => void
   onDurationChange: (id: string, duration: number) => void
   onFramingChange: (index: number, framing: MediaFraming) => void
@@ -41,11 +45,14 @@ export const MediaStep = ({
       media={draft.media}
       activeIndex={activeIndex}
       aspect={draft.aspect}
+      format={draft.format}
       onActiveIndexChange={onActiveIndexChange}
       onFramingChange={onFramingChange}
       onAspectChange={onAspectChange}
       onAddFiles={onFiles}
       onRemove={onRemoveMedia}
+      onReorder={onReorderMedia}
+      onReplaceMedia={onReplaceMedia}
       onVideoMeta={(id, duration) => onDurationChange(id, duration)}
       onClipChange={onClipChange}
       maxClipSeconds={videoMaxSeconds(draft.format)}
