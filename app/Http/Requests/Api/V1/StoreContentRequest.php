@@ -72,8 +72,8 @@ class StoreContentRequest extends FormRequest
             'slide_media_types.*' => ['string', Rule::in(['image', 'video'])],
             'slide_clips' => ['sometimes', 'nullable', 'array', 'max:10'],
             'slide_clips.*' => ['nullable', 'array:start,end'],
-            'slide_clips.*.start' => ['required', 'numeric', 'min:0'],
-            'slide_clips.*.end' => ['required', 'numeric', function (string $attribute, mixed $value, \Closure $fail): void {
+            'slide_clips.*.start' => ['nullable', 'numeric', 'min:0'],
+            'slide_clips.*.end' => ['nullable', 'numeric', function (string $attribute, mixed $value, \Closure $fail): void {
                 $index = explode('.', $attribute)[1] ?? null;
                 $start = request()->input("slide_clips.{$index}.start");
 

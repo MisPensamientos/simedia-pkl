@@ -173,6 +173,26 @@ test('the wizard save keeps the slide media on the target account', function () 
         ->toBe(['https://example.test/1.jpg', 'https://example.test/2.jpg', 'https://example.test/3.jpg']);
 });
 
+test('an image draft accepts null clip slots', function () {
+    $user = User::factory()->create();
+
+    $this->actingAs($user)->postJson('/api/v1/contents', [
+        'title' => 'Harbour at dusk',
+        'content_type' => 'Single Image',
+        'headline' => 'h',
+        'caption' => 'c',
+        'hashtags' => [],
+        'media_url' => 'https://example.test/photo.jpg',
+        'slide_media_urls' => ['https://example.test/photo.jpg'],
+        'slide_media_types' => ['image'],
+        'slide_clips' => [null],
+        'slide_audio' => [null],
+        'slide_covers' => [null],
+        'slide_template_overlays' => [null],
+        'draft_ready' => false,
+    ])->assertCreated();
+});
+
 test('a reels draft accepts the reels type and the nine by sixteen aspect', function () {
     $user = User::factory()->create();
     $account = InstagramAccount::factory()->for($user)->create();
