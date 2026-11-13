@@ -16,7 +16,10 @@ test('the preview draws the template canvas with the content copy', function () 
         ->and($preview)->toContain('slide_bodies')
         ->and($preview)->toContain('selected_version_id')
         // A content with no template falls back to its photo rather than pretending it has one.
-        ->and($preview)->toContain('template === null');
+        ->and($preview)->toContain('template === null')
+        ->and($preview)->toContain('slide_covers')
+        ->and($preview)->toContain('rawReelCover')
+        ->and($preview)->not->toContain('rendered_media_urls?.[0]');
 });
 
 test('both the draft strip and the detail dialog render the preview', function () {
@@ -32,14 +35,17 @@ test('both the draft strip and the detail dialog render the preview', function (
 test('the template overlay is exported transparently for video rendering', function () {
     $lib = file_get_contents(resource_path('js/lib/slide-snapshot.ts'));
     $slide = file_get_contents(resource_path('js/components/simedia/wizard/TemplateSlide.tsx'));
+    $create = file_get_contents(resource_path('js/components/simedia/create/CreateFlow.tsx'));
 
     expect($lib)->toContain('snapshotTemplateOverlay')
         ->and($lib)->toContain('backgroundColor: \'transparent\'')
         ->and($lib)->toContain('transparent: true')
         ->and($slide)->toContain('transparent?: boolean')
         ->and($slide)->toContain('transparent ? null : videoUrl')
-        ->and($slide)->toContain('transparent || videoUrl')
         ->and($slide)->toContain('PHOTO_SCRIM')
         ->and($slide)->toContain('REELS_BOTTOM_SAFE')
-        ->and($slide)->toContain('${REELS_BOTTOM_SAFE}');
+        ->and($slide)->toContain('${REELS_BOTTOM_SAFE}')
+        ->and($slide)->toContain("transparent && aspect === '9/16'")
+        ->and($create)->toContain('uploadVideoCovers')
+        ->and($create)->toContain('slide_covers: covers');
 });

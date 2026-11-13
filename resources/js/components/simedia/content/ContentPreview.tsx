@@ -29,12 +29,23 @@ export const ContentPreview = ({
   const version =
     content.versions?.find((entry) => entry.id === content.selected_version_id) ?? content.versions?.[0]
   const isReel = content.content_type === 'Reels'
-  const imageUrl = isReel
-    ? (content.targets?.[0]?.rendered_media_urls?.[0] ?? null)
-    : (slideUrls(content)[slideIndex] ?? content.media_url)
+  // Reels keep the raw frame, like every other format keeps its raw photo. The rendered cover
+  // already carries the template, so using it here would draw the design twice.
+  const rawReelCover = isReel ? (version?.slide_covers?.[0]?.trim() || null) : null
+  const imageUrl = isReel ? rawReelCover : (slideUrls(content)[slideIndex] ?? content.media_url)
 
   if (template === null) {
-    return <img src={imageUrl ?? content.media_url ?? ''} alt='' decoding='async' className={className} />
+    return isReel && rawReelCover === null ? (
+      <video
+        src={content.media_url ?? undefined}
+        muted
+        playsInline
+        preload='metadata'
+        className={className}
+      />
+    ) : (
+      <img src={imageUrl ?? content.media_url ?? ''} alt='' decoding='async' className={className} />
+    )
   }
 
   const isCover = slideIndex === 0
@@ -46,6 +57,8 @@ export const ContentPreview = ({
       tagBackground={template.tagBackground}
       footerBackground={template.footerBackground}
       imageUrl={imageUrl}
+      videoUrl={isReel && rawReelCover === null ? (content.media_url ?? undefined) : undefined}
+      videoKeepAudio={false}
       framing={DEFAULT_FRAMING}
       category={(version?.cover_category ?? 'NEWS').toUpperCase()}
       headline={slideHeadline(content, slideIndex)}

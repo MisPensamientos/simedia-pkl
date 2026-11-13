@@ -286,6 +286,27 @@ const uploadVideoOverlays = async (
 }
 
 /**
+ * Upload the raw first frame of every video, without the template.
+ *
+ * The preview card draws the template itself, so it needs the frame underneath, not the rendered
+ * cover that already contains the design. `null` keeps the array positional for image slides.
+ */
+const uploadVideoCovers = async (draft: WizardDraft): Promise<(string | null)[]> =>
+  Promise.all(
+    draft.media.map(async (media, index) => {
+      if (media.kind !== 'video' || !media.coverUrl) {
+        return null
+      }
+
+      if (media.coverUrl.startsWith('https://')) {
+        return media.coverUrl
+      }
+
+      return uploadBlob(await blobForUpload(media.coverUrl, `cover-${index + 1}`), `cover-${index + 1}.jpg`)
+    })
+  )
+
+/**
  * One JSON call, tagged so Laravel's CSRF middleware accepts it.
  *
  * These endpoints answer JSON, never a page. Going through Inertia's router left a raw JSON body on
@@ -577,6 +598,7 @@ export const CreateFlow = ({
               // Rendered from the uploaded copies: a `blob:` preview exists only in this tab.
               const rendered = await renderSlides(draft, account, media.slide_media_urls as (string | null)[])
               const overlays = await uploadVideoOverlays(draft, account)
+              const covers = await uploadVideoCovers(draft)
 
               // A generated draft already exists on the server; the wizard fills that row rather than
               // leaving the seed behind as a second, invisible draft. The target carries the same
@@ -585,6 +607,7 @@ export const CreateFlow = ({
                 ...payload,
                 ...media,
                 slide_template_overlays: overlays,
+                slide_covers: covers,
                 targets: account
                   ? [
                       {

@@ -585,7 +585,7 @@ export const TemplateSlide = ({
         <Photo url={imageUrl} framing={framing} aspect={aspect} backdrop={backdrop} />
       )}
 
-      {(transparent || videoUrl) && (
+      {transparent && (
         <div aria-hidden='true' className='absolute inset-0' style={{ background: PHOTO_SCRIM }} />
       )}
 
@@ -597,7 +597,7 @@ export const TemplateSlide = ({
           style={{
             // Row percentages resolve against the canvas height, unlike vertical padding.
             gridTemplateRows:
-              aspect === '9/16'
+              transparent && aspect === '9/16'
                 ? `minmax(0, 1fr) auto ${FOOTER_HEIGHT} ${REELS_BOTTOM_SAFE}`
                 : `minmax(0, 1fr) auto ${FOOTER_HEIGHT}`
           }}
