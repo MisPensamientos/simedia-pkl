@@ -113,8 +113,9 @@ test('each aspect ratio draws its own icon instead of one shared square', functi
     // Both rows used SquareIcon, so 4:5 and 1:1 looked identical in the menu.
     expect($crop)->not->toContain('<SquareIcon')
         ->and($crop)->toContain("item.value === '4/5'")
-        ->and($crop)->toContain('aspect-[4/5]')
-        ->and($crop)->toContain('aspect-square');
+        ->and($crop)->toContain("item.value === '4/5'")
+        ->and($crop)->toContain('h-4 w-3')
+        ->and($crop)->toContain('size-4');
 });
 
 test('the crop menus close when the canvas or the page outside them is pressed', function () {
@@ -147,17 +148,17 @@ test('video media uses a draggable clip timeline', function () {
         ->and($trim)->toContain('aria-valuetext');
 });
 
-test('the selected ratio band slides between rows', function () {
+test('the crop frame animates its ratio while the menu highlight is instant', function () {
     $crop = file_get_contents(resource_path('js/components/simedia/wizard/MediaCropScreen.tsx'));
 
-    expect($crop)->toContain('bandIndex * 36')
-        ->and($crop)->toContain('scaleY(${bandOpen ? 1 : 0})')
-        ->and($crop)->toContain('transition-transform duration-[450ms] ease-[cubic-bezier(0.16,1,0.3,1)]')
-        ->and($crop)->toContain('will-change-transform')
-        ->and($crop)->toContain('window.setTimeout')
-        ->and($crop)->toContain('450)')
-        ->and($crop)->toContain("prefers-reduced-motion: reduce")
-        ->and($crop)->toContain('aria-checked={aspect === item.value}');
+    expect($crop)->toContain('ResizeObserver')
+        ->and($crop)->toContain('frameAnimating')
+        ->and($crop)->toContain('width 320ms cubic-bezier(0.22, 1, 0.36, 1)')
+        ->and($crop)->toContain('prefers-reduced-motion: reduce')
+        ->and($crop)->not->toContain('bandOpen')
+        ->and($crop)->not->toContain('scaleY(')
+        ->and($crop)->toContain("aspect === item.value ? 'bg-muted text-foreground font-medium'")
+        ->and($crop)->toContain('setPanel(null)');
 });
 
 test('media controls turn white when active and fade when inactive', function () {

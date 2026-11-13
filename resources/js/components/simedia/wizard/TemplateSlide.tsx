@@ -418,7 +418,7 @@ const VideoLayer = ({
           muted={muted}
           playsInline
           preload='metadata'
-          className={cn('absolute top-1/2 left-1/2 object-cover', media.imageClass)}
+          className={cn('absolute top-1/2 left-1/2 border-0 object-cover outline-none', media.imageClass)}
           style={{ transform: `translate(-50%, -50%) ${media.image}` }}
           onLoadedMetadata={(event) => {
             const element = event.currentTarget
@@ -557,7 +557,7 @@ export const TemplateSlide = ({
       ref={shellRef}
       data-template-slide
       data-slide-role={resolvedRole}
-      className={cn('relative isolate max-w-full shrink-0 overflow-hidden bg-neutral-950 text-white', className)}
+      className={cn('relative isolate max-w-full shrink-0 overflow-hidden border-0 bg-neutral-950 text-white ring-0', className)}
       style={shellStyle}
       role='img'
       aria-label={`Canvas ${aspect}. ${isCta ? 'CTA' : isContent ? 'Slide' : 'Cover'}: ${title || 'no title yet'}`}

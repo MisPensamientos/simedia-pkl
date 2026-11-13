@@ -78,39 +78,65 @@ export const MediaCropScreen = ({
   const [dragIndex, setDragIndex] = useState<number | null>(null)
   const [overIndex, setOverIndex] = useState<number | null>(null)
   const videoRef = useRef<HTMLVideoElement>(null)
+  const canvasRef = useRef<HTMLDivElement>(null)
+  const lastAspect = useRef(aspect)
+  const transitionTimer = useRef<number | null>(null)
+  const [canvasSize, setCanvasSize] = useState<{ width: number; height: number } | null>(null)
+  const [frameSize, setFrameSize] = useState<{ width: number; height: number } | null>(null)
+  const [frameAnimating, setFrameAnimating] = useState(false)
+
+  useEffect(() => {
+    const element = canvasRef.current
+
+    if (!element) {
+      return
+    }
+
+    const measure = () => {
+      const box = element.getBoundingClientRect()
+      setCanvasSize({ width: box.width, height: box.height })
+    }
+
+    measure()
+    const observer = new ResizeObserver(measure)
+    observer.observe(element)
+
+    return () => observer.disconnect()
+  }, [])
+
+  useEffect(() => {
+    if (!canvasSize || canvasSize.width === 0 || canvasSize.height === 0) {
+      return
+    }
+
+    const ratio = aspect === '1/1' ? 1 : aspect === '9/16' ? 9 / 16 : aspect === '16/9' ? 16 / 9 : 4 / 5
+    const width = Math.min(canvasSize.width, canvasSize.height * ratio)
+    const height = width / ratio
+    const animate = lastAspect.current !== aspect && !window.matchMedia('(prefers-reduced-motion: reduce)').matches
+
+    lastAspect.current = aspect
+    setFrameSize({ width, height })
+    setFrameAnimating(animate)
+
+    if (transitionTimer.current !== null) {
+      window.clearTimeout(transitionTimer.current)
+    }
+
+    if (animate) {
+      transitionTimer.current = window.setTimeout(() => setFrameAnimating(false), 320)
+    }
+
+    return () => {
+      if (transitionTimer.current !== null) {
+        window.clearTimeout(transitionTimer.current)
+      }
+    }
+  }, [aspect, canvasSize])
 
   const total = media.length
   const safeIndex = Math.min(activeIndex, Math.max(0, total - 1))
   const isVideo = media[safeIndex]?.kind === 'video'
   const aspects = ratiosFor(format)
-  const aspectIndex = Math.max(0, aspects.findIndex((item) => item.value === aspect))
-  const [bandIndex, setBandIndex] = useState(aspectIndex)
-  const [bandOpen, setBandOpen] = useState(true)
-
-  // Close the old row first, then open the new one. The index jump happens while the band is
-  // collapsed, so it never looks like the highlight slides through the rows between them.
-  useEffect(() => {
-    if (aspectIndex === bandIndex) {
-      setBandOpen(true)
-
-      return
-    }
-
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      setBandIndex(aspectIndex)
-      setBandOpen(true)
-
-      return
-    }
-
-    setBandOpen(false)
-    const timer = window.setTimeout(() => {
-      setBandIndex(aspectIndex)
-      setBandOpen(true)
-    }, 450)
-
-    return () => window.clearTimeout(timer)
-  }, [aspectIndex, bandIndex])
   const active = media[safeIndex] ?? null
   const frame = active?.framing ?? DEFAULT_FRAMING
   const frameAspect = aspect === '1/1' ? 1 : aspect === '9/16' ? 9 / 16 : aspect === '16/9' ? 16 / 9 : 4 / 5
@@ -256,7 +282,7 @@ export const MediaCropScreen = ({
 
   return (
     <div className='relative flex h-full min-h-0 flex-col overflow-hidden rounded-lg'>
-      <div className='bg-background relative flex min-h-0 flex-1 items-center justify-center overflow-hidden [container-type:size]'>
+      <div ref={canvasRef} className='bg-background relative flex min-h-0 flex-1 items-center justify-center overflow-hidden [container-type:size]'>
         {blocked ? (
           <div role='alert' aria-live='assertive' className='bg-muted absolute inset-0 z-30 flex flex-col items-center justify-center gap-3 rounded-lg px-6 text-center'>
             <p className='text-foreground absolute top-4 inset-x-0 text-sm font-medium'>File can't be uploaded</p>
@@ -281,13 +307,16 @@ export const MediaCropScreen = ({
             role='img'
             aria-label={`Media ${safeIndex + 1} of ${total}`}
             className={cn(
-              'relative touch-none cursor-grab overflow-hidden shadow-lg active:cursor-grabbing',
-              // The frame fits the crop area at its ratio: whichever dimension runs out first caps
-              // the width, and the ratio derives the rest. `size-full` and `h-full` both overrode
-              // the ratio, so both choices measured the same on a phone.
+              'relative touch-none cursor-grab overflow-hidden ring-0 border-0 outline-none active:cursor-grabbing',
               'aspect-[var(--crop-aspect)] w-[min(100cqw,calc(100cqh*var(--crop-aspect)))] shrink-0'
             )}
-            style={{ '--crop-aspect': aspect.replace('/', ' / ') } as React.CSSProperties}
+            style={{
+              '--crop-aspect': aspect.replace('/', ' / '),
+              ...(frameSize ? { width: frameSize.width, height: frameSize.height } : {}),
+              transition: frameAnimating
+                ? 'width 320ms cubic-bezier(0.22, 1, 0.36, 1), height 320ms cubic-bezier(0.22, 1, 0.36, 1)'
+                : 'none'
+            } as React.CSSProperties}
             onPointerDown={handlePointerDown}
             onPointerMove={handlePointerMove}
             onPointerUp={handlePointerUp}
@@ -308,7 +337,7 @@ export const MediaCropScreen = ({
                   playsInline
                   preload='metadata'
                   aria-hidden='true'
-                  className={cn('absolute top-1/2 left-1/2 select-none', photo.imageClass)}
+                  className={cn('absolute top-1/2 left-1/2 select-none border-0 outline-none', photo.imageClass)}
                   style={{ transform: `translate(-50%, -50%) ${photo.image}` }}
                   onLoadedMetadata={(event) => {
                     const video = event.currentTarget
@@ -344,7 +373,7 @@ export const MediaCropScreen = ({
 
                     setNaturalAspect(image.naturalWidth / image.naturalHeight)
                   }}
-                  className={cn('absolute top-1/2 left-1/2 select-none', photo.imageClass)}
+                  className={cn('absolute top-1/2 left-1/2 select-none border-0 outline-none', photo.imageClass)}
                   style={{ transform: `translate(-50%, -50%) ${photo.image}` }}
                 />
               )}
@@ -422,18 +451,8 @@ export const MediaCropScreen = ({
             role='menu'
             aria-label='Aspect ratio'
             data-crop-panel
-            className='bg-popover text-popover-foreground ring-foreground/10 absolute bottom-16 left-3 w-[72px] rounded-lg p-1 shadow-md ring-1'
+            className='bg-popover text-popover-foreground ring-foreground/10 absolute bottom-16 left-3 w-[84px] overflow-hidden rounded-lg p-1 shadow-md ring-1'
           >
-            {/* One band moves between the rows, so changing ratio is a slide rather than a flash
-                of two different selected backgrounds. */}
-            <span
-              aria-hidden='true'
-              className='bg-muted absolute inset-x-1 top-1 h-9 origin-center rounded-md transition-transform duration-[450ms] ease-[cubic-bezier(0.16,1,0.3,1)] will-change-transform motion-reduce:transition-none'
-              style={{
-                transform: `translateY(${bandIndex * 36}px) scaleY(${bandOpen ? 1 : 0})`
-              }}
-            />
-
             {aspects.map((item) => (
               <button
                 key={item.value}
@@ -450,22 +469,31 @@ export const MediaCropScreen = ({
                   if (item.value === '1/1') {
                     onFramingChange(safeIndex, { ...DEFAULT_FRAMING })
                   }
+
+                  setPanel(null)
                 }}
                 className={cn(
                   'hover:bg-muted relative z-10 flex h-9 w-full items-center justify-between gap-2 rounded-md px-2 text-xs transition-colors',
-                  aspect === item.value ? 'text-foreground font-medium' : 'text-muted-foreground'
+                  aspect === item.value ? 'bg-muted text-foreground font-medium' : 'text-muted-foreground'
                 )}
               >
                 <span>{item.label}</span>
                 {/* The outline is the ratio itself, so the two rows no longer share one square. */}
-                <span
-                  aria-hidden='true'
-                  className={cn(
-                    'block h-5 rounded-[2px] border',
-                    item.value === '4/5' ? 'aspect-[4/5]' : item.value === '16/9' ? 'aspect-video' : item.value === '9/16' ? 'aspect-[9/16]' : 'aspect-square'
-                  )}
-                  style={{ borderColor: 'currentColor' }}
-                />
+                <span aria-hidden='true' className='flex size-5 shrink-0 items-center justify-center'>
+                  <span
+                    className={cn(
+                      'block rounded-[2px] border',
+                      item.value === '4/5'
+                        ? 'h-4 w-3'
+                        : item.value === '16/9'
+                          ? 'h-2.5 w-4'
+                          : item.value === '9/16'
+                            ? 'h-4 w-2.5'
+                            : 'size-4'
+                    )}
+                    style={{ borderColor: 'currentColor' }}
+                  />
+                </span>
               </button>
             ))}
           </div>

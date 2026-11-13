@@ -39,7 +39,7 @@ export const WizardTopBar = ({
 }) => (
   <header
     className={cn(
-      'relative z-10 grid h-14 shrink-0 grid-cols-[56px_minmax(0,1fr)_56px] md:h-16 md:grid-cols-[88px_minmax(0,1fr)_88px] items-center px-4 border-b border-border/60 bg-background',
+      'relative z-10 grid h-14 shrink-0 grid-cols-[56px_minmax(0,1fr)_56px] md:h-16 md:grid-cols-[88px_minmax(0,1fr)_88px] items-center px-4 bg-background',
       overlay && 'bg-overlay text-foreground backdrop-blur-sm'
     )}
   >
