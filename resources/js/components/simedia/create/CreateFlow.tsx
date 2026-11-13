@@ -221,7 +221,7 @@ const renderSlides = async (
 
     try {
       const blob = await snapshotSlide({
-        aspect: reel ? '9/16' : draft.aspect,
+        aspect: draft.aspect,
         templateId: draft.templateId,
         imageUrl: reel ? reelCover : await proxied(mediaUrls[index] ?? media?.url ?? null),
         framing: media?.framing ?? DEFAULT_FRAMING,
@@ -270,7 +270,7 @@ const uploadVideoOverlays = async (
       const cover = index === 0
       const closing = draft.format === 'Carousel' && index === draft.media.length - 1
       const blob = await snapshotTemplateOverlay({
-        aspect: draft.format === 'Reels' ? '9/16' : draft.aspect,
+        aspect: draft.aspect,
         templateId: draft.templateId,
         category: draft.category || 'NEWS',
         headline: cover || closing ? draft.headline : (row?.headline ?? ''),

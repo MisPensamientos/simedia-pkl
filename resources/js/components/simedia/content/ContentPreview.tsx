@@ -52,7 +52,7 @@ export const ContentPreview = ({
 
   return (
     <TemplateSlide
-      aspect={(isReel ? '9/16' : content.aspect) as WizardAspect}
+      aspect={content.aspect as WizardAspect}
       accent={template.accent}
       tagBackground={template.tagBackground}
       footerBackground={template.footerBackground}

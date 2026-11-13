@@ -19,7 +19,8 @@ test('the preview draws the template canvas with the content copy', function () 
         ->and($preview)->toContain('template === null')
         ->and($preview)->toContain('slide_covers')
         ->and($preview)->toContain('rawReelCover')
-        ->and($preview)->not->toContain('rendered_media_urls?.[0]');
+        ->and($preview)->not->toContain('rendered_media_urls?.[0]')
+        ->and($preview)->toContain('aspect={content.aspect');
 });
 
 test('both the draft strip and the detail dialog render the preview', function () {
@@ -47,5 +48,6 @@ test('the template overlay is exported transparently for video rendering', funct
         ->and($slide)->toContain('${REELS_BOTTOM_SAFE}')
         ->and($slide)->toContain("transparent && aspect === '9/16'")
         ->and($create)->toContain('uploadVideoCovers')
-        ->and($create)->toContain('slide_covers: covers');
+        ->and($create)->toContain('slide_covers: covers')
+        ->and($create)->toContain('aspect: draft.aspect');
 });

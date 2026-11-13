@@ -41,6 +41,12 @@ class VideoRenderer
 
         $source = $this->localPath($sourceUrl, 'source-video');
         $overlay = $this->localPath($overlayUrl, 'template-overlay');
+        $overlaySize = @getimagesize($overlay);
+
+        if ($overlaySize === false || $overlaySize[0] !== $width || $overlaySize[1] !== $height) {
+            throw new RuntimeException('The template overlay does not match the selected video aspect. Save the draft again.');
+        }
+
         $output = $this->temporaryPath('rendered-video', 'mp4');
 
         try {

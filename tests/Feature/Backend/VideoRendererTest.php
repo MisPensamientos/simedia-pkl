@@ -81,3 +81,52 @@ test('a video is cropped, scaled, and overlaid before it is stored', function ()
 
     $disk->delete([$source, $overlay, $path]);
 });
+
+test('a square Reel renders on a square canvas', function () {
+    $ffmpeg = ffmpegBinary();
+
+    if ($ffmpeg === null) {
+        $this->markTestSkipped('FFmpeg is not installed.');
+    }
+
+    $disk = Storage::disk('public');
+    $source = 'media/test-square-source.mp4';
+    $overlay = 'media/test-square-overlay.png';
+    $disk->makeDirectory('media');
+
+    $makeVideo = new Process([
+        $ffmpeg, '-y', '-f', 'lavfi', '-i', 'color=c=blue:s=320x320:d=1',
+        '-c:v', 'libx264', '-pix_fmt', 'yuv420p', $disk->path($source),
+    ]);
+    $makeVideo->run();
+    expect($makeVideo->isSuccessful())->toBeTrue($makeVideo->getErrorOutput());
+
+    $makeOverlay = new Process([
+        $ffmpeg, '-y', '-f', 'lavfi', '-i', 'color=c=red@0.4:s=1080x1080:d=1',
+        '-frames:v', '1', $disk->path($overlay),
+    ]);
+    $makeOverlay->run();
+    expect($makeOverlay->isSuccessful())->toBeTrue($makeOverlay->getErrorOutput());
+
+    config(['services.ffmpeg.path' => $ffmpeg]);
+
+    $url = (new VideoRenderer)->render(
+        $disk->url($source),
+        $disk->url($overlay),
+        ['start' => 0.0, 'end' => 1.0],
+        false,
+        '1/1',
+    );
+
+    $path = 'media/'.basename(parse_url($url, PHP_URL_PATH) ?? '');
+    $probe = new Process([
+        dirname($ffmpeg).DIRECTORY_SEPARATOR.'ffprobe.exe',
+        '-v', 'error', '-select_streams', 'v:0',
+        '-show_entries', 'stream=width,height',
+        '-of', 'csv=p=0', $disk->path($path),
+    ]);
+    $probe->run();
+    expect(trim($probe->getOutput()))->toBe('1080,1080');
+
+    $disk->delete([$source, $overlay, $path]);
+});
