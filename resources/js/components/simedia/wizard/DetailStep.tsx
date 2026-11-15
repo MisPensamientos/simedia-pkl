@@ -417,11 +417,18 @@ export const DetailStep = ({
                       previewVideo.current.currentTime = time
                     }
                   }}
+                  onClear={() =>
+                    onMediaChange(activeMedia.id, {
+                      coverUrl: undefined,
+                      coverFrameTime: undefined,
+                      coverSelected: false
+                    })
+                  }
                   onChange={(coverUrl, coverFrameTime) => {
                     if (coverFrameTime === undefined) {
                       // A custom upload wins over any frame capture that is still running.
                       coverRequest.current += 1
-                      onMediaChange(activeMedia.id, { coverUrl, coverSelected: true })
+                      onMediaChange(activeMedia.id, { coverUrl, coverFrameTime: undefined, coverSelected: true })
 
                       return
                     }

@@ -11,12 +11,14 @@ export const VideoCoverPicker = ({
   frames,
   loading,
   onChange,
+  onClear,
   onPreview
 }: {
   media: WizardMedia
   frames: { url: string; time: number }[]
   loading: boolean
   onChange: (coverUrl: string, coverFrameTime?: number) => void
+  onClear: () => void
   onPreview: (time: number) => void
 }) => {
   const strip = useRef<HTMLDivElement>(null)
@@ -74,10 +76,8 @@ export const VideoCoverPicker = ({
     onChange(frame.url, frame.time)
   }
 
-  const custom =
-    media.coverSelected && media.coverUrl && !frames.some((frame) => frame.url === media.coverUrl)
-      ? media.coverUrl
-      : null
+  const customCover =
+    media.coverSelected && media.coverUrl && active < 0 ? media.coverUrl : null
 
   return (
     <div className='flex flex-col gap-3'>
@@ -105,7 +105,9 @@ export const VideoCoverPicker = ({
           aria-valuemin={0}
           aria-valuemax={Math.max(0, frames.length - 1)}
           aria-valuenow={Math.max(0, active)}
-          aria-valuetext={active < 0 ? 'No cover selected' : formatClipTime(frames[active]?.time ?? 0)}
+          aria-valuetext={
+            active < 0 ? (customCover ? 'Custom cover' : 'No cover selected') : formatClipTime(frames[active]?.time ?? 0)
+          }
           className='no-scrollbar relative flex h-24 touch-none select-none items-center gap-1 overflow-x-auto rounded-md py-2'
           onPointerDown={(event) => {
             event.preventDefault()
@@ -159,22 +161,45 @@ export const VideoCoverPicker = ({
               aria-hidden='true'
               className={cn(
                 'h-full min-w-0 flex-1 overflow-hidden rounded-md border-2 transition-transform duration-150',
-                media.coverSelected && !custom && index === active
+                'hover:border-foreground/60',
+                media.coverSelected && index === active
                   ? '-translate-y-1 scale-105 border-[3px] border-foreground shadow-md'
                   : 'border-transparent'
               )}
             >
-              <img src={frame.url} alt='' className='size-full object-cover' />
+              <img
+                src={media.coverSelected && index === active ? (media.coverUrl ?? frame.url) : frame.url}
+                alt=''
+                className='size-full object-cover'
+              />
             </div>
           ))}
-
-          {custom ? (
-            <div className='flex h-full w-20 shrink-0 items-center justify-center overflow-hidden rounded-md border-[3px] border-foreground'>
-              <img src={custom} alt='' className='size-full object-cover' />
-            </div>
-          ) : null}
         </div>
       )}
+
+      {customCover ? (
+        <div className='border-border flex items-center gap-2 rounded-md border px-2 py-1.5'>
+          <img src={customCover} alt='' className='size-10 rounded object-cover' />
+          <span className='text-muted-foreground flex-1 text-xs'>Custom cover</span>
+          <Button
+            type='button'
+            variant='link'
+            size='sm'
+            className='h-auto p-0 text-xs'
+            onClick={() => {
+              if (customUrl.current) {
+                URL.revokeObjectURL(customUrl.current)
+                customUrl.current = null
+              }
+
+              setActive(-1)
+              onClear()
+            }}
+          >
+            Remove
+          </Button>
+        </div>
+      ) : null}
 
       <input
         ref={input}
@@ -193,6 +218,7 @@ export const VideoCoverPicker = ({
           }
 
           customUrl.current = URL.createObjectURL(file)
+          setActive(-1)
           onChange(customUrl.current)
           event.target.value = ''
         }}
