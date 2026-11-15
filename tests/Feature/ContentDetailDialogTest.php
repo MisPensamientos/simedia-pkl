@@ -114,13 +114,15 @@ test('the analytics detail drops the published badge', function () {
 
 test('the detail card keeps its aspect instead of stretching to a fixed box', function () {
     $file = file_get_contents(resource_path('js/components/simedia/content/ContentDetailDialog.tsx'));
+    $size = file_get_contents(resource_path('js/lib/detail-card.ts'));
 
-    expect($file)->toContain('const cardSize =')
-        ->and($file)->toContain('CARD_MAX_HEIGHT')
-        ->and($file)->toContain('CARD_FOOTER')
-        ->and($file)->toContain("aspect === '1/1'")
-        ->and($file)->toContain("aspect === '9/16'")
-        ->and($file)->toContain('const height = `calc(${width}')
+    expect($file)->toContain('detailCardSize(content.aspect)')
+        ->and($size)->toContain('export const detailCardSize')
+        ->and($size)->toContain('CARD_MAX_HEIGHT')
+        ->and($size)->toContain('CARD_FOOTER')
+        ->and($size)->toContain("aspect === '1/1'")
+        ->and($size)->toContain("aspect === '9/16'")
+        ->and($size)->toContain('const height = `calc(${width}')
         ->and($file)->not->toContain('[--flip-height:min(640px')
         ->and($file)->not->toContain('const dialogWidth =');
 });

@@ -15,6 +15,7 @@ import {
 import { platforms } from '@/configs/platforms'
 import { TEMPLATES } from '@/configs/templates'
 import { formatDate, maskSecret, templateFor } from '@/lib/accounts'
+import { detailCardSize } from '@/lib/detail-card'
 import type { AccountRow } from '@/lib/accounts'
 import { cn } from '@/lib/utils'
 
@@ -50,6 +51,7 @@ export const AccountDetailDialog = ({
   const platform = platforms.find((entry) => entry.value === account.platform)
   const template = templateFor(account, TEMPLATES)
   const initial = account.handle.slice(0, 1).toUpperCase()
+  const size = detailCardSize('4/5')
 
   const front = (
     <div className='relative flex h-full w-full flex-col'>
@@ -179,7 +181,7 @@ export const AccountDetailDialog = ({
         data-testid='dialog-account-detail'
         // The panel keeps position, focus and Escape, but paints nothing: the card is the surface.
         className='gap-0 bg-transparent p-0 ring-0 sm:max-w-none'
-        style={{ width: 'min(520px, calc(100vw - 2rem))', maxWidth: 'calc(100vw - 2rem)' }}
+        style={{ width: size.width, maxWidth: 'calc(100vw - 2rem)' }}
       >
         <DialogTitle className='sr-only'>Account details</DialogTitle>
         <DialogDescription className='sr-only'>Details for {account.handle}.</DialogDescription>
@@ -205,7 +207,8 @@ export const AccountDetailDialog = ({
           flipped={flipped}
           onFlippedChange={setFlipped}
           label={`${account.handle}, account details`}
-          className='[--flip-height:min(640px,calc(100dvh-8rem))] aspect-auto! h-[var(--flip-height)] w-full rounded-xl'
+          className='aspect-auto! w-full rounded-xl'
+          style={{ height: size.height }}
         />
       </DialogContent>
     </Dialog>

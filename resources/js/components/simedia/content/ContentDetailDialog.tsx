@@ -21,10 +21,11 @@ import { Button } from '@/components/ui/button'
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
 import { useSlideSwipe } from '@/hooks/use-slide-swipe'
 import { formatCount } from '@/lib/analytics'
+import { detailCardSize } from '@/lib/detail-card'
 import { STATE_LABEL, slideUrls } from '@/lib/content-grid'
 import { relativeTime } from '@/lib/relative-time'
 import { cn } from '@/lib/utils'
-import type { Content, ContentAspect, InstagramAccount, Publication } from '@/types/narvia-types'
+import type { Content, InstagramAccount, Publication } from '@/types/narvia-types'
 
 /**
  * The detail is a flip card, not a panel beside a picture.
@@ -114,7 +115,7 @@ export const ContentDetailDialog = ({
   const opening = version?.supporting_text?.trim() ?? ''
   const handle = account?.handle ?? 'Unassigned'
   const stateLabel = publication ? STATE_LABEL[publication.state] : 'Draft'
-  const size = cardSize(content.aspect)
+  const size = detailCardSize(content.aspect)
 
   const retryPublication = async () => {
     setRetrying(true)
@@ -417,24 +418,5 @@ const FlippedAccount = ({ account, handle }: { account: InstagramAccount | null;
     <p className='truncate text-xs font-medium'>{handle}</p>
   </div>
 )
-
-const CARD_MAX_HEIGHT = 'min(640px, calc(100dvh - 8rem))'
-const CARD_FOOTER = 44
-
-/**
- * The card is the post's own ratio, and its width is the only free dimension.
- *
- * The available height is the height cap minus the account footer. Multiplying that by the
- * aspect gives the widest canvas that still fits; the viewport and the design maximum cap it.
- * Height then comes back from that width, so the canvas can never be stretched by a fixed box.
- */
-const cardSize = (aspect: ContentAspect): { width: string; height: string } => {
-  const maxWidth = aspect === '1/1' ? 560 : 520
-  const ratio = aspect === '1/1' ? 1 : aspect === '9/16' ? 9 / 16 : 4 / 5
-  const width = `min(${maxWidth}px, calc((${CARD_MAX_HEIGHT} - ${CARD_FOOTER}px) * ${ratio}), calc(100vw - 2rem))`
-  const height = `calc(${width} * ${(1 / ratio).toFixed(4)} + ${CARD_FOOTER}px)`
-
-  return { width, height }
-}
 
 export default ContentDetailDialog
