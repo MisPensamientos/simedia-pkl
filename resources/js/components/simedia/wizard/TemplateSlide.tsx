@@ -183,7 +183,9 @@ const Photo = ({
 
   return (
     <>
-      <img src={url} alt='' aria-hidden='true' className='absolute inset-0 size-full scale-110 object-cover opacity-35 blur-2xl' />
+      <img src={url} alt='' aria-hidden='true' className='absolute inset-0 size-full scale-110 object-cover opacity-35 blur-2xl'
+        loading='lazy'
+        decoding='async' />
       <div className='absolute inset-0' style={{ transform: photo.wrapper }}>
         <img
           src={url}
@@ -194,6 +196,8 @@ const Photo = ({
             setNaturalAspect(image.naturalWidth / image.naturalHeight)
           }}
           onError={() => setFailed(true)}
+          loading='lazy'
+          decoding='async'
           className={cn('absolute top-1/2 left-1/2', photo.imageClass)}
           style={{ transform: `translate(-50%, -50%) ${photo.image}` }}
         />
@@ -461,6 +465,8 @@ const VideoLayer = ({
           src={poster}
           alt=''
           aria-hidden='true'
+          loading='lazy'
+          decoding='async'
           className='pointer-events-none absolute inset-0 size-full object-cover'
         />
       ) : null}

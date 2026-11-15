@@ -10,9 +10,10 @@ import {
   SquareIcon,
   TrashIcon
 } from '@phosphor-icons/react'
-import type { ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 
 import { Button } from '@/components/ui/button'
+import { Skeleton } from '@/components/ui/skeleton'
 import { platforms, type Platform } from '@/configs/platforms'
 import { formatCount } from '@/lib/analytics'
 import { cn } from '@/lib/utils'
@@ -75,10 +76,15 @@ export const MediaTile = ({
   selected?: boolean
   onSelect?: () => void
 }) => {
+  const [imageLoaded, setImageLoaded] = useState(false)
   const published = stateLabel === 'Published'
   const PlatformIcon = platforms.find((entry) => entry.value === platform)?.icon
   const isCarousel = (slideCount ?? 0) > 1
   const hasActions = Boolean(onEdit || onDelete)
+
+  useEffect(() => {
+    setImageLoaded(false)
+  }, [imageUrl])
 
   return (
     // The actions cannot live inside the card: the card is already a button, and a button inside a
@@ -112,16 +118,22 @@ export const MediaTile = ({
       {preview ? (
         preview
       ) : imageUrl ? (
-        <img
-          src={imageUrl}
-          alt=''
-          loading='lazy'
-          decoding='async'
-          className={cn(
-            'h-full w-full object-cover transition-transform duration-200 group-hover:scale-[1.02] motion-reduce:transform-none',
-            selectable && 'cursor-pointer'
-          )}
-        />
+        <>
+          {!imageLoaded ? <Skeleton className='absolute inset-0 z-0 h-full w-full rounded-none' /> : null}
+          <img
+            src={imageUrl}
+            alt=''
+            loading='lazy'
+            decoding='async'
+            onLoad={() => setImageLoaded(true)}
+            onError={() => setImageLoaded(true)}
+            className={cn(
+              'relative h-full w-full object-cover transition-[opacity,transform] duration-200 group-hover:scale-[1.02] motion-reduce:transform-none',
+              imageLoaded ? 'opacity-100' : 'opacity-0',
+              selectable && 'cursor-pointer'
+            )}
+          />
+        </>
       ) : (
         <span className='bg-muted text-muted-foreground flex h-full w-full items-center justify-center'>
           <ImageSquareIcon aria-hidden='true' className='size-6' />

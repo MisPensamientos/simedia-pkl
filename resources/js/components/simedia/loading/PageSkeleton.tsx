@@ -1,0 +1,114 @@
+import { Skeleton } from '@/components/ui/skeleton'
+
+export type ModuleSkeleton = 'dashboard' | 'content' | 'schedule' | 'analytics' | 'accounts'
+
+const Heading = () => (
+  <div className='flex items-center justify-between gap-4'>
+    <div className='flex flex-col gap-2'>
+      <Skeleton className='h-7 w-40' />
+      <Skeleton className='h-4 w-72 max-w-full' />
+    </div>
+    <Skeleton className='h-9 w-32 rounded-lg' />
+  </div>
+)
+
+const Chart = () => (
+  <div className='border-border flex flex-col gap-3 rounded-xl border p-4'>
+    <Skeleton className='h-4 w-36' />
+    <Skeleton className='h-48 w-full' />
+  </div>
+)
+
+const CardGrid = ({ count = 4 }: { count?: number }) => (
+  <div className='grid gap-4 sm:grid-cols-2 lg:grid-cols-4'>
+    {Array.from({ length: count }, (_, index) => (
+      <div key={index} className='border-border flex flex-col gap-3 rounded-xl border p-4'>
+        <Skeleton className='aspect-[4/5] w-full' />
+        <Skeleton className='h-4 w-3/4' />
+        <Skeleton className='h-3 w-1/2' />
+      </div>
+    ))}
+  </div>
+)
+
+/** A page-shaped placeholder while Inertia fetches the next module. */
+export const PageSkeleton = ({ module }: { module: ModuleSkeleton }) => (
+  <div className='mx-auto flex w-full max-w-6xl flex-col gap-6 px-4 py-6 sm:px-6' aria-hidden='true'>
+    <Heading />
+
+    {module === 'dashboard' ? (
+      <>
+        <Skeleton className='h-16 w-full rounded-xl' />
+        <div className='grid gap-4 sm:grid-cols-2 lg:grid-cols-4'>
+          {Array.from({ length: 4 }, (_, index) => (
+            <Skeleton key={index} className='h-24 rounded-xl' />
+          ))}
+        </div>
+        <div className='grid gap-4 md:grid-cols-2'>
+          <Chart />
+          <Chart />
+        </div>
+        <div className='flex flex-col gap-3'>
+          <Skeleton className='h-5 w-44' />
+          <Skeleton className='h-48 w-full rounded-xl' />
+        </div>
+      </>
+    ) : null}
+
+    {module === 'content' ? (
+      <>
+        <Skeleton className='h-10 w-72 rounded-lg' />
+        <div className='flex gap-3 overflow-hidden'>
+          {Array.from({ length: 3 }, (_, index) => (
+            <Skeleton key={index} className='h-40 w-48 shrink-0 rounded-xl' />
+          ))}
+        </div>
+        <CardGrid />
+      </>
+    ) : null}
+
+    {module === 'schedule' ? (
+      <div className='grid gap-4 lg:grid-cols-[minmax(0,1fr)_320px]'>
+        <div className='flex flex-col gap-3'>
+          <Skeleton className='h-12 w-full' />
+          <Skeleton className='h-[28rem] w-full rounded-xl' />
+        </div>
+        <div className='flex flex-col gap-3'>
+          <Skeleton className='h-5 w-32' />
+          {Array.from({ length: 3 }, (_, index) => (
+            <Skeleton key={index} className='h-20 w-full rounded-xl' />
+          ))}
+        </div>
+      </div>
+    ) : null}
+
+    {module === 'analytics' ? (
+      <>
+        <Skeleton className='h-10 w-full rounded-lg' />
+        <div className='grid gap-4 sm:grid-cols-2 lg:grid-cols-4'>
+          {Array.from({ length: 4 }, (_, index) => (
+            <Skeleton key={index} className='h-24 rounded-xl' />
+          ))}
+        </div>
+        <Chart />
+        <CardGrid count={4} />
+      </>
+    ) : null}
+
+    {module === 'accounts' ? (
+      <div className='border-border overflow-hidden rounded-xl border'>
+        <Skeleton className='h-12 w-full rounded-none' />
+        {Array.from({ length: 6 }, (_, index) => (
+          <div key={index} className='border-border flex items-center gap-4 border-t px-4 py-4'>
+            <Skeleton className='size-9 rounded-full' />
+            <Skeleton className='h-4 flex-1' />
+            <Skeleton className='h-4 w-24' />
+            <Skeleton className='h-4 w-16' />
+          </div>
+        ))}
+      </div>
+    ) : null}
+  </div>
+)
+
+export default PageSkeleton
