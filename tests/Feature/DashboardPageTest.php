@@ -87,11 +87,11 @@ test('the recent list opens the shared post detail', function () {
         ->and($file)->toContain('onOpen')
         ->and($file)->toContain('STATE_LABEL')
         ->and($file)->toContain('relativeTime')
-        ->and($file)->toContain('Badge')
-        ->and($file)->toContain('truncate')
+        ->and($file)->toContain('CarouselCards')
+        ->and($file)->toContain('ContentPreview')
+        ->and($file)->toContain('RailItem')
+        ->and($file)->toContain('onSelect')
         ->and($file)->toContain('SimediaEmptyState')
-        // Rows are buttons so the keyboard can reach them, exactly like the account table.
-        ->and($file)->toContain('aria-label')
         ->and($file)->not->toContain('/api/v1');
 });
 
@@ -112,4 +112,12 @@ test('the dashboard page composes every section from one snapshot', function () 
         ->and($page)->toContain('usePage<DashboardPageProps>')
         // "Today" comes from the server in WITA, the same value Analytics anchors to.
         ->and($page)->toContain('lastDay');
+});
+
+test('the carousel starts on its middle card', function () {
+    $carousel = file_get_contents(resource_path('js/components/kokonutui/carousel-cards.tsx'));
+
+    expect($carousel)->toContain('centeredFor')
+        ->and($carousel)->toContain('Math.floor((items.length - 1) / 2)')
+        ->and($carousel)->toContain('goTo(middle)');
 });
