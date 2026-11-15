@@ -13,6 +13,7 @@ import {
 import { useEffect, useState, type ReactNode } from 'react'
 
 import { Button } from '@/components/ui/button'
+import { ContentStatusIcon } from '@/components/simedia/content/ContentStatusIcon'
 import { Skeleton } from '@/components/ui/skeleton'
 import { platforms, type Platform } from '@/configs/platforms'
 import { formatCount } from '@/lib/analytics'
@@ -83,7 +84,6 @@ export const MediaTile = ({
   bare?: boolean
 }) => {
   const [imageLoaded, setImageLoaded] = useState(false)
-  const published = stateLabel === 'Published'
   const PlatformIcon = platforms.find((entry) => entry.value === platform)?.icon
   const isCarousel = (slideCount ?? 0) > 1
   const hasActions = Boolean(onEdit || onDelete)
@@ -153,9 +153,8 @@ export const MediaTile = ({
 
       {!stats && !selectable && (
         <span className='absolute inset-x-0 top-0 z-20 flex items-start justify-between gap-2 p-2'>
-          <span className='bg-background/90 inline-flex h-6 items-center gap-1.5 rounded-full px-2 text-xs shadow-sm'>
-            <span className={cn('size-1.5 rounded-full', published ? 'bg-brand' : 'bg-muted-foreground')} />
-            {stateLabel}
+          <span className='inline-flex drop-shadow-sm'>
+            <ContentStatusIcon state={stateLabel} className='size-4' />
           </span>
         </span>
       )}

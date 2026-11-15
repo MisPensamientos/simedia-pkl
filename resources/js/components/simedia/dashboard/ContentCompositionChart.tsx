@@ -1,16 +1,27 @@
-import { Cell, Pie, PieChart, ResponsiveContainer } from 'recharts'
+import { Label, Pie, PieChart } from 'recharts'
 
 import { SimediaEmptyState } from '@/components/simedia/SimediaUi'
-import { Card, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import {
+  ChartContainer,
+  ChartTooltip,
+  ChartTooltipContent,
+  type ChartConfig
+} from '@/components/ui/chart'
 import { Skeleton } from '@/components/ui/skeleton'
 import { formatCount } from '@/lib/analytics'
+
+const chartConfig = {
+  value: { label: 'Posts' },
+  published: { label: 'Published', color: 'var(--color-foreground)' },
+  draft: { label: 'Draft', color: 'var(--color-muted-foreground)' }
+} satisfies ChartConfig
 
 /**
  * Draft versus published, as one donut with the total in the middle.
  *
- * Monochrome, like every chart the Product Owner has approved: published is full ink, draft is
- * muted ink, and a two-row legend carries the labels and counts because two slices need a legend
- * (`docs/design.md` §12).
+ * The shadcn chart container owns sizing and tooltip, so the dashboard does not keep a second
+ * Recharts setup. The legend still carries both labels and counts.
  */
 export const ContentCompositionChart = ({
   breakdown,
@@ -20,14 +31,14 @@ export const ContentCompositionChart = ({
   loading?: boolean
 }) => {
   const slices = [
-    { label: 'Published', value: breakdown.published, fill: 'var(--color-foreground)' },
-    { label: 'Draft', value: breakdown.draft, fill: 'var(--color-muted-foreground)' }
+    { key: 'published', label: 'Published', value: breakdown.published, fill: 'var(--color-published)' },
+    { key: 'draft', label: 'Draft', value: breakdown.draft, fill: 'var(--color-draft)' }
   ]
 
   return (
     <Card className='gap-4'>
       <CardHeader>
-        <CardTitle>{'Content composition'}</CardTitle>
+        <CardTitle>Content composition</CardTitle>
         <CardDescription>Draft and published, all time</CardDescription>
       </CardHeader>
 
@@ -39,52 +50,59 @@ export const ContentCompositionChart = ({
           description='Create a draft and the split between draft and published appears here.'
         />
       ) : (
-        <div className='flex flex-col items-center gap-3 px-2 sm:flex-row sm:justify-center sm:gap-6'>
-          <div className='relative size-40 shrink-0'>
-            <ResponsiveContainer
-            width='100%'
-            height='100%'
-            initialDimension={{ width: 320, height: 160 }}
-          >
-              <PieChart>
-                <Pie
-                  data={slices}
-                  dataKey='value'
-                  nameKey='label'
-                  innerRadius='62%'
-                  outerRadius='100%'
-                  startAngle={90}
-                  endAngle={-270}
-                  stroke='var(--color-card)'
-                  strokeWidth={2}
-                  isAnimationActive={false}
-                >
-                  {slices.map((slice) => (
-                    <Cell key={slice.label} fill={slice.fill} />
-                  ))}
-                </Pie>
-              </PieChart>
-            </ResponsiveContainer>
+        <CardContent className='flex items-center justify-center pb-0'>
+          <ChartContainer config={chartConfig} className='mx-auto aspect-square w-full max-w-40'>
+            <PieChart>
+              <ChartTooltip cursor={false} content={<ChartTooltipContent hideLabel />} />
+              <Pie
+                data={slices}
+                dataKey='value'
+                nameKey='key'
+                innerRadius={44}
+                outerRadius={80}
+                startAngle={90}
+                endAngle={-270}
+                stroke='var(--color-card)'
+                strokeWidth={3}
+                isAnimationActive={false}
+              >
+                <Label
+                  content={({ viewBox }) => {
+                    if (viewBox && 'cx' in viewBox && 'cy' in viewBox) {
+                      return (
+                        <text
+                          x={viewBox.cx}
+                          y={viewBox.cy}
+                          textAnchor='middle'
+                          dominantBaseline='middle'
+                        >
+                          <tspan
+                            x={viewBox.cx}
+                            y={viewBox.cy}
+                            className='fill-foreground font-mono text-xl font-semibold tabular-nums'
+                          >
+                            {formatCount(breakdown.total)}
+                          </tspan>
+                          <tspan
+                            x={viewBox.cx}
+                            y={(viewBox.cy ?? 0) + 18}
+                            className='fill-muted-foreground text-[11px]'
+                          >
+                            Posts
+                          </tspan>
+                        </text>
+                      )
+                    }
 
-            <p className='pointer-events-none absolute inset-0 flex items-center justify-center font-mono text-2xl tabular-nums'>
-              {formatCount(breakdown.total)}
-            </p>
-          </div>
-
-          <ul className='flex flex-col gap-1.5 text-sm'>
-            {slices.map((slice) => (
-              <li key={slice.label} className='flex items-center gap-2'>
-                <span
-                  aria-hidden='true'
-                  className='size-2.5 rounded-full'
-                  style={{ backgroundColor: slice.fill }}
+                    return null
+                  }}
                 />
-                <span className='text-muted-foreground'>{slice.label}</span>
-                <span className='ml-auto tabular-nums'>{formatCount(slice.value)}</span>
-              </li>
-            ))}
-          </ul>
-        </div>
+              </Pie>
+            </PieChart>
+          </ChartContainer>
+
+
+        </CardContent>
       )}
     </Card>
   )

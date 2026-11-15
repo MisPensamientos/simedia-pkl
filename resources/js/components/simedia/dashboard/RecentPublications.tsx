@@ -2,6 +2,7 @@ import { PaperPlaneTiltIcon } from '@phosphor-icons/react'
 
 import { CarouselCards, type RailItem } from '@/components/kokonutui/carousel-cards'
 import { ContentPreview } from '@/components/simedia/content/ContentPreview'
+import { ContentStatusIcon } from '@/components/simedia/content/ContentStatusIcon'
 import { SimediaEmptyState } from '@/components/simedia/SimediaUi'
 import { STATE_LABEL, publishedAt, type PublishedRow } from '@/lib/content-grid'
 import { relativeTime } from '@/lib/relative-time'
@@ -39,7 +40,7 @@ export const RecentPublications = ({
       title: row.content.title,
       preview: <ContentPreview content={row.content} className='h-full! w-full!' />,
       location: row.account?.handle ?? 'Unassigned',
-      badge: STATE_LABEL[row.publication.state],
+      badge: <ContentStatusIcon state={STATE_LABEL[row.publication.state]} />,
       dates: at === null ? undefined : relativeTime(at)
     }
   })

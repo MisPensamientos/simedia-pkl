@@ -52,11 +52,11 @@ test('the engagement chart draws likes and comments as monochrome token series',
         ->and($file)->toContain("dataKey='views'")
         ->and($file)->toContain("dataKey='likes'")
         ->and($file)->toContain("dataKey='comments'")
-        // The Product Owner asked for the reference's white-to-black gradient: the series are ink
-        // and muted ink, so no coloured chart token appears anywhere in the file.
-        ->and($file)->toContain('var(--color-foreground)')
-        ->and($file)->toContain('var(--color-muted-foreground)')
-        ->and($file)->not->toContain('var(--chart-')
+        // Three ink levels: views, likes, comments. No coloured chart palette.
+        ->and($file)->toContain('var(--chart-views)')
+        ->and($file)->toContain('var(--chart-likes)')
+        ->and($file)->toContain('var(--chart-comments)')
+        ->and($file)->not->toContain('var(--chart-1)')
         ->and($file)->not->toContain('stroke=\'#')
         ->and($file)->not->toContain('stopColor=\'#')
         // The period control moved out of the card into the page's filter row.

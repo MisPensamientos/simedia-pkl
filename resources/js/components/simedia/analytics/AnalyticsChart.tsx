@@ -18,10 +18,14 @@ import type { MetricPoint } from '@/types/narvia-types'
 const seriesLabel = (value: string): string =>
   value === 'views' ? 'Views' : value === 'likes' ? 'Likes' : 'Comments'
 
-// The reference has no colour: views and likes are ink, comments muted ink. Views sit on their own
-// scale, so the tone and the two axes, not a third colour, keep the three series apart.
+// Monochrome by design: three ink levels, not a rainbow. Views are the darkest (light) or
+// brightest (dark), likes sit in the middle, comments recede.
 const seriesColor = (value: string): string =>
-  value === 'comments' ? 'var(--color-muted-foreground)' : 'var(--color-foreground)'
+  value === 'views'
+    ? 'var(--chart-views)'
+    : value === 'likes'
+      ? 'var(--chart-likes)'
+      : 'var(--chart-comments)'
 
 /**
  * Tooltip that lists every series, including a zero. The two scales are different, so the value is
@@ -105,16 +109,16 @@ export const AnalyticsChart = ({
             <AreaChart data={points} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
               <defs>
                 <linearGradient id='analytics-views' x1='0' y1='0' x2='0' y2='1'>
-                  <stop offset='0%' stopColor='var(--color-foreground)' stopOpacity={0.22} />
-                  <stop offset='100%' stopColor='var(--color-foreground)' stopOpacity={0} />
+                  <stop offset='0%' stopColor='var(--chart-views)' stopOpacity={0.34} />
+                  <stop offset='100%' stopColor='var(--chart-views)' stopOpacity={0} />
                 </linearGradient>
                 <linearGradient id='analytics-likes' x1='0' y1='0' x2='0' y2='1'>
-                  <stop offset='0%' stopColor='var(--color-foreground)' stopOpacity={0.55} />
-                  <stop offset='100%' stopColor='var(--color-foreground)' stopOpacity={0} />
+                  <stop offset='0%' stopColor='var(--chart-likes)' stopOpacity={0.22} />
+                  <stop offset='100%' stopColor='var(--chart-likes)' stopOpacity={0} />
                 </linearGradient>
                 <linearGradient id='analytics-comments' x1='0' y1='0' x2='0' y2='1'>
-                  <stop offset='0%' stopColor='var(--color-muted-foreground)' stopOpacity={0.35} />
-                  <stop offset='100%' stopColor='var(--color-muted-foreground)' stopOpacity={0} />
+                  <stop offset='0%' stopColor='var(--chart-comments)' stopOpacity={0.12} />
+                  <stop offset='100%' stopColor='var(--chart-comments)' stopOpacity={0} />
                 </linearGradient>
               </defs>
 
@@ -155,8 +159,8 @@ export const AnalyticsChart = ({
                 type='monotone'
                 dataKey='views'
                 name='Views'
-                stroke='var(--color-foreground)'
-                strokeWidth={2}
+                stroke='var(--chart-views)'
+                strokeWidth={2.4}
                 fill='url(#analytics-views)'
                 dot={false}
               />
@@ -166,7 +170,7 @@ export const AnalyticsChart = ({
                 type='monotone'
                 dataKey='likes'
                 name='Likes'
-                stroke='var(--color-foreground)'
+                stroke='var(--chart-likes)'
                 strokeWidth={2}
                 fill='url(#analytics-likes)'
                 dot={false}
@@ -177,8 +181,8 @@ export const AnalyticsChart = ({
                 type='monotone'
                 dataKey='comments'
                 name='Comments'
-                stroke='var(--color-muted-foreground)'
-                strokeWidth={2}
+                stroke='var(--chart-comments)'
+                strokeWidth={1.6}
                 fill='url(#analytics-comments)'
                 dot={false}
               />

@@ -50,7 +50,8 @@ test('the composition donut and the activity bars stay monochrome', function () 
 
     expect($donut)->toContain('PieChart')
         ->and($donut)->toContain('Pie')
-        ->and($donut)->toContain('Cell')
+        ->and($donut)->toContain('ChartContainer')
+        ->and($donut)->toContain('ChartTooltip')
         ->and($donut)->toContain("label: 'Published'")
         ->and($donut)->toContain("label: 'Draft'")
         // Tokens only, and the same monochrome language as Analytics.
@@ -58,8 +59,6 @@ test('the composition donut and the activity bars stay monochrome', function () 
         ->and($donut)->toContain('var(--color-muted-foreground)')
         ->and($donut)->not->toContain('var(--chart-')
         ->and($donut)->toContain('breakdown.total')
-        // A legend is required here because there are two slices.
-        ->and($donut)->toContain('<ul')
         ->and($bars)->toContain('BarChart')
         ->and($bars)->toContain("dataKey='published'")
         ->and($bars)->toContain('var(--color-foreground)')

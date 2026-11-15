@@ -57,13 +57,26 @@ export const PageSkeleton = ({ module }: { module: ModuleSkeleton }) => (
 
     {module === 'content' ? (
       <>
-        <Skeleton className='h-10 w-72 rounded-lg' />
+        <div className='flex flex-wrap gap-2'>
+          <Skeleton className='h-9 w-40 rounded-lg' />
+          <Skeleton className='h-9 w-40 rounded-lg' />
+          <Skeleton className='h-9 w-40 rounded-lg' />
+        </div>
+        <Skeleton className='h-9 w-64 rounded-lg' />
         <div className='flex gap-3 overflow-hidden'>
-          {Array.from({ length: 3 }, (_, index) => (
-            <Skeleton key={index} className='h-40 w-48 shrink-0 rounded-xl' />
+          {Array.from({ length: 4 }, (_, index) => (
+            <Skeleton key={index} className='h-64 w-52 shrink-0 rounded-xl' />
           ))}
         </div>
-        <CardGrid />
+        <div className='columns-2 gap-0 md:columns-3 xl:columns-4'>
+          {['aspect-[4/5]', 'aspect-[9/16]', 'aspect-[1/1]', 'aspect-[4/5]', 'aspect-[9/16]', 'aspect-[1/1]'].map(
+            (aspect, index) => (
+              <div key={`${aspect}-${index}`} className='mb-0 break-inside-avoid'>
+                <Skeleton className={`${aspect} w-full rounded-none`} />
+              </div>
+            )
+          )}
+        </div>
       </>
     ) : null}
 

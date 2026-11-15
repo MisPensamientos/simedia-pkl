@@ -47,7 +47,7 @@ export interface RailItem {
   imageAlt?: string;
   /** Built-in drawn artwork, used when there is no `image`. */
   scene?: RailScene;
-  badge?: string;
+  badge?: ReactNode;
   dates?: string;
   price?: number;
   currency?: string;
@@ -606,7 +606,7 @@ const RailCard = ({
           <Scene scene={item.scene ?? "mountains"} />
         )}
         {item.badge && (
-          <span className="absolute top-3 left-3 z-20 rounded-md bg-background px-1.5 py-0.5 font-medium text-[11px] text-foreground shadow-sm dark:bg-zinc-950">
+          <span className="absolute top-3 left-3 z-20 drop-shadow-sm">
             {item.badge}
           </span>
         )}
