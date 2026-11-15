@@ -581,11 +581,19 @@ const RailCard = ({
         {item.preview ? (
           <div className="absolute inset-0">{item.preview}</div>
         ) : item.image ? (
-          <div className={cn(LAYER_CLASS, "[--rail-depth:8%]")}>
-            {/* biome-ignore lint/performance/noImgElement: a plain img keeps the component free of next/image config */}
+          <div className="absolute inset-0">
+            <img
+              alt=""
+              aria-hidden="true"
+              className="absolute inset-0 h-full w-full scale-110 object-cover opacity-55 blur-2xl"
+              decoding="async"
+              draggable={false}
+              loading="lazy"
+              src={item.image}
+            />
             <img
               alt={item.imageAlt ?? ""}
-              className="h-full w-full object-cover"
+              className="relative z-10 h-full w-full object-contain"
               decoding="async"
               draggable={false}
               height={500}
@@ -1036,7 +1044,7 @@ export function CarouselCards({
       aria-label={title}
       aria-roledescription="carousel"
       className={cn(
-        "@container/rail w-full py-4 @3xl/rail:[--rail-card:16rem] @md/rail:[--rail-card:15rem] [--rail-card:13.5rem]",
+        "@container/rail w-full py-4 @3xl/rail:[--rail-card:20rem] @md/rail:[--rail-card:18rem] [--rail-card:16rem]",
         className
       )}
     >

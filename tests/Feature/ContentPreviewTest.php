@@ -82,5 +82,5 @@ test('the selected cover is used in detail, publication, and the detail card', f
         ->and($detail)->toContain('media.coverSelected ?')
         ->and($publication)->toContain('media.coverSelected ?')
         ->and($preview)->toContain('slide_cover_selected')
-        ->and($preview)->toContain('videoPoster={coverSelected ? rawCover : null}');
+        ->and($preview)->toContain('videoPoster={playable && coverSelected ? rawCover : null}');
 });

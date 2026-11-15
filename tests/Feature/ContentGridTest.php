@@ -18,13 +18,17 @@ test('a tile is an edge to edge 4:5 picture with no card footer', function () {
         ->and($file)->not->toContain('border-t');
 });
 
-test('the grid is uniform and has no bento spans', function () {
+test('the grid is a gapless masonry that keeps each post ratio', function () {
     $file = file_get_contents(resource_path('js/components/simedia/content/ContentGrid.tsx'));
 
     expect($file)->toContain('export const ContentGrid')
         ->and($file)->toContain('MediaTile')
-        ->and($file)->toContain('grid-cols-2')
-        ->and($file)->toContain('md:grid-cols-4')
+        ->and($file)->toContain('columns-2')
+        ->and($file)->toContain('md:columns-3')
+        ->and($file)->toContain('xl:columns-4')
+        ->and($file)->toContain('gap-0')
+        ->and($file)->toContain('aspect-[1/1]')
+        ->and($file)->toContain('aspect-[9/16]')
         ->and($file)->toContain('slice(0, visibleCount)')
         ->and($file)->toContain('GridRow')
         ->and($file)->not->toContain('row-span')

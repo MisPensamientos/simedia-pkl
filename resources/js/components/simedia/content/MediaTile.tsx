@@ -48,7 +48,9 @@ export const MediaTile = ({
   onDelete,
   selectable = false,
   selected = false,
-  onSelect
+  onSelect,
+  aspectClass = 'aspect-[4/5]',
+  bare = false
 }: {
   title: string
   imageUrl: string | null
@@ -75,6 +77,10 @@ export const MediaTile = ({
   selectable?: boolean
   selected?: boolean
   onSelect?: () => void
+  /** Grid ratios vary per post; the default keeps every other surface at 4:5. */
+  aspectClass?: string
+  /** Masonry tiles have no card chrome: no radius, ring, or gap. */
+  bare?: boolean
 }) => {
   const [imageLoaded, setImageLoaded] = useState(false)
   const published = stateLabel === 'Published'
@@ -91,7 +97,7 @@ export const MediaTile = ({
     // button is invalid. They sit beside it, sharing the hover state through the outer group.
     <div
       className={cn(
-        'group relative aspect-[4/5] w-full rounded-xl',
+        cn('group relative w-full', aspectClass, !bare && 'rounded-xl'),
         selected && 'ring-primary ring-2'
       )}
     >
@@ -113,7 +119,7 @@ export const MediaTile = ({
           .filter(Boolean)
           .join(', ')}
         onClick={selectable ? onSelect : onOpen}
-        className='bg-card ring-foreground/10 focus-visible:ring-ring relative isolate block h-full w-full overflow-hidden rounded-xl text-left ring-1 focus-visible:ring-2 focus-visible:outline-none'
+        className={cn('bg-card focus-visible:ring-ring relative isolate block h-full w-full overflow-hidden text-left focus-visible:ring-2 focus-visible:outline-none', bare ? 'rounded-none ring-0' : 'ring-foreground/10 rounded-xl ring-1')}
       >
       {preview ? (
         preview

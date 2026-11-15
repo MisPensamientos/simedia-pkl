@@ -42,11 +42,17 @@ export const ContentPreview = ({
   const sourceSlides = slideUrls(content)
   const isVideoSlide = isReel || version?.slide_media_types?.[slideIndex] === 'video'
   const videoSource = isReel ? content.media_url : sourceSlides[slideIndex]
-  const imageUrl = isVideoSlide ? null : (sourceSlides[slideIndex] ?? content.media_url)
-  const videoUrl = isVideoSlide ? videoSource : null
+  const staticCover = isVideoSlide && !playable ? (coverSelected ? rawCover : null) : null
+  const imageUrl = isVideoSlide ? staticCover : (sourceSlides[slideIndex] ?? content.media_url)
+  const videoUrl = playable && isVideoSlide ? videoSource : null
+  const renderedCover = content.targets?.[0]?.rendered_media_urls?.[slideIndex] ?? null
   const clip = isVideoSlide ? (version?.slide_clips?.[slideIndex] ?? null) : null
   const videoRef = useRef<HTMLVideoElement>(null)
   const [playing, setPlaying] = useState(false)
+
+  if (!playable && isVideoSlide && staticCover === null && renderedCover !== null) {
+    return <img src={renderedCover} alt='' decoding='async' loading='lazy' className={cn('object-cover', className)} />
+  }
 
   if (template === null) {
     return isVideoSlide ? (
@@ -72,7 +78,7 @@ export const ContentPreview = ({
       footerBackground={template.footerBackground}
       imageUrl={imageUrl}
       videoUrl={videoUrl ?? undefined}
-      videoPoster={coverSelected ? rawCover : null}
+      videoPoster={playable && coverSelected ? rawCover : null}
       videoKeepAudio={false}
       videoClipStart={clip?.start}
       videoClipEnd={clip?.end}

@@ -59,14 +59,18 @@ export const ContentGrid = ({
           description={emptyDescription}
         />
       ) : (
-        <ul className='grid grid-cols-2 gap-3 md:grid-cols-4'>
-          {rows.slice(0, visibleCount).map((row) => (
-            <li key={row.id} className='min-w-0'>
+        <ul className='columns-2 gap-0 md:columns-3 xl:columns-4'>
+          {rows.slice(0, visibleCount).map((row) => {
+            const aspect = row.content?.aspect ?? '4/5'
+
+            return (
+            <li key={row.id} className='mb-0 min-w-0 break-inside-avoid'>
               <MediaTile
                 title={row.title}
                 imageUrl={row.imageUrl}
-                // The post, not its source photo: the same template the detail dialog draws.
                 preview={row.content ? <ContentPreview content={row.content} className='h-full! w-full!' /> : undefined}
+                aspectClass={aspect === '1/1' ? 'aspect-[1/1]' : aspect === '9/16' ? 'aspect-[9/16]' : 'aspect-[4/5]'}
+                bare
                 stateLabel={row.stateLabel}
                 time={row.time}
                 meta={row.meta}
@@ -82,7 +86,8 @@ export const ContentGrid = ({
                 onSelect={onSelect ? () => onSelect(row.id) : undefined}
               />
             </li>
-          ))}
+            )
+          })}
         </ul>
       )}
     </section>
