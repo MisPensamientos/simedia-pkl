@@ -105,7 +105,7 @@ export const VideoCoverPicker = ({
           aria-valuemin={0}
           aria-valuemax={Math.max(0, frames.length - 1)}
           aria-valuenow={Math.max(0, active)}
-          aria-valuetext={formatClipTime(frames[active]?.time ?? 0)}
+          aria-valuetext={active < 0 ? 'No cover selected' : formatClipTime(frames[active]?.time ?? 0)}
           className='no-scrollbar relative flex h-24 touch-none select-none items-center gap-1 overflow-x-auto rounded-md py-2'
           onPointerDown={(event) => {
             event.preventDefault()

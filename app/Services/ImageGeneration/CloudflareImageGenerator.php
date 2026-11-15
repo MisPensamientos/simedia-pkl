@@ -4,7 +4,6 @@ namespace App\Services\ImageGeneration;
 
 use App\Contracts\ImageGeneration\GeneratedImage;
 use App\Contracts\ImageGeneration\ImageGenerationInput;
-use App\Contracts\ImageGeneration\ImageGenerator;
 use App\Enums\ImageStyle;
 use App\Exceptions\ImageProviderRateLimitedException;
 use App\Exceptions\ImageProviderUnavailableException;
@@ -25,7 +24,7 @@ use RuntimeException;
  *
  * Credentials are read from config only and never appear in an exception, a log line, or a response.
  */
-final class CloudflareImageGenerator implements ImageGenerator
+final class CloudflareImageGenerator
 {
     private const BASE_URL = 'https://api.cloudflare.com/client/v4';
 

@@ -68,8 +68,6 @@ export type WizardMedia = {
   keepAudio?: boolean
   /** Source-video second chosen as the cover frame. */
   coverFrameTime?: number
-  /** Transparent template PNG used by the publish-time renderer. */
-  overlayUrl?: string
   /** True only after the operator chooses a cover frame or uploads one. */
   coverSelected?: boolean
 }
@@ -151,6 +149,5 @@ export type WizardSavePayload = {
   slide_audio: (boolean | null)[]
   slide_covers: (string | null)[]
   slide_cover_selected: (boolean | null)[]
-  slide_template_overlays: (string | null)[]
   draft_ready: true
 }

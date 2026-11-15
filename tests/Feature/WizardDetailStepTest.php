@@ -84,7 +84,6 @@ test('cover picker is a draggable strip and trim can move as a whole', function 
     $cover = file_get_contents(resource_path('js/components/simedia/wizard/VideoCoverPicker.tsx'));
     $timeline = file_get_contents(resource_path('js/components/simedia/wizard/VideoTimeline.tsx'));
     $videoFrames = file_get_contents(resource_path('js/hooks/use-video-frames.ts'));
-    $coverFrames = file_get_contents(resource_path('js/hooks/use-cover-frames.ts'));
 
     expect($cover)->toContain('no-scrollbar')
         ->and($cover)->toContain("role='slider'")
@@ -94,14 +93,13 @@ test('cover picker is a draggable strip and trim can move as a whole', function 
         ->and($cover)->toContain('media.coverSelected')
         ->and($cover)->not->toContain('onChange(frames[index]')
         ->and($cover)->toContain('onPreview')
-        ->and($coverFrames)->toContain('media?.clipStart')
-        ->and($coverFrames)->toContain('media?.clipEnd')
+        ->and($videoFrames)->toContain('coverFrames')
+        ->and($videoFrames)->toContain('media?.clipStart')
+        ->and($videoFrames)->toContain('media?.clipEnd')
         ->and($timeline)->toContain("aria-label='Move clip'")
         ->and($timeline)->toContain('originStart')
         ->and($timeline)->toContain('scaleX(')
-        ->and($timeline)->toContain('playhead')
-        ->and($videoFrames)->not->toContain('media?.clipStart')
-        ->and($videoFrames)->not->toContain('media?.clipEnd');
+        ->and($timeline)->toContain('playhead');
 });
 
 test('the source video is limited to twenty minutes', function () {

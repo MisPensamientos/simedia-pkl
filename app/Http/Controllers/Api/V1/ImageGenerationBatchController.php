@@ -15,7 +15,7 @@ use App\Models\Content;
 use App\Models\ContentVersion;
 use App\Models\ImageGeneration;
 use App\Models\ImageGenerationBatch;
-use App\Services\ImageGeneration\ImageGeneratorFactory;
+use App\Services\ImageGeneration\CloudflareImageGenerator;
 use App\Services\ImageGeneration\ImagePromptBuilder;
 use App\Services\ImageGeneration\ImagePromptGuard;
 use Illuminate\Http\JsonResponse;
@@ -36,7 +36,7 @@ class ImageGenerationBatchController extends Controller
         Content $content,
         ImagePromptBuilder $promptBuilder,
         ImagePromptGuard $promptGuard,
-        ImageGeneratorFactory $factory,
+        CloudflareImageGenerator $generator,
     ): JsonResponse {
         abort_unless((bool) config('services.image_generation.enabled'), 503, 'Image generation is not enabled.');
         $this->assertEditableCarousel($content);
@@ -90,7 +90,7 @@ class ImageGenerationBatchController extends Controller
 
         abort_if($active, 409, 'An image batch for this content is still running.');
 
-        abort_unless($factory->default()->isConfigured(), 503, 'The image provider is not configured.');
+        abort_unless($generator->isConfigured(), 503, 'The image provider is not configured.');
 
         $style = $content->image_style ?? ImageStyle::Photo;
 

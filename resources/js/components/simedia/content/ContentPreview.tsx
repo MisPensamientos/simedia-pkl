@@ -36,24 +36,22 @@ export const ContentPreview = ({
   const version =
     content.versions?.find((entry) => entry.id === content.selected_version_id) ?? content.versions?.[0]
   const isReel = content.content_type === 'Reels'
-  // Reels keep the raw frame, like every other format keeps its raw photo. The rendered cover
-  // already carries the template, so using it here would draw the design twice.
-  const rawReelCover = isReel ? (version?.slide_covers?.[0]?.trim() || null) : null
+  // The rendered cover already carries the template, so using it here would draw the design twice.
   const rawCover = version?.slide_covers?.[slideIndex]?.trim() || null
   const coverSelected = version?.slide_cover_selected?.[slideIndex] === true
   const sourceSlides = slideUrls(content)
-  const imageUrl = isReel ? rawReelCover : (sourceSlides[slideIndex] ?? content.media_url)
   const isVideoSlide = isReel || version?.slide_media_types?.[slideIndex] === 'video'
   const videoSource = isReel ? content.media_url : sourceSlides[slideIndex]
-  const videoUrl = (playable && isVideoSlide ? videoSource : null) ?? (isReel && rawReelCover === null ? content.media_url : null)
+  const imageUrl = isVideoSlide ? null : (sourceSlides[slideIndex] ?? content.media_url)
+  const videoUrl = isVideoSlide ? videoSource : null
   const clip = isVideoSlide ? (version?.slide_clips?.[slideIndex] ?? null) : null
   const videoRef = useRef<HTMLVideoElement>(null)
   const [playing, setPlaying] = useState(false)
 
   if (template === null) {
-    return isReel && rawReelCover === null ? (
+    return isVideoSlide ? (
       <video
-        src={content.media_url ?? undefined}
+        src={videoUrl ?? undefined}
         muted
         playsInline
         preload='metadata'
@@ -100,6 +98,7 @@ export const ContentPreview = ({
       {slide}
       <VideoPlayToggle
         playing={playing}
+        iconOnly
         onToggle={() => {
           if (videoRef.current?.paused) {
             void videoRef.current.play()

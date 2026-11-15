@@ -5,18 +5,19 @@ import { cn } from '@/lib/utils'
 /**
  * A centered play/pause target over a video canvas.
  *
- * The whole canvas is the button so a click anywhere toggles playback. While playing, the pause
- * glyph stays in the middle instead of moving to a corner.
+ * The whole canvas is the button unless `iconOnly` is set for a card detail, where the glyph alone
+ * toggles playback and the rest of the card stays free to flip.
  */
 export const VideoPlayToggle = ({
   playing,
   onToggle,
-  showPlay = true,
+  iconOnly = false,
   className
 }: {
   playing: boolean
   onToggle: () => void
-  showPlay?: boolean
+  /** Keep the hit area on the glyph; the surrounding canvas stays available for card flip. */
+  iconOnly?: boolean
   className?: string
 }) => (
   <button
@@ -26,14 +27,19 @@ export const VideoPlayToggle = ({
       event.stopPropagation()
       onToggle()
     }}
-    className={cn('absolute inset-0 z-20 flex items-center justify-center', className)}
+    className={cn(
+      iconOnly
+        ? 'absolute top-1/2 left-1/2 z-20 flex size-16 -translate-x-1/2 -translate-y-1/2 items-center justify-center'
+        : 'absolute inset-0 z-20 flex items-center justify-center',
+      className
+    )}
   >
     <span className='text-[var(--template-ink)] flex size-16 items-center justify-center drop-shadow-lg'>
       {playing ? (
         <PauseIcon aria-hidden='true' className='size-16' weight='fill' />
-      ) : showPlay ? (
+      ) : (
         <PlayIcon aria-hidden='true' className='size-16' weight='fill' />
-      ) : null}
+      )}
     </span>
   </button>
 )

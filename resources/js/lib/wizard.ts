@@ -488,7 +488,6 @@ export const buildSavePayload = (
     slide_cover_selected: draft.media.map((media) =>
       media.kind === 'video' ? media.coverSelected === true : null
     ),
-    slide_template_overlays: draft.media.map((media) => (media.kind === 'video' ? (media.overlayUrl ?? null) : null)),
     draft_ready: true
   }
 }

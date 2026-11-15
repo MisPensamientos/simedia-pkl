@@ -295,12 +295,8 @@ export const MediaCropScreen = ({
             ref={frameRef}
             role='img'
             aria-label={`Media ${safeIndex + 1} of ${total}`}
-            className={cn(
-              'group relative touch-none cursor-grab overflow-hidden ring-0 border-0 outline-none active:cursor-grabbing',
-              'aspect-[var(--crop-aspect)] w-[min(100cqw,calc(100cqh*var(--crop-aspect)))] shrink-0'
-            )}
+            className='group relative shrink-0 touch-none cursor-grab overflow-hidden border-0 ring-0 outline-none active:cursor-grabbing'
             style={{
-              '--crop-aspect': aspect.replace('/', ' / '),
               aspectRatio: aspect.replace('/', ' / '),
               ...(frameWidth ? { width: frameWidth, height: frameHeight } : {}),
               transition: 'width 320ms cubic-bezier(0.22, 1, 0.36, 1), height 320ms cubic-bezier(0.22, 1, 0.36, 1)'

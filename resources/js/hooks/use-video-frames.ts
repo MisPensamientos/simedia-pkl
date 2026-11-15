@@ -8,17 +8,24 @@ const frameTimes = (start: number, end: number, count: number): number[] => {
   return Array.from({ length: count }, (_, index) => start + (span * index) / Math.max(1, count - 1))
 }
 
-/** One decode pass for the cover strip and the trim filmstrip. */
+/**
+ * The trim filmstrip and the cover strip from one decode pass.
+ *
+ * Both strips are only UI thumbnails. A chosen cover is recaptured from the source video at full
+ * resolution, so these 200×250 frames never become the stored cover.
+ */
 export const useVideoFrames = (
   media: WizardMedia | null,
   count = 5
-): { frames: string[]; loading: boolean } => {
+): { frames: string[]; coverFrames: { url: string; time: number }[]; loading: boolean } => {
   const [frames, setFrames] = useState<string[]>([])
+  const [coverFrames, setCoverFrames] = useState<{ url: string; time: number }[]>([])
   const [loading, setLoading] = useState(false)
 
   useEffect(() => {
     if (media?.kind !== 'video') {
       setFrames([])
+      setCoverFrames([])
       setLoading(false)
 
       return
@@ -64,16 +71,26 @@ export const useVideoFrames = (
         video.addEventListener('error', () => reject(new Error('Video could not be read.')), { once: true })
       })
 
-      const next: string[] = []
+      const trim: string[] = []
+      const cover: { url: string; time: number }[] = []
+      const start = media.clipStart ?? 0
+      const end = Math.min(media.clipEnd ?? media.duration ?? video.duration, video.duration)
 
       for (const time of frameTimes(0, video.duration, count)) {
         await seek(Math.min(time, Math.max(0, video.duration - 0.05)))
         context.drawImage(video, 0, 0, canvas.width, canvas.height)
-        next.push(canvas.toDataURL('image/jpeg', 0.72))
+        trim.push(canvas.toDataURL('image/jpeg', 0.72))
+      }
+
+      for (const time of frameTimes(start, end, count)) {
+        await seek(Math.min(time, Math.max(0, video.duration - 0.05)))
+        context.drawImage(video, 0, 0, canvas.width, canvas.height)
+        cover.push({ url: canvas.toDataURL('image/jpeg', 0.72), time })
       }
 
       if (!cancelled) {
-        setFrames(next)
+        setFrames(trim)
+        setCoverFrames(cover)
         setLoading(false)
       }
     }
@@ -81,6 +98,7 @@ export const useVideoFrames = (
     capture().catch(() => {
       if (!cancelled) {
         setFrames([])
+        setCoverFrames([])
         setLoading(false)
       }
     })
@@ -90,9 +108,9 @@ export const useVideoFrames = (
       video.removeAttribute('src')
       video.load()
     }
-  }, [media?.id, media?.url, media?.duration, media?.kind, count])
+  }, [media?.id, media?.url, media?.duration, media?.clipStart, media?.clipEnd, media?.kind, count])
 
-  return { frames, loading }
+  return { frames, coverFrames, loading }
 }
 
 export default useVideoFrames

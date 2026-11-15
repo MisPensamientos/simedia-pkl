@@ -13,7 +13,6 @@ import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Label } from '@/components/ui/label'
 import { Switch } from '@/components/ui/switch'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import { useCoverFrames } from '@/hooks/use-cover-frames'
 import { captureVideoFrame } from '@/lib/video'
 import { useVideoFrames } from '@/hooks/use-video-frames'
 import { useSlideSwipe } from '@/hooks/use-slide-swipe'
@@ -95,7 +94,6 @@ export const DetailStep = ({
   const activeMedia = draft.media[safeIndex] ?? null
   const isVideo = activeMedia?.kind === 'video'
   const videoFrames = useVideoFrames(isVideo ? activeMedia : null)
-  const coverFrames = useCoverFrames(isVideo ? activeMedia : null)
   const previewVideo = useRef<HTMLVideoElement>(null)
   const [playhead, setPlayhead] = useState(0)
   const [videoPlaying, setVideoPlaying] = useState(false)
@@ -412,8 +410,8 @@ export const DetailStep = ({
               <div className='flex flex-col gap-5'>
                 <VideoCoverPicker
                   media={activeMedia}
-                  frames={coverFrames.frames}
-                  loading={coverFrames.loading}
+                  frames={videoFrames.coverFrames}
+                  loading={videoFrames.loading}
                   onPreview={(time) => {
                     if (previewVideo.current) {
                       previewVideo.current.currentTime = time
@@ -421,6 +419,8 @@ export const DetailStep = ({
                   }}
                   onChange={(coverUrl, coverFrameTime) => {
                     if (coverFrameTime === undefined) {
+                      // A custom upload wins over any frame capture that is still running.
+                      coverRequest.current += 1
                       onMediaChange(activeMedia.id, { coverUrl, coverSelected: true })
 
                       return

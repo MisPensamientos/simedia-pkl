@@ -90,21 +90,15 @@ test('panning can reach the photo edge at any zoom', function () {
 test('the crop frame takes its ratio from the chosen aspect', function () {
     $crop = file_get_contents(resource_path('js/components/simedia/wizard/MediaCropScreen.tsx'));
 
-    // `size-full` stretched 1:1 to the crop area and `h-full` overrode `aspect-[4/5]` on top of it,
-    // so both ratios measured 0.486 on a phone: the choice changed nothing. `h-full w-auto` did not
-    // help either — the crop area is 374 wide, so the derived 616 width was clamped back to 374.
-    // The width now fits inside the container query box, and the height follows the ratio.
-    expect($crop)->toContain('--crop-aspect')
-        ->and($crop)->toContain("aspect === '1/1' ? 1")
-        ->and($crop)->toContain("aspect.replace('/', ' / ')")
-        ->and($crop)->toContain('aspect-[var(--crop-aspect)]')
-        ->and($crop)->toContain('100cqw')
-        ->and($crop)->toContain('100cqh')
-        // The box the frame measures against must be a size container or cqw/cqh resolve nowhere.
+    // The inline size now wins: width and height are computed from the aspect against the measured
+    // canvas, so a stale class or container-query value cannot stretch the frame.
+    expect($crop)->toContain('Math.min(canvasSize.width, canvasSize.height * frameAspect)')
+        ->and($crop)->toContain('aspectRatio: aspect.replace')
+        ->and($crop)->toContain('width: frameWidth')
+        ->and($crop)->toContain('height: frameHeight')
         ->and($crop)->toContain('[container-type:size]')
-        // The overrides that broke the ratio must not come back.
-        ->and($crop)->not->toContain("square ? 'size-full'")
-        ->and($crop)->not->toContain('h-full w-auto');
+        ->and($crop)->not->toContain('--crop-aspect')
+        ->and($crop)->not->toContain('aspect-[var(--crop-aspect)]');
 });
 
 test('each aspect ratio draws its own icon instead of one shared square', function () {

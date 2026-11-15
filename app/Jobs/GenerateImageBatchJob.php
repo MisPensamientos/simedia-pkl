@@ -13,10 +13,10 @@ use App\Exceptions\ImageProviderUnavailableException;
 use App\Models\Content;
 use App\Models\ImageGeneration;
 use App\Models\ImageGenerationBatch;
+use App\Services\ImageGeneration\CloudflareImageGenerator;
 use App\Services\ImageGeneration\GeneratedImageStore;
 use App\Services\ImageGeneration\ImageBatchRateLimiter;
 use App\Services\ImageGeneration\ImageDraftWriter;
-use App\Services\ImageGeneration\ImageGeneratorFactory;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Queue\Middleware\WithoutOverlapping;
@@ -56,7 +56,7 @@ class GenerateImageBatchJob implements ShouldQueue
     }
 
     public function handle(
-        ImageGeneratorFactory $factory,
+        CloudflareImageGenerator $generator,
         GeneratedImageStore $store,
         ImageDraftWriter $writer,
         ImageBatchRateLimiter $limiter,
@@ -104,7 +104,7 @@ class GenerateImageBatchJob implements ShouldQueue
             $startedAt = hrtime(true);
 
             try {
-                $image = $factory->default()->generate(new ImageGenerationInput(
+                $image = $generator->generate(new ImageGenerationInput(
                     prompt: (string) $generation->prompt,
                     aspect: $batch->content->aspect,
                     style: $this->styleFor($batch),

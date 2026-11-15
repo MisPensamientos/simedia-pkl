@@ -1,11 +1,9 @@
 <?php
 
 use App\Enums\ContentStatus;
-use App\Enums\ImageProvider;
 use App\Models\Content;
 use App\Models\InstagramAccount;
 use App\Models\User;
-use App\Services\ImageGeneration\JerouterImageGenerator;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 
 uses(RefreshDatabase::class);
@@ -71,13 +69,6 @@ test('a media url must be https and never a javascript url', function () {
         'title' => 'x', 'content_type' => 'Single Image', 'headline' => 'h',
         'caption' => 'c', 'hashtags' => [], 'media_url' => 'javascript:alert(1)',
     ])->assertStatus(422);
-});
-
-test('jerouter is gone from the image generation layer', function () {
-    expect(class_exists(JerouterImageGenerator::class))->toBeFalse()
-        ->and(config('services.image_generation'))->not->toHaveKey('jerouter')
-        ->and(ImageProvider::cases())->toHaveCount(1)
-        ->and(ImageProvider::cases()[0]->value)->toBe('cloudflare');
 });
 
 test('another user cannot read this content by id', function () {

@@ -18,7 +18,7 @@ test('the preview draws the template canvas with the content copy', function () 
         // A content with no template falls back to its photo rather than pretending it has one.
         ->and($preview)->toContain('template === null')
         ->and($preview)->toContain('slide_covers')
-        ->and($preview)->toContain('rawReelCover')
+        ->and($preview)->toContain('rawCover')
         ->and($preview)->not->toContain('rendered_media_urls?.[0]')
         ->and($preview)->toContain('aspect={content.aspect');
 });
@@ -64,6 +64,7 @@ test('video previews can be played and paused in every surface', function () {
         ->and($publication)->toContain('VideoPlayToggle')
         ->and($preview)->toContain('playable?: boolean')
         ->and($preview)->toContain('slide_media_types')
+        ->and($preview)->toContain('iconOnly')
         ->and($toggle)->toContain("playing ? 'Pause video' : 'Play video'")
         // The crop canvas has no separate play button; a click toggles unless it was a drag.
         ->and($crop)->toContain('dragMoved')

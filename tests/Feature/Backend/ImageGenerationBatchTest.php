@@ -11,10 +11,10 @@ use App\Models\Content;
 use App\Models\ImageGenerationBatch;
 use App\Models\InstagramAccount;
 use App\Models\User;
+use App\Services\ImageGeneration\CloudflareImageGenerator;
 use App\Services\ImageGeneration\GeneratedImageStore;
 use App\Services\ImageGeneration\ImageBatchRateLimiter;
 use App\Services\ImageGeneration\ImageDraftWriter;
-use App\Services\ImageGeneration\ImageGeneratorFactory;
 use App\Services\ImageGeneration\ImagePromptBuilder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
@@ -149,7 +149,7 @@ test('the job stores an image per slide and writes the urls into the version', f
     }
 
     (new GenerateImageBatchJob($batch->id))->handle(
-        app(ImageGeneratorFactory::class),
+        app(CloudflareImageGenerator::class),
         app(GeneratedImageStore::class),
         app(ImageDraftWriter::class),
         app(ImageBatchRateLimiter::class),
@@ -194,7 +194,7 @@ test('a provider that refuses marks the batch failed and leaves the draft alone'
     ]);
 
     (new GenerateImageBatchJob($batch->id))->handle(
-        app(ImageGeneratorFactory::class),
+        app(CloudflareImageGenerator::class),
         app(GeneratedImageStore::class),
         app(ImageDraftWriter::class),
         app(ImageBatchRateLimiter::class),
