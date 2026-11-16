@@ -1,16 +1,17 @@
-import {
-  ArrowSquareOutIcon,
-  CheckCircleIcon,
-  CheckIcon,
-  WarningCircleIcon
-} from '@phosphor-icons/react'
+import { ArrowSquareOutIcon, CheckCircleIcon, CheckIcon, WarningCircleIcon } from '@phosphor-icons/react'
 
 import { cn } from '@/lib/utils'
 
 export type ReferenceQuality = 'good' | 'poor' | null
 export type ReferenceKind = 'news' | 'instagram'
 
-/** The shared reference poster: used by Create and Batch. */
+/**
+ * The shared reference card for Create.
+ *
+ * The picture is a 4:3 cover, not the card background: the title and source sit on the card's own
+ * surface, so a bright photograph cannot wash the label out. The external link is a sibling of the
+ * select button, never a link inside a button.
+ */
 export const ReferenceCard = ({
   title,
   source,
@@ -35,36 +36,40 @@ export const ReferenceCard = ({
   const meta = [source, ago].filter(Boolean).join(' · ')
 
   return (
-    <div className='relative min-w-0'>
+    <div className='relative h-full min-w-0'>
       <button
         type='button'
         aria-pressed={active}
+        aria-label={`${title}. ${meta}`}
         onClick={onSelect}
         className={cn(
-          'focus-visible:ring-ring group relative block aspect-[3/4] w-full overflow-hidden rounded-lg text-left focus-visible:ring-2 focus-visible:outline-none',
-          active ? 'ring-primary ring-2 ring-inset' : 'ring-foreground/10 ring-1 ring-inset'
+          'group focus-visible:ring-ring bg-card flex h-full w-full flex-col overflow-hidden rounded-xl border text-left transition-[border-color,transform] duration-200 focus-visible:ring-2 focus-visible:outline-none motion-safe:hover:-translate-y-0.5',
+          active ? 'border-primary ring-primary ring-2 ring-inset' : 'border-border hover:border-foreground/30'
         )}
       >
-        {imageUrl ? (
-          <img
-            src={imageUrl}
-            alt=''
-            decoding='async'
-            loading='lazy'
-            className='absolute inset-0 size-full object-cover transition-transform duration-200 group-hover:scale-[1.02] motion-reduce:transition-none'
-          />
-        ) : (
-          <span className='bg-muted absolute inset-0 block' />
-        )}
+        <span className='bg-muted relative aspect-[4/3] block w-full shrink-0 overflow-hidden'>
+          {imageUrl === null ? (
+            <span className='text-muted-foreground flex size-full items-center justify-center text-xs'>No image</span>
+          ) : (
+            <img
+              src={imageUrl}
+              alt=''
+              decoding='async'
+              loading='lazy'
+              className='size-full object-cover transition-transform duration-300 group-hover:scale-[1.02] motion-reduce:transition-none'
+            />
+          )}
 
-        <span
-          aria-hidden='true'
-          className='absolute inset-x-0 bottom-0 h-1/2 bg-[linear-gradient(to_top,var(--scrim),transparent)]'
-        />
+          {active ? (
+            <span className='bg-primary text-primary-foreground absolute top-2 right-2 flex size-6 items-center justify-center rounded-full'>
+              <CheckIcon aria-hidden='true' className='size-3.5' weight='bold' />
+            </span>
+          ) : null}
+        </span>
 
-        <span className='absolute inset-x-0 bottom-0 flex flex-col gap-0.5 p-3'>
+        <span className='flex grow flex-col gap-1 p-3'>
           {quality ? (
-            <span className='mb-0.5 flex items-center gap-1.5 text-xs font-medium text-white'>
+            <span className='flex items-center gap-1.5 text-xs font-medium'>
               <span
                 className={cn(
                   'flex size-4 items-center justify-center rounded-full',
@@ -77,19 +82,15 @@ export const ReferenceCard = ({
                   <WarningCircleIcon aria-hidden='true' className='size-3' weight='fill' />
                 )}
               </span>
-              {quality === 'good' ? 'Good reference' : 'Not recommended'}
+              <span className={quality === 'good' ? 'text-brand' : 'text-destructive'}>
+                {quality === 'good' ? 'Good reference' : 'Not recommended'}
+              </span>
             </span>
           ) : null}
 
-          <span className='line-clamp-3 text-sm leading-5 font-semibold text-white'>{title}</span>
-          {meta ? <span className='truncate text-xs text-white/75'>{meta}</span> : null}
+          <span className='text-foreground line-clamp-2 text-sm leading-5 font-medium'>{title}</span>
+          {meta ? <span className='text-muted-foreground truncate text-xs'>{meta}</span> : null}
         </span>
-
-        {active ? (
-          <span className='bg-primary text-primary-foreground absolute top-2 right-2 flex size-6 items-center justify-center rounded-full'>
-            <CheckIcon aria-hidden='true' className='size-3.5' weight='bold' />
-          </span>
-        ) : null}
       </button>
 
       {url ? (
@@ -98,7 +99,7 @@ export const ReferenceCard = ({
           target='_blank'
           rel='noopener noreferrer'
           aria-label={kind === 'news' ? 'Open article in a new tab' : 'Open post on Instagram'}
-          className='bg-background text-foreground focus-visible:ring-ring absolute top-2 left-2 z-20 flex size-7 items-center justify-center rounded-md shadow-sm transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:outline-none'
+          className='bg-background text-foreground focus-visible:ring-ring hover:bg-muted absolute top-2 left-2 z-20 flex size-7 items-center justify-center rounded-md border border-border shadow-sm transition-colors focus-visible:ring-2 focus-visible:outline-none'
         >
           <ArrowSquareOutIcon aria-hidden='true' className='size-4' />
         </a>

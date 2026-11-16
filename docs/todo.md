@@ -151,6 +151,7 @@ Berlaku untuk semua pekerjaan, termasuk agen.
 | Detail post satu kolom | [x] | `SentimentDetailDialog` memakai `max-w-2xl` dan tinggi tetap; cover 128px, caption Read more + area gulir, alasan, akun, stance dalam satu kolom |
 | Sentimen artikel | [x] | `NewsSentimentClassifier` mengisi `sentiment`, alasan, dan waktu; maksimum 8 artikel per halaman; gagal model tetap `Unrated` |
 | Artikel dapat dibuat konten | [x] | Tombol `Generate` per artikel; `POST /news/{id}/contents` menyemai Content, lalu pipeline Create menulis teks dan membuka wizard |
+| Kartu referensi Create | [x] | Cover 4:3 + badan `bg-card`; judul `text-foreground`, metadata muted, quality sebagai baris teks; external link terpisah |
 | Grid referensi gabungan | [x] | `SentimentReferenceCard` menampilkan post dan artikel dalam satu grid; post ber-rank lebih dulu, artikel terbaru setelahnya; tombol `Find articles`/`Refresh articles` di header |
 | Pencarian artikel langsung | [x] | `NewsKeywordSearcher` membaca halaman pencarian Antara/Kompas/Detik serta RSS CNN/CNBC/Kumparan dan sitemap Narasi; cache 30 menit; hasil di-upsert ke `news_items`; test `NewsSearchTest` |
 | Referensi artikel berita | [x] | Maksimum 8 `news_items` dari 30 hari terakhir yang cocok dengan keyword; artikel tampil di panel halaman dan tidak lagi dipilih di dialog post |
@@ -246,7 +247,7 @@ Diurutkan dari yang paling menghalangi.
 | Aset Vite | [x] | Build lulus; dev server dijalankan `npm run dev` |
 | Database | [x] | PostgreSQL 18.6 lewat compose simedia (`simedia-postgres`, 127.0.0.1:5432); SQLite hanya untuk test |
 | Cache | [x] | Redis 8.2.10 lewat compose simedia (`simedia-redis`, 127.0.0.1:6379), `CACHE_STORE=redis`; sesi dan antrean tetap `database` |
-| Test backend | [x] | `php artisan test --compact`: 632 lulus, 3.500 assertion. `phpunit.xml` memaksa SQLite `:memory:` dan `APP_ENV=testing` lewat `<server>`, sehingga `DB_CONNECTION=pgsql` dari shell tidak menyentuh database pengembangan |
+| Test backend | [x] | `php artisan test --compact`: 632 lulus, 3.501 assertion. `phpunit.xml` memaksa SQLite `:memory:` dan `APP_ENV=testing` lewat `<server>`, sehingga `DB_CONNECTION=pgsql` dari shell tidak menyentuh database pengembangan |
 | Worker antrean | [ ] | Tidak ada proses `queue:work`/`queue:listen` |
 | Penjadwal | [ ] | `schedule:run` tidak berjalan. `routes/console.php` hanya menjadwalkan `publications:process-scheduled`. `artisan dev` menyalakan `queue:listen` tetapi **tidak** `schedule:work`, jadi jadwal `Auto Schedule` tidak pernah terkirim tanpa proses terpisah |
 | Gateway AI | [x] | 9router di `http://localhost:20128/v1`, 44 model, generasi ±1 detik |

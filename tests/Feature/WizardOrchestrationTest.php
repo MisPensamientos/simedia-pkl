@@ -422,18 +422,19 @@ test('the page consumes the scope the reference step reports', function () {
         ->and($setup)->toContain('onScopeChange');
 });
 
-test('reference cards are posters with one ratio and one scrim', function () {
+test('reference cards are labeled cards with a 4:3 cover', function () {
     $pick = file_get_contents(resource_path('js/components/simedia/create/CreatePickDialog.tsx'));
     $card = file_get_contents(resource_path('js/components/simedia/reference/ReferenceCard.tsx'));
 
-    // Every card is the same 3:4 poster: the picture fills it and the headline sits on a dark
-    // scrim at the bottom, so no card reserves empty lines to line its footer up with another.
-    expect($card)->toContain('aspect-[3/4]')
-        ->and($card)->toContain('var(--scrim)')
-        ->and($pick)->toContain('relativeTime')
-        ->and($card)->not->toContain('aspect-[4/3]')
-        ->and($card)->not->toContain('aspect-[4/5]')
-        ->and($card)->not->toContain('min-h-[3.75rem]');
+    // The cover is an image block, not the card surface: the label sits under it on `bg-card`, so
+    // a bright photograph cannot make the title or source disappear.
+    expect($card)->toContain('aspect-[4/3]')
+        ->and($card)->toContain('bg-card')
+        ->and($card)->toContain('text-foreground')
+        ->and($card)->toContain('text-muted-foreground')
+        ->and($card)->not->toContain('var(--scrim)')
+        ->and($card)->not->toContain('text-white')
+        ->and($pick)->toContain('relativeTime');
 });
 
 test('the save payload carries the target media list', function () {

@@ -79,7 +79,7 @@ test('the picker uses the preview path and shows the verdict as a status line', 
         ->and($card)->toContain('WarningCircleIcon')
         ->and($card)->toContain('bg-brand text-brand-foreground')
         ->and($card)->toContain('bg-destructive text-destructive-foreground')
-        ->and($card)->toContain('text-white')
+        ->and($card)->toContain('text-foreground')
         ->and($card)->not->toContain('rounded-full px-2 py-1 text-xs font-medium');
 });
 

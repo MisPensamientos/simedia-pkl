@@ -267,8 +267,8 @@ Aturan alur Create:
 - `Next` baru aktif setelah pertanyaan di layar itu dijawab. `Prev` tidak tampil di layar pertama, dan tombol tutup selalu ada; keduanya satu-satunya jalan keluar bersama Escape.
 - Aplikasi ponsel memakai header setinggi `h-14` berisi nama langkah, `Prev`, tutup, dan `Next`/`Start`, ditambah bilah progres tipis; desktop memakai header judul-deskripsi dan footer. Layar ponsel adalah kartu ringkas, kecuali langkah Reference yang memakai layar penuh karena kisi dua kolomnya memang memenuhi layar.
 - Langkah Reference memakai 920px dan tinggi tetap 40rem; tabs `Articles`/`Instagram` berbagi grid 2 kolom di ponsel dan 4 kolom di desktop, menggulir di dalam dialog. Langkah Detail/Publication tetap 770px.
-- Kotak gulir horizontal memakai `snap-x snap-mandatory`, scrollbar tersembunyi, kartu `shrink-0`; di ponsel daftar yang sama menjadi kisi dua kolom.
-- Kartu terpilih ditandai cek di pojok dan garis tepi `border-ring`; latar kartu tidak berubah, sama dengan baris akun.
+- Kartu referensi memakai cover 4:3 di atas dan badan `bg-card` di bawah: judul dua baris, sumber/waktu, dan status kualitas. Tidak ada scrim atau teks putih di atas foto, sehingga label tetap terbaca.
+- Kartu terpilih ditandai ring primary inset dan cek di pojok kanan cover; tombol external link duduk terpisah di kiri atas.
 - Video yang diunggah menjadi Reels: satu video, tidak ada carousel, dan template menggambar satu cover 9:16 dari frame pertama. Media step menampilkan pemutar video, bukan crop foto.
 - Kartu referensi berbentuk kartu feed: gambar `4:3` di atas, judul maksimal tiga baris, lalu waktu relatif dan nama sumber di kaki. Tiga baris judul selalu dicadangkan dan kaki kartu memakai `mt-auto`, sehingga waktu dan nama sumber sejajar di semua kartu.
 - Panel gallery menempel kanan dan lebarnya mengikuti jumlah media (`w-fit`), bukan selebar kanvas.
