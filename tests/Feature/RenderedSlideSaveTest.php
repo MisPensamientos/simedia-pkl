@@ -10,7 +10,8 @@ test('the create page renders every slide and uploads the PNGs before saving', f
         // The slide is drawn from the same component the wizard shows, never a second layout.
         ->and($snapshot)->toContain("from '@/components/simedia/wizard/TemplateSlide'")
         // Fonts and the canvas' own copy measurement must settle before the export.
-        ->and($snapshot)->toContain('document.fonts');
+        ->and($snapshot)->toContain('document.fonts')
+        ->and($snapshot)->toContain('waitForImages(node');
 
     expect($page)->toContain("from '@/lib/slide-snapshot'")
         ->and($page)->toContain('snapshotSlide(')

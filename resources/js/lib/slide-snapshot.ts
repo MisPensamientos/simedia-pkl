@@ -40,6 +40,26 @@ const slideHeight = (aspect: WizardAspect): number =>
  * Every picture inside must be same-origin or CORS-enabled: a tainted canvas cannot be exported,
  * which is why the caller hands proxied URLs rather than the editor's own host.
  */
+const waitForImages = async (root: HTMLElement): Promise<void> => {
+  const images = Array.from(root.querySelectorAll('img'))
+
+  await Promise.all(
+    images.map(
+      (image) =>
+        new Promise<void>((resolve) => {
+          if (image.complete) {
+            void image.decode?.().catch(() => undefined).finally(resolve)
+            return
+          }
+
+          const done = () => resolve()
+          image.addEventListener('load', done, { once: true })
+          image.addEventListener('error', done, { once: true })
+        })
+    )
+  )
+}
+
 export const snapshotSlide = async (slide: SlideSnapshot): Promise<Blob> => {
   const template =
     slide.templateId === null
@@ -86,6 +106,7 @@ export const snapshotSlide = async (slide: SlideSnapshot): Promise<Blob> => {
     // final type size.
     await nextFrame()
     await nextFrame()
+    await waitForImages(node as HTMLElement)
 
     const blob = await toBlob(node as HTMLElement, {
       width,
@@ -148,6 +169,7 @@ export const snapshotTemplateOverlay = async (slide: SlideOverlaySnapshot): Prom
     await fontsReady()
     await nextFrame()
     await nextFrame()
+    await waitForImages(node as HTMLElement)
 
     const blob = await toBlob(node as HTMLElement, {
       width,
