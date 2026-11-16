@@ -356,9 +356,11 @@ const BatchPage = ({
       return
     }
 
-    const pending = (active.items ?? []).filter(
-      (item) => item.content !== null && (item.content.targets?.[0]?.rendered_media_urls.length ?? 0) === 0
-    )
+    const pending = (active.items ?? []).filter((item) => {
+      if (item.content === null) return false
+      const rendered = item.content.targets?.[0]?.rendered_media_urls ?? []
+      return rendered.length === 0 || !item.content.draft_ready
+    })
 
     if (pending.length === 0) {
       return
@@ -376,8 +378,11 @@ const BatchPage = ({
         if (content === null) continue
 
         try {
+          const existing = content.targets?.[0]?.rendered_media_urls ?? []
           const account = accounts.find((entry) => String(entry.id) === String(content.targets?.[0]?.account_id))
-          const urls = await renderBatchContent(content, account?.handle ?? item.account.handle ?? '@account')
+          const urls = existing.length > 0
+            ? existing
+            : await renderBatchContent(content, account?.handle ?? item.account.handle ?? '@account')
           await api('PATCH', `/api/v1/contents/${content.id}/rendered-media`, { rendered_media_urls: urls })
         } catch {
           failed += 1

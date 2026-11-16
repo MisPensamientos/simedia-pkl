@@ -99,12 +99,14 @@ class GenerateContentBatchJob implements ShouldQueue
 
             $slideHeadlines = null;
             $slideBodies = null;
+            $slideMediaUrls = $referenceImage ? [$referenceImage] : null;
             if ($format === ContentType::Carousel) {
                 $slideHeadlines = $this->strings($output['slide_headlines'] ?? null, $slideCount);
                 $slideBodies = $this->strings($output['slide_bodies'] ?? null, $slideCount);
+                $slideMediaUrls = $referenceImage ? array_fill(0, $slideCount, $referenceImage) : null;
             }
 
-            DB::transaction(function () use ($batch, $item, $account, $format, $headline, $caption, $opening, $category, $hashtags, $slideHeadlines, $slideBodies, $referenceLabel, $referenceImage, $referenceUrl): void {
+            DB::transaction(function () use ($batch, $item, $account, $format, $headline, $caption, $opening, $category, $hashtags, $slideHeadlines, $slideBodies, $slideMediaUrls, $referenceLabel, $referenceImage, $referenceUrl): void {
                 $content = new Content([
                     'batch_id' => $batch->id,
                     'title' => $referenceLabel,
@@ -128,7 +130,7 @@ class GenerateContentBatchJob implements ShouldQueue
                     'cover_handle' => $account?->displayHandle(),
                     'slide_headlines' => $slideHeadlines,
                     'slide_bodies' => $slideBodies,
-                    'slide_media_urls' => $referenceImage ? [$referenceImage] : null,
+                    'slide_media_urls' => $slideMediaUrls,
                     'user_edited' => false,
                 ]);
 
@@ -138,7 +140,7 @@ class GenerateContentBatchJob implements ShouldQueue
                     $content->targets()->create([
                         'instagram_account_id' => $account->id,
                         'template_id' => $account->template_id,
-                        'media_urls' => $referenceImage ? [$referenceImage] : null,
+                        'media_urls' => $slideMediaUrls,
                     ]);
                 }
 

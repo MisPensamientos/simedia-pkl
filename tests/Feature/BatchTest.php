@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\VersionSource;
 use App\Jobs\GenerateContentBatchJob;
 use App\Models\Content;
 use App\Models\ContentBatch;
@@ -109,17 +110,30 @@ test('the batch job creates generated content for each account', function () {
 test('rendered batch media can be attached without reopening the wizard', function () {
     $user = User::factory()->create();
     $account = batchAccounts($user, 1)[0];
-    $content = Content::factory()->for($user)->create();
+    $content = Content::factory()->for($user)->create([
+        'media_url' => 'https://example.test/source.jpg',
+    ]);
+    $version = $content->versions()->create([
+        'label' => 'Versi User #1',
+        'source' => VersionSource::User,
+        'headline' => 'A headline',
+        'caption' => 'A caption',
+        'hashtags' => ['#test'],
+        'user_edited' => true,
+    ]);
+    $content->forceFill(['selected_version_id' => $version->id])->save();
     $content->targets()->create([
         'instagram_account_id' => $account->id,
         'template_id' => 'simedia-single-portal',
+        'media_urls' => ['https://example.test/source.jpg'],
     ]);
 
     $this->actingAs($user)->patchJson("/api/v1/contents/{$content->id}/rendered-media", [
         'rendered_media_urls' => ['https://example.test/rendered.png'],
     ])->assertOk();
 
-    expect($content->targets()->first()->rendered_media_urls)->toBe(['https://example.test/rendered.png']);
+    expect($content->targets()->first()->rendered_media_urls)->toBe(['https://example.test/rendered.png'])
+        ->and($content->refresh()->draft_ready_at)->not->toBeNull();
 });
 
 test('an instagram batch can assign one post per account', function () {

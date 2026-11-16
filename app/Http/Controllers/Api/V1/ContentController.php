@@ -97,7 +97,7 @@ class ContentController extends Controller
      * draft started from stays as history, exactly as `narvia-v1` keeps its AI candidates.
      */
     /** Store browser-rendered slides after a batch; the publisher refuses unrendered drafts. */
-    public function updateRenderedMedia(Request $request, Content $content): JsonResponse
+    public function updateRenderedMedia(Request $request, Content $content, ContentDraftReadiness $readiness): JsonResponse
     {
         abort_unless($content->user_id === $request->user()->id, 404);
 
@@ -113,8 +113,18 @@ class ContentController extends Controller
         }
 
         $target->forceFill(['rendered_media_urls' => array_values($validated['rendered_media_urls'])])->save();
+        $content->load('selectedVersion');
 
-        return response()->json(['data' => ['rendered_media_urls' => $target->rendered_media_urls]]);
+        $ready = $readiness->isReady($content);
+
+        if ($ready && $content->draft_ready_at === null) {
+            $content->forceFill(['draft_ready_at' => now()])->save();
+        }
+
+        return response()->json(['data' => [
+            'rendered_media_urls' => $target->rendered_media_urls,
+            'draft_ready' => $ready,
+        ]]);
     }
 
     public function update(StoreContentRequest $request, Content $content): JsonResponse
