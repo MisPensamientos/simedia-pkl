@@ -20,9 +20,11 @@ use Illuminate\Support\Facades\DB;
  */
 class NewsArticleContentSeeder
 {
-    public function seed(NewsItem $article, InstagramAccount $account, int $userId): Content
+    public function seed(NewsItem $article, InstagramAccount $account, int $userId, int $slides = 1): Content
     {
-        return DB::transaction(function () use ($article, $account, $userId): Content {
+        return DB::transaction(function () use ($article, $account, $userId, $slides): Content {
+            $slides = max(1, min(5, $slides));
+            $type = $slides > 1 ? ContentType::Carousel : ContentType::SingleImage;
             $cover = $article->image_url !== null && str_starts_with($article->image_url, 'https://')
                 ? $article->image_url
                 : null;
@@ -32,7 +34,7 @@ class NewsArticleContentSeeder
             $content->forceFill([
                 'user_id' => $userId,
                 'title' => $article->title,
-                'content_type' => ContentType::SingleImage,
+                'content_type' => $type,
                 'aspect' => ContentAspect::Portrait,
                 'status' => ContentStatus::Draft,
                 'media_url' => $cover,
@@ -51,9 +53,9 @@ class NewsArticleContentSeeder
                 'supporting_text' => $article->summary,
                 'cover_category' => '',
                 'cover_handle' => $handle,
-                'slide_headlines' => [],
-                'slide_bodies' => [],
-                'slide_media_urls' => [],
+                'slide_headlines' => array_fill(0, $slides, ''),
+                'slide_bodies' => array_fill(0, $slides, ''),
+                'slide_media_urls' => $cover === null ? array_fill(0, $slides, '') : [$cover, ...array_fill(0, max(0, $slides - 1), '')],
                 'user_edited' => true,
             ]);
 

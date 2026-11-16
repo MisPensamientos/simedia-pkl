@@ -45,6 +45,7 @@ class ContentGenerationController extends Controller
                 'version_id' => $version->id,
                 'scope' => $validated['scope'],
                 'instructions' => $validated['instructions'] ?? null,
+                'stance' => $validated['stance'] ?? null,
             ],
         ])->save();
 

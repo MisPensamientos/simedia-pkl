@@ -58,7 +58,8 @@ export const generateContent = async ({
   slides,
   seedMedia,
   onPhase,
-  instructions
+  instructions,
+  stance
 }: {
   contentId: number
   versionId: number
@@ -66,12 +67,18 @@ export const generateContent = async ({
   seedMedia: string[]
   onPhase?: (phase: 'writing' | 'drawing') => void
   instructions?: string
+  stance?: 'contra' | 'pro'
 }): Promise<GeneratedContent> => {
   onPhase?.('writing')
   const started = await contentRequest<{ data: ContentGeneration }>(
     'POST',
     `/api/v1/contents/${contentId}/generations`,
-    { version_id: versionId, scope: 'all', ...(instructions === undefined ? {} : { instructions }) }
+    {
+      version_id: versionId,
+      scope: 'all',
+      ...(instructions === undefined ? {} : { instructions }),
+      ...(stance === undefined ? {} : { stance })
+    }
   )
 
   let generation = started.data

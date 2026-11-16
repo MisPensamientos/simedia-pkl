@@ -250,3 +250,58 @@ test('a missing provider key fails the generation instead of inventing a result'
 
     Http::assertNothingSent();
 });
+
+test('a sentiment stance is stored and selects its own system prompt', function () {
+    Queue::fake();
+    $user = User::factory()->create();
+    $content = carouselDraft($user, 1);
+
+    $this->actingAs($user)->postJson("/api/v1/contents/{$content->id}/generations", [
+        'version_id' => $content->selected_version_id,
+        'scope' => 'all',
+        'stance' => 'contra',
+    ])->assertStatus(202);
+
+    $generation = ContentGeneration::query()->latest('id')->firstOrFail();
+
+    expect($generation->input['stance'])->toBe('contra');
+});
+
+test('contra and pro use different system prompts', function () {
+    $seen = [];
+    Http::fake(function ($request) use (&$seen) {
+        $seen[] = $request->data()['messages'][0]['content'];
+
+        return Http::response(aiReply([
+            'headline' => 'H',
+            'supporting_text' => 'S',
+            'cover_category' => 'C',
+            'caption' => 'C',
+            'hashtags' => ['#x'],
+            'slide_headlines' => ['H'],
+            'slide_bodies' => ['B'],
+        ]));
+    });
+
+    $user = User::factory()->create();
+    $content = carouselDraft($user, 1);
+
+    foreach (['contra', 'pro'] as $stance) {
+        $generation = ContentGeneration::factory()->for($content)->create([
+            'status' => AiGenerationStatus::Pending,
+            'scope' => 'all',
+            'input' => [
+                'version_id' => $content->selected_version_id,
+                'scope' => 'all',
+                'stance' => $stance,
+            ],
+        ]);
+
+        (new GenerateContentTextJob($generation->id))->handle(app(RiverTextGenerator::class));
+    }
+
+    expect($seen[0])->toContain('counter-position')
+        ->and($seen[0])->toContain('Do not support')
+        ->and($seen[1])->toContain('supporting position')
+        ->and($seen[1])->toContain('Do not argue against');
+});

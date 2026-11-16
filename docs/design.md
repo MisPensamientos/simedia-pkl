@@ -429,7 +429,7 @@ Sentiment menjawab satu pertanyaan: bagaimana Instagram membicarakan keyword ini
 | Panel cari | Satu label `Search posts by keyword`, kolom dengan ikon kaca pembesar, tombol `Search` setinggi 44px, dan chip keyword yang pernah dicari |
 | Ringkasan | `Posts mentioning “keyword”`, maksimum 10 post berita teratas, jumlah Positive dan Negative dengan ikon tren |
 | Kisi | Empat kolom di desktop, dua di tablet, satu di ponsel; kartu memuat gambar 4:3, badge kelas kiri atas, handle, potongan caption, like, komentar, dan umur post |
-| Dialog | Handle dan metadata di kepala, blok badge kelas, cover, caption, alasan kelas, pemilih akun, dan dua tombol stance; satu kolom `max-w-2xl` |
+| Dialog | Handle dan metadata di kepala, blok badge kelas, cover, caption, alasan kelas, baris horizontal akun + Slides, dan dua tombol stance; satu kolom `max-w-2xl` |
 | Keadaan | Kosong sebelum pencarian, memuat berupa kisi kerangka, galat di bawah kolom cari, terisi berupa kisi |
 
 Aturan alur Sentiment:
@@ -443,14 +443,17 @@ Aturan alur Sentiment:
 - Post dan artikel berbagi satu grid `References`. Post tampil lebih dulu sesuai rank, lalu artikel terbaru. Badge kiri atas menunjukkan `Positive`/`Negative`/`Unrated`; artikel juga membawa chip `Article` di kanan atas.
 - Tombol `Find articles`/`Refresh articles` duduk di header grid dan memanggil pencarian langsung ke penerbit; saat berjalan menampilkan `Searching…`, dan hasil kosong menyebut 30 hari terakhir.
 - Klik kartu post membuka `SentimentDetailDialog`; klik kartu artikel membuka `NewsArticleContentDialog`. Keduanya menawarkan Contra dan Pro.
-- Detail artikel dan post sama-sama satu kolom `max-w-2xl`: header, badge kelas, cover dan teks, blok alasan, pemilih akun, lalu dua tombol stance. Tidak ada grid dua kolom. Dialog post memakai tinggi tetap `min(52rem, 100dvh - 2rem)`; caption yang dibuka menggulir di dalam area caption, bukan mengubah tinggi dialog.
+- Detail artikel dan post sama-sama satu kolom `max-w-2xl`: header, badge kelas, cover dan teks, blok alasan, pemilih akun, lalu dua tombol stance. Akun dan `Slides` berada satu baris di desktop, menumpuk di ponsel; tidak ada teks bantuan nilai slide. Dialog post memakai tinggi tetap `min(52rem, 100dvh - 2rem)`; caption yang dibuka menggulir di dalam area caption, bukan mengubah tinggi dialog.
+- Saat generate dimulai, detail ditutup dan `GenerationDialog` tersendiri terbuka. Dialog itu menampilkan lima tahap Create, progress bar, Cancel, Try again, dan Open in Create. Tidak ada loader inline atau dua dialog bertumpuk.
 - Caption post yang panjang memakai `PostCaption`: area caption selalu `h-36` setelah terdeteksi panjang; `Read more` mengubah overflow menjadi `overflow-y-auto` tanpa mengubah tinggi, `Show less` mengembalikannya ke `overflow-hidden`. Caption pendek memakai tinggi alami tanpa kontrol. Header dan body dialog memakai flex; body `min-h-0 flex-1 overflow-y-auto`.
-- Setiap baris artikel punya `Generate`. Aksi itu membuka dialog artikel dengan cover, ringkasan, sumber, pemilih akun, dan dua stance Contra/Pro; hasilnya adalah Content draft yang langsung membuka wizard Create.
-- Pemilih artikel tidak ada di dialog post. Post hanya memakai caption dan stance; artikel dipakai saat operator menekan `Generate` pada baris artikel.
+- Setiap kartu artikel membuka dialog artikel dengan cover, ringkasan, sumber, baris akun + Slides, dan dua stance Contra/Pro. Generate menutup detail dan menjalankan `GenerationDialog`; hasilnya Content draft yang dibuka lewat wizard Create.
+- Pemilih artikel tidak ada di dialog post. Post hanya memakai caption dan stance; artikel dipakai saat operator menekan kartu artikel.
+- Instruksi stance bukan satu-satunya pembeda: `stance` dikirim ke generation dan memilih system prompt Contra/Pro di server.
 - Instruksi generation menyebut arah `against` atau `supporting` beserta artikel terpilih, sehingga Contra dan Pro tidak memakai prompt yang sama.
 - Pemilih `Create with` menentukan akun dan template untuk draft baru. Tanpa akun terhubung, kedua tombol nonaktif dan dialog menautkan ke Accounts.
 - Slot kosong menampilkan satu kalimat arahan dan tombol `Generate contra content`/`Generate pro content`. Tombol menjalankan pipeline Create, bukan penulis teks terpisah.
-- Selama berjalan, kolom menampilkan `Writing the draft…` lalu `Drawing slides…`; kedua tombol nonaktif untuk mencegah biaya ganda.
+- Detail post dan artikel punya input `Slides` 1–5; 1 menjadi Single Image, 2–5 menjadi Carousel.
+- Selama berjalan, detail menampilkan `GenerationProgress` yang sama dengan wizard Create: lima tahap, spinner, dan progress bar; input serta tombol nonaktif. Error muncul di detail dan `Try again` tersedia.
 - Slot selesai menampilkan gambar, headline, format Content, status draft, `Open in Create`, dan `Generate again`. Tidak ada `Copy` caption.
 - `Open in Create` menyimpan draft ke jalur `sessionStorage` yang sama dengan modul Content lalu membuka wizard; draft tetap dapat disunting dan diterbitkan dari sana.
 - Menulis satu slot tidak menyentuh slot lain dan tidak menutup dialog. Satu stance hanya memiliki satu Content; generate ulang menambah versi AI di Content yang sama.

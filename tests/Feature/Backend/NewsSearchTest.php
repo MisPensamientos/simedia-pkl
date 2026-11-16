@@ -95,13 +95,15 @@ test('another operator account cannot seed article content', function () {
 test('the article card discovers content generation through the shared pipeline', function () {
     $page = file_get_contents(resource_path('js/pages/sentiment.tsx'));
     $dialog = file_get_contents(resource_path('js/components/simedia/sentiment/NewsArticleContentDialog.tsx'));
+    $loader = file_get_contents(resource_path('js/components/simedia/sentiment/GenerationDialog.tsx'));
 
     expect($page)->toContain('setArticleForContent')
-        ->and($page)->toContain('NewsArticleContentDialog')
-        ->and($dialog)->toContain('/contents`')
-        ->and($dialog)->toContain('generateContent')
-        ->and($dialog)->toContain('articleStanceInstructions')
-        ->and($dialog)->toContain('openCreate');
+        ->and($page)->toContain('GenerationDialog')
+        ->and($dialog)->toContain('onGenerate')
+        ->and($loader)->toContain('/contents`')
+        ->and($loader)->toContain('generateContent')
+        ->and($loader)->toContain('articleStanceInstructions')
+        ->and($loader)->toContain('openCreate');
 });
 
 test('article cards carry sentiment and the article detail stays one column', function () {
@@ -137,4 +139,37 @@ test('the post detail uses the same one-column shell as the article detail', fun
         ->and($post)->toContain('PostCaption')
         ->and($post)->toContain('h-[min(52rem,calc(100dvh-2rem))]')
         ->and($post)->toContain('min-h-0 flex-1 overflow-y-auto');
+});
+
+test('an article can seed a carousel with the requested slide count', function () {
+    $user = User::factory()->create();
+    $account = InstagramAccount::factory()->for($user)->create();
+    $article = NewsItem::factory()->create();
+
+    $this->actingAs($user)->postJson("/api/v1/news/{$article->id}/contents", [
+        'stance' => 'pro',
+        'account_id' => $account->id,
+        'slides' => 4,
+    ])->assertCreated();
+
+    $content = Content::firstOrFail();
+
+    expect($content->content_type->value)->toBe('Carousel')
+        ->and($content->versions()->first()->slide_bodies)->toHaveCount(4);
+});
+
+test('both detail dialogs offer slides and show the create progress view', function () {
+    $post = file_get_contents(resource_path('js/components/simedia/sentiment/SentimentDetailDialog.tsx'));
+    $article = file_get_contents(resource_path('js/components/simedia/sentiment/NewsArticleContentDialog.tsx'));
+    $loader = file_get_contents(resource_path('js/components/simedia/sentiment/GenerationDialog.tsx'));
+    $progress = file_get_contents(resource_path('js/components/simedia/sentiment/GenerationProgress.tsx'));
+    $pipeline = file_get_contents(resource_path('js/lib/content-generation.ts'));
+
+    expect($post)->toContain('sentiment-slides')
+        ->and($article)->toContain('article-slides')
+        ->and($loader)->toContain('GenerationProgress')
+        ->and($loader)->toContain('DialogContent')
+        ->and($progress)->toContain('AI_PROCESS_STAGES')
+        ->and($progress)->toContain('progressbar')
+        ->and($pipeline)->toContain('stance');
 });

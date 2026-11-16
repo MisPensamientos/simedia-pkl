@@ -116,6 +116,7 @@ class NewsController extends Controller
     ): JsonResponse {
         $validated = $request->validate([
             'stance' => ['required', 'string', Rule::in(['contra', 'pro'])],
+            'slides' => ['sometimes', 'integer', 'min:1', 'max:5'],
             'account_id' => [
                 'required', 'integer',
                 Rule::exists('instagram_accounts', 'id')->where(
@@ -130,7 +131,12 @@ class NewsController extends Controller
         $account = InstagramAccount::query()
             ->where('user_id', $request->user()->id)
             ->findOrFail((int) $validated['account_id']);
-        $content = $seeder->seed($newsItem, $account, (int) $request->user()->id);
+        $content = $seeder->seed(
+            $newsItem,
+            $account,
+            (int) $request->user()->id,
+            (int) ($validated['slides'] ?? 1),
+        );
 
         return response()->json([
             'data' => ContentResource::make($content)->resolve(),

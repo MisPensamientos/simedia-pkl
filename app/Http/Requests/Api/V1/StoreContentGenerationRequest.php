@@ -37,6 +37,7 @@ class StoreContentGenerationRequest extends FormRequest
             ],
             'scope' => ['required', 'string', Rule::in(['all', 'slides', 'caption'])],
             'instructions' => ['sometimes', 'nullable', 'string', 'max:1000'],
+            'stance' => ['sometimes', 'nullable', 'string', Rule::in(['contra', 'pro'])],
         ];
     }
 }

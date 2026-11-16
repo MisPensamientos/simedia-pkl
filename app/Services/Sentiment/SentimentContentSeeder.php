@@ -28,8 +28,9 @@ class SentimentContentSeeder
         Stance $stance,
         InstagramAccount $account,
         int $userId,
+        ?int $slides = null,
     ): Content {
-        return DB::transaction(function () use ($post, $stance, $account, $userId): Content {
+        return DB::transaction(function () use ($post, $stance, $account, $userId, $slides): Content {
             $slot = "{$stance->value}_content_id";
             $existing = $post->{$slot};
 
@@ -41,7 +42,7 @@ class SentimentContentSeeder
                 }
             }
 
-            $slides = max(1, min(5, (int) $post->slide_count));
+            $slides = max(1, min(5, $slides ?? (int) $post->slide_count));
             $type = $slides > 1 ? ContentType::Carousel : ContentType::SingleImage;
             $cover = $post->image_urls[0] ?? null;
             $headline = $this->headline($post->caption ?? '');

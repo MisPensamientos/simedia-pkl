@@ -105,25 +105,57 @@ test('deleting the content clears the slot', function () {
 test('the dialog generates full content through the create pipeline', function () {
     $dialog = file_get_contents(resource_path('js/components/simedia/sentiment/SentimentDetailDialog.tsx'));
     $page = file_get_contents(resource_path('js/pages/sentiment.tsx'));
+    $loader = file_get_contents(resource_path('js/components/simedia/sentiment/GenerationDialog.tsx'));
 
-    expect($dialog)->toContain('generateContent')
-        ->and($dialog)->toContain('/contents`')
-        ->and($dialog)->toContain('Open in Create')
+    expect($dialog)->toContain('onGenerate')
         ->and($dialog)->toContain('Generate')
         ->and($dialog)->toContain('accounts: InstagramAccount[]')
         ->and($dialog)->not->toContain('draftToText')
         ->and($dialog)->not->toContain('Copy')
         ->and($page)->toContain('accounts: InstagramAccount[]')
-        ->and($page)->toContain('accounts={accounts}');
+        ->and($page)->toContain('GenerationDialog')
+        ->and($loader)->toContain('generateContent')
+        ->and($loader)->toContain('/contents`');
 });
 
 test('the post dialog keeps stance instructions but no article selector', function () {
     $dialog = file_get_contents(resource_path('js/components/simedia/sentiment/SentimentDetailDialog.tsx'));
     $lib = file_get_contents(resource_path('js/lib/sentiment.ts'));
 
-    expect($dialog)->toContain('stanceInstructions')
+    $loader = file_get_contents(resource_path('js/components/simedia/sentiment/GenerationDialog.tsx'));
+
+    expect($loader)->toContain('stanceInstructions')
         ->and($dialog)->not->toContain('Reference article')
         ->and($dialog)->not->toContain('news_item_id')
         ->and($lib)->toContain('Argue against')
         ->and($lib)->toContain('Defend the position');
+});
+
+test('the post detail slide count controls the seeded content type', function () {
+    $user = User::factory()->create();
+    $account = InstagramAccount::factory()->for($user)->create();
+    $post = SentimentPost::factory()->for($user)->create(['slide_count' => 1]);
+
+    $this->actingAs($user)->postJson("/api/v1/sentiment-posts/{$post->id}/contents", [
+        'stance' => 'contra',
+        'account_id' => $account->id,
+        'slides' => 3,
+    ])->assertCreated();
+
+    $content = Content::firstOrFail();
+
+    expect($content->content_type->value)->toBe('Carousel')
+        ->and($content->versions()->first()->slide_bodies)->toHaveCount(3);
+});
+
+test('a slide count outside one to five is rejected', function () {
+    $user = User::factory()->create();
+    $account = InstagramAccount::factory()->for($user)->create();
+    $post = SentimentPost::factory()->for($user)->create();
+
+    $this->actingAs($user)->postJson("/api/v1/sentiment-posts/{$post->id}/contents", [
+        'stance' => 'contra',
+        'account_id' => $account->id,
+        'slides' => 6,
+    ])->assertUnprocessable()->assertJsonValidationErrors('slides');
 });

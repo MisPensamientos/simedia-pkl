@@ -8,6 +8,7 @@ use App\Enums\VersionSource;
 use App\Models\ContentGeneration;
 use App\Models\ContentVersion;
 use App\Services\Ai\RiverTextGenerator;
+use App\Services\Sentiment\StancePrompt;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Support\Facades\DB;
@@ -55,7 +56,11 @@ class GenerateContentTextJob implements ShouldQueue
         try {
             $source = $this->sourceVersion($generation);
 
-            $output = $generator->generate($this->context($generation, $source));
+            $stance = StancePrompt::fromInput($generation->input['stance'] ?? null);
+            $output = $generator->generate(
+                $this->context($generation, $source),
+                $stance === null ? null : StancePrompt::system($stance),
+            );
             $fields = $this->normalizeOutput($generation, $source, $output);
 
             DB::transaction(function () use ($generation, $source, $fields): void {
@@ -124,6 +129,7 @@ class GenerateContentTextJob implements ShouldQueue
 
         return [
             'scope' => $generation->scope,
+            'stance' => $generation->input['stance'] ?? null,
             'instructions' => $generation->input['instructions'] ?? null,
             'content' => [
                 'title' => $content->title,

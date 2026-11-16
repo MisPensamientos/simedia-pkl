@@ -6,26 +6,25 @@ import {
   HeartIcon,
   ImageSquareIcon,
   SparkleIcon,
-  SpinnerIcon,
   TrendDownIcon,
   TrendUpIcon
 } from '@phosphor-icons/react'
-import { router } from '@inertiajs/react'
 
 import { useCreate } from '@/components/simedia/create/CreateProvider'
 import { PostCaption } from '@/components/simedia/sentiment/PostCaption'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
+import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { clampSlideCount } from '@/lib/ai-process'
 import { formatCount } from '@/lib/analytics'
-import { contentRequest, generateContent } from '@/lib/content-generation'
 import { relativeTime } from '@/lib/relative-time'
-import { SENTIMENT_LABEL, stanceInstructions, suggestedStance } from '@/lib/sentiment'
+import { SENTIMENT_LABEL, suggestedStance } from '@/lib/sentiment'
 import { cn } from '@/lib/utils'
 import { draftFromContent } from '@/lib/wizard'
 import type { Content, InstagramAccount } from '@/types/narvia-types'
-import type { SentimentPost, SentimentStance } from '@/types/sentiment'
+import type { SentimentGenerationRequest, SentimentPost, SentimentStance } from '@/types/sentiment'
 
 const STANCE_LABEL: Record<SentimentStance, string> = { contra: 'Contra', pro: 'Pro' }
 const STANCE_HINT: Record<SentimentStance, string> = {
@@ -33,16 +32,16 @@ const STANCE_HINT: Record<SentimentStance, string> = {
   pro: 'Create a full draft supporting this post.'
 }
 
-type Phase = 'writing' | 'drawing'
-
 /** One post, its verdict, and a real Content draft for each stance. */
 export const SentimentDetailDialog = ({
   post,
   accounts,
+  onGenerate,
   onClose
 }: {
   post: SentimentPost
   accounts: InstagramAccount[]
+  onGenerate: (request: SentimentGenerationRequest) => void
   onClose: () => void
 }) => {
   const { openCreate } = useCreate()
@@ -51,61 +50,28 @@ export const SentimentDetailDialog = ({
     pro: post.pro
   })
   const [accountId, setAccountId] = useState<number | null>(accounts[0] === undefined ? null : Number(accounts[0].id))
-  const [busy, setBusy] = useState<SentimentStance | null>(null)
-  const [phase, setPhase] = useState<Phase | null>(null)
+  const [slides, setSlides] = useState(() => Math.min(5, Math.max(1, post.slide_count)))
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
     setContents({ contra: post.contra, pro: post.pro })
   }, [post.contra, post.pro])
 
-  const generate = async (stance: SentimentStance) => {
+  const startGeneration = (stance: SentimentStance) => {
     if (accountId === null) {
       setError('Connect an Instagram account before generating a draft.')
 
       return
     }
 
-    setBusy(stance)
-    setPhase('writing')
-    setError(null)
-
-    try {
-      const response = await contentRequest<{
-        data: { content: Content; sentiment: SentimentPost }
-      }>('POST', `/api/v1/sentiment-posts/${post.id}/contents`, {
-        stance,
-        account_id: accountId
-      })
-
-      const content = response.data.content
-      setContents((current) => ({ ...current, [stance]: content }))
-
-      if (content.selected_version_id === null) {
-        throw new Error('The draft was saved without a text version.')
-      }
-
-      const slides =
-        content.content_type === 'Carousel'
-          ? Math.max(2, content.versions?.[0]?.slide_headlines?.length ?? 2)
-          : 1
-
-      await generateContent({
-        contentId: content.id,
-        versionId: content.selected_version_id,
-        slides,
-        seedMedia: content.media_url === null ? [] : [content.media_url],
-        onPhase: setPhase,
-        instructions: stanceInstructions(stance, null)
-      })
-
-      router.reload({ only: ['posts'] })
-    } catch (caught) {
-      setError(caught instanceof Error ? caught.message : 'The draft could not be generated.')
-    } finally {
-      setBusy(null)
-      setPhase(null)
-    }
+    onGenerate({
+      kind: 'post',
+      post,
+      stance,
+      accountId,
+      accountHandle: selectedAccount?.handle ?? '',
+      slides
+    })
   }
 
   const openDraft = (content: Content) => {
@@ -200,36 +166,53 @@ export const SentimentDetailDialog = ({
             <p className='text-muted-foreground text-sm leading-6'>{post.sentiment_reason}</p>
           </section>
 
-          <div className='flex flex-col gap-1.5'>
-            <span className='text-muted-foreground text-xs font-medium'>Create with</span>
-            {accounts.length > 0 ? (
-              <Select
-                value={accountId === null ? '' : String(accountId)}
-                onValueChange={(value) => setAccountId(Number(value))}
-                disabled={busy !== null}
-              >
-                <SelectTrigger className='w-full' aria-label='Account for the generated draft'>
-                  <SelectValue placeholder='Choose an account'>
-                    {selectedAccount === null ? 'Choose an account' : `@${selectedAccount.handle}`}
-                  </SelectValue>
-                </SelectTrigger>
-                <SelectContent>
-                  {accounts.map((account) => (
-                    <SelectItem key={account.id} value={String(account.id)}>
-                      @{account.handle}
-                      {account.location === null ? '' : ` · ${account.location}`}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            ) : (
-              <p className='text-muted-foreground text-sm'>
-                Connect an Instagram account before generating a draft.{' '}
-                <a href='/simedia/accounts' className='text-foreground underline underline-offset-4'>
-                  Open Accounts
-                </a>
-              </p>
-            )}
+          <div className='grid gap-3 sm:grid-cols-[minmax(0,1fr)_5rem]'>
+            <div className='flex flex-col gap-1.5'>
+              <span className='text-muted-foreground text-xs font-medium'>Create with</span>
+              {accounts.length > 0 ? (
+                <Select
+                  value={accountId === null ? '' : String(accountId)}
+                  onValueChange={(value) => setAccountId(Number(value))}
+                >
+                  <SelectTrigger className='w-full' aria-label='Account for the generated draft'>
+                    <SelectValue placeholder='Choose an account'>
+                      {selectedAccount === null ? 'Choose an account' : `@${selectedAccount.handle}`}
+                    </SelectValue>
+                  </SelectTrigger>
+                  <SelectContent>
+                    {accounts.map((account) => (
+                      <SelectItem key={account.id} value={String(account.id)}>
+                        @{account.handle}
+                        {account.location === null ? '' : ` · ${account.location}`}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              ) : (
+                <p className='text-muted-foreground text-sm'>
+                  Connect an Instagram account before generating a draft.{' '}
+                  <a href='/simedia/accounts' className='text-foreground underline underline-offset-4'>
+                    Open Accounts
+                  </a>
+                </p>
+              )}
+            </div>
+
+            <div className='flex flex-col gap-1.5'>
+              <label htmlFor='sentiment-slides' className='text-muted-foreground text-xs font-medium'>
+                Slides
+              </label>
+              <Input
+                id='sentiment-slides'
+                type='number'
+                min={1}
+                max={5}
+                value={slides}
+                disabled={contents.contra !== null || contents.pro !== null}
+                onChange={(event) => setSlides(Number(clampSlideCount(event.target.value)) || 1)}
+                className='w-full tabular-nums'
+              />
+            </div>
           </div>
 
           {error !== null ? (
@@ -241,8 +224,7 @@ export const SentimentDetailDialog = ({
             <div className='grid gap-5 sm:grid-cols-2'>
               {(['contra', 'pro'] as const).map((stance) => {
                 const content = contents[stance]
-                const running = busy === stance
-                const blocked = busy !== null || accountId === null
+                const blocked = accountId === null
                 const isSuggested = stance === suggested
                 const version = content?.versions?.find((entry) => entry.id === content.selected_version_id)
                 const contentAccount = content === null
@@ -260,17 +242,7 @@ export const SentimentDetailDialog = ({
                       {isSuggested ? <span className='text-muted-foreground text-[11px]'>Suggested</span> : null}
                     </div>
 
-                    {running ? (
-                      <div role='status' className='flex flex-col gap-2 py-2'>
-                        <p className='inline-flex items-center gap-2 text-sm'>
-                          <SpinnerIcon aria-hidden='true' className='size-4 animate-spin motion-reduce:animate-none' />
-                          {phase === 'drawing' ? 'Drawing slides…' : 'Writing the draft…'}
-                        </p>
-                        <p className='text-muted-foreground text-xs'>
-                          Create&apos;s AI pipeline is generating the full content.
-                        </p>
-                      </div>
-                    ) : content === null ? (
+                    {content === null ? (
                       <>
                         <p className='text-muted-foreground text-xs'>{STANCE_HINT[stance]}</p>
                         <Button
@@ -278,7 +250,7 @@ export const SentimentDetailDialog = ({
                           size='sm'
                           variant={isSuggested ? 'default' : 'outline'}
                           disabled={blocked}
-                          onClick={() => void generate(stance)}
+                          onClick={() => startGeneration(stance)}
                           className='self-start'
                         >
                           <SparkleIcon aria-hidden='true' />
@@ -320,7 +292,7 @@ export const SentimentDetailDialog = ({
                             size='sm'
                             variant='ghost'
                             disabled={blocked}
-                            onClick={() => void generate(stance)}
+                            onClick={() => startGeneration(stance)}
                           >
                             <SparkleIcon aria-hidden='true' />
                             Generate again

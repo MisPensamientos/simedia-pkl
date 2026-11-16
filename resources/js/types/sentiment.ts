@@ -32,3 +32,23 @@ export type SentimentPost = {
 export type SentimentReference =
   | { kind: 'post'; post: SentimentPost }
   | { kind: 'article'; article: NewsItem }
+
+
+/** A generation handed from a detail dialog to the standalone loader dialog. */
+export type SentimentGenerationRequest =
+  | {
+      kind: 'post'
+      post: SentimentPost
+      stance: SentimentStance
+      accountId: number
+      accountHandle: string
+      slides: number
+    }
+  | {
+      kind: 'article'
+      article: NewsItem
+      stance: SentimentStance
+      accountId: number
+      accountHandle: string
+      slides: number
+    }

@@ -6,6 +6,7 @@ import { toast } from 'sonner'
 
 import { SentimentReferenceCard } from '@/components/simedia/sentiment/SentimentReferenceCard'
 import { SentimentDetailDialog } from '@/components/simedia/sentiment/SentimentDetailDialog'
+import { GenerationDialog } from '@/components/simedia/sentiment/GenerationDialog'
 import { NewsArticleContentDialog } from '@/components/simedia/sentiment/NewsArticleContentDialog'
 import { SentimentSearchBar } from '@/components/simedia/sentiment/SentimentSearchBar'
 import { SimediaEmptyState, SimediaPageHeader } from '@/components/simedia/SimediaUi'
@@ -15,7 +16,7 @@ import { contentRequest } from '@/lib/content-generation'
 import { SENTIMENT_LABEL } from '@/lib/sentiment'
 import AppLayout from '@/layouts/AppLayout'
 import type { InstagramAccount, NewsItem } from '@/types/narvia-types'
-import type { SentimentPost, SentimentReference } from '@/types/sentiment'
+import type { SentimentGenerationRequest, SentimentPost, SentimentReference } from '@/types/sentiment'
 
 type SentimentPageProps = {
   keywords: string[]
@@ -54,6 +55,7 @@ const Sentiment = () => {
   const [error, setError] = useState<string | null>(errors.keyword ?? null)
   const [openId, setOpenId] = useState<number | null>(null)
   const [articleForContent, setArticleForContent] = useState<NewsItem | null>(null)
+  const [generation, setGeneration] = useState<SentimentGenerationRequest | null>(null)
   const [newsItems, setNewsItems] = useState<NewsItem[]>(news)
   const [newsSearching, setNewsSearching] = useState(false)
   const [newsError, setNewsError] = useState<string | null>(null)
@@ -271,6 +273,10 @@ const Sentiment = () => {
           <NewsArticleContentDialog
             article={articleForContent}
             accounts={accounts}
+            onGenerate={(request) => {
+              setArticleForContent(null)
+              setGeneration(request)
+            }}
             onClose={() => setArticleForContent(null)}
           />
         ) : null}
@@ -279,8 +285,16 @@ const Sentiment = () => {
           <SentimentDetailDialog
             post={open}
             accounts={accounts}
+            onGenerate={(request) => {
+              setOpenId(null)
+              setGeneration(request)
+            }}
             onClose={() => setOpenId(null)}
           />
+        ) : null}
+
+        {generation !== null ? (
+          <GenerationDialog request={generation} onClose={() => setGeneration(null)} />
         ) : null}
       </div>
     </AppLayout>
