@@ -14,7 +14,7 @@ test('the picker offers a refresh that stays open and reports failure', function
         ->and($dialog)->toContain('ArrowsClockwiseIcon')
         ->and($dialog)->toContain('disabled={refreshing}')
         // A failed refresh must say so; a silent one reads as a dead button.
-        ->and($dialog)->toContain("role='alert'")
+        ->and($dialog)->toContain('toast.error')
         ->and($dialog)->toContain('429');
 });
 

@@ -87,11 +87,10 @@ test('the picker uses the preview path and shows the verdict as a status line', 
 test('a refresh warning is not painted as a request error', function () {
     $picker = file_get_contents(resource_path('js/components/simedia/create/CreatePickDialog.tsx'));
 
-    expect($picker)->toContain('refreshNotice')
-        ->and($picker)->toContain('refreshError')
-        ->and($picker)->toContain('InfoIcon')
-        ->and($picker)->toContain("role='status'")
-        ->and($picker)->toContain('text-muted-foreground');
+    expect($picker)->toContain('toast.info')
+        ->and($picker)->toContain('toast.error')
+        ->and($picker)->not->toContain('refreshNotice')
+        ->and($picker)->not->toContain('refreshError');
 });
 
 test('the post refresh uses the queued status endpoint', function () {

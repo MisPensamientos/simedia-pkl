@@ -1,10 +1,9 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 
 import { router } from '@inertiajs/react'
-import { WarningCircleIcon } from '@phosphor-icons/react'
+import { toast } from 'sonner'
 
 import CreateFlow from '@/components/simedia/create/CreateFlow'
-import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
 import type { InstagramAccount, InstagramPost, NewsItem } from '@/types/narvia-types'
 
@@ -87,7 +86,12 @@ export const CreateProvider = ({ children }: { children: ReactNode }) => {
       const payload = (await response.json()) as { data: CreateData }
       setData(payload.data)
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : 'The create data could not be loaded.')
+      const message = caught instanceof Error ? caught.message : 'The create data could not be loaded.'
+      setError(message)
+      toast.error(message, {
+        duration: 6000,
+        action: { label: 'Retry', onClick: () => void load() }
+      })
     } finally {
       if (!silent) {
         setLoading(false)
@@ -180,26 +184,7 @@ export const CreateProvider = ({ children }: { children: ReactNode }) => {
         </Dialog>
       ) : null}
 
-      {open && error ? (
-        <Dialog open onOpenChange={(next) => !next && closeCreate()}>
-          <DialogContent className='w-[510px] max-w-[calc(100vw-2rem)]'>
-            <DialogTitle className='font-heading text-2xl leading-8 font-semibold'>Create</DialogTitle>
-            <DialogDescription className='sr-only'>The create data could not be loaded.</DialogDescription>
-            <p role='alert' className='text-destructive flex items-start gap-2 text-sm'>
-              <WarningCircleIcon aria-hidden='true' className='mt-0.5 size-4 shrink-0' />
-              {error}
-            </p>
-            <div className='flex justify-end gap-2'>
-              <Button type='button' variant='outline' onClick={closeCreate}>
-                Cancel
-              </Button>
-              <Button type='button' onClick={() => void load()}>
-                Retry
-              </Button>
-            </div>
-          </DialogContent>
-        </Dialog>
-      ) : null}
+
 
       {open && data ? (
         <CreateFlow

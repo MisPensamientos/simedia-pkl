@@ -16,7 +16,7 @@ import { TooltipProvider } from '@/components/ui/tooltip'
 const ThemedToaster = () => {
   const { resolvedTheme } = useTheme()
 
-  return <Toaster theme={resolvedTheme} />
+  return <Toaster theme={resolvedTheme} closeButton />
 }
 
 const Shell = ({ children }: { children: ReactNode }) => {

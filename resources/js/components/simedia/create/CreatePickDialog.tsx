@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from 'react'
 
 import {
   ArrowsClockwiseIcon,
-  InfoIcon,
   MapPinIcon,
   NewspaperIcon
 } from '@phosphor-icons/react'
@@ -11,6 +10,7 @@ import CarouselArrow from '@/components/simedia/CarouselArrow'
 import { SimediaEmptyState } from '@/components/simedia/SimediaUi'
 import { ReferenceCard } from '@/components/simedia/reference/ReferenceCard'
 import { Button } from '@/components/ui/button'
+import { toast } from 'sonner'
 import { relativeTime } from '@/lib/relative-time'
 import { cn } from '@/lib/utils'
 import type { InstagramPost, NewsItem } from '@/types/narvia-types'
@@ -135,8 +135,6 @@ export const CreatePickDialog = ({
   onRefreshed?: () => void
 }) => {
   const [refreshing, setRefreshing] = useState(false)
-  const [refreshError, setRefreshError] = useState<string | null>(null)
-  const [refreshNotice, setRefreshNotice] = useState<string | null>(null)
   const [atStart, setAtStart] = useState(true)
   const [atEnd, setAtEnd] = useState(false)
   const strip = useRef<HTMLUListElement | null>(null)
@@ -219,8 +217,6 @@ export const CreatePickDialog = ({
    */
   const refresh = async () => {
     setRefreshing(true)
-    setRefreshError(null)
-    setRefreshNotice(null)
 
     const isPost = kind === 'instagram'
 
@@ -287,7 +283,7 @@ export const CreatePickDialog = ({
 
           if (status.status === 'done') {
             if (status.warning) {
-              setRefreshNotice(status.warning)
+              toast.info(status.warning)
             }
 
             onRefreshed?.()
@@ -310,12 +306,12 @@ export const CreatePickDialog = ({
       const warnings = data.warnings ?? []
 
       if (warnings.length > 0) {
-        setRefreshNotice(warnings[0])
+        toast.info(warnings[0])
       }
 
       onRefreshed?.()
     } catch (caught) {
-      setRefreshError(caught instanceof Error ? caught.message : 'The list could not be refreshed.')
+      toast.error(caught instanceof Error ? caught.message : 'The list could not be refreshed.')
     } finally {
       setRefreshing(false)
     }
@@ -467,21 +463,7 @@ export const CreatePickDialog = ({
         </div>
       )}
 
-      {refreshNotice ? (
-        <p
-          role='status'
-          className='text-muted-foreground border-border flex items-start gap-1.5 border-t px-5 py-2 text-xs'
-        >
-          <InfoIcon aria-hidden='true' className='mt-0.5 size-3.5 shrink-0' />
-          <span>{refreshNotice}</span>
-        </p>
-      ) : null}
 
-      {refreshError ? (
-        <p role='alert' className='text-destructive border-border shrink-0 border-t px-5 py-2 text-xs'>
-          {refreshError}
-        </p>
-      ) : null}
     </div>
   )
 }
