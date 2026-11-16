@@ -502,10 +502,9 @@ export const CreateFlow = ({
               setGenerated(null)
             }}
             onSourceChange={(selected) => {
+              // The tab is a source choice, not a scope change: the article scope survives a trip
+              // through Instagram so switching back does not silently narrow the list.
               setKind(selected)
-              // A post only exists in the account's own province, so choosing it pins the scope to
-              // local instead of leaving a national radio that cannot match.
-              setScope(selected === 'instagram' ? 'local' : scope)
               setReference(null)
             }}
             onSlideCountChange={setSlideCount}

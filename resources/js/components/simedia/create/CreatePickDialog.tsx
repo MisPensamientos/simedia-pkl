@@ -7,6 +7,7 @@ import { ReferenceCard } from '@/components/simedia/reference/ReferenceCard'
 import { SimediaEmptyState } from '@/components/simedia/SimediaUi'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { ScrollArea } from '@/components/ui/scroll-area'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { MAX_SLIDES, clampSlideCount } from '@/lib/ai-process'
 import { relativeTime } from '@/lib/relative-time'
@@ -196,8 +197,12 @@ export const CreatePickDialog = ({
   }
 
   return (
-    <Tabs value={activeKind} onValueChange={(value) => onKindChange(value as ReferenceKind)} className='flex min-h-0 flex-1 flex-col gap-0'>
-      <div className='border-border flex flex-wrap items-center justify-between gap-2 border-b px-4 py-2 md:px-5'>
+    <Tabs
+      value={activeKind}
+      onValueChange={(value) => onKindChange(value as ReferenceKind)}
+      className='flex min-h-0 flex-1 flex-col gap-0'
+    >
+      <div className='border-border flex h-14 shrink-0 flex-wrap items-center justify-between gap-2 border-b px-4 md:px-5'>
         <TabsList variant='line' aria-label='Reference source'>
           <TabsTrigger value='news' className='gap-1.5'>
             <NewspaperIcon aria-hidden='true' className='size-4' />
@@ -232,12 +237,12 @@ export const CreatePickDialog = ({
         </div>
       </div>
 
-      <div className='border-border flex flex-wrap items-center justify-between gap-2 border-b px-4 py-2 md:px-5'>
+      <div className='border-border flex h-11 shrink-0 flex-wrap items-center justify-between gap-2 border-b px-4 md:px-5'>
         {activeKind === 'news' ? (
           <fieldset className='flex min-w-0 items-center gap-3 text-sm md:gap-4'>
             <legend className='sr-only'>Scope</legend>
             {SCOPES.map((option) => (
-              <label key={option.value} className='flex min-h-11 items-center gap-2 md:min-h-0'>
+              <label key={option.value} className='flex items-center gap-2'>
                 <input
                   type='radio'
                   name='reference-scope'
@@ -251,7 +256,12 @@ export const CreatePickDialog = ({
             ))}
           </fieldset>
         ) : (
-          <span className='text-muted-foreground min-w-0 truncate text-xs'>Follows the account province</span>
+          <span className='text-muted-foreground flex min-w-0 items-center gap-1 text-xs'>
+            <MapPinIcon aria-hidden='true' className='size-3.5 shrink-0' />
+            <span className='truncate'>
+              Follows account province · {location ?? 'No province set'}
+            </span>
+          </span>
         )}
 
         {activeKind === 'news' && scope === 'local' ? (
@@ -262,32 +272,36 @@ export const CreatePickDialog = ({
         ) : null}
       </div>
 
-      <TabsContent value={activeKind} className='min-h-0 flex-1 overflow-y-auto px-4 py-3 md:px-5'>
-        {items.length === 0 ? (
-          <SimediaEmptyState
-            icon={<NewspaperIcon aria-hidden='true' className='size-5' />}
-            title={localMissing ? 'No province set for this account' : emptyTitle}
-            description={localMissing ? 'Finish the account setup first: the local edition follows its province.' : emptyDescription}
-          />
-        ) : (
-          <ul className='grid grid-cols-2 gap-3 md:grid-cols-4' aria-label={`Available ${activeKind === 'news' ? 'articles' : 'posts'}`}>
-            {items.map((item) => (
-              <li key={item.id} className='min-w-0'>
-                <ReferenceCard
-                  title={item.title}
-                  source={item.source}
-                  ago={item.ago}
-                  imageUrl={item.imageUrl}
-                  url={item.url}
-                  quality={item.quality}
-                  active={item.id === selectedId}
-                  kind={activeKind}
-                  onSelect={() => onSelect({ kind: activeKind, id: item.id })}
-                />
-              </li>
-            ))}
-          </ul>
-        )}
+      <TabsContent value={activeKind} className='min-h-0 flex-1'>
+        <ScrollArea className='h-full'>
+          <div className='px-4 py-3 md:px-5'>
+            {items.length === 0 ? (
+              <SimediaEmptyState
+                icon={<NewspaperIcon aria-hidden='true' className='size-5' />}
+                title={localMissing ? 'No province set for this account' : emptyTitle}
+                description={localMissing ? 'Finish the account setup first: the local edition follows its province.' : emptyDescription}
+              />
+            ) : (
+              <ul className='grid grid-cols-2 gap-3 md:grid-cols-4' aria-label={`Available ${activeKind === 'news' ? 'articles' : 'posts'}`}>
+                {items.map((item) => (
+                  <li key={item.id} className='min-w-0'>
+                    <ReferenceCard
+                      title={item.title}
+                      source={item.source}
+                      ago={item.ago}
+                      imageUrl={item.imageUrl}
+                      url={item.url}
+                      quality={item.quality}
+                      active={item.id === selectedId}
+                      kind={activeKind}
+                      onSelect={() => onSelect({ kind: activeKind, id: item.id })}
+                    />
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        </ScrollArea>
       </TabsContent>
     </Tabs>
   )

@@ -57,12 +57,12 @@ export const MediaUpload = ({ onFiles }: { onFiles: (files: File[]) => void }) =
           dragging && 'ring-primary ring-2 ring-inset'
         )}
       >
-        <span aria-hidden='true' className='flex size-16 items-center justify-center'>
+        <span aria-hidden='true' className='flex size-24 items-center justify-center'>
           <span className='relative'>
-            <ImageSquareIcon className='text-muted-foreground size-12' />
+            <ImageSquareIcon className='text-muted-foreground size-16' weight='light' />
 
-            <span className='bg-foreground text-background absolute -right-2 -bottom-2 flex size-8 items-center justify-center rounded-full ring-2 ring-background'>
-              <PlayIcon className='size-4' weight='fill' />
+            <span className='bg-muted absolute -right-4 -bottom-4 flex size-12 items-center justify-center rounded-xl border-[3px] border-current text-muted-foreground'>
+              <PlayIcon className='size-7' weight='bold' />
             </span>
           </span>
         </span>

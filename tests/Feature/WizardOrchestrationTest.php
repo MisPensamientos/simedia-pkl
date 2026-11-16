@@ -249,7 +249,7 @@ test('the wizard is a full screen on a phone, the setup steps are cards', functi
 
     // Reference is judged from its pictures. Four 208px cards plus gaps and gutters need 908px,
     // so the dialog uses 920px; the other setup steps stay at the setup's own width.
-    expect($setup)->toContain("current === 'reference' ? 'w-[920px]! md:h-[40rem]!' : 'w-[510px]!'")
+    expect($setup)->toContain("current === 'reference' ? 'flex! w-[920px]! flex-col! md:h-[40rem]! overflow-hidden!' : 'w-[510px]!'")
         ->and($wizard)->toContain('(flowLabels ?? WIZARD_STEPS)[step + flowOffset]');
 });
 
@@ -368,7 +368,8 @@ test('the reference grid scrolls without growing the dialog', function () {
     $pick = file_get_contents(resource_path('js/components/simedia/create/CreatePickDialog.tsx'));
     $setup = file_get_contents(resource_path('js/components/simedia/create/CreateSetupDialog.tsx'));
 
-    expect($pick)->toContain('overflow-y-auto')
+    expect($pick)->toContain('<ScrollArea')
+        ->and($pick)->toContain("className='h-full'")
         ->and($pick)->toContain('grid-cols-2')
         ->and($pick)->toContain('md:grid-cols-4')
         ->and($pick)->not->toContain('overflow-x-auto')
@@ -500,9 +501,13 @@ test('the media upload shows a photo mark and a video mark', function () {
 
     expect($upload)->toContain('ImageSquareIcon')
         ->and($upload)->toContain('PlayIcon')
-        ->and($upload)->toContain('-right-2')
-        ->and($upload)->toContain('-bottom-2')
+        ->and($upload)->toContain('size-16')
+        ->and($upload)->toContain('size-12')
+        ->and($upload)->toContain('border-[3px] border-current')
+        ->and($upload)->toContain('text-muted-foreground')
         ->and($upload)->toContain("aria-hidden='true'")
+        ->and($upload)->not->toContain("weight='fill'")
+        ->and($upload)->not->toContain('bg-foreground')
         ->and($upload)->not->toContain('-translate-x-2');
 });
 

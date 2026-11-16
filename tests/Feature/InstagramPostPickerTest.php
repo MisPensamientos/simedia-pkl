@@ -45,6 +45,7 @@ test('the picker filters posts by the account province and the static catalogue 
     expect($picker)->toContain('post.location === location')
         ->and($picker)->toContain('location, async: true')
         ->and($picker)->toContain("TabsTrigger value='instagram'")
+        ->and($picker)->toContain('Follows account province')
         ->and(file_exists(resource_path('js/configs/instagram-posts.ts')))->toBeFalse();
 });
 

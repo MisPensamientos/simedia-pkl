@@ -2,8 +2,9 @@ import { ArrowSquareOutIcon, CheckCircleIcon, CheckIcon, WarningCircleIcon } fro
 
 import { cn } from '@/lib/utils'
 
+import type { ReferenceKind } from '@/types/wizard'
+
 export type ReferenceQuality = 'good' | 'poor' | null
-export type ReferenceKind = 'news' | 'instagram'
 
 /**
  * The shared reference card for Create.
@@ -107,5 +108,3 @@ export const ReferenceCard = ({
     </div>
   )
 }
-
-export default ReferenceCard

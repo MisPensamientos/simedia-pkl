@@ -31,10 +31,31 @@ test('the reference list is a grid and no longer a horizontal strip', function (
 
     expect($pick)->toContain('grid-cols-2')
         ->and($pick)->toContain('md:grid-cols-4')
-        ->and($pick)->toContain('overflow-y-auto')
+        ->and($pick)->toContain("Follows account province · {location ?? 'No province set'}")
+        ->and($pick)->toContain('<ScrollArea')
         ->and($pick)->not->toContain('overflow-x-auto')
         ->and($pick)->not->toContain('CarouselArrow')
         ->and($pick)->not->toContain('edgeMask')
         ->and($card)->toContain('ring-primary ring-2 ring-inset')
         ->and($card)->not->toContain('ring-primary ring-2 ring-offset-2');
+});
+
+test('the reference dialog keeps its header and footer fixed across source tabs', function () {
+    $pick = file_get_contents(resource_path('js/components/simedia/create/CreatePickDialog.tsx'));
+    $setup = file_get_contents(resource_path('js/components/simedia/create/CreateSetupDialog.tsx'));
+
+    expect($pick)->toContain('h-14 shrink-0')
+        ->and($pick)->toContain('h-11 shrink-0')
+        ->and($pick)->toContain('min-h-0 flex-1')
+        ->and($pick)->toContain("className='h-full'")
+        ->and($setup)->toContain('flex shrink-0 flex-col gap-3')
+        ->and($setup)->toContain('flex shrink-0 items-center justify-between border-t')
+        ->and($setup)->toContain('flex! w-[920px]! flex-col! md:h-[40rem]! overflow-hidden!');
+});
+
+test('switching to instagram keeps the article scope unchanged', function () {
+    $flow = file_get_contents(resource_path('js/components/simedia/create/CreateFlow.tsx'));
+
+    expect($flow)->not->toContain("selected === 'instagram' ? 'local'")
+        ->and($flow)->toContain('setScope(nextScope)');
 });

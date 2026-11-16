@@ -175,7 +175,7 @@ export const CreateSetupDialog = ({
           'max-w-[calc(100vw-2rem)]! max-h-[calc(100dvh-2rem)] gap-0 overflow-hidden p-0 max-md:flex! max-md:flex-col!',
           // Reference is judged from its pictures, so on desktop it matches the wizard's Detail
           // step rather than the setup's own width.
-          current === 'reference' ? 'w-[920px]! md:h-[40rem]!' : 'w-[510px]!',
+          current === 'reference' ? 'flex! w-[920px]! flex-col! md:h-[40rem]! overflow-hidden!' : 'w-[510px]!',
           // The account list is the only step that grows with data. A stable frame keeps the footer
           // in place; the list scrolls inside it once there are more rows than fit.
           current === 'account' && 'md:h-[540px]!',
@@ -237,7 +237,7 @@ export const CreateSetupDialog = ({
           />
         </div>
 
-        <div className='flex flex-col gap-3 px-5 pt-5 pb-4 max-md:hidden'>
+        <div className='flex shrink-0 flex-col gap-3 px-5 pt-5 pb-4 max-md:hidden'>
           <div className='flex items-start gap-3'>
             <div className='flex min-w-0 flex-1 flex-col gap-1'>
               {/* One title for the dialog: the phone header names the step visually, this keeps the
@@ -320,7 +320,7 @@ export const CreateSetupDialog = ({
           )}
         </div>
 
-        <div className='border-border flex items-center justify-between border-t px-5 py-3 max-md:hidden'>
+        <div className='border-border flex shrink-0 items-center justify-between border-t px-5 py-3 max-md:hidden'>
           <Button type='button' variant='ghost' size='sm' className='h-8 px-2 text-sm' onClick={back}>
             {index === 0 ? 'Cancel' : 'Back'}
           </Button>

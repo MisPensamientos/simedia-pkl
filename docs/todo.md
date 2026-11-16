@@ -151,6 +151,7 @@ Berlaku untuk semua pekerjaan, termasuk agen.
 | Detail post satu kolom | [x] | `SentimentDetailDialog` memakai `max-w-2xl` dan tinggi tetap; cover 128px, caption Read more + area gulir, alasan, akun, stance dalam satu kolom |
 | Sentimen artikel | [x] | `NewsSentimentClassifier` mengisi `sentiment`, alasan, dan waktu; maksimum 8 artikel per halaman; gagal model tetap `Unrated` |
 | Artikel dapat dibuat konten | [x] | Tombol `Generate` per artikel; `POST /news/{id}/contents` menyemai Content, lalu pipeline Create menulis teks dan membuka wizard |
+| Scroll dan lokasi Reference | [x] | Grid memakai `ScrollArea`; tab Instagram menampilkan provinsi akun di baris scope |
 | Kartu referensi Create | [x] | Cover 4:3 + badan `bg-card`; judul `text-foreground`, metadata muted, quality sebagai baris teks; external link terpisah |
 | Grid referensi gabungan | [x] | `SentimentReferenceCard` menampilkan post dan artikel dalam satu grid; post ber-rank lebih dulu, artikel terbaru setelahnya; tombol `Find articles`/`Refresh articles` di header |
 | Pencarian artikel langsung | [x] | `NewsKeywordSearcher` membaca halaman pencarian Antara/Kompas/Detik serta RSS CNN/CNBC/Kumparan dan sitemap Narasi; cache 30 menit; hasil di-upsert ke `news_items`; test `NewsSearchTest` |
@@ -162,6 +163,7 @@ Berlaku untuk semua pekerjaan, termasuk agen.
 | Pipeline Create | [x] | Detail menyerahkan generation ke `GenerationDialog`; pipeline teks dan gambar dipakai bersama `useAiGeneration`; `Open in Create` tetap dari hasil Content |
 | Empat keadaan data | [x] | Kosong sebelum keyword, kerangka saat mencari, galat di bawah kolom, kisi terisi |
 | Audit ukuran 390 dan 1440 | [x] | Diperiksa di browser pada kedua lebar, tema terang dan gelap |
+| Ikon media stroke | [x] | Foto + kotak `PlayIcon` bertumpuk; weight `light` + border `3px`, play `bold`, stroke `text-muted-foreground` |
 | Latar login BackgroundPaths | [x] | `components/kokonutui/background-paths.tsx`; token `bg-background`/`text-muted-foreground`; login memakai `min-h-svh` |
 | Audit modul Sentiment | [!] | Menunggu PO |
 
@@ -247,7 +249,7 @@ Diurutkan dari yang paling menghalangi.
 | Aset Vite | [x] | Build lulus; dev server dijalankan `npm run dev` |
 | Database | [x] | PostgreSQL 18.6 lewat compose simedia (`simedia-postgres`, 127.0.0.1:5432); SQLite hanya untuk test |
 | Cache | [x] | Redis 8.2.10 lewat compose simedia (`simedia-redis`, 127.0.0.1:6379), `CACHE_STORE=redis`; sesi dan antrean tetap `database` |
-| Test backend | [x] | `php artisan test --compact`: 632 lulus, 3.501 assertion. `phpunit.xml` memaksa SQLite `:memory:` dan `APP_ENV=testing` lewat `<server>`, sehingga `DB_CONNECTION=pgsql` dari shell tidak menyentuh database pengembangan |
+| Test backend | [x] | `php artisan test --compact`: 634 lulus, 3.517 assertion. `phpunit.xml` memaksa SQLite `:memory:` dan `APP_ENV=testing` lewat `<server>`, sehingga `DB_CONNECTION=pgsql` dari shell tidak menyentuh database pengembangan |
 | Worker antrean | [ ] | Tidak ada proses `queue:work`/`queue:listen` |
 | Penjadwal | [ ] | `schedule:run` tidak berjalan. `routes/console.php` hanya menjadwalkan `publications:process-scheduled`. `artisan dev` menyalakan `queue:listen` tetapi **tidak** `schedule:work`, jadi jadwal `Auto Schedule` tidak pernah terkirim tanpa proses terpisah |
 | Gateway AI | [x] | 9router di `http://localhost:20128/v1`, 44 model, generasi ±1 detik |
