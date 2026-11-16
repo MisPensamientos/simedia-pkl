@@ -210,14 +210,15 @@ test('a day card shows image, account, and hour without a title', function () {
     $card = file_get_contents(resource_path('js/components/simedia/schedule/ScheduleCard.tsx'));
 
     expect($card)->toContain('handle')
-        ->and($card)->not->toContain('line-clamp-2')
-        ->and($card)->toContain('h-[50px] w-10')
+        ->and($card)->toContain('line-clamp-2')
+        ->and($card)->toContain('break-all')
+        ->and($card)->toContain('h-[45px] w-9')
         ->and($card)->toContain('object-cover')
         ->and($card)->toContain('type=\'time\'')
         ->and($card)->toContain('compact')
         ->and($card)->not->toContain('ContentPreview')
         ->and(file_get_contents(resource_path('js/components/simedia/schedule/ScheduleCalendar.tsx')))
-        ->toContain('w-[8.75rem]')
+        ->toContain('w-[9.5rem]')
         ->toContain("<ScrollArea orientation='horizontal'");
 });
 

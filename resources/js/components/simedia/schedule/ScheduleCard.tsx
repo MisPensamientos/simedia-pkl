@@ -121,7 +121,7 @@ export const ScheduleCard = ({
             canCancel && 'pr-5'
           )}
         >
-          <span className='block truncate text-xs font-medium'>{handle}</span>
+          <span title={handle} className='line-clamp-2 block text-xs leading-4 font-medium break-all'>{handle}</span>
         </button>
 
         {timeField}
@@ -147,7 +147,7 @@ export const ScheduleCard = ({
           <span
             className={cn(
               'bg-muted relative block overflow-hidden rounded-md',
-              compact ? 'h-10 w-8' : 'h-[50px] w-10'
+              compact ? 'h-10 w-8' : 'h-[45px] w-9'
             )}
           >
             {image ? (
@@ -166,7 +166,7 @@ export const ScheduleCard = ({
             canCancel && 'pr-5'
           )}
         >
-          <span className='block truncate text-xs font-medium'>{handle}</span>
+          <span title={handle} className='line-clamp-2 block text-xs leading-4 font-medium break-all'>{handle}</span>
           {status ? (
             <span className='text-muted-foreground mt-0.5 flex items-center gap-1 text-[10px]'>
               <ContentStatusIcon state={status} className='size-3' />

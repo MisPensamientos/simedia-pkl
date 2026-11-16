@@ -146,7 +146,7 @@ const WeekGrid = ({
           data-date={column.date}
           aria-label={`${DAY_LABEL[index % 7]} ${column.date}`}
           className={cn(
-            'border-border flex h-[28rem] w-[8.75rem] max-w-[9.5rem] shrink-0 flex-col gap-2 overflow-hidden rounded-lg border p-2',
+            'border-border flex h-[28rem] w-[9.5rem] shrink-0 flex-col gap-2 overflow-hidden rounded-lg border p-2',
             isToday && 'border-foreground'
           )}
           {...dropHandlers(column.date, setOver, onDrop)}
