@@ -65,6 +65,9 @@ return [
         'token' => env('APIFY_TOKEN'),
         'base_url' => env('APIFY_BASE_URL', 'https://api.apify.com/v2'),
         'actor' => env('APIFY_INSTAGRAM_ACTOR', 'apify~instagram-scraper'),
+        // Sentiment needs caption search; the hashtag actor above cannot do it. Unset means the
+        // feature reports the missing actor instead of pretending it works.
+        'keyword_actor' => env('APIFY_KEYWORD_ACTOR'),
         'timeout' => (int) env('APIFY_TIMEOUT', 120),
         // Results older than this are not fetched, so a quiet province keeps its last good rows.
         'newer_than' => env('APIFY_POSTS_NEWER_THAN', '30 days'),

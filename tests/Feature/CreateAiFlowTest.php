@@ -14,18 +14,18 @@ uses(RefreshDatabase::class);
  */
 test('the ai flow seeds a draft, writes it, selects the version, then draws the slides', function () {
     $hook = file_get_contents(resource_path('js/lib/use-ai-generation.ts'));
+    $pipeline = file_get_contents(resource_path('js/lib/content-generation.ts'));
 
-    $create = strpos($hook, "'/api/v1/contents'");
-    $generate = strpos($hook, '/generations`');
-    $select = strpos($hook, '/selected-version');
-    $batch = strpos($hook, '/image-generations/batches');
+    $generate = strpos($pipeline, '/generations`');
+    $select = strpos($pipeline, '/selected-version');
+    $batch = strpos($pipeline, '/image-generations/batches');
 
-    expect($create)->not->toBeFalse()
+    expect($hook)->toContain("'/api/v1/contents'")
+        ->and($hook)->toContain('generateContent({ contentId, versionId, slides, seedMedia })')
         ->and($generate)->not->toBeFalse()
         ->and($select)->not->toBeFalse()
         ->and($batch)->not->toBeFalse()
         // Order matters: a batch has to write into the version the content already shows.
-        ->and($create)->toBeLessThan($generate)
         ->and($generate)->toBeLessThan($select)
         ->and($select)->toBeLessThan($batch);
 });
@@ -40,26 +40,26 @@ test('a carousel seed carries one slide per requested slide, so the draft is val
 });
 
 test('the batch is polled until every image settled, not once', function () {
-    $hook = file_get_contents(resource_path('js/lib/use-ai-generation.ts'));
+    $pipeline = file_get_contents(resource_path('js/lib/content-generation.ts'));
 
     // Only these three states end the wait; `pending`, `processing` and `waiting` keep it going.
-    expect($hook)->toContain("batch.status !== 'completed'")
-        ->and($hook)->toContain("batch.status !== 'partial'")
-        ->and($hook)->toContain("batch.status !== 'failed'")
-        ->and($hook)->toContain('item.slide_index')
-        ->and($hook)->toContain('mediaUrls[item.slide_index] = item.url');
+    expect($pipeline)->toContain("batch.status !== 'completed'")
+        ->and($pipeline)->toContain("batch.status !== 'partial'")
+        ->and($pipeline)->toContain("batch.status !== 'failed'")
+        ->and($pipeline)->toContain('item.slide_index')
+        ->and($pipeline)->toContain('mediaUrls[item.slide_index] = item.url');
 });
 
 test('a generation that never leaves pending fails instead of spinning forever', function () {
-    $hook = file_get_contents(resource_path('js/lib/use-ai-generation.ts'));
+    $pipeline = file_get_contents(resource_path('js/lib/content-generation.ts'));
 
     // With no queue worker running, the row stays `pending` and no endpoint ever changes it. The
     // dialog used to sit on "writing the draft" indefinitely, which reads as slow rather than broken.
-    expect($hook)->toContain('GENERATION_WAIT_MS')
-        ->and($hook)->toContain('Date.now()')
-        ->and($hook)->toContain('The generation did not start')
+    expect($pipeline)->toContain('GENERATION_WAIT_MS')
+        ->and($pipeline)->toContain('Date.now()')
+        ->and($pipeline)->toContain('The generation did not start')
         // The wait has to be a real ceiling, not a counter that a fast poll could exhaust.
-        ->and($hook)->toContain('timedOut');
+        ->and($pipeline)->toContain('deadline');
 });
 
 test('the create page maps the generated media onto the wizard draft', function () {

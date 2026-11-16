@@ -1,5 +1,5 @@
 import type { Icon as PhosphorIcon } from '@phosphor-icons/react'
-import { ChartBarIcon, HouseIcon, PlusIcon, FileTextIcon, CalendarDotsIcon, StackIcon, UsersThreeIcon } from '@phosphor-icons/react'
+import { ChartBarIcon, HouseIcon, PlusIcon, FileTextIcon, CalendarDotsIcon, PulseIcon, StackIcon, UsersThreeIcon } from '@phosphor-icons/react'
 
 export type NavItem = {
   icon: PhosphorIcon
@@ -11,7 +11,7 @@ export type NavItem = {
 }
 
 /**
- * The six destinations, in sidebar order. Sidebar, bottom navigation, and command palette all read
+ * The eight destinations, in sidebar order. Sidebar, bottom navigation, and command palette all read
  * this list, so the three can never disagree.
  */
 export const navItems: NavItem[] = [
@@ -21,16 +21,20 @@ export const navItems: NavItem[] = [
   { icon: CalendarDotsIcon, label: 'Schedule', href: '/simedia/schedule', activePath: '/simedia/schedule' },
   { icon: StackIcon, label: 'Batch', href: '/simedia/batch', activePath: '/simedia/batch' },
   { icon: UsersThreeIcon, label: 'Accounts', href: '/simedia/accounts' },
-  { icon: ChartBarIcon, label: 'Analytics', href: '/simedia/analytics' }
+  { icon: ChartBarIcon, label: 'Analytics', href: '/simedia/analytics' },
+  { icon: PulseIcon, label: 'Sentiment', href: '/simedia/sentiment' }
 ]
 
 /**
- * On a phone Create lives in the header and Analytics is reached from the sheet, so the bottom bar
- * holds the other four. Both bars read this list rather than slicing `navItems`, so removing a
+ * On a phone Create lives in the header and Analytics and Sentiment are reached from the sheet, so
+ * the bottom bar holds the other four. Both bars read this list rather than slicing `navItems`, so removing a
  * destination from one never silently moves it into the other.
  */
 export const bottomNavItems: NavItem[] = navItems.filter(
-  (item) => item.href !== '/simedia/content/create' && item.href !== '/simedia/analytics'
+  (item) =>
+    item.href !== '/simedia/content/create' &&
+    item.href !== '/simedia/analytics' &&
+    item.href !== '/simedia/sentiment'
 )
 
 /**

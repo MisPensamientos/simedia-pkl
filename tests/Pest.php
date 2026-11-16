@@ -1,5 +1,7 @@
 <?php
 
+use App\Enums\Sentiment;
+use App\Services\Ai\RiverTextGenerator;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -47,4 +49,63 @@ expect()->extend('toBeOne', function () {
 function something()
 {
     // ..
+}
+
+/**
+ * Raw actor items shaped like a keyword search answer.
+ *
+ * Shared by the searcher and the endpoint tests; a PHP function only exists once its file is loaded.
+ *
+ * @return list<array<string, mixed>>
+ */
+function fakeKeywordItems(string $keyword, int $count): array
+{
+    $items = [];
+
+    for ($index = 0; $index < $count; $index++) {
+        $items[] = [
+            'shortCode' => 'KW-'.$index,
+            'type' => 'Image',
+            'caption' => 'Warga menyebut '.$keyword.' edisi '.$index,
+            'likesCount' => 100 + $index,
+            'commentsCount' => $index,
+            'timestamp' => now()->subHours($index)->toIso8601String(),
+            'displayUrl' => 'https://cdn.test/'.$index.'.jpg',
+            'hashtags' => ['#'.$keyword],
+            'ownerUsername' => 'warta.kalteng',
+        ];
+    }
+
+    return $items;
+}
+
+/**
+ * A model answer with one verdict per post, all positive.
+ *
+ * @param  list<array<string, mixed>>  $items
+ * @return array<string, array{sentiment: Sentiment, reason: string}>
+ */
+function fakeKeywordVerdicts(array $items): array
+{
+    $verdicts = [];
+
+    foreach ($items as $item) {
+        $verdicts[$item['shortCode']] = ['sentiment' => Sentiment::Positive, 'reason' => 'Mentions the keyword neutrally.'];
+    }
+
+    return $verdicts;
+}
+
+/**
+ * Binds a text generator whose answer is a usable draft, for endpoint tests that need no model.
+ */
+function bindWriter(): void
+{
+    app()->bind(RiverTextGenerator::class, fn () => new class extends RiverTextGenerator
+    {
+        public function generate(array $context, ?string $systemPrompt = null): array
+        {
+            return ['headline' => 'H', 'body' => 'B', 'hashtags' => ['#x']];
+        }
+    });
 }

@@ -19,7 +19,7 @@ Seluruh teks antarmuka memakai bahasa Inggris. Ini berlaku untuk judul halaman, 
 
 | Contoh | Penulisan |
 | --- | --- |
-| Nama modul | Dashboard, Content, Create, Accounts, Analytics |
+| Nama modul | Dashboard, Content, Create, Schedule, Batch, Accounts, Analytics, Sentiment |
 | Status konten | Draft, Published |
 | Status publikasi | Pending, Sending, Published, Failed, Unknown, Cancelled |
 | Tombol utama | Save draft, Schedule, Publish now, Retry |
@@ -143,7 +143,7 @@ Jarak antar bagian harus lebih besar daripada jarak di dalam bagian. Skala Tailw
 | Tombol tema | Di header; pilihan diingat dan diterapkan sebelum tampilan pertama |
 | Judul halaman | Lewat `SimediaPageHeader` berisi judul, deskripsi, dan aksi |
 
-Urutan tujuan: Dashboard, Content, Create, Schedule, Accounts, Analytics. Create tetap menjadi tujuan di sidebar dan membuka menu platform. Di ponsel, Create pindah ke ujung kiri header dan bottom nav memuat empat tujuan: Dashboard, Content, Schedule, Accounts; Analytics dibuka dari sheet menu.
+Urutan tujuan: Dashboard, Content, Create, Schedule, Batch, Accounts, Analytics, Sentiment. Create tetap menjadi tujuan di sidebar dan membuka menu platform. Di ponsel, Create pindah ke ujung kiri header dan bottom nav memuat lima tujuan: Dashboard, Content, Schedule, Batch, Accounts; Analytics dan Sentiment dibuka dari sheet menu.
 
 Menu platform dirender di dalam rail, bukan sebagai kartu mengambang: panelnya turun tepat di bawah baris Create, rata kiri dengan baris itu, dan label tujuan ikut terbuka selama menu aktif karena daftar platform adalah konteks untuk memilih. Popover Base UI tetap memakai `Portal`, tetapi `container` diarahkan ke rail itu sendiri sehingga panel masuk ke dalam sidebar. Karena `open` dimiliki sidebar, klik di luar yang ditangani popover sekaligus mengembalikan rail ke ikon — itu sebabnya tidak ada overlay: overlay yang cukup lebar untuk menangkap semua klik di luar akan menutupi rail dan memblokir tujuannya.
 
@@ -175,6 +175,7 @@ Satu daftar konfigurasi menjadi sumber label, ikon, dan status platform. Label R
 | Create | CreateSetupDialog, CreateModeDialog, CreateAccountDialog, CreateSourceDialog, CreatePickDialog, AiProcessView |
 | Content | ContentFilters, ContentPreview, MediaTile, DraftStrip, ContentGrid, ContentTabs, ContentDetailDialog |
 | Schedule | ScheduleCalendar, ScheduleCard, ScheduleAddDialog |
+| Sentiment | SentimentSearchBar, SentimentCard, SentimentDetailDialog |
 | Accounts | AccountDetailDialog, AccountSetupWizard, AccountLocationStep, AccountTemplateStep, AccountTemplateCarousel |
 | Analytics | AnalyticsKpiRow, AnalyticsChart |
 | Dashboard | DashboardAttentionStrip, DashboardKpiRow, ContentCompositionChart, PublishingActivityChart, RecentPublications |
@@ -209,6 +210,7 @@ Aturan komponen:
 | Schedule | Kepala halaman, `Add drafts`, toolbar kalender dengan tiga tampilan, kalender minggu/bulan/daftar | Menempatkan draf pada hari dan menulis jamnya |
 | Accounts | Kepala halaman, tiga KPI, tabel tiga kolom (Account, Location, Status), dialog detail dua kolom | Membuka detail akun |
 | Analytics | Kepala halaman, baris filter yang sama dengan Content, empat KPI, satu grafik gabungan, kisi pos, detail pos | Menyaring akun, platform, dan rentang |
+| Sentiment | Kepala halaman, panel pencarian keyword, ringkasan kelas, kisi kartu bukti, dialog detail dua kolom pembuatan konten | Mencari keyword, membuat Content Contra atau Pro dengan AI |
 
 Aturan pola:
 
@@ -387,6 +389,8 @@ Aturan alur Schedule:
 | Publication failed | destructive, teks Failed |
 | Publication unknown | kuning tenang, teks Unknown |
 | Publication cancelled | outline, teks Cancelled |
+| Sentiment positive | hijau tenang, ikon tren naik, teks Positive |
+| Sentiment negative | destructive, ikon tren turun, teks Negative |
 | Account connected | hijau tenang, teks Connected |
 | Account needs reconnect | kuning tenang, teks Needs reconnect |
 | Account disconnected | muted, teks Disconnected |
@@ -415,6 +419,35 @@ Views, likes, dan comments berbagi satu kartu. Views memakai sumbu kiri karena l
 Grafik tidak lagi punya kontrol periode sendiri. Rentang waktu dimiliki baris filter, jadi kartu tidak mungkin menampilkan rentang yang berbeda, dan "7 hari" berarti jendela yang sama seperti di halaman Content. Kartu hanya menulis rentangnya di deskripsi. Karena grafik selalu memplot sejumlah hari tetap, `All time` menggambar 90 hari terakhir dan kartunya menulis demikian — bukan "all time", yang akan menjanjikan lebih dari yang digambar. Grafiknya monokrom: Views dan Likes memakai `--color-foreground`, Comments memakai `--color-muted-foreground`, tanpa warna chart.
 
 Dengan `All time`, kisi dan KPI memuat seluruh pos terbit, sedangkan grafik tetap menggambar 90 hari terakhir dan kartunya menulis rentang itu. Jendela tanpa metrik menampilkan keadaan kosong, bukan sumbu kosong: recharts menggambar bidang kosong untuk data kosong, dan pesan lebih jujur.
+
+### Alur Sentiment
+
+Sentiment menjawab satu pertanyaan: bagaimana Instagram membicarakan keyword ini, dan sudut apa yang bisa ditulis redaksi. Halaman ini bukan monitor merek dan bukan analitik tren; setiap baris adalah hasil pencarian berbayar yang disimpan.
+
+| Bagian | Ketentuan |
+| --- | --- |
+| Panel cari | Satu label `Search posts by keyword`, kolom dengan ikon kaca pembesar, tombol `Search` setinggi 44px, dan chip keyword yang pernah dicari |
+| Ringkasan | `Posts mentioning “keyword”`, jumlah post, jumlah Positive dan Negative dengan ikon tren |
+| Kisi | Empat kolom di desktop, dua di tablet, satu di ponsel; kartu memuat gambar 4:3, badge kelas kiri atas, handle, potongan caption, like, komentar, dan umur post |
+| Dialog | Handle dan metadata di kepala, gambar dan caption di kiri, alasan kelas, pemilih akun, dan dua kolom pembuatan konten di kanan |
+| Keadaan | Kosong sebelum pencarian, memuat berupa kisi kerangka, galat di bawah kolom cari, terisi berupa kisi |
+
+Aturan alur Sentiment:
+
+- Pencarian adalah mutasi berbayar, bukan pemuatan halaman. Chip keyword membuka tautan `?keyword=` tanpa memanggil penyedia; pencarian baru memanggil `POST /api/v1/sentiment-searches` lalu mengunjungi halaman dengan keyword dari jawaban server.
+- Selama pencarian berjalan, tombol `Search` nonaktif dan kisi diganti kerangka. Galat validasi 422 atau kegagalan penyedia tampil sebagai satu kalimat `role="alert"` di bawah kolom, bukan banner terpisah.
+- Badge kelas selalu memuat teks dan ikon, bukan warna saja. Positive memakai `bg-brand text-brand-foreground`, Negative memakai `bg-destructive/10 text-destructive`.
+- Kartu adalah satu tombol dengan nama aksesibel berisi handle, kelas, dan potongan caption. Hover mengangkat kartu 2px dan memperbesar gambar 1.02; `prefers-reduced-motion` mematikan keduanya.
+- Dialog hanya satu lapisan. Dua kolom `Contra` dan `Pro` selalu tampil sejajar, karena keduanya pembanding, bukan tab. Kolom yang sesuai kelas ditandai `Suggested`, bukan dikunci; kedua tombol selalu aktif.
+- Pemilih `Create with` menentukan akun dan template untuk draft baru. Tanpa akun terhubung, kedua tombol nonaktif dan dialog menautkan ke Accounts.
+- Slot kosong menampilkan satu kalimat arahan dan tombol `Generate contra content`/`Generate pro content`. Tombol menjalankan pipeline Create, bukan penulis teks terpisah.
+- Selama berjalan, kolom menampilkan `Writing the draft…` lalu `Drawing slides…`; kedua tombol nonaktif untuk mencegah biaya ganda.
+- Slot selesai menampilkan gambar, headline, format Content, status draft, `Open in Create`, dan `Generate again`. Tidak ada `Copy` caption.
+- `Open in Create` menyimpan draft ke jalur `sessionStorage` yang sama dengan modul Content lalu membuka wizard; draft tetap dapat disunting dan diterbitkan dari sana.
+- Menulis satu slot tidak menyentuh slot lain dan tidak menutup dialog. Satu stance hanya memiliki satu Content; generate ulang menambah versi AI di Content yang sama.
+- Galat generasi tampil di dalam dialog dan slot lama tetap utuh. Seed Content yang gagal tidak digandakan; `Generate again` memakai Content yang sama.
+- Judul dialog memakai serif lewat `DialogTitle`; handle, label kolom, isi draf, dan tombol memakai sans. Angka like/komentar memakai mono tabular.
+- Tidak ada paginasi; server mengirim maksimum 60 post per keyword. Peringatan hasil sebagian ditampilkan sebagai toast sebelum halaman dimuat ulang.
 
 ### Tab
 

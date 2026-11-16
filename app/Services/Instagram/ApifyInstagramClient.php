@@ -69,4 +69,52 @@ class ApifyInstagramClient
 
         return array_values(array_filter($items, 'is_array'));
     }
+
+    /**
+     * Keyword search through a second actor, because the hashtag actor above cannot search captions.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    public function searchPosts(string $keyword, int $limit = 30): array
+    {
+        $token = config('services.apify.token');
+        $actor = config('services.apify.keyword_actor');
+
+        if (! is_string($token) || trim($token) === '') {
+            throw new RuntimeException('Instagram scraping is not configured on this server.');
+        }
+
+        if (! is_string($actor) || trim($actor) === '') {
+            throw new RuntimeException('Keyword search is not configured on this server.');
+        }
+
+        try {
+            $response = Http::withToken(trim($token))
+                ->acceptJson()
+                ->asJson()
+                ->timeout((int) config('services.apify.timeout', 120))
+                ->post(
+                    rtrim((string) config('services.apify.base_url', 'https://api.apify.com/v2'), '/')
+                    .'/acts/'.$actor.'/run-sync-get-dataset-items',
+                    [
+                        'keywords' => [trim($keyword)],
+                        'maxItems' => max(1, $limit),
+                    ],
+                );
+        } catch (ConnectionException) {
+            throw new RuntimeException('Instagram scraping could not be reached.');
+        }
+
+        if (! $response->successful()) {
+            throw new RuntimeException('Instagram scraping was refused (HTTP '.$response->status().').');
+        }
+
+        $items = $response->json();
+
+        if (! is_array($items)) {
+            throw new RuntimeException('Instagram scraping returned no list.');
+        }
+
+        return array_values(array_filter($items, 'is_array'));
+    }
 }

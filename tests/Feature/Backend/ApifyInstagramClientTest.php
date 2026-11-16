@@ -74,3 +74,40 @@ test('a carousel keeps its children as slide images', function () {
         ->and($post['slide_count'])->toBe(3)
         ->and($post['image_urls'])->toBe(['https://cdn.test/1.jpg', 'https://cdn.test/2.jpg', 'https://cdn.test/3.jpg']);
 });
+
+test('the keyword search calls the second actor with the keyword input', function () {
+    Http::fake(['api.apify.com/*' => Http::response([['shortCode' => 'K1']])]);
+    config([
+        'services.apify.token' => 'test-token',
+        'services.apify.keyword_actor' => 'apidojo~instagram-scraper',
+    ]);
+
+    $items = app(ApifyInstagramClient::class)->searchPosts('kalteng', 25);
+
+    expect($items)->toHaveCount(1);
+    Http::assertSent(fn ($request) => str_contains($request->url(), 'apidojo~instagram-scraper')
+        && $request['keywords'] === ['kalteng']
+        && $request['maxItems'] === 25);
+});
+
+test('the keyword actor is optional and says so when it is missing', function () {
+    Http::fake();
+    config(['services.apify.token' => 'test-token', 'services.apify.keyword_actor' => null]);
+
+    expect(fn () => app(ApifyInstagramClient::class)->searchPosts('kalteng'))
+        ->toThrow(RuntimeException::class, 'Keyword search is not configured on this server.');
+
+    Http::assertNothingSent();
+});
+
+test('the keyword token never appears in the failure', function () {
+    Http::fake(['api.apify.com/*' => Http::response(['error' => ['type' => 'forbidden']], 403)]);
+    config(['services.apify.token' => 'super-secret-keyword-token', 'services.apify.keyword_actor' => 'apidojo~instagram-scraper']);
+
+    try {
+        app(ApifyInstagramClient::class)->searchPosts('kalteng');
+        $this->fail('The refused call did not throw.');
+    } catch (RuntimeException $exception) {
+        expect($exception->getMessage())->not->toContain('super-secret-keyword-token');
+    }
+});

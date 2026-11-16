@@ -1,0 +1,28 @@
+import type { Content } from '@/types/narvia-types'
+
+export type SentimentClass = 'positive' | 'negative'
+
+export type SentimentStance = 'contra' | 'pro'
+
+/** One searched post, as the page receives it from `SentimentPostResource`. */
+export type SentimentPost = {
+  id: number
+  keyword: string
+  short_code: string
+  url: string | null
+  handle: string | null
+  caption: string
+  hashtags: string[]
+  likes: number
+  comments: number
+  type: string
+  slide_count: number
+  image_urls: string[]
+  published_at: string | null
+  sentiment: SentimentClass
+  sentiment_reason: string
+  contra: Content | null
+  pro: Content | null
+  contra_written_at: string | null
+  pro_written_at: string | null
+}

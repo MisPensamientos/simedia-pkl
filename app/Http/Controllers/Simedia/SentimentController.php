@@ -1,0 +1,72 @@
+<?php
+
+namespace App\Http\Controllers\Simedia;
+
+use App\Http\Controllers\Controller;
+use App\Http\Resources\Api\V1\InstagramAccountResource;
+use App\Http\Resources\Api\V1\SentimentPostResource;
+use App\Models\InstagramAccount;
+use App\Models\SentimentPost;
+use Illuminate\Http\Request;
+use Inertia\Inertia;
+use Inertia\Response;
+
+/**
+ * The Sentiment page.
+ *
+ * Every row belongs to the signed-in operator, because every verdict was paid for by their search.
+ * The keyword chosen is remembered through the query string so a refreshed page stays on the same
+ * keyword; without one, the most recent keyword is shown.
+ */
+class SentimentController extends Controller
+{
+    /** How many posts one keyword sends to the page. */
+    private const POSTS = 60;
+
+    public function index(Request $request): Response
+    {
+        $userId = (int) $request->user()->id;
+
+        $keywords = SentimentPost::query()
+            ->where('user_id', $userId)
+            ->distinct()
+            ->orderBy('keyword')
+            ->pluck('keyword')
+            ->map(static fn ($keyword): string => (string) $keyword)
+            ->values()
+            ->all();
+
+        $asked = $request->query('keyword');
+        $selected = is_string($asked) && $asked !== ''
+            ? mb_strtolower(trim($asked))
+            : ($keywords[0] ?? null);
+
+        $posts = $selected === null
+            ? collect()
+            : SentimentPost::query()
+                ->where('user_id', $userId)
+                ->where('keyword', $selected)
+                ->with([
+                    'contraContent.versions', 'contraContent.targets',
+                    'proContent.versions', 'proContent.targets',
+                ])
+                ->orderByDesc('likes')
+                ->orderByDesc('published_at')
+                ->limit(self::POSTS)
+                ->get();
+
+        $accounts = InstagramAccount::query()
+            ->where('user_id', $userId)
+            ->where('status', 'connected')
+            ->whereNull('superseded_at')
+            ->orderBy('id')
+            ->get();
+
+        return Inertia::render('sentiment', [
+            'keywords' => $keywords,
+            'selectedKeyword' => $selected,
+            'posts' => SentimentPostResource::collection($posts)->resolve(),
+            'accounts' => InstagramAccountResource::collection($accounts)->resolve(),
+        ]);
+    }
+}

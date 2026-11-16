@@ -9,6 +9,7 @@ use App\Http\Controllers\Api\V1\InstagramPostController;
 use App\Http\Controllers\Api\V1\MediaController;
 use App\Http\Controllers\Api\V1\NewsController;
 use App\Http\Controllers\Api\V1\PublicationController;
+use App\Http\Controllers\Api\V1\SentimentController;
 use App\Http\Controllers\Simedia\AnalyticsController;
 use App\Http\Controllers\Simedia\CreateController;
 use Illuminate\Support\Facades\Route;
@@ -101,4 +102,11 @@ Route::middleware(['web', 'auth', 'throttle:60,1'])->prefix('v1')->name('api.v1.
     Route::patch('/publications/{publication}/schedule', [PublicationController::class, 'reschedule'])->name('publications.reschedule');
     Route::post('/publications/{publication}/cancel', [PublicationController::class, 'cancel'])->name('publications.cancel');
     Route::post('/publications/{publication}/reconcile', [PublicationController::class, 'reconcile'])->name('publications.reconcile');
+
+    // Sentiment spends provider credit inside the request; the search keeps its own tight budget.
+    Route::post('/sentiment-searches', [SentimentController::class, 'search'])
+        ->middleware('throttle:6,1')
+        ->name('sentiment-searches.store');
+    Route::post('/sentiment-posts/{sentimentPost}/contents', [SentimentController::class, 'createContent'])
+        ->name('sentiment-posts.contents.store');
 });

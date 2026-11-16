@@ -62,6 +62,7 @@ app/
     ImageGeneration/      panggilan Cloudflare, prompt, penyimpanan, batas laju
     Instagram/            klien Apify, normalizer, klasifikasi, re-host gambar, penyegar post
     News/                 pengambil feed, normalizer, dan penyegar berita
+    Sentiment/            gerbang keyword, klasifikasi, penulisan draf, pencarian tersimpan
     Publishing/           guard, penerbitan, rekonsiliasi, dan proses terjadwal
   Support/                katalog provinsi
 ```
@@ -88,6 +89,7 @@ Struktur yang masih berupa rencana dan belum ada: `Services/Cache` dan `Services
 | post_metrics | Metrik harian per pos terbit | Milik pengguna, konten, dan akun |
 | instagram_posts | Post referensi hasil scrape per provinsi | Berdiri sendiri; diganti tiap refresh; satu baris per `location` + `short_code`; `usable` menyimpan verdict classifier, null untuk baris lama |
 | news_items | Artikel hasil `news:refresh` | Berdiri sendiri; satu baris per URL per edisi |
+| sentiment_posts | Post hasil pencarian keyword, putusan kelas, dan tautan Content per stance | Milik pengguna; unik per `user_id` + `keyword` + `short_code`; `contra_content_id`/`pro_content_id` null saat draf dihapus |
 
 Id seluruh tabel berupa bigint, bukan ULID seperti di narvia-v1: frontend simedia memakai `id: number` di TypeScript, dan backend yang menyesuaikan. Kunci opsional yang kosong tidak dikirim resource, sehingga bentuk balasan cocok dengan tipe opsional di sisi klien.
 
@@ -148,6 +150,8 @@ Endpoint JSON berada di bawah `/api/v1`. Halaman memakainya untuk mutasi; tiga e
 | POST /publications/{id}/cancel | Membatalkan publikasi yang belum dikirim |
 | PATCH /publications/{id}/schedule | Memindahkan publikasi `PENDING` ke waktu lain; waktu lampau dan publikasi yang sudah mulai ditolak |
 | POST /publications/{id}/reconcile | Menyelesaikan publikasi `UNKNOWN` secara manual |
+| POST /sentiment-searches | Mencari post Instagram berdasarkan keyword lewat aktor Apify kedua, menyaring caption, mengklasifikasi post baru, lalu menyimpan hasilnya; dibatasi 6 panggilan per menit |
+| POST /sentiment-posts/{id}/contents | Membuat atau memakai ulang satu Content draft untuk stance `contra`/`pro`, dengan akun milik pemanggil; AI dan gambar dilanjutkan lewat endpoint Content yang sama dengan Create |
 
 Rute bulk dan publish didaftarkan sebelum `/contents/{id}` supaya tidak terbaca sebagai id. Seluruh grup memakai middleware `web` dan `auth` dengan pembatas 60 permintaan per menit; `news/refresh` menambah pembatas 6 per menit. CSRF dan sesi berlaku sama seperti halaman. Wizard memakai tiga endpoint berurutan: simpan draf, lalu `publish` untuk terbit sekarang atau `schedule` untuk waktu pilihan pengguna. Target menyimpan `media_urls` yang sama dengan slide versi terpilih, karena guard publikasi memeriksa daftar media milik target.
 
@@ -158,6 +162,13 @@ Halaman Schedule memanggil `POST /contents/{id}/schedule` sekali per draf dalam 
 | Halaman | Rute | Props |
 | --- | --- | --- |
 | Schedule | `GET /simedia/schedule` | `contents`, `publications`, `accounts`, `lastDay` — sama dengan Content |
+| Sentiment | `GET /simedia/sentiment` | `keywords`, `selectedKeyword`, `posts`, `accounts` — hanya baris dan akun milik pemanggil, maksimum 60 post per keyword |
+
+### Prop Sentiment
+
+`SentimentController` mengirim keyword unik milik pemanggil, keyword terpilih dari `?keyword=`, maksimum 60 post untuk keyword itu, dan akun Instagram terhubung milik pemanggil. Baris dibentuk `SentimentPostResource`: fakta post, kelas `positive`/`negative`, alasan, dan dua slot `contra`/`pro` berisi `ContentResource` yang sudah memuat versi dan target. Halaman tidak mengambil data kedua; semua yang tampil datang bersama props.
+
+Pencarian adalah mutasi sinkron. `POST /api/v1/sentiment-searches` menjalankan aktor keyword Apify, membuang post yang caption-nya tidak menyebut keyword sebagai kata utuh, mengklasifikasi hanya post baru, lalu meng-upsert fakta post. `sentiment*` dan kedua tautan Content tidak pernah ditimpa oleh pencarian ulang. Kegagalan scrape dijawab `201` dengan `warning`; kegagalan klasifikasi dijawab `503` sebelum satu baris pun ditulis, dan `503` juga dipakai bila endpoint pembuatan atau penulisan draft gagal. Dua slot menunjuk ke `contents` lewat `contra_content_id` dan `pro_content_id`; endpoint `POST /api/v1/sentiment-posts/{id}/contents` hanya menyemai draft dan menautkannya. Generate teks, pemilihan versi, dan gambar memakai jalur Create yang sudah ada. Baris milik operator lain dijawab `404`, dan akun yang bukan milik pemanggil atau tidak terhubung ditolak `422`.
 
 ### Konvensi API
 
@@ -231,10 +242,12 @@ Tidak ada folder `actions/`: pemanggil API untuk mutasi berada di `lib/` dan di 
 | /simedia/accounts | Accounts, sekaligus callback penghubungan akun |
 | /simedia/schedule | Schedule |
 | /simedia/analytics | Analytics |
+| /simedia/batch | Batch |
+| /simedia/sentiment | Sentiment |
 
 Awalan rute memakai `/simedia`, sama dengan nama sistem, sehingga kode dan alamat tidak memakai nama lama.
 
-Lima rute halaman di atas adalah seluruh halaman frontend yang terpasang. Create bukan rute: `CreateProvider` di `AppLayout` membuka flow sebagai dialog di halaman mana pun, dengan state `?create=1` dan `&draft=<id>`. Detail akun, onboarding lokasi, onboarding template, dan callback juga dialog di halaman Accounts, dan Composio kembali ke `/simedia/accounts?connected_account_id=…`. Rute web berjumlah sembilan: lima halaman itu, rute `/` yang mengalihkan ke `/simedia/home`, `login` GET, `login` POST, dan `logout` POST. Tidak ada rute `/simedia/publication` maupun `/simedia/content/{id}`.
+Tujuh rute halaman di atas adalah seluruh halaman frontend yang terpasang. Create bukan rute: `CreateProvider` di `AppLayout` membuka flow sebagai dialog di halaman mana pun, dengan state `?create=1` dan `&draft=<id>`. Detail akun, onboarding lokasi, onboarding template, dan callback juga dialog di halaman Accounts, dan Composio kembali ke `/simedia/accounts?connected_account_id=…`. Rute web berjumlah sebelas: tujuh halaman itu, rute `/` yang mengalihkan ke `/simedia/home`, `login` GET, `login` POST, dan `logout` POST. Tidak ada rute `/simedia/publication` maupun `/simedia/content/{id}`.
 
 ### Prop Analytics
 
