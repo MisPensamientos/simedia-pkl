@@ -175,7 +175,8 @@ Satu daftar konfigurasi menjadi sumber label, ikon, dan status platform. Label R
 | Create | CreateSetupDialog, CreateModeDialog, CreateAccountDialog, CreatePickDialog, AiProcessView |
 | Content | ContentFilters, ContentPreview, MediaTile, DraftStrip, ContentGrid, ContentTabs, ContentDetailDialog |
 | Schedule | ScheduleCalendar, ScheduleCard, ScheduleAddDialog |
-| Sentiment | SentimentSearchBar, SentimentCard, SentimentDetailDialog |
+| Sentiment | SentimentSearchBar, SentimentReferenceCard, SentimentDetailDialog, GenerationDialog |
+| Login | BackgroundPaths |
 | Accounts | AccountDetailDialog, AccountSetupWizard, AccountLocationStep, AccountTemplateStep, AccountTemplateCarousel |
 | Analytics | AnalyticsKpiRow, AnalyticsChart |
 | Dashboard | DashboardAttentionStrip, DashboardKpiRow, ContentCompositionChart, PublishingActivityChart, RecentPublications |
@@ -204,6 +205,7 @@ Aturan komponen:
 
 | Halaman | Susunan | Aksi utama |
 | --- | --- | --- |
+| Login | Latar `BackgroundPaths` penuh viewport, wordmark SIMEDIA, satu kartu Sign in 25rem | Masuk ke aplikasi |
 | Dashboard | Kepala halaman, kartu ringkasan, grafik komposisi konten, grafik aktivitas empat belas hari, daftar terbit terbaru | Membuka Create |
 | Content | Kepala halaman, baris filter, tab All/Published/Drafts, strip draf atau kisi 4:5, paginasi | Membuka detail; publikasi dimulai dari Create |
 | Create | Kepala halaman, dialog setup satu pertanyaan per layar, wizard tiga langkah, panel isi, ringkasan | Menyimpan draft, menerbitkan, atau menjadwalkan |
