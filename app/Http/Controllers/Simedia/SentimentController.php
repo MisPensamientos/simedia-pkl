@@ -9,9 +9,12 @@ use App\Http\Resources\Api\V1\SentimentPostResource;
 use App\Models\InstagramAccount;
 use App\Models\NewsItem;
 use App\Models\SentimentPost;
+use App\Services\Sentiment\NewsSentimentClassifier;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
 use Inertia\Inertia;
 use Inertia\Response;
+use Throwable;
 
 /**
  * The Sentiment page.
@@ -27,6 +30,8 @@ class SentimentController extends Controller
 
     public function index(Request $request): Response
     {
+        @set_time_limit(30);
+
         $userId = (int) $request->user()->id;
 
         $keywords = SentimentPost::query()
@@ -70,6 +75,38 @@ class SentimentController extends Controller
                 ->orderByDesc('published_at')
                 ->limit(8)
                 ->get();
+
+        $pending = $news->filter(static fn (NewsItem $article): bool => $article->sentiment === null);
+
+        if ($pending->isNotEmpty()) {
+            try {
+                $verdicts = app(NewsSentimentClassifier::class)->classify($pending->map(
+                    static fn (NewsItem $article): array => [
+                        'id' => (int) $article->id,
+                        'title' => $article->title,
+                        'summary' => $article->summary,
+                        'source' => $article->source,
+                    ],
+                )->values()->all());
+
+                foreach ($pending as $article) {
+                    $verdict = $verdicts[(int) $article->id] ?? null;
+
+                    if ($verdict === null) {
+                        continue;
+                    }
+
+                    $article->forceFill([
+                        'sentiment' => $verdict['sentiment'],
+                        'sentiment_reason' => $verdict['reason'],
+                        'sentiment_at' => now(),
+                    ])->save();
+                }
+            } catch (Throwable $exception) {
+                // A classifier outage must not hide the articles; they simply stay Unrated.
+                Log::warning('News sentiment classification failed.', ['message' => $exception->getMessage()]);
+            }
+        }
 
         $accounts = InstagramAccount::query()
             ->where('user_id', $userId)

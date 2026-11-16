@@ -210,7 +210,7 @@ Aturan komponen:
 | Schedule | Kepala halaman, `Add drafts`, toolbar kalender dengan tiga tampilan, kalender minggu/bulan/daftar | Menempatkan draf pada hari dan menulis jamnya |
 | Accounts | Kepala halaman, tiga KPI, tabel tiga kolom (Account, Location, Status), dialog detail dua kolom | Membuka detail akun |
 | Analytics | Kepala halaman, baris filter yang sama dengan Content, empat KPI, satu grafik gabungan, kisi pos, detail pos | Menyaring akun, platform, dan rentang |
-| Sentiment | Kepala halaman, panel pencarian keyword, panel Reference articles, ringkasan kelas, kisi kartu bukti, dialog detail dua kolom pembuatan konten | Mencari keyword, mencari artikel sumber, membuat Content Contra atau Pro dengan AI |
+| Sentiment | Kepala halaman, panel pencarian keyword, satu grid References berisi post dan artikel, ringkasan kelas, dialog detail pembuatan konten | Mencari keyword, mencari artikel sumber, membuat Content Contra atau Pro dengan AI |
 
 Aturan pola:
 
@@ -429,7 +429,7 @@ Sentiment menjawab satu pertanyaan: bagaimana Instagram membicarakan keyword ini
 | Panel cari | Satu label `Search posts by keyword`, kolom dengan ikon kaca pembesar, tombol `Search` setinggi 44px, dan chip keyword yang pernah dicari |
 | Ringkasan | `Posts mentioning “keyword”`, maksimum 10 post berita teratas, jumlah Positive dan Negative dengan ikon tren |
 | Kisi | Empat kolom di desktop, dua di tablet, satu di ponsel; kartu memuat gambar 4:3, badge kelas kiri atas, handle, potongan caption, like, komentar, dan umur post |
-| Dialog | Handle dan metadata di kepala, gambar dan caption di kiri, alasan kelas, referensi artikel, pemilih akun, dan dua kolom pembuatan konten di kanan |
+| Dialog | Handle dan metadata di kepala, blok badge kelas, cover, caption, alasan kelas, pemilih akun, dan dua tombol stance; satu kolom `max-w-2xl` |
 | Keadaan | Kosong sebelum pencarian, memuat berupa kisi kerangka, galat di bawah kolom cari, terisi berupa kisi |
 
 Aturan alur Sentiment:
@@ -440,11 +440,13 @@ Aturan alur Sentiment:
 - Badge kelas selalu memuat teks dan ikon, bukan warna saja. Positive memakai `bg-brand text-brand-foreground`, Negative memakai `bg-destructive/10 text-destructive`.
 - Kartu adalah satu tombol dengan nama aksesibel berisi handle, kelas, dan potongan caption. Hover mengangkat kartu 2px dan memperbesar gambar 1.02; `prefers-reduced-motion` mematikan keduanya.
 - Dialog hanya satu lapisan. Dua kolom `Contra` dan `Pro` selalu tampil sejajar, karena keduanya pembanding, bukan tab. Kolom yang sesuai kelas ditandai `Suggested`, bukan dikunci; kedua tombol selalu aktif.
-- Pemilih `Reference article` menawarkan maksimum delapan artikel dari `news_items` yang judul atau ringkasannya memuat keyword. Default artikel terbaru; pilihan `No reference` tetap boleh.
-- Panel `Reference articles` duduk di halaman setelah pencarian, bukan hanya di dialog. Artikel cache tampil sebagai baris dengan cover 48px, judul, sumber, dan waktu; bila cover kosong, ikon koran netral; bila tidak ada artikel, panel menampilkan `Find articles`.
-- Tombol `Find articles`/`Refresh articles` memanggil pencarian langsung ke penerbit; saat berjalan tombol menampilkan `Searching…`, dan hasil kosong menyebut 30 hari terakhir.
+- Post dan artikel berbagi satu grid `References`. Post tampil lebih dulu sesuai rank, lalu artikel terbaru. Badge kiri atas menunjukkan `Positive`/`Negative`/`Unrated`; artikel juga membawa chip `Article` di kanan atas.
+- Tombol `Find articles`/`Refresh articles` duduk di header grid dan memanggil pencarian langsung ke penerbit; saat berjalan menampilkan `Searching…`, dan hasil kosong menyebut 30 hari terakhir.
+- Klik kartu post membuka `SentimentDetailDialog`; klik kartu artikel membuka `NewsArticleContentDialog`. Keduanya menawarkan Contra dan Pro.
+- Detail artikel dan post sama-sama satu kolom `max-w-2xl`: header, badge kelas, cover dan teks, blok alasan, pemilih akun, lalu dua tombol stance. Tidak ada grid dua kolom. Dialog post memakai tinggi tetap `min(52rem, 100dvh - 2rem)`; caption yang dibuka menggulir di dalam area caption, bukan mengubah tinggi dialog.
+- Caption post yang panjang memakai `PostCaption`: area caption selalu `h-36` setelah terdeteksi panjang; `Read more` mengubah overflow menjadi `overflow-y-auto` tanpa mengubah tinggi, `Show less` mengembalikannya ke `overflow-hidden`. Caption pendek memakai tinggi alami tanpa kontrol. Header dan body dialog memakai flex; body `min-h-0 flex-1 overflow-y-auto`.
 - Setiap baris artikel punya `Generate`. Aksi itu membuka dialog artikel dengan cover, ringkasan, sumber, pemilih akun, dan dua stance Contra/Pro; hasilnya adalah Content draft yang langsung membuka wizard Create.
-- Artikel terpilih di dialog post menampilkan ringkasan dua baris dan tautan sumber. Artikel menjadi `news_source`, `news_url`, judul, dan `supporting_text` draft; post Instagram tetap subjek stance.
+- Pemilih artikel tidak ada di dialog post. Post hanya memakai caption dan stance; artikel dipakai saat operator menekan `Generate` pada baris artikel.
 - Instruksi generation menyebut arah `against` atau `supporting` beserta artikel terpilih, sehingga Contra dan Pro tidak memakai prompt yang sama.
 - Pemilih `Create with` menentukan akun dan template untuk draft baru. Tanpa akun terhubung, kedua tombol nonaktif dan dialog menautkan ke Accounts.
 - Slot kosong menampilkan satu kalimat arahan dan tombol `Generate contra content`/`Generate pro content`. Tombol menjalankan pipeline Create, bukan penulis teks terpisah.

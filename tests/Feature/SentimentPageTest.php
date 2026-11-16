@@ -1,9 +1,11 @@
 <?php
 
+use App\Enums\Sentiment;
 use App\Models\InstagramAccount;
 use App\Models\NewsItem;
 use App\Models\SentimentPost;
 use App\Models\User;
+use App\Services\Sentiment\NewsSentimentClassifier;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Inertia\Testing\AssertableInertia as Assert;
 
@@ -82,6 +84,8 @@ test('the page sends only the ten ranked posts and hides unranked drafts', funct
 });
 
 test('the page sends recent articles whose title or summary mentions the keyword', function () {
+    $this->mock(NewsSentimentClassifier::class, fn ($mock) => $mock->shouldReceive('classify')
+        ->andReturn([1 => ['sentiment' => Sentiment::Negative, 'reason' => 'Reports damage.']]));
     $user = User::factory()->create();
     NewsItem::factory()->create([
         'title' => 'Banjir di Kalteng',
@@ -97,5 +101,6 @@ test('the page sends recent articles whose title or summary mentions the keyword
     $this->actingAs($user)->get('/simedia/sentiment?keyword=kalteng')
         ->assertInertia(fn (Assert $page) => $page
             ->has('news', 1)
-            ->where('news.0.title', 'Banjir di Kalteng'));
+            ->where('news.0.title', 'Banjir di Kalteng')
+            ->where('news.0.sentiment', 'negative'));
 });

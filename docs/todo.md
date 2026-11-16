@@ -147,10 +147,12 @@ Berlaku untuk semua pekerjaan, termasuk agen.
 | --- | --- | --- |
 | Pencarian keyword dan daftar keyword tersimpan | [x] | `SentimentSearchBar`, `POST /api/v1/sentiment-searches`, `SentimentController`; aktor `themineworks~instagram-keyword-posts-scraper` dengan mapping skema; video ikut sebagai cover; chip membuka `?keyword=` tanpa panggilan penyedia |
 | Gerbang caption kata utuh | [x] | `KeywordGate`; hashtag dan nama akun bukan bukti; test `the gate refuses a post whose only tie to the keyword is a hashtag`, `the gate does not match the keyword as a piece of a longer word` |
+| Detail post satu kolom | [x] | `SentimentDetailDialog` memakai `max-w-2xl` dan tinggi tetap; cover 128px, caption Read more + area gulir, alasan, akun, stance dalam satu kolom |
+| Sentimen artikel | [x] | `NewsSentimentClassifier` mengisi `sentiment`, alasan, dan waktu; maksimum 8 artikel per halaman; gagal model tetap `Unrated` |
 | Artikel dapat dibuat konten | [x] | Tombol `Generate` per artikel; `POST /news/{id}/contents` menyemai Content, lalu pipeline Create menulis teks dan membuka wizard |
-| Panel artikel di halaman | [x] | `SentimentNewsReferences` menampilkan judul, sumber, dan waktu di atas kisi; tombol `Find articles`/`Refresh articles` memanggil pencarian penerbit |
+| Grid referensi gabungan | [x] | `SentimentReferenceCard` menampilkan post dan artikel dalam satu grid; post ber-rank lebih dulu, artikel terbaru setelahnya; tombol `Find articles`/`Refresh articles` di header |
 | Pencarian artikel langsung | [x] | `NewsKeywordSearcher` membaca halaman pencarian Antara/Kompas/Detik serta RSS CNN/CNBC/Kumparan dan sitemap Narasi; cache 30 menit; hasil di-upsert ke `news_items`; test `NewsSearchTest` |
-| Referensi artikel berita | [x] | Maksimum 8 `news_items` dari 30 hari terakhir yang cocok dengan keyword; artikel mengisi judul, sumber, URL, dan `supporting_text` Content; instruksi stance dikirim ke generation |
+| Referensi artikel berita | [x] | Maksimum 8 `news_items` dari 30 hari terakhir yang cocok dengan keyword; artikel tampil di panel halaman dan tidak lagi dipilih di dialog post |
 | Batas 10 post berita teratas | [x] | `NewsGate` menyaring berita; jendela 30 hari; skor `likes + 2 × comments`; `rank` 1–10; baris lama tanpa Content dihapus |
 | Klasifikasi dua kelas | [x] | `SentimentClassifier`; jawaban di luar kelas atau post yang dilewati menolak seluruh proses; test `a verdict outside the two classes refuses the run`, `a post the model skipped refuses the run rather than being guessed` |
 | Pencarian ulang mempertahankan putusan dan tautan Content | [x] | `SentimentSearcher` hanya mengklasifikasi post baru; test `a re-search does not pay to classify posts it already judged`, `searching again keeps the verdict and both drafts` |
@@ -242,7 +244,7 @@ Diurutkan dari yang paling menghalangi.
 | Aset Vite | [x] | Build lulus; dev server dijalankan `npm run dev` |
 | Database | [x] | PostgreSQL 18.6 lewat compose simedia (`simedia-postgres`, 127.0.0.1:5432); SQLite hanya untuk test |
 | Cache | [x] | Redis 8.2.10 lewat compose simedia (`simedia-redis`, 127.0.0.1:6379), `CACHE_STORE=redis`; sesi dan antrean tetap `database` |
-| Test backend | [x] | `php artisan test --compact`: 622 lulus, 3.470 assertion. `phpunit.xml` memaksa SQLite `:memory:` dan `APP_ENV=testing` lewat `<server>`, sehingga `DB_CONNECTION=pgsql` dari shell tidak menyentuh database pengembangan |
+| Test backend | [x] | `php artisan test --compact`: 625 lulus, 3.488 assertion. `phpunit.xml` memaksa SQLite `:memory:` dan `APP_ENV=testing` lewat `<server>`, sehingga `DB_CONNECTION=pgsql` dari shell tidak menyentuh database pengembangan |
 | Worker antrean | [ ] | Tidak ada proses `queue:work`/`queue:listen` |
 | Penjadwal | [ ] | `schedule:run` tidak berjalan. `routes/console.php` hanya menjadwalkan `publications:process-scheduled`. `artisan dev` menyalakan `queue:listen` tetapi **tidak** `schedule:work`, jadi jadwal `Auto Schedule` tidak pernah terkirim tanpa proses terpisah |
 | Gateway AI | [x] | 9router di `http://localhost:20128/v1`, 44 model, generasi ±1 detik |

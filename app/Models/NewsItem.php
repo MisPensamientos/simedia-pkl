@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\NewsScope;
+use App\Enums\Sentiment;
 use Database\Factories\NewsItemFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -15,8 +16,8 @@ use Illuminate\Database\Eloquent\Model;
  * so a row's id is stable across refreshes and a draft's `news_url` keeps pointing at something.
  */
 #[Fillable([
-    'scope', 'location_id', 'source', 'title', 'summary', 'image_url', 'url',
-    'published_at', 'category', 'is_breaking',
+    'scope', 'location_id', 'source', 'title', 'summary', 'sentiment', 'sentiment_reason', 'sentiment_at',
+    'image_url', 'url', 'published_at', 'category', 'is_breaking',
 ])]
 class NewsItem extends Model
 {
@@ -27,6 +28,8 @@ class NewsItem extends Model
     {
         return [
             'scope' => NewsScope::class,
+            'sentiment' => Sentiment::class,
+            'sentiment_at' => 'datetime',
             'published_at' => 'datetime',
             'is_breaking' => 'boolean',
         ];

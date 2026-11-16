@@ -1,21 +1,21 @@
 import { useEffect, useState } from 'react'
 
-import { PulseIcon, TrendDownIcon, TrendUpIcon } from '@phosphor-icons/react'
+import { NewspaperClippingIcon, PulseIcon, SpinnerIcon, TrendDownIcon, TrendUpIcon } from '@phosphor-icons/react'
 import { router, usePage } from '@inertiajs/react'
 import { toast } from 'sonner'
 
-import { SentimentCard } from '@/components/simedia/sentiment/SentimentCard'
+import { SentimentReferenceCard } from '@/components/simedia/sentiment/SentimentReferenceCard'
 import { SentimentDetailDialog } from '@/components/simedia/sentiment/SentimentDetailDialog'
 import { NewsArticleContentDialog } from '@/components/simedia/sentiment/NewsArticleContentDialog'
-import { SentimentNewsReferences } from '@/components/simedia/sentiment/SentimentNewsReferences'
 import { SentimentSearchBar } from '@/components/simedia/sentiment/SentimentSearchBar'
 import { SimediaEmptyState, SimediaPageHeader } from '@/components/simedia/SimediaUi'
+import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { contentRequest } from '@/lib/content-generation'
 import { SENTIMENT_LABEL } from '@/lib/sentiment'
 import AppLayout from '@/layouts/AppLayout'
 import type { InstagramAccount, NewsItem } from '@/types/narvia-types'
-import type { SentimentPost } from '@/types/sentiment'
+import type { SentimentPost, SentimentReference } from '@/types/sentiment'
 
 type SentimentPageProps = {
   keywords: string[]
@@ -160,6 +160,10 @@ const Sentiment = () => {
   const open = posts.find((post) => post.id === openId) ?? null
   const positive = posts.filter((post) => post.sentiment === 'positive').length
   const negative = posts.length - positive
+  const references: SentimentReference[] = [
+    ...posts.map((post) => ({ kind: 'post' as const, post })),
+    ...newsItems.map((article) => ({ kind: 'article' as const, article }))
+  ]
 
   return (
     <AppLayout>
@@ -179,16 +183,7 @@ const Sentiment = () => {
           onSubmit={search}
         />
 
-        {selectedKeyword !== null && !searching ? (
-          <SentimentNewsReferences
-            keyword={selectedKeyword}
-            news={newsItems}
-            searching={newsSearching}
-            error={newsError}
-            onFind={() => void findNews()}
-            onGenerate={setArticleForContent}
-          />
-        ) : null}
+
 
         {searching ? (
           <section aria-label='Searching posts' aria-busy='true' className='flex flex-col gap-4'>
@@ -203,47 +198,73 @@ const Sentiment = () => {
             title='No search yet'
             description='Search a keyword above. Only posts whose caption mentions it are kept, and each one is labelled Positive or Negative with the reason.'
           />
-        ) : posts.length === 0 ? (
+        ) : references.length === 0 ? (
           <SimediaEmptyState
             icon={<PulseIcon aria-hidden='true' className='size-5' />}
-            title={`No posts stored for “${selectedKeyword}”`}
-            description='The last search found no caption mentioning this keyword. Search again to look for newer posts.'
+            title={`No references stored for “${selectedKeyword}”`}
+            description='The last search found no matching post or article. Search again, or find articles from the publishers.'
           />
         ) : (
           <section aria-labelledby='sentiment-board' className='flex flex-col gap-4'>
             <div className='border-border flex flex-wrap items-end justify-between gap-x-6 gap-y-2 border-b pb-3'>
               <div className='flex min-w-0 flex-col gap-0.5'>
                 <h2 id='sentiment-board' className='font-heading text-lg font-medium'>
-                  Posts mentioning “{selectedKeyword}”
+                  References
                 </h2>
                 <p className='text-muted-foreground text-xs'>
-                  {posts.length} {posts.length === 1 ? 'news post' : 'news posts'} from the latest search
+                  {posts.length} {posts.length === 1 ? 'post' : 'posts'} · {newsItems.length}{' '}
+                  {newsItems.length === 1 ? 'article' : 'articles'} for “{selectedKeyword}”
                 </p>
               </div>
-              <dl className='flex items-center gap-4 text-xs'>
-                <div className='flex items-center gap-1.5'>
-                  <dt className='text-muted-foreground inline-flex items-center gap-1'>
-                    <TrendUpIcon aria-hidden='true' className='text-brand size-3.5' weight='bold' />
-                    {SENTIMENT_LABEL.positive}
-                  </dt>
-                  <dd className='font-mono tabular-nums'>{positive}</dd>
-                </div>
-                <div className='flex items-center gap-1.5'>
-                  <dt className='text-muted-foreground inline-flex items-center gap-1'>
-                    <TrendDownIcon aria-hidden='true' className='text-destructive size-3.5' weight='bold' />
-                    {SENTIMENT_LABEL.negative}
-                  </dt>
-                  <dd className='font-mono tabular-nums'>{negative}</dd>
-                </div>
-              </dl>
+              <div className='flex flex-wrap items-center gap-4'>
+                <dl className='flex items-center gap-4 text-xs'>
+                  <div className='flex items-center gap-1.5'>
+                    <dt className='text-muted-foreground inline-flex items-center gap-1'>
+                      <TrendUpIcon aria-hidden='true' className='text-brand size-3.5' weight='bold' />
+                      {SENTIMENT_LABEL.positive}
+                    </dt>
+                    <dd className='font-mono tabular-nums'>{positive}</dd>
+                  </div>
+                  <div className='flex items-center gap-1.5'>
+                    <dt className='text-muted-foreground inline-flex items-center gap-1'>
+                      <TrendDownIcon aria-hidden='true' className='text-destructive size-3.5' weight='bold' />
+                      {SENTIMENT_LABEL.negative}
+                    </dt>
+                    <dd className='font-mono tabular-nums'>{negative}</dd>
+                  </div>
+                </dl>
+                <Button type='button' size='sm' variant='outline' disabled={newsSearching} onClick={() => void findNews()}>
+                  {newsSearching ? (
+                    <SpinnerIcon aria-hidden='true' className='animate-spin motion-reduce:animate-none' />
+                  ) : (
+                    <NewspaperClippingIcon aria-hidden='true' />
+                  )}
+                  {newsSearching ? 'Searching…' : newsItems.length > 0 ? 'Refresh articles' : 'Find articles'}
+                </Button>
+              </div>
             </div>
 
+            {newsError !== null ? (
+              <p role='alert' className='text-destructive text-sm'>
+                {newsError}
+              </p>
+            ) : null}
+
             <div className='grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4'>
-              {posts.map((post) => (
-                <SentimentCard key={post.id} post={post} onOpen={() => setOpenId(post.id)} />
+              {references.map((reference) => (
+                <SentimentReferenceCard
+                  key={reference.kind === 'post' ? `post-${reference.post.id}` : `article-${reference.article.id}`}
+                  reference={reference}
+                  onOpen={() =>
+                    reference.kind === 'post'
+                      ? setOpenId(reference.post.id)
+                      : setArticleForContent(reference.article)
+                  }
+                />
               ))}
             </div>
           </section>
+
         )}
 
         {articleForContent !== null ? (
@@ -258,7 +279,6 @@ const Sentiment = () => {
           <SentimentDetailDialog
             post={open}
             accounts={accounts}
-            news={newsItems}
             onClose={() => setOpenId(null)}
           />
         ) : null}

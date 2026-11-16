@@ -8,7 +8,6 @@ use App\Http\Requests\Api\V1\StoreSentimentSearchRequest;
 use App\Http\Resources\Api\V1\ContentResource;
 use App\Http\Resources\Api\V1\SentimentPostResource;
 use App\Models\InstagramAccount;
-use App\Models\NewsItem;
 use App\Models\SentimentPost;
 use App\Services\Sentiment\SentimentContentSeeder;
 use App\Services\Sentiment\SentimentSearcher;
@@ -65,7 +64,6 @@ class SentimentController extends Controller
                         ->whereNull('superseded_at')
                 ),
             ],
-            'news_item_id' => ['sometimes', 'nullable', 'integer', Rule::exists('news_items', 'id')],
         ]);
 
         $stance = Stance::from((string) $validated['stance']);
@@ -74,10 +72,7 @@ class SentimentController extends Controller
         $account = InstagramAccount::query()
             ->where('user_id', $request->user()->id)
             ->findOrFail((int) $validated['account_id']);
-        $article = isset($validated['news_item_id'])
-            ? NewsItem::query()->find((int) $validated['news_item_id'])
-            : null;
-        $content = $seeder->seed($sentimentPost, $stance, $account, (int) $request->user()->id, $article);
+        $content = $seeder->seed($sentimentPost, $stance, $account, (int) $request->user()->id);
         $sentimentPost->refresh()->load([
             'contraContent.versions', 'contraContent.targets',
             'proContent.versions', 'proContent.targets',

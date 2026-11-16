@@ -169,6 +169,8 @@ export type NewsItem = {
   url: string
   publishedAt: string
   summary: string
+  sentiment?: 'positive' | 'negative' | null
+  sentimentReason?: string | null
   /** One picture, not a list: a publisher's article meta carries a single hero image. */
   imageUrl: string | null
   locationId: string | null

@@ -9,7 +9,6 @@ use App\Enums\Stance;
 use App\Enums\VersionSource;
 use App\Models\Content;
 use App\Models\InstagramAccount;
-use App\Models\NewsItem;
 use App\Models\SentimentPost;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -29,9 +28,8 @@ class SentimentContentSeeder
         Stance $stance,
         InstagramAccount $account,
         int $userId,
-        ?NewsItem $article = null,
     ): Content {
-        return DB::transaction(function () use ($post, $stance, $account, $userId, $article): Content {
+        return DB::transaction(function () use ($post, $stance, $account, $userId): Content {
             $slot = "{$stance->value}_content_id";
             $existing = $post->{$slot};
 
@@ -39,15 +37,6 @@ class SentimentContentSeeder
                 $content = Content::query()->where('user_id', $userId)->find($existing);
 
                 if ($content instanceof Content) {
-                    if ($article instanceof NewsItem) {
-                        // Keep the operator's title and text; only the attribution follows the
-                        // reference the next generation was told to use.
-                        $content->forceFill([
-                            'news_source' => $article->source,
-                            'news_url' => $article->url,
-                        ])->save();
-                    }
-
                     return $content->load(['versions', 'targets']);
                 }
             }
@@ -56,8 +45,8 @@ class SentimentContentSeeder
             $type = $slides > 1 ? ContentType::Carousel : ContentType::SingleImage;
             $cover = $post->image_urls[0] ?? null;
             $headline = $this->headline($post->caption ?? '');
-            $title = $article instanceof NewsItem ? $article->title : $headline;
-            $supporting = $article instanceof NewsItem ? $article->summary : $post->caption;
+            $title = $headline;
+            $supporting = $post->caption;
             $handle = $account->displayHandle();
 
             $content = new Content;
@@ -68,8 +57,8 @@ class SentimentContentSeeder
                 'aspect' => ContentAspect::Portrait,
                 'status' => ContentStatus::Draft,
                 'media_url' => $cover,
-                'news_source' => $article?->source,
-                'news_url' => $article?->url,
+                'news_source' => null,
+                'news_url' => null,
                 'text_style' => null,
                 'image_style' => null,
             ])->save();

@@ -1,4 +1,4 @@
-import type { Content } from '@/types/narvia-types'
+import type { Content, NewsItem } from '@/types/narvia-types'
 
 export type SentimentClass = 'positive' | 'negative'
 
@@ -26,3 +26,9 @@ export type SentimentPost = {
   contra_written_at: string | null
   pro_written_at: string | null
 }
+
+
+/** One card in the combined reference grid. */
+export type SentimentReference =
+  | { kind: 'post'; post: SentimentPost }
+  | { kind: 'article'; article: NewsItem }

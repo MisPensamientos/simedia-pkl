@@ -28,6 +28,8 @@ class NewsItemResource extends JsonResource
             'url' => $this->url,
             'publishedAt' => $this->published_at?->toIso8601String(),
             'summary' => $this->summary,
+            'sentiment' => $this->sentiment?->value,
+            'sentimentReason' => $this->sentiment_reason,
             'imageUrl' => $this->image_url,
             'locationId' => $this->location_id,
             'category' => $this->category,

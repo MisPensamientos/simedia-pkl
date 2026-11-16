@@ -1,14 +1,15 @@
 import { useState } from 'react'
 
-import { ArrowSquareOutIcon, ImageSquareIcon, SparkleIcon, SpinnerIcon } from '@phosphor-icons/react'
+import { ArrowSquareOutIcon, ImageSquareIcon, SparkleIcon, SpinnerIcon, TrendDownIcon, TrendUpIcon } from '@phosphor-icons/react'
 
 import { useCreate } from '@/components/simedia/create/CreateProvider'
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { contentRequest, generateContent } from '@/lib/content-generation'
 import { relativeTime } from '@/lib/relative-time'
-import { articleStanceInstructions } from '@/lib/sentiment'
+import { SENTIMENT_LABEL, articleStanceInstructions } from '@/lib/sentiment'
 import { draftFromContent } from '@/lib/wizard'
 import type { Content, InstagramAccount, NewsItem } from '@/types/narvia-types'
 import type { SentimentStance } from '@/types/sentiment'
@@ -38,6 +39,9 @@ export const NewsArticleContentDialog = ({
   const [error, setError] = useState<string | null>(null)
 
   const selectedAccount = accounts.find((entry) => Number(entry.id) === accountId) ?? null
+  const sentiment = article.sentiment ?? null
+  const sentimentPositive = sentiment === 'positive'
+  const SentimentIcon = sentimentPositive ? TrendUpIcon : TrendDownIcon
 
   const generate = async (stance: SentimentStance) => {
     if (accountId === null) {
@@ -90,8 +94,21 @@ export const NewsArticleContentDialog = ({
       <DialogContent className='max-h-[calc(100dvh-2rem)] overflow-y-auto p-0 sm:max-w-2xl'>
         <div className='border-border flex flex-col gap-1 border-b p-6 pr-14'>
           <DialogTitle className='text-xl leading-7'>{article.title}</DialogTitle>
-          <DialogDescription>
-            {article.source} · {relativeTime(article.publishedAt)}
+          <DialogDescription className='flex flex-wrap items-center gap-2'>
+            <Badge
+              variant='outline'
+              className={
+                sentiment === null
+                  ? 'bg-background text-muted-foreground'
+                  : sentimentPositive
+                    ? 'border-0 bg-brand text-brand-foreground'
+                    : 'border-0 bg-destructive text-destructive-foreground'
+              }
+            >
+              {sentiment === null ? null : <SentimentIcon aria-hidden='true' className='size-3.5' weight='bold' />}
+              {sentiment === null ? 'Unrated' : SENTIMENT_LABEL[sentiment]}
+            </Badge>
+            <span>{article.source} · {relativeTime(article.publishedAt)}</span>
           </DialogDescription>
         </div>
 
@@ -117,6 +134,15 @@ export const NewsArticleContentDialog = ({
               </a>
             </div>
           </div>
+
+          <section className='bg-muted flex flex-col gap-1.5 rounded-lg p-4'>
+            <h2 className='text-sm font-medium'>
+              {sentiment === null ? 'Sentiment' : `Why ${SENTIMENT_LABEL[sentiment].toLowerCase()}`}
+            </h2>
+            <p className='text-muted-foreground text-sm leading-6'>
+              {article.sentimentReason ?? 'No sentiment reason yet.'}
+            </p>
+          </section>
 
           <div className='flex flex-col gap-1.5'>
             <span className='text-muted-foreground text-xs font-medium'>Create with</span>

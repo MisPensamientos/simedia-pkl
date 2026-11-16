@@ -45,24 +45,20 @@ test('a guest cannot search articles', function () {
     $this->postJson('/api/v1/news/search', ['keyword' => 'kalteng'])->assertUnauthorized();
 });
 
-test('the dialog can find articles when the feed cache has none', function () {
-    $dialog = file_get_contents(resource_path('js/components/simedia/sentiment/SentimentDetailDialog.tsx'));
-
-    expect($dialog)->toContain('Find articles')
-        ->and($dialog)->toContain('/api/v1/news/search')
-        ->and($dialog)->toContain('Refresh references');
-});
-
-test('the sentiment page shows references before a post is opened', function () {
+test('the page combines posts and articles in one reference grid', function () {
     $page = file_get_contents(resource_path('js/pages/sentiment.tsx'));
-    $panel = file_get_contents(resource_path('js/components/simedia/sentiment/SentimentNewsReferences.tsx'));
+    $card = file_get_contents(resource_path('js/components/simedia/sentiment/SentimentReferenceCard.tsx'));
 
-    expect($page)->toContain('SentimentNewsReferences')
-        ->and($page)->toContain('findNews')
-        ->and($panel)->toContain('Reference articles')
-        ->and($panel)->toContain('article.imageUrl')
-        ->and($panel)->toContain('object-cover')
-        ->and($page)->toContain('/api/v1/news/search');
+    expect($page)->toContain('SentimentReferenceCard')
+        ->and($page)->toContain("kind: 'post'")
+        ->and($page)->toContain("kind: 'article'")
+        ->and($page)->toContain('Find articles')
+        ->and($page)->toContain('/api/v1/news/search')
+        ->and($page)->not->toContain('SentimentNewsReferences')
+        ->and($card)->toContain('reference.kind')
+        ->and($card)->toContain('Article')
+        ->and($card)->toContain('imageUrl')
+        ->and($card)->toContain('object-cover');
 });
 
 test('an article can seed a content draft for a stance', function () {
@@ -96,14 +92,49 @@ test('another operator account cannot seed article content', function () {
     ])->assertUnprocessable()->assertJsonValidationErrors('account_id');
 });
 
-test('the article row offers content generation and the dialog uses the shared pipeline', function () {
-    $panel = file_get_contents(resource_path('js/components/simedia/sentiment/SentimentNewsReferences.tsx'));
+test('the article card discovers content generation through the shared pipeline', function () {
+    $page = file_get_contents(resource_path('js/pages/sentiment.tsx'));
     $dialog = file_get_contents(resource_path('js/components/simedia/sentiment/NewsArticleContentDialog.tsx'));
 
-    expect($panel)->toContain('onGenerate')
-        ->and($panel)->toContain('Generate')
+    expect($page)->toContain('setArticleForContent')
+        ->and($page)->toContain('NewsArticleContentDialog')
         ->and($dialog)->toContain('/contents`')
         ->and($dialog)->toContain('generateContent')
         ->and($dialog)->toContain('articleStanceInstructions')
         ->and($dialog)->toContain('openCreate');
+});
+
+test('article cards carry sentiment and the article detail stays one column', function () {
+    $card = file_get_contents(resource_path('js/components/simedia/sentiment/SentimentReferenceCard.tsx'));
+    $dialog = file_get_contents(resource_path('js/components/simedia/sentiment/NewsArticleContentDialog.tsx'));
+
+    expect($card)->toContain('articleStatus')
+        ->and($card)->toContain('Unrated')
+        ->and($card)->toContain('Article')
+        ->and($dialog)->toContain('sm:max-w-2xl')
+        ->and($dialog)->toContain('sentimentReason')
+        ->and($dialog)->not->toContain('lg:grid-cols');
+});
+
+test('long post captions use a pager while short ones stay whole', function () {
+    $pager = file_get_contents(resource_path('js/components/simedia/sentiment/PostCaption.tsx'));
+    $dialog = file_get_contents(resource_path('js/components/simedia/sentiment/SentimentDetailDialog.tsx'));
+
+    expect($pager)->toContain('Read more')
+        ->and($pager)->toContain('Show less')
+        ->and($pager)->toContain('overflow-y-auto')
+        ->and($pager)->toContain('aria-expanded')
+        ->and($pager)->toContain('h-36')
+        ->and($dialog)->toContain('PostCaption');
+});
+
+test('the post detail uses the same one-column shell as the article detail', function () {
+    $post = file_get_contents(resource_path('js/components/simedia/sentiment/SentimentDetailDialog.tsx'));
+
+    expect($post)->toContain('sm:max-w-2xl')
+        ->and($post)->not->toContain('sm:max-w-4xl')
+        ->and($post)->not->toContain('lg:grid-cols')
+        ->and($post)->toContain('PostCaption')
+        ->and($post)->toContain('h-[min(52rem,calc(100dvh-2rem))]')
+        ->and($post)->toContain('min-h-0 flex-1 overflow-y-auto');
 });
