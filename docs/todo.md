@@ -163,6 +163,8 @@ Berlaku untuk semua pekerjaan, termasuk agen.
 | Pipeline Create | [x] | Detail menyerahkan generation ke `GenerationDialog`; pipeline teks dan gambar dipakai bersama `useAiGeneration`; `Open in Create` tetap dari hasil Content |
 | Empat keadaan data | [x] | Kosong sebelum keyword, kerangka saat mencari, galat di bawah kolom, kisi terisi |
 | Audit ukuran 390 dan 1440 | [x] | Diperiksa di browser pada kedua lebar, tema terang dan gelap |
+| Play video hanya ikon | [x] | `VideoPlayToggle` selalu berukuran 64px di tengah; klik kanvas luar tidak memutar video; MediaCrop memakai tombol yang sama |
+| Gutter scroll akun | [x] | Daftar akun memakai `ScrollArea` dengan `pr-3`; scrollbar tidak menimpa teks/cek |
 | Preflight video panjang | [x] | `probeVideoDuration` membaca metadata tersembunyi; video >20 menit tidak merender player, hanya alert |
 | Ikon media stroke | [x] | Foto + kotak `PlayIcon` bertumpuk; weight `light` + border `3px`, play `bold`, stroke `text-muted-foreground` |
 | Latar login BackgroundPaths | [x] | `components/kokonutui/background-paths.tsx`; token `bg-background`/`text-muted-foreground`; login memakai `min-h-svh` |
@@ -250,7 +252,7 @@ Diurutkan dari yang paling menghalangi.
 | Aset Vite | [x] | Build lulus; dev server dijalankan `npm run dev` |
 | Database | [x] | PostgreSQL 18.6 lewat compose simedia (`simedia-postgres`, 127.0.0.1:5432); SQLite hanya untuk test |
 | Cache | [x] | Redis 8.2.10 lewat compose simedia (`simedia-redis`, 127.0.0.1:6379), `CACHE_STORE=redis`; sesi dan antrean tetap `database` |
-| Test backend | [x] | `php artisan test --compact`: 635 lulus, 3.525 assertion. `phpunit.xml` memaksa SQLite `:memory:` dan `APP_ENV=testing` lewat `<server>`, sehingga `DB_CONNECTION=pgsql` dari shell tidak menyentuh database pengembangan |
+| Test backend | [x] | `php artisan test --compact`: 636 lulus, 3.530 assertion. `phpunit.xml` memaksa SQLite `:memory:` dan `APP_ENV=testing` lewat `<server>`, sehingga `DB_CONNECTION=pgsql` dari shell tidak menyentuh database pengembangan |
 | Worker antrean | [ ] | Tidak ada proses `queue:work`/`queue:listen` |
 | Penjadwal | [ ] | `schedule:run` tidak berjalan. `routes/console.php` hanya menjadwalkan `publications:process-scheduled`. `artisan dev` menyalakan `queue:listen` tetapi **tidak** `schedule:work`, jadi jadwal `Auto Schedule` tidak pernah terkirim tanpa proses terpisah |
 | Gateway AI | [x] | 9router di `http://localhost:20128/v1`, 44 model, generasi ±1 detik |

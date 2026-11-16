@@ -104,7 +104,6 @@ export const ContentPreview = ({
       {slide}
       <VideoPlayToggle
         playing={playing}
-        iconOnly
         onToggle={() => {
           if (videoRef.current?.paused) {
             void videoRef.current.play()

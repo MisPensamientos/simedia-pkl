@@ -64,7 +64,9 @@ test('video previews can be played and paused in every surface', function () {
         ->and($publication)->toContain('VideoPlayToggle')
         ->and($preview)->toContain('playable?: boolean')
         ->and($preview)->toContain('slide_media_types')
-        ->and($preview)->toContain('iconOnly')
+        ->and($crop)->toContain('VideoPlayToggle')
+        ->and($toggle)->toContain('size-16 -translate-x-1/2 -translate-y-1/2')
+        ->and($toggle)->not->toContain('inset-0')
         ->and($toggle)->toContain("playing ? 'Pause video' : 'Play video'")
         // The crop canvas has no separate play button; a click toggles unless it was a drag.
         ->and($crop)->toContain('dragMoved')

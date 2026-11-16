@@ -4,13 +4,12 @@ import {
   CropIcon,
   ImageSquareIcon,
   MagnifyingGlassPlusIcon,
-  PauseIcon,
-  PlayIcon,
   WarningCircleIcon,
   PlusIcon,
   XIcon
 } from '@phosphor-icons/react'
 
+import { VideoPlayToggle } from '@/components/simedia/VideoPlayToggle'
 import { Button } from '@/components/ui/button'
 import { toast } from 'sonner'
 import { Slider } from '@/components/ui/slider'
@@ -273,18 +272,8 @@ export const MediaCropScreen = ({
 
   const handlePointerUp = (event: React.PointerEvent<HTMLDivElement>) => {
     if (drag.current?.pointerId === event.pointerId) {
-      const toggled = !dragMoved.current && active?.kind === 'video'
-
       drag.current = null
       setDragging(false)
-
-      if (toggled) {
-        if (videoRef.current?.paused) {
-          void videoRef.current.play()
-        } else {
-          videoRef.current?.pause()
-        }
-      }
     }
   }
 
@@ -409,22 +398,21 @@ export const MediaCropScreen = ({
 
             {/* Rule-of-thirds guides: only while dragging, so they never sit between the operator
                 and the photo they are judging. They are drawn, not exported. */}
-            {isVideo ? (
-              <span
-                aria-hidden='true'
+            {isVideo && videoReady ? (
+              <VideoPlayToggle
+                playing={videoPlaying}
+                onToggle={() => {
+                  if (videoRef.current?.paused) {
+                    void videoRef.current.play()
+                  } else {
+                    videoRef.current?.pause()
+                  }
+                }}
                 className={cn(
-                  'pointer-events-none absolute inset-0 z-10 flex items-center justify-center transition-opacity duration-150',
+                  'transition-opacity duration-150',
                   videoPlaying ? 'opacity-100' : 'opacity-0 group-hover:opacity-100 pointer-coarse:opacity-100'
                 )}
-              >
-                <span className='text-[var(--template-ink)] flex size-16 items-center justify-center drop-shadow-lg'>
-                  {videoPlaying ? (
-                    <PauseIcon aria-hidden='true' className='size-16' weight='fill' />
-                  ) : (
-                    <PlayIcon aria-hidden='true' className='size-16' weight='fill' />
-                  )}
-                </span>
-              </span>
+              />
             ) : null}
 
 

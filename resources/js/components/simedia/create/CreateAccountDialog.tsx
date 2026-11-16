@@ -41,7 +41,7 @@ export const CreateAccountDialog = ({
 
   return (
     <ScrollArea className='my-auto max-h-full min-h-0 w-full overflow-hidden'>
-      <ul role='listbox' aria-label='Accounts'>
+      <ul role='listbox' aria-label='Accounts' className='pr-3'>
       {accounts.map((account) => {
         const active = account.id === activeId
         const disabled = !usable(account)

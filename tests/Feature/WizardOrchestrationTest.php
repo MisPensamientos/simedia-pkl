@@ -579,3 +579,11 @@ test('a long video is rejected before its player is rendered', function () {
         ->and($crop)->toContain('Checking video…')
         ->and($crop)->not->toContain('if (video.duration > VIDEO_INPUT_MAX_SECONDS)');
 });
+
+test('the account list leaves room for its scrollbar', function () {
+    $dialog = file_get_contents(resource_path('js/components/simedia/create/CreateAccountDialog.tsx'));
+
+    expect($dialog)->toContain('<ScrollArea')
+        ->and($dialog)->toContain("className='pr-3'")
+        ->and($dialog)->not->toContain('overflow-y-scroll');
+});
