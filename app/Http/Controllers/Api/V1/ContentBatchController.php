@@ -39,10 +39,6 @@ class ContentBatchController extends Controller
             return response()->json(['message' => 'Choose connected accounts only.'], 422);
         }
 
-        if ($validated['reference_type'] === 'instagram' && $accounts->count() !== 1) {
-            return response()->json(['message' => 'An Instagram reference can target one account.'], 422);
-        }
-
         if ($validated['reference_type'] === 'national') {
             $first = $validated['assignments'][0];
 

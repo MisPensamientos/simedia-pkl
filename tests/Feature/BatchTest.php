@@ -121,3 +121,19 @@ test('rendered batch media can be attached without reopening the wizard', functi
 
     expect($content->targets()->first()->rendered_media_urls)->toBe(['https://example.test/rendered.png']);
 });
+
+test('an instagram batch can assign one post per account', function () {
+    Queue::fake();
+    $user = User::factory()->create();
+    $accounts = batchAccounts($user, 2);
+
+    $this->actingAs($user)->postJson('/api/v1/batches', [
+        'reference_type' => 'instagram',
+        'format' => 'Single Image',
+        'assignments' => collect($accounts)->map(fn ($account) => [
+            'account_id' => $account->id,
+            'reference_label' => 'Instagram post '.$account->id,
+        ])->all(),
+    ])->assertCreated()
+        ->assertJsonPath('data.total', 2);
+});

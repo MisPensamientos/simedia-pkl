@@ -44,6 +44,7 @@ type Reference = {
   summary?: string | null
   published_at?: string | null
   location_id?: string | null
+  location?: string | null
 }
 
 type BatchItem = {
@@ -328,7 +329,7 @@ const BatchPage = ({
   const [rendering, setRendering] = useState(false)
   const renderKey = useRef<number | null>(null)
 
-  const isMulti = referenceType === 'national' || referenceType === 'local'
+  const isMulti = referenceType === 'national' || referenceType === 'local' || referenceType === 'instagram'
   const activeAccount = accounts.find((account) => account.id === activeAccountId) ?? null
 
   useEffect(() => {
@@ -400,7 +401,7 @@ const BatchPage = ({
         return [id]
       }
 
-      if (referenceType === 'local' && current.includes(id)) {
+      if ((referenceType === 'local' || referenceType === 'instagram') && current.includes(id)) {
         setActiveAccountId(id)
         return current
       }
@@ -436,7 +437,7 @@ const BatchPage = ({
     }
 
     if (referenceType === 'instagram') {
-      return posts
+      return posts.filter((item) => item.location === activeAccount?.location)
     }
 
     if (activeAccount?.location === null || activeAccount?.location === undefined) {
@@ -451,9 +452,7 @@ const BatchPage = ({
     selected.length > 0 &&
     (referenceType === 'national'
       ? nationalReference !== null
-      : referenceType === 'instagram'
-        ? selected.length === 1 && assignments[selected[0]] !== undefined
-        : selected.every((id) => assignments[id] !== undefined))
+      : selected.every((id) => assignments[id] !== undefined))
 
   const start = async () => {
     if (!allAssigned) {
@@ -543,7 +542,7 @@ const BatchPage = ({
                   ))}
                 </div>
 
-                {referenceType === 'local' ? (
+                {referenceType !== 'national' ? (
                   <div className='flex flex-col gap-3'>
                     {activeAccount ? (
                       <div className='flex items-center justify-between gap-3 rounded-lg bg-muted px-3 py-2'>
@@ -551,15 +550,20 @@ const BatchPage = ({
                         <p className='text-muted-foreground text-xs'>{selected.filter((id) => assignments[id]).length}/{selected.length} assigned</p>
                       </div>
                     ) : (
-                      <p className='text-muted-foreground text-sm'>Select accounts first, then assign a story to each.</p>
+                      <p className='text-muted-foreground text-sm'>Select accounts first, then assign a reference to each.</p>
                     )}
-                    <ReferenceList items={referenceItems} activeId={currentReference?.id ?? null} kind='news' onSelect={assignReference} />
+                    <ReferenceList
+                      items={referenceItems}
+                      activeId={currentReference?.id ?? null}
+                      kind={referenceType === 'instagram' ? 'instagram' : 'news'}
+                      onSelect={assignReference}
+                    />
                   </div>
                 ) : (
                   <ReferenceList
                     items={referenceItems}
                     activeId={currentReference?.id ?? null}
-                    kind={referenceType === 'instagram' ? 'instagram' : 'news'}
+                    kind='news'
                     onSelect={assignReference}
                   />
                 )}
@@ -567,7 +571,7 @@ const BatchPage = ({
 
               <Section
                 title='Accounts'
-                description={isMulti ? 'Select every account this batch should reach.' : 'An Instagram reference goes to one account.'}
+                description='Select every account this batch should reach.'
               >
                 <div className='divide-border border-border divide-y rounded-lg border'>
                   {accounts.map((account) => {
@@ -588,7 +592,7 @@ const BatchPage = ({
                           <span className='block truncate text-sm font-medium'>{account.handle}</span>
                           <span className='text-muted-foreground block truncate text-xs'>{account.location ?? 'No location'}</span>
                         </span>
-                        {referenceType === 'local' ? (
+                        {referenceType !== 'national' ? (
                           <span className={cn('shrink-0 text-xs', assignments[account.id] ? 'text-muted-foreground' : 'text-destructive')}>
                             {assignments[account.id] ? 'Assigned' : 'Needs reference'}
                           </span>
