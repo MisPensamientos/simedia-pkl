@@ -565,3 +565,17 @@ test('prev from media reopens the setup at the last answered question', function
         ->and($setup)->toContain("useState<SetupStep>(initialStep ?? 'account')")
         ->and($setup)->not->toContain('sourceAnswered');
 });
+
+test('a long video is rejected before its player is rendered', function () {
+    $crop = file_get_contents(resource_path('js/components/simedia/wizard/MediaCropScreen.tsx'));
+    $limits = file_get_contents(resource_path('js/lib/video-limits.ts'));
+
+    expect($limits)->toContain('probeVideoDuration')
+        ->and($limits)->toContain("preload = 'metadata'")
+        ->and($crop)->toContain('probeVideoDuration(url)')
+        ->and($crop)->toContain('videoReady ? (')
+        ->and($crop)->toContain("reason: 'long'")
+        ->and($crop)->toContain("reason: 'unreadable'")
+        ->and($crop)->toContain('Checking video…')
+        ->and($crop)->not->toContain('if (video.duration > VIDEO_INPUT_MAX_SECONDS)');
+});

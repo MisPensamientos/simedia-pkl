@@ -15,7 +15,7 @@ import { Button } from '@/components/ui/button'
 import { toast } from 'sonner'
 import { Slider } from '@/components/ui/slider'
 import { DEFAULT_FRAMING, framingStyle, framingTravelPixels, normalizeFraming, ratiosFor } from '@/lib/wizard'
-import { VIDEO_INPUT_MAX_SECONDS } from '@/lib/video-limits'
+import { VIDEO_INPUT_MAX_SECONDS, probeVideoDuration } from '@/lib/video-limits'
 import { cn } from '@/lib/utils'
 import type { MediaFraming, WizardAspect, WizardFormat, WizardMedia } from '@/types/wizard'
 
@@ -72,7 +72,8 @@ export const MediaCropScreen = ({
   const inputRef = useRef<HTMLInputElement>(null)
   const frameRef = useRef<HTMLDivElement>(null)
   const [panel, setPanel] = useState<'crop' | 'zoom' | 'photos' | null>(null)
-  const [blocked, setBlocked] = useState<{ id: string; name: string } | null>(null)
+  const [blocked, setBlocked] = useState<{ id: string; name: string; reason: 'long' | 'unreadable' } | null>(null)
+  const [videoReady, setVideoReady] = useState(false)
   const [dragging, setDragging] = useState(false)
   const [naturalAspect, setNaturalAspect] = useState<number | null>(null)
   const [videoPlaying, setVideoPlaying] = useState(false)
@@ -109,6 +110,56 @@ export const MediaCropScreen = ({
   const isVideo = media[safeIndex]?.kind === 'video'
   const aspects = ratiosFor(format)
   const active = media[safeIndex] ?? null
+
+  useEffect(() => {
+    setVideoReady(false)
+
+    if (!active || active.kind !== 'video') {
+      setBlocked(null)
+
+      return
+    }
+
+    let cancelled = false
+    const id = active.id
+    const url = active.url
+
+    setBlocked(null)
+
+    void probeVideoDuration(url)
+      .then((duration) => {
+        if (cancelled) {
+          return
+        }
+
+        if (duration > VIDEO_INPUT_MAX_SECONDS) {
+          setBlocked({ id, name: active.name, reason: 'long' })
+
+          return
+        }
+
+        setVideoReady(true)
+        onVideoMeta?.(id, duration)
+
+        if (active.clipEnd === undefined) {
+          onClipChange?.(id, {
+            clipStart: 0,
+            clipEnd: Math.min(duration, maxClipSeconds ?? duration)
+          })
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setBlocked({ id, name: active.name, reason: 'unreadable' })
+        }
+      })
+
+    return () => {
+      cancelled = true
+    }
+    // The probe belongs to one media URL; callback identities are not a reason to re-read it.
+  }, [active?.id, active?.url])
+
   const frame = active?.framing ?? DEFAULT_FRAMING
   const frameAspect = aspect === '1/1' ? 1 : aspect === '9/16' ? 9 / 16 : aspect === '16/9' ? 16 / 9 : 4 / 5
   const frameWidth = canvasSize ? Math.min(canvasSize.width, canvasSize.height * frameAspect) : undefined
@@ -279,9 +330,13 @@ export const MediaCropScreen = ({
               <WarningCircleIcon aria-hidden='true' className='size-12' />
             </span>
             <div className='flex flex-col gap-1'>
-              <p className='text-foreground text-base leading-6 font-medium'>Video must be 20 minutes or shorter</p>
+              <p className='text-foreground text-base leading-6 font-medium'>
+                {blocked.reason === 'long' ? 'Video must be 20 minutes or shorter' : 'This video could not be read'}
+              </p>
               <p className='text-muted-foreground max-w-sm text-sm'>
-                {blocked.name} is too long. Choose a shorter video to continue.
+                {blocked.reason === 'long'
+                  ? `${blocked.name} is too long. Choose a shorter video to continue.`
+                  : 'Choose another file to continue.'}
               </p>
             </div>
             <Button type='button' size='sm' className='h-9 rounded-lg px-3' onClick={() => inputRef.current?.click()}>
@@ -313,6 +368,7 @@ export const MediaCropScreen = ({
               style={{ transform: photo.wrapper }}
             >
               {isVideo ? (
+                videoReady ? (
                 <video
                   ref={videoRef}
                   src={active.url}
@@ -325,26 +381,15 @@ export const MediaCropScreen = ({
                   onLoadedMetadata={(event) => {
                     const video = event.currentTarget
                     setNaturalAspect(video.videoWidth / video.videoHeight)
-
-                    if (video.duration > VIDEO_INPUT_MAX_SECONDS) {
-                      setBlocked({ id: active.id, name: active.name })
-
-                      return
-                    }
-
-                    setBlocked(null)
-                    onVideoMeta?.(active.id, video.duration)
-
-                    if (active.clipEnd === undefined) {
-                      onClipChange?.(active.id, {
-                        clipStart: 0,
-                        clipEnd: Math.min(video.duration, maxClipSeconds ?? video.duration)
-                      })
-                    }
                   }}
                   onPlay={() => setVideoPlaying(true)}
                   onPause={() => setVideoPlaying(false)}
                 />
+                ) : (
+                  <span className='text-muted-foreground flex size-full items-center justify-center text-xs'>
+                    Checking video…
+                  </span>
+                )
               ) : (
                 <img
                   src={active.url}
