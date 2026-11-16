@@ -16,6 +16,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { dayLabel, monthCells } from '@/lib/schedule'
 import { cn } from '@/lib/utils'
 import type { DayColumn, ScheduleItem } from '@/types/schedule'
+import type { InstagramAccount } from '@/types/narvia-types'
 
 const DAY_LABEL = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
 const DAY_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
@@ -53,12 +54,14 @@ const dropHandlers = (
 /** The posts of one day, in time order, each with its hour and its cancel action. */
 const ItemList = ({
   items,
+  accounts,
   compact = false,
   onOpenItem,
   onCancel,
   onTimeChange
 }: {
   items: ScheduleItem[]
+  accounts: InstagramAccount[]
   /** A grid of smaller cards, for the List view and a wide day panel. */
   compact?: boolean
   onOpenItem: (contentId: number) => void
@@ -75,6 +78,7 @@ const ItemList = ({
       <ScheduleCard
         key={`${item.kind}-${item.content.id}`}
         item={item}
+        accounts={accounts}
         compact={compact}
         onOpen={() => onOpenItem(item.content.id)}
         onCancel={
@@ -107,6 +111,7 @@ const EmptyDay = ({ over, onOpen }: { over: boolean; onOpen: () => void }) => (
 
 const WeekGrid = ({
   columns,
+  accounts,
   today,
   state,
   over,
@@ -118,6 +123,7 @@ const WeekGrid = ({
   onTimeChange
 }: {
   columns: DayColumn[]
+  accounts: InstagramAccount[]
   today: string
   state: CalendarState
   over: string | null
@@ -173,6 +179,7 @@ const WeekGrid = ({
           ) : (
             <ItemList
               items={column.items}
+              accounts={accounts}
               onOpenItem={onOpenItem}
               onCancel={onCancel}
               onTimeChange={onTimeChange}
@@ -277,11 +284,13 @@ const MonthGrid = ({
 /** Every placed post, drawn as a poster and grouped by the day it goes out. */
 const ListView = ({
   columns,
+  accounts,
   onOpenItem,
   onCancel,
   onTimeChange
 }: {
   columns: DayColumn[]
+  accounts: InstagramAccount[]
   onOpenItem: (contentId: number) => void
   onCancel?: (publicationId: number) => void
   onTimeChange?: (publicationId: number, time: string) => void
@@ -301,11 +310,12 @@ const ListView = ({
       {filled.map((column) => (
         <section key={column.date} className='flex flex-col gap-2'>
           <h2 className='text-sm font-medium'>{dayLabel(column.date)}</h2>
-          <div className='grid grid-cols-4 gap-3 sm:grid-cols-5 xl:grid-cols-6'>
+          <div className='grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-4'>
             {column.items.map((item) => (
               <ScheduleCard
                 key={`${item.kind}-${item.content.id}`}
                 item={item}
+                accounts={accounts}
                 compact
                 onOpen={() => onOpenItem(item.content.id)}
                 onCancel={
@@ -330,6 +340,7 @@ const ListView = ({
 /** The date row and day panel under `lg`, where seven columns do not fit. */
 const PhoneDay = ({
   column,
+  accounts,
   today,
   setOver,
   onOpenDay,
@@ -339,6 +350,7 @@ const PhoneDay = ({
   onTimeChange
 }: {
   column: DayColumn
+  accounts: InstagramAccount[]
   today: string
   setOver: (date: string | null) => void
   onOpenDay: (date: string) => void
@@ -380,6 +392,7 @@ const PhoneDay = ({
     ) : (
       <ItemList
         items={column.items}
+        accounts={accounts}
         compact
         onOpenItem={onOpenItem}
         onCancel={onCancel}
@@ -400,6 +413,7 @@ export const ScheduleCalendar = ({
   view,
   onViewChange,
   month,
+  accounts,
   title,
   columns,
   monthColumns,
@@ -418,6 +432,7 @@ export const ScheduleCalendar = ({
 }: {
   view: CalendarView
   onViewChange: (view: CalendarView) => void
+  accounts: InstagramAccount[]
   /** The month the label names, as any date inside it. */
   month: string
   /** `2 – 8 Nov 2026` or `November 2026`, depending on the view. */
@@ -513,6 +528,7 @@ export const ScheduleCalendar = ({
       {view === 'week' ? (
         <WeekGrid
           columns={columns}
+          accounts={accounts}
           today={today}
           state={state}
           over={over}
@@ -541,6 +557,7 @@ export const ScheduleCalendar = ({
       {view === 'list' ? (
         <ListView
           columns={monthColumns}
+          accounts={accounts}
           onOpenItem={onOpenItem}
           onCancel={onCancel}
           onTimeChange={onTimeChange}
@@ -586,6 +603,7 @@ export const ScheduleCalendar = ({
         {selected ? (
           <PhoneDay
             column={selected}
+            accounts={accounts}
             today={today}
             setOver={setOver}
             onOpenDay={onOpenDay}

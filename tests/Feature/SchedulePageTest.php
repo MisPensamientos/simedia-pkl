@@ -206,18 +206,17 @@ test('a queue that runs past midnight moves its later items to the next day', fu
         ->and($lib)->toContain('export const dropMoment');
 });
 
-test('a day card keeps a full hour picker in a week column', function () {
+test('a day card shows image, account, and hour without a title', function () {
     $card = file_get_contents(resource_path('js/components/simedia/schedule/ScheduleCard.tsx'));
 
-    // The card is a poster now: the hour sits under it, full width, and must not be clipped.
-    expect($card)->toContain("'w-full min-w-0 px-1 text-center tabular-nums'")
-        ->and($card)->toContain('aspect-[4/5]')
-        ->and($card)->toContain('ContentPreview')
-        // The list grid is denser than a week column, so it asks for the compact card.
+    expect($card)->toContain('handle')
+        ->and($card)->not->toContain('line-clamp-2')
+        ->and($card)->toContain('h-16')
+        ->and($card)->toContain('object-cover')
+        ->and($card)->toContain('type=\'time\'')
         ->and($card)->toContain('compact')
-        // The poster is the card: the Product Owner asked for the title line under it to go.
-        ->and($card)->not->toContain('truncate font-medium')
-        // A day column scrolls past its posts without a scrollbar cutting into the cards.
+        ->and($card)->not->toContain('aspect-[4/5]')
+        ->and($card)->not->toContain('ContentPreview')
         ->and(file_get_contents(resource_path('js/components/simedia/schedule/ScheduleCalendar.tsx')))
         ->toContain('no-scrollbar');
 });

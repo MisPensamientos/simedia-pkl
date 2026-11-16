@@ -343,6 +343,7 @@ const Schedule = () => {
           <div className='min-w-0'>
             <ScheduleCalendar
               view={view}
+              accounts={accounts}
               onViewChange={setView}
               columns={columns}
               month={anchor}
