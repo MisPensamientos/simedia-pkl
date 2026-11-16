@@ -105,3 +105,19 @@ test('the batch job creates generated content for each account', function () {
         ->and(Content::query()->where('batch_id', $batch->id)->count())->toBe(2)
         ->and($batch->items()->where('status', 'completed')->count())->toBe(2);
 });
+
+test('rendered batch media can be attached without reopening the wizard', function () {
+    $user = User::factory()->create();
+    $account = batchAccounts($user, 1)[0];
+    $content = Content::factory()->for($user)->create();
+    $content->targets()->create([
+        'instagram_account_id' => $account->id,
+        'template_id' => 'simedia-single-portal',
+    ]);
+
+    $this->actingAs($user)->patchJson("/api/v1/contents/{$content->id}/rendered-media", [
+        'rendered_media_urls' => ['https://example.test/rendered.png'],
+    ])->assertOk();
+
+    expect($content->targets()->first()->rendered_media_urls)->toBe(['https://example.test/rendered.png']);
+});

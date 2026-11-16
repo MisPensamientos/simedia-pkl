@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 
 import { router } from '@inertiajs/react'
 import {
@@ -17,6 +17,9 @@ import { ContentStatusIcon } from '@/components/simedia/content/ContentStatusIco
 import { SimediaPageHeader } from '@/components/simedia/SimediaUi'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
+import { DEFAULT_FRAMING } from '@/lib/wizard'
+import { normalizeTextStyle } from '@/lib/text-style'
+import { snapshotSlide } from '@/lib/slide-snapshot'
 import AppLayout from '@/layouts/AppLayout'
 import { relativeTime } from '@/lib/relative-time'
 import { cn } from '@/lib/utils'
@@ -82,6 +85,82 @@ const api = async <T,>(method: string, url: string, body?: unknown): Promise<T> 
   }
 
   return payload?.data as T
+}
+
+const csrf = (): string =>
+  decodeURIComponent(document.cookie.match(/(?:^|;\s*)XSRF-TOKEN=([^;]+)/)?.[1] ?? '')
+
+const uploadRendered = async (blob: Blob, name: string): Promise<string> => {
+  const body = new FormData()
+  body.append('file', blob, name)
+  const response = await fetch('/api/v1/media', {
+    method: 'POST',
+    headers: {
+      Accept: 'application/json',
+      'X-Requested-With': 'XMLHttpRequest',
+      'X-XSRF-TOKEN': csrf()
+    },
+    body
+  })
+
+  if (!response.ok) {
+    throw new Error('A rendered slide could not be uploaded.')
+  }
+
+  return ((await response.json()) as { data: { url: string } }).data.url
+}
+
+const proxied = async (url: string | null): Promise<string | null> => {
+  if (url === null || !url.startsWith('https://') || url.startsWith(window.location.origin)) {
+    return url
+  }
+
+  const response = await fetch('/api/v1/media/proxy', {
+    method: 'POST',
+    headers: {
+      Accept: 'application/json',
+      'Content-Type': 'application/json',
+      'X-Requested-With': 'XMLHttpRequest',
+      'X-XSRF-TOKEN': csrf()
+    },
+    body: JSON.stringify({ url })
+  })
+
+  if (!response.ok) {
+    throw new Error('A reference image could not be read.')
+  }
+
+  return ((await response.json()) as { data: { url: string } }).data.url
+}
+
+const renderBatchContent = async (content: Content, handle: string): Promise<string[]> => {
+  const version = content.versions?.find((entry) => entry.id === content.selected_version_id) ?? content.versions?.[0]
+  const target = content.targets?.[0]
+  const isCarousel = content.content_type === 'Carousel'
+  const total = isCarousel ? Math.max(1, version?.slide_bodies?.length ?? 1) : 1
+  const urls: string[] = []
+
+  for (let index = 0; index < total; index += 1) {
+    const cover = index === 0
+    const closing = isCarousel && index === total - 1
+    const role = closing ? 'cta' : cover ? (isCarousel ? 'cover' : 'single') : 'content'
+    const source = version?.slide_media_urls?.[index] ?? content.media_url
+    const blob = await snapshotSlide({
+      aspect: content.aspect,
+      templateId: target?.template_id ?? null,
+      imageUrl: await proxied(source),
+      framing: DEFAULT_FRAMING,
+      category: version?.cover_category ?? 'NEWS',
+      headline: cover || closing ? (version?.headline ?? content.title) : (version?.slide_headlines?.[index] ?? ''),
+      body: cover ? (version?.supporting_text ?? '') : (version?.slide_bodies?.[index] ?? ''),
+      handle,
+      textStyle: normalizeTextStyle(content.text_style),
+      role
+    })
+    urls.push(await uploadRendered(blob, `batch-${content.id}-${index + 1}.png`))
+  }
+
+  return urls
 }
 
 const statusTone = (status: string): string =>
@@ -246,6 +325,8 @@ const BatchPage = ({
   const [busy, setBusy] = useState(false)
   const [active, setActive] = useState<Batch | null>(null)
   const [history, setHistory] = useState(batches)
+  const [rendering, setRendering] = useState(false)
+  const renderKey = useRef<number | null>(null)
 
   const isMulti = referenceType === 'national' || referenceType === 'local'
   const activeAccount = accounts.find((account) => account.id === activeAccountId) ?? null
@@ -268,6 +349,49 @@ const BatchPage = ({
 
     return () => window.clearInterval(timer)
   }, [active])
+
+  useEffect(() => {
+    if (!active || !['completed', 'partial'].includes(active.status) || renderKey.current === active.id) {
+      return
+    }
+
+    const pending = (active.items ?? []).filter(
+      (item) => item.content !== null && (item.content.targets?.[0]?.rendered_media_urls.length ?? 0) === 0
+    )
+
+    if (pending.length === 0) {
+      return
+    }
+
+    renderKey.current = active.id
+    setRendering(true)
+
+    void (async () => {
+      let failed = 0
+
+      for (const item of pending) {
+        const content = item.content
+
+        if (content === null) continue
+
+        try {
+          const account = accounts.find((entry) => String(entry.id) === String(content.targets?.[0]?.account_id))
+          const urls = await renderBatchContent(content, account?.handle ?? item.account.handle ?? '@account')
+          await api('PATCH', `/api/v1/contents/${content.id}/rendered-media`, { rendered_media_urls: urls })
+        } catch {
+          failed += 1
+        }
+      }
+
+      setRendering(false)
+
+      if (failed > 0) {
+        toast.warning(`${failed} draft${failed === 1 ? '' : 's'} still need a rendered slide. Open Content and save them again.`)
+      } else {
+        toast.success('Batch previews are ready to schedule.')
+      }
+    })()
+  }, [accounts, active])
 
   const toggleAccount = (id: number) => {
     setSelected((current) => {
@@ -381,6 +505,8 @@ const BatchPage = ({
     setAssignments({})
     setNationalReference(null)
     setActiveAccountId(null)
+    renderKey.current = null
+    setRendering(false)
   }
 
   return (
@@ -533,8 +659,8 @@ const BatchPage = ({
               </div>
               <div className='flex items-center gap-2'>
                 <ContentStatusIcon state={statusTone(active.status)} />
-                <span className='text-sm'>{active.status}</span>
-                {active.failed > 0 ? <Button size='sm' variant='outline' onClick={() => void api<Batch>('POST', `/api/v1/batches/${active.id}/retry`).then(setActive)}>Retry failed</Button> : null}
+                <span className='text-sm'>{rendering ? 'Rendering previews…' : active.status}</span>
+                {active.failed > 0 ? <Button size='sm' variant='outline' onClick={() => void api<Batch>('POST', `/api/v1/batches/${active.id}/retry`).then((batch) => { renderKey.current = null; setActive(batch) })}>Retry failed</Button> : null}
               </div>
             </div>
             <div className='bg-muted h-1 overflow-hidden rounded-full'>

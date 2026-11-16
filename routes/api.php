@@ -80,6 +80,7 @@ Route::middleware(['web', 'auth', 'throttle:60,1'])->prefix('v1')->name('api.v1.
     Route::delete('/contents/bulk', [ContentController::class, 'destroyMany'])->name('contents.destroy-many');
     Route::get('/contents/{content}', [ContentController::class, 'show'])->name('contents.show');
     Route::patch('/contents/{content}', [ContentController::class, 'update'])->name('contents.update');
+    Route::patch('/contents/{content}/rendered-media', [ContentController::class, 'updateRenderedMedia'])->name('contents.rendered-media');
     // Picking the text version is an explicit operator action; the AI job never selects its own.
     Route::patch('/contents/{content}/selected-version', [ContentController::class, 'selectVersion'])
         ->name('contents.selected-version');

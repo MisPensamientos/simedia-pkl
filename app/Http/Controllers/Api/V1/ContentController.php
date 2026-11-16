@@ -96,6 +96,27 @@ class ContentController extends Controller
      * request. Every save writes a new User version and points the content at it: the AI version the
      * draft started from stays as history, exactly as `narvia-v1` keeps its AI candidates.
      */
+    /** Store browser-rendered slides after a batch; the publisher refuses unrendered drafts. */
+    public function updateRenderedMedia(Request $request, Content $content): JsonResponse
+    {
+        abort_unless($content->user_id === $request->user()->id, 404);
+
+        $validated = $request->validate([
+            'rendered_media_urls' => ['required', 'array', 'min:1', 'max:10'],
+            'rendered_media_urls.*' => ['string', 'starts_with:https://', 'url', 'max:2048'],
+        ]);
+
+        $target = $content->targets()->first();
+
+        if ($target === null) {
+            return response()->json(['message' => 'This content has no target account.'], 422);
+        }
+
+        $target->forceFill(['rendered_media_urls' => array_values($validated['rendered_media_urls'])])->save();
+
+        return response()->json(['data' => ['rendered_media_urls' => $target->rendered_media_urls]]);
+    }
+
     public function update(StoreContentRequest $request, Content $content): JsonResponse
     {
         abort_unless($content->status === ContentStatus::Draft, 409, 'Only a draft can be edited.');
