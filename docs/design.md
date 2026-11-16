@@ -216,6 +216,7 @@ Aturan komponen:
 
 Aturan pola:
 
+- Skeleton navigasi mengikuti modul tujuan: Schedule memakai toolbar + tujuh kolom, Sentiment memakai panel cari + grid referensi, Batch memakai panel referensi + accounts. Modul yang tidak dikenal memakai skeleton Dashboard.
 - Filter berada di atas daftar dan tidak hilang saat daftar kosong.
 - Kartu dan baris konsisten antar modul.
 - Paginasi tampil bila halaman lebih dari satu.

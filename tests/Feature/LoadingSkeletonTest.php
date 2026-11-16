@@ -14,7 +14,13 @@ test('every module renders a skeleton while Inertia replaces the page', function
         ->and($skeleton)->toContain("module === 'content'")
         ->and($skeleton)->toContain("module === 'schedule'")
         ->and($skeleton)->toContain("module === 'analytics'")
-        ->and($skeleton)->toContain("module === 'accounts'");
+        ->and($skeleton)->toContain("module === 'accounts'")
+        ->and($skeleton)->toContain("module === 'sentiment'")
+        ->and($skeleton)->toContain("module === 'batch'")
+        ->and($boundary)->toContain("pathname.includes('/sentiment')")
+        ->and($boundary)->toContain("pathname.includes('/batch')")
+        ->and($skeleton)->toContain('ReferenceGrid')
+        ->and($skeleton)->toContain('lg:grid-cols-7');
 });
 
 test('content images reserve their card while loading', function () {

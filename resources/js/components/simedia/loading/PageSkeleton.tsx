@@ -1,14 +1,14 @@
 import { Skeleton } from '@/components/ui/skeleton'
 
-export type ModuleSkeleton = 'dashboard' | 'content' | 'schedule' | 'analytics' | 'accounts'
+export type ModuleSkeleton = 'dashboard' | 'content' | 'schedule' | 'analytics' | 'accounts' | 'sentiment' | 'batch'
 
-const Heading = () => (
+const Heading = ({ action = true }: { action?: boolean }) => (
   <div className='flex items-center justify-between gap-4'>
     <div className='flex flex-col gap-2'>
       <Skeleton className='h-7 w-40' />
       <Skeleton className='h-4 w-72 max-w-full' />
     </div>
-    <Skeleton className='h-9 w-32 rounded-lg' />
+    {action ? <Skeleton className='h-9 w-32 rounded-lg' /> : null}
   </div>
 )
 
@@ -26,6 +26,20 @@ const CardGrid = ({ count = 4 }: { count?: number }) => (
         <Skeleton className='aspect-[4/5] w-full' />
         <Skeleton className='h-4 w-3/4' />
         <Skeleton className='h-3 w-1/2' />
+      </div>
+    ))}
+  </div>
+)
+
+const ReferenceGrid = ({ count = 8 }: { count?: number }) => (
+  <div className='grid gap-4 sm:grid-cols-2 lg:grid-cols-4'>
+    {Array.from({ length: count }, (_, index) => (
+      <div key={index} className='border-border flex flex-col overflow-hidden rounded-xl border'>
+        <Skeleton className='aspect-[4/3] w-full rounded-none' />
+        <div className='flex flex-col gap-2 p-3'>
+          <Skeleton className='h-4 w-3/4' />
+          <Skeleton className='h-3 w-1/2' />
+        </div>
       </div>
     ))}
   </div>
@@ -81,18 +95,26 @@ export const PageSkeleton = ({ module }: { module: ModuleSkeleton }) => (
     ) : null}
 
     {module === 'schedule' ? (
-      <div className='grid gap-4 lg:grid-cols-[minmax(0,1fr)_320px]'>
-        <div className='flex flex-col gap-3'>
-          <Skeleton className='h-12 w-full' />
-          <Skeleton className='h-[28rem] w-full rounded-xl' />
+      <>
+        <Heading />
+        <div className='border-border flex flex-col gap-3 rounded-xl border p-3'>
+          <div className='flex flex-wrap items-center gap-2'>
+            <Skeleton className='h-9 w-32 rounded-lg' />
+            <Skeleton className='h-9 w-24 rounded-lg' />
+            <Skeleton className='h-9 w-24 rounded-lg' />
+            <Skeleton className='h-9 flex-1 rounded-lg' />
+          </div>
+          <div className='grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-7'>
+            {Array.from({ length: 7 }, (_, index) => (
+              <div key={index} className='border-border flex h-80 flex-col gap-2 rounded-lg border p-2'>
+                <Skeleton className='h-4 w-16' />
+                <Skeleton className='h-14 w-full rounded-md' />
+                <Skeleton className='h-14 w-full rounded-md' />
+              </div>
+            ))}
+          </div>
         </div>
-        <div className='flex flex-col gap-3'>
-          <Skeleton className='h-5 w-32' />
-          {Array.from({ length: 3 }, (_, index) => (
-            <Skeleton key={index} className='h-20 w-full rounded-xl' />
-          ))}
-        </div>
-      </div>
+      </>
     ) : null}
 
     {module === 'analytics' ? (
@@ -105,6 +127,54 @@ export const PageSkeleton = ({ module }: { module: ModuleSkeleton }) => (
         </div>
         <Chart />
         <CardGrid count={4} />
+      </>
+    ) : null}
+
+    {module === 'sentiment' ? (
+      <>
+        <Heading action={false} />
+        <div className='border-border flex flex-col gap-3 rounded-xl border p-4 sm:p-5'>
+          <Skeleton className='h-4 w-44' />
+          <div className='flex gap-2'>
+            <Skeleton className='h-11 flex-1 rounded-md' />
+            <Skeleton className='h-11 w-24 rounded-md' />
+          </div>
+        </div>
+        <div className='border-border flex flex-wrap items-end justify-between gap-3 border-b pb-3'>
+          <div className='flex flex-col gap-2'>
+            <Skeleton className='h-5 w-44' />
+            <Skeleton className='h-3 w-52' />
+          </div>
+          <Skeleton className='h-9 w-32 rounded-lg' />
+        </div>
+        <ReferenceGrid />
+      </>
+    ) : null}
+
+    {module === 'batch' ? (
+      <>
+        <Heading action={false} />
+        <div className='grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_280px]'>
+          <div className='border-border flex flex-col gap-4 rounded-xl border p-4'>
+            <Skeleton className='h-5 w-28' />
+            <div className='flex flex-wrap gap-2'>
+              <Skeleton className='h-9 w-24 rounded-lg' />
+              <Skeleton className='h-9 w-24 rounded-lg' />
+              <Skeleton className='h-9 w-24 rounded-lg' />
+            </div>
+            <div className='grid grid-cols-2 gap-3'>
+              {Array.from({ length: 4 }, (_, index) => (
+                <Skeleton key={index} className='aspect-[4/3] w-full rounded-lg' />
+              ))}
+            </div>
+          </div>
+          <div className='border-border flex flex-col gap-3 rounded-xl border p-4'>
+            <Skeleton className='h-5 w-24' />
+            {Array.from({ length: 5 }, (_, index) => (
+              <Skeleton key={index} className='h-10 w-full rounded-lg' />
+            ))}
+          </div>
+        </div>
       </>
     ) : null}
 

@@ -17,6 +17,14 @@ const moduleFor = (pathname: string): ModuleSkeleton => {
     return 'analytics'
   }
 
+  if (pathname.includes('/sentiment')) {
+    return 'sentiment'
+  }
+
+  if (pathname.includes('/batch')) {
+    return 'batch'
+  }
+
   if (pathname.includes('/accounts')) {
     return 'accounts'
   }
