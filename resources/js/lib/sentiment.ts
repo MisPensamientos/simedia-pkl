@@ -52,3 +52,19 @@ export const stanceInstructions = (
 
   return `${direction}\n\nUse the article only for facts:\n${reference}`.slice(0, 1000)
 }
+
+/** Direction and article evidence for a draft whose subject is the article itself. */
+export const articleStanceInstructions = (
+  stance: SentimentStance,
+  article: { title: string; source: string; summary: string | null; url: string }
+): string => {
+  const direction =
+    stance === 'contra'
+      ? 'Write the draft as a counter to this news article. Argue against the position it reports.'
+      : 'Write the draft supporting this news article. Defend the position it reports.'
+
+  return `${direction}\n\nArticle: “${article.title}” — ${article.source}.\nURL: ${article.url}\n${(article.summary ?? '').trim()}`.slice(
+    0,
+    1000
+  )
+}

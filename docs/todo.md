@@ -147,6 +147,7 @@ Berlaku untuk semua pekerjaan, termasuk agen.
 | --- | --- | --- |
 | Pencarian keyword dan daftar keyword tersimpan | [x] | `SentimentSearchBar`, `POST /api/v1/sentiment-searches`, `SentimentController`; aktor `themineworks~instagram-keyword-posts-scraper` dengan mapping skema; video ikut sebagai cover; chip membuka `?keyword=` tanpa panggilan penyedia |
 | Gerbang caption kata utuh | [x] | `KeywordGate`; hashtag dan nama akun bukan bukti; test `the gate refuses a post whose only tie to the keyword is a hashtag`, `the gate does not match the keyword as a piece of a longer word` |
+| Artikel dapat dibuat konten | [x] | Tombol `Generate` per artikel; `POST /news/{id}/contents` menyemai Content, lalu pipeline Create menulis teks dan membuka wizard |
 | Panel artikel di halaman | [x] | `SentimentNewsReferences` menampilkan judul, sumber, dan waktu di atas kisi; tombol `Find articles`/`Refresh articles` memanggil pencarian penerbit |
 | Pencarian artikel langsung | [x] | `NewsKeywordSearcher` membaca halaman pencarian Antara/Kompas/Detik serta RSS CNN/CNBC/Kumparan dan sitemap Narasi; cache 30 menit; hasil di-upsert ke `news_items`; test `NewsSearchTest` |
 | Referensi artikel berita | [x] | Maksimum 8 `news_items` dari 30 hari terakhir yang cocok dengan keyword; artikel mengisi judul, sumber, URL, dan `supporting_text` Content; instruksi stance dikirim ke generation |
@@ -241,7 +242,7 @@ Diurutkan dari yang paling menghalangi.
 | Aset Vite | [x] | Build lulus; dev server dijalankan `npm run dev` |
 | Database | [x] | PostgreSQL 18.6 lewat compose simedia (`simedia-postgres`, 127.0.0.1:5432); SQLite hanya untuk test |
 | Cache | [x] | Redis 8.2.10 lewat compose simedia (`simedia-redis`, 127.0.0.1:6379), `CACHE_STORE=redis`; sesi dan antrean tetap `database` |
-| Test backend | [x] | `php artisan test --compact`: 619 lulus, 3.457 assertion. `phpunit.xml` memaksa SQLite `:memory:` dan `APP_ENV=testing` lewat `<server>`, sehingga `DB_CONNECTION=pgsql` dari shell tidak menyentuh database pengembangan |
+| Test backend | [x] | `php artisan test --compact`: 622 lulus, 3.470 assertion. `phpunit.xml` memaksa SQLite `:memory:` dan `APP_ENV=testing` lewat `<server>`, sehingga `DB_CONNECTION=pgsql` dari shell tidak menyentuh database pengembangan |
 | Worker antrean | [ ] | Tidak ada proses `queue:work`/`queue:listen` |
 | Penjadwal | [ ] | `schedule:run` tidak berjalan. `routes/console.php` hanya menjadwalkan `publications:process-scheduled`. `artisan dev` menyalakan `queue:listen` tetapi **tidak** `schedule:work`, jadi jadwal `Auto Schedule` tidak pernah terkirim tanpa proses terpisah |
 | Gateway AI | [x] | 9router di `http://localhost:20128/v1`, 44 model, generasi ±1 detik |

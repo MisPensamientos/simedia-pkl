@@ -1,5 +1,7 @@
 <?php
 
+use App\Models\Content;
+use App\Models\InstagramAccount;
 use App\Models\NewsItem;
 use App\Models\User;
 use App\Services\News\NewsKeywordSearcher;
@@ -61,4 +63,47 @@ test('the sentiment page shows references before a post is opened', function () 
         ->and($panel)->toContain('article.imageUrl')
         ->and($panel)->toContain('object-cover')
         ->and($page)->toContain('/api/v1/news/search');
+});
+
+test('an article can seed a content draft for a stance', function () {
+    $user = User::factory()->create();
+    $account = InstagramAccount::factory()->for($user)->create();
+    $article = NewsItem::factory()->create([
+        'title' => 'Banjir merendam Kalteng',
+        'summary' => 'Ratusan rumah terdampak.',
+        'source' => 'Kompas',
+        'url' => 'https://www.kompas.com/read/2026/11/16/banjir-kalteng',
+        'image_url' => 'https://cdn.test/banjir.jpg',
+    ]);
+
+    $this->actingAs($user)->postJson("/api/v1/news/{$article->id}/contents", [
+        'stance' => 'contra',
+        'account_id' => $account->id,
+    ])->assertCreated()
+        ->assertJsonPath('data.title', 'Banjir merendam Kalteng');
+
+    expect(Content::firstOrFail()->news_url)->toBe($article->url);
+});
+
+test('another operator account cannot seed article content', function () {
+    $user = User::factory()->create();
+    $account = InstagramAccount::factory()->for(User::factory())->create();
+    $article = NewsItem::factory()->create();
+
+    $this->actingAs($user)->postJson("/api/v1/news/{$article->id}/contents", [
+        'stance' => 'pro',
+        'account_id' => $account->id,
+    ])->assertUnprocessable()->assertJsonValidationErrors('account_id');
+});
+
+test('the article row offers content generation and the dialog uses the shared pipeline', function () {
+    $panel = file_get_contents(resource_path('js/components/simedia/sentiment/SentimentNewsReferences.tsx'));
+    $dialog = file_get_contents(resource_path('js/components/simedia/sentiment/NewsArticleContentDialog.tsx'));
+
+    expect($panel)->toContain('onGenerate')
+        ->and($panel)->toContain('Generate')
+        ->and($dialog)->toContain('/contents`')
+        ->and($dialog)->toContain('generateContent')
+        ->and($dialog)->toContain('articleStanceInstructions')
+        ->and($dialog)->toContain('openCreate');
 });

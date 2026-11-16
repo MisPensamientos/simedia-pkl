@@ -1,4 +1,4 @@
-import { ArrowSquareOutIcon, NewspaperClippingIcon, SpinnerIcon } from '@phosphor-icons/react'
+import { ArrowSquareOutIcon, NewspaperClippingIcon, SparkleIcon, SpinnerIcon } from '@phosphor-icons/react'
 
 import { Button } from '@/components/ui/button'
 import { relativeTime } from '@/lib/relative-time'
@@ -16,13 +16,15 @@ export const SentimentNewsReferences = ({
   news,
   searching,
   error,
-  onFind
+  onFind,
+  onGenerate
 }: {
   keyword: string
   news: NewsItem[]
   searching: boolean
   error: string | null
   onFind: () => void
+  onGenerate: (article: NewsItem) => void
 }) => (
   <section aria-labelledby='sentiment-news' className='border-border bg-card flex flex-col gap-3 rounded-xl border p-4'>
     <div className='flex flex-wrap items-center justify-between gap-2'>
@@ -55,11 +57,12 @@ export const SentimentNewsReferences = ({
       <ul className='grid gap-x-4 gap-y-2 sm:grid-cols-2'>
         {news.map((article) => (
           <li key={article.id} className='border-border min-w-0 border-b pb-2 last:border-b-0'>
+            <div className='flex min-w-0 items-start gap-2'>
             <a
               href={article.url}
               target='_blank'
               rel='noreferrer noopener'
-              className='group flex min-w-0 items-start gap-2'
+              className='group flex min-w-0 flex-1 items-start gap-2'
             >
               <span className='bg-muted relative size-12 shrink-0 overflow-hidden rounded-md'>
                 {article.imageUrl === null ? (
@@ -87,6 +90,18 @@ export const SentimentNewsReferences = ({
               </span>
               <ArrowSquareOutIcon aria-hidden='true' className='text-muted-foreground mt-0.5 size-3.5 shrink-0' />
             </a>
+            <Button
+              type='button'
+              size='sm'
+              variant='ghost'
+              className='shrink-0'
+              aria-label={`Create content from ${article.title}`}
+              onClick={() => onGenerate(article)}
+            >
+              <SparkleIcon aria-hidden='true' />
+              Generate
+            </Button>
+            </div>
           </li>
         ))}
       </ul>

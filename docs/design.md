@@ -443,7 +443,8 @@ Aturan alur Sentiment:
 - Pemilih `Reference article` menawarkan maksimum delapan artikel dari `news_items` yang judul atau ringkasannya memuat keyword. Default artikel terbaru; pilihan `No reference` tetap boleh.
 - Panel `Reference articles` duduk di halaman setelah pencarian, bukan hanya di dialog. Artikel cache tampil sebagai baris dengan cover 48px, judul, sumber, dan waktu; bila cover kosong, ikon koran netral; bila tidak ada artikel, panel menampilkan `Find articles`.
 - Tombol `Find articles`/`Refresh articles` memanggil pencarian langsung ke penerbit; saat berjalan tombol menampilkan `Searching…`, dan hasil kosong menyebut 30 hari terakhir.
-- Artikel terpilih menampilkan ringkasan dua baris dan tautan sumber. Artikel menjadi `news_source`, `news_url`, judul, dan `supporting_text` draft; post Instagram tetap subjek stance.
+- Setiap baris artikel punya `Generate`. Aksi itu membuka dialog artikel dengan cover, ringkasan, sumber, pemilih akun, dan dua stance Contra/Pro; hasilnya adalah Content draft yang langsung membuka wizard Create.
+- Artikel terpilih di dialog post menampilkan ringkasan dua baris dan tautan sumber. Artikel menjadi `news_source`, `news_url`, judul, dan `supporting_text` draft; post Instagram tetap subjek stance.
 - Instruksi generation menyebut arah `against` atau `supporting` beserta artikel terpilih, sehingga Contra dan Pro tidak memakai prompt yang sama.
 - Pemilih `Create with` menentukan akun dan template untuk draft baru. Tanpa akun terhubung, kedua tombol nonaktif dan dialog menautkan ke Accounts.
 - Slot kosong menampilkan satu kalimat arahan dan tombol `Generate contra content`/`Generate pro content`. Tombol menjalankan pipeline Create, bukan penulis teks terpisah.

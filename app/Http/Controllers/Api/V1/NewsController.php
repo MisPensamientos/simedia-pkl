@@ -3,10 +3,13 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Enums\NewsScope;
+use App\Enums\Stance;
 use App\Http\Controllers\Controller;
+use App\Http\Resources\Api\V1\ContentResource;
 use App\Http\Resources\Api\V1\NewsItemResource;
 use App\Models\InstagramAccount;
 use App\Models\NewsItem;
+use App\Services\Content\NewsArticleContentSeeder;
 use App\Services\News\NewsKeywordSearcher;
 use App\Services\News\NewsRefresher;
 use Illuminate\Http\JsonResponse;
@@ -98,6 +101,40 @@ class NewsController extends Controller
             'data' => NewsItemResource::collection($items)->resolve(),
             'warnings' => $result['warnings'],
         ]);
+    }
+
+    /**
+     * Seed a Content draft from one article, for the Sentiment reference action.
+     *
+     * The article is already stored; the response lets the client run Create's generation
+     * pipeline. No Sentiment row points at this draft because the article is the subject.
+     */
+    public function createContent(
+        Request $request,
+        NewsItem $newsItem,
+        NewsArticleContentSeeder $seeder,
+    ): JsonResponse {
+        $validated = $request->validate([
+            'stance' => ['required', 'string', Rule::in(['contra', 'pro'])],
+            'account_id' => [
+                'required', 'integer',
+                Rule::exists('instagram_accounts', 'id')->where(
+                    fn ($query) => $query->where('user_id', $request->user()->id)
+                        ->where('status', 'connected')
+                        ->whereNull('superseded_at')
+                ),
+            ],
+        ]);
+
+        Stance::from((string) $validated['stance']);
+        $account = InstagramAccount::query()
+            ->where('user_id', $request->user()->id)
+            ->findOrFail((int) $validated['account_id']);
+        $content = $seeder->seed($newsItem, $account, (int) $request->user()->id);
+
+        return response()->json([
+            'data' => ContentResource::make($content)->resolve(),
+        ], 201);
     }
 
     /**

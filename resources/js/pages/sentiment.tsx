@@ -6,6 +6,7 @@ import { toast } from 'sonner'
 
 import { SentimentCard } from '@/components/simedia/sentiment/SentimentCard'
 import { SentimentDetailDialog } from '@/components/simedia/sentiment/SentimentDetailDialog'
+import { NewsArticleContentDialog } from '@/components/simedia/sentiment/NewsArticleContentDialog'
 import { SentimentNewsReferences } from '@/components/simedia/sentiment/SentimentNewsReferences'
 import { SentimentSearchBar } from '@/components/simedia/sentiment/SentimentSearchBar'
 import { SimediaEmptyState, SimediaPageHeader } from '@/components/simedia/SimediaUi'
@@ -52,6 +53,7 @@ const Sentiment = () => {
   const [searching, setSearching] = useState(false)
   const [error, setError] = useState<string | null>(errors.keyword ?? null)
   const [openId, setOpenId] = useState<number | null>(null)
+  const [articleForContent, setArticleForContent] = useState<NewsItem | null>(null)
   const [newsItems, setNewsItems] = useState<NewsItem[]>(news)
   const [newsSearching, setNewsSearching] = useState(false)
   const [newsError, setNewsError] = useState<string | null>(null)
@@ -184,6 +186,7 @@ const Sentiment = () => {
             searching={newsSearching}
             error={newsError}
             onFind={() => void findNews()}
+            onGenerate={setArticleForContent}
           />
         ) : null}
 
@@ -242,6 +245,14 @@ const Sentiment = () => {
             </div>
           </section>
         )}
+
+        {articleForContent !== null ? (
+          <NewsArticleContentDialog
+            article={articleForContent}
+            accounts={accounts}
+            onClose={() => setArticleForContent(null)}
+          />
+        ) : null}
 
         {open !== null ? (
           <SentimentDetailDialog
