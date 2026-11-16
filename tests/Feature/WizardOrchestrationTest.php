@@ -440,15 +440,16 @@ test('the page consumes the scope the reference step reports', function () {
 
 test('reference cards are posters with one ratio and one scrim', function () {
     $pick = file_get_contents(resource_path('js/components/simedia/create/CreatePickDialog.tsx'));
+    $card = file_get_contents(resource_path('js/components/simedia/reference/ReferenceCard.tsx'));
 
     // Every card is the same 3:4 poster: the picture fills it and the headline sits on a dark
     // scrim at the bottom, so no card reserves empty lines to line its footer up with another.
-    expect($pick)->toContain('aspect-[3/4]')
-        ->and($pick)->toContain('var(--scrim)')
+    expect($card)->toContain('aspect-[3/4]')
+        ->and($card)->toContain('var(--scrim)')
         ->and($pick)->toContain('relativeTime')
-        ->and($pick)->not->toContain('aspect-[4/3]')
-        ->and($pick)->not->toContain('aspect-[4/5]')
-        ->and($pick)->not->toContain('min-h-[3.75rem]');
+        ->and($card)->not->toContain('aspect-[4/3]')
+        ->and($card)->not->toContain('aspect-[4/5]')
+        ->and($card)->not->toContain('min-h-[3.75rem]');
 });
 
 test('the save payload carries the target media list', function () {

@@ -30,6 +30,7 @@ test('instagram posts follow the account province and have no scope radio', func
 
 test('the reference list is a two-column grid on a phone and a strip on desktop', function () {
     $pick = file_get_contents(resource_path('js/components/simedia/create/CreatePickDialog.tsx'));
+    $card = file_get_contents(resource_path('js/components/simedia/reference/ReferenceCard.tsx'));
     $setup = file_get_contents(resource_path('js/components/simedia/create/CreateSetupDialog.tsx'));
 
     // The step body scrolls on a phone; without `min-w-0` a 1348px strip grew the flex column
@@ -63,8 +64,8 @@ test('the reference list is a two-column grid on a phone and a strip on desktop'
         ->and($pick)->not->toContain('edge-fade')
         // The selection ring is inset, so a selected card clipped at the edge cannot show its ring
         // as a line outside the card. The focus ring is a separate concern and may stay outset.
-        ->and($pick)->toContain('ring-primary ring-2 ring-inset')
-        ->and($pick)->not->toContain('ring-primary ring-2 ring-offset-2')
+        ->and($card)->toContain('ring-primary ring-2 ring-inset')
+        ->and($card)->not->toContain('ring-primary ring-2 ring-offset-2')
         // The chevron ink is the surface's opposite, so it stays visible on top of the fade.
         ->and($pick)->toContain("direction='left'")
         ->and($pick)->toContain("direction='right'");

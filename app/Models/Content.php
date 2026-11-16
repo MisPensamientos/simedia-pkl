@@ -25,7 +25,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * from request input.
  */
 #[Fillable([
-    'title', 'content_type', 'aspect',
+    'batch_id', 'title', 'content_type', 'aspect',
     'media_url', 'news_source', 'news_url', 'text_style', 'image_style',
 ])]
 class Content extends Model

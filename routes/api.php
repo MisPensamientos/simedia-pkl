@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Api\V1\ContentBatchController;
 use App\Http\Controllers\Api\V1\ContentController;
 use App\Http\Controllers\Api\V1\ContentGenerationController;
 use App\Http\Controllers\Api\V1\ImageGenerationBatchController;
@@ -66,6 +67,10 @@ Route::middleware(['web', 'auth', 'throttle:60,1'])->prefix('v1')->name('api.v1.
     Route::post('/media', [MediaController::class, 'store'])->name('media.store');
     // Same-origin copies of pictures from other hosts, so the export canvas can read them.
     Route::post('/media/proxy', [MediaController::class, 'proxy'])->name('media.proxy');
+
+    Route::get('/batches/{batch}', [ContentBatchController::class, 'show'])->name('batches.show');
+    Route::post('/batches', [ContentBatchController::class, 'store'])->name('batches.store');
+    Route::post('/batches/{batch}/retry', [ContentBatchController::class, 'retry'])->name('batches.retry');
 
     Route::post('/contents', [ContentController::class, 'store'])->name('contents.store');
     // Registered before `/contents/{content}`, otherwise the literals "publish" and "bulk" are

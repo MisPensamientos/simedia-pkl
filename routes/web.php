@@ -3,6 +3,7 @@
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Simedia\AccountsController;
 use App\Http\Controllers\Simedia\AnalyticsController;
+use App\Http\Controllers\Simedia\BatchController;
 use App\Http\Controllers\Simedia\ContentController;
 use App\Http\Controllers\Simedia\DashboardController;
 use App\Http\Controllers\Simedia\ScheduleController;
@@ -23,4 +24,5 @@ Route::middleware('auth')->prefix('simedia')->name('simedia.')->group(function (
     Route::get('/accounts', [AccountsController::class, 'index'])->name('accounts');
     Route::get('/schedule', [ScheduleController::class, 'index'])->name('schedule');
     Route::get('/analytics', [AnalyticsController::class, 'index'])->name('analytics');
+    Route::get('/batch', [BatchController::class, 'index'])->name('batch');
 });

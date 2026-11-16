@@ -71,16 +71,17 @@ test('the picker gets a same-origin preview and the classifier verdict', functio
 
 test('the picker uses the preview path and shows the verdict as a status line', function () {
     $picker = file_get_contents(resource_path('js/components/simedia/create/CreatePickDialog.tsx'));
+    $card = file_get_contents(resource_path('js/components/simedia/reference/ReferenceCard.tsx'));
 
     expect($picker)->toContain('preview_urls[0] ?? post.image_urls[0]')
-        ->and($picker)->toContain('Good reference')
-        ->and($picker)->toContain('Not recommended')
-        ->and($picker)->toContain('CheckCircleIcon')
-        ->and($picker)->toContain('WarningCircleIcon')
-        ->and($picker)->toContain('bg-brand text-brand-foreground')
-        ->and($picker)->toContain('bg-destructive text-destructive-foreground')
-        ->and($picker)->toContain('text-white')
-        ->and($picker)->not->toContain('rounded-full px-2 py-1 text-xs font-medium');
+        ->and($card)->toContain('Good reference')
+        ->and($card)->toContain('Not recommended')
+        ->and($card)->toContain('CheckCircleIcon')
+        ->and($card)->toContain('WarningCircleIcon')
+        ->and($card)->toContain('bg-brand text-brand-foreground')
+        ->and($card)->toContain('bg-destructive text-destructive-foreground')
+        ->and($card)->toContain('text-white')
+        ->and($card)->not->toContain('rounded-full px-2 py-1 text-xs font-medium');
 });
 
 test('a refresh warning is not painted as a request error', function () {
@@ -105,11 +106,12 @@ test('the post refresh uses the queued status endpoint', function () {
 
 test('reference cards open the publisher in a new tab', function () {
     $picker = file_get_contents(resource_path('js/components/simedia/create/CreatePickDialog.tsx'));
+    $card = file_get_contents(resource_path('js/components/simedia/reference/ReferenceCard.tsx'));
 
-    expect($picker)->toContain('ArrowSquareOutIcon')
-        ->and($picker)->toContain("target='_blank'")
-        ->and($picker)->toContain("rel='noopener noreferrer'")
-        ->and($picker)->toContain('https://www.instagram.com/p/')
-        ->and($picker)->toContain("'Open article in a new tab'")
-        ->and($picker)->toContain("'Open post on Instagram'");
+    expect($picker)->toContain('https://www.instagram.com/p/')
+        ->and($card)->toContain('ArrowSquareOutIcon')
+        ->and($card)->toContain("target='_blank'")
+        ->and($card)->toContain("rel='noopener noreferrer'")
+        ->and($card)->toContain("'Open article in a new tab'")
+        ->and($card)->toContain("'Open post on Instagram'");
 });

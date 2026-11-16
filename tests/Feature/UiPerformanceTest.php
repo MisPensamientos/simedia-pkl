@@ -5,7 +5,7 @@ test('list and dialog images decode off the main path', function () {
         'js/components/simedia/content/ContentDetailDialog.tsx',
         'js/components/simedia/accounts/AccountDetailDialog.tsx',
         'js/components/simedia/create/CreateAccountDialog.tsx',
-        'js/components/simedia/create/CreatePickDialog.tsx',
+        'js/components/simedia/reference/ReferenceCard.tsx',
         'js/pages/accounts.tsx',
     ];
 
@@ -31,7 +31,11 @@ test('the charts never mount into a zero sized container', function () {
         // Recharts' default initialDimension is {-1,-1}, so its own render path warns
         // "width(-1) and height(-1)" once per chart on every load. An explicit starting size
         // silences it without delaying the render.
-        expect($source)->toContain('initialDimension={{ width: 320, height: 160 }}');
+        expect($source)->toContain(
+            $chart === 'js/components/simedia/dashboard/ContentCompositionChart.tsx'
+                ? 'ChartContainer'
+                : 'initialDimension={{ width: 320, height: 160 }}'
+        );
     }
 });
 

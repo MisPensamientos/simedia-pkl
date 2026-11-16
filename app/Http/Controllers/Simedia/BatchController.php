@@ -1,0 +1,71 @@
+<?php
+
+namespace App\Http\Controllers\Simedia;
+
+use App\Http\Controllers\Controller;
+use App\Models\ContentBatch;
+use App\Models\InstagramAccount;
+use App\Models\InstagramPost;
+use App\Models\NewsItem;
+use App\Support\Provinces;
+use Inertia\Inertia;
+use Inertia\Response;
+
+/** The Batch module: one reference, one or many connected accounts. */
+class BatchController extends Controller
+{
+    public function index(): Response
+    {
+        $user = request()->user();
+        $accounts = InstagramAccount::query()
+            ->where('user_id', $user->id)
+            ->where('status', InstagramAccount::STATUS_CONNECTED)
+            ->orderBy('id')
+            ->get();
+        $provinces = $accounts->pluck('location')->filter()->unique()->values()->all();
+
+        return Inertia::render('batch', [
+            'accounts' => $accounts->map(fn (InstagramAccount $account): array => [
+                'id' => $account->id,
+                'handle' => $account->displayHandle(),
+                'location' => $account->location,
+                'location_id' => collect(Provinces::all())->firstWhere('name', $account->location)['id'] ?? null,
+                'template_id' => $account->template_id,
+                'profile_picture_url' => $account->profile_picture_url,
+            ])->values(),
+            'news' => NewsItem::query()->orderByDesc('published_at')->limit(40)->get()->map(fn (NewsItem $item): array => [
+                'id' => $item->id,
+                'title' => $item->title,
+                'source' => $item->source,
+                'url' => $item->url,
+                'image_url' => $item->image_url,
+                'scope' => $item->scope?->value ?? 'local',
+                'location_id' => $item->location_id,
+                'published_at' => $item->published_at?->toIso8601String(),
+            ])->values(),
+            'posts' => InstagramPost::query()->whereIn('location', $provinces)->orderByDesc('likes')->limit(20)->get()->map(fn (InstagramPost $post): array => [
+                'id' => $post->id,
+                'title' => $post->caption,
+                'source' => 'Instagram',
+                'url' => 'https://www.instagram.com/p/'.$post->short_code.'/',
+                'image_url' => $post->image_urls[0] ?? null,
+                'scope' => 'local',
+                'published_at' => $post->published_at?->toIso8601String(),
+            ])->values(),
+            'batches' => ContentBatch::query()
+                ->where('user_id', $user->id)
+                ->latest()
+                ->limit(20)
+                ->get()
+                ->map(fn (ContentBatch $batch): array => [
+                    'id' => $batch->id,
+                    'title' => $batch->title,
+                    'status' => $batch->status,
+                    'total' => $batch->total,
+                    'completed' => $batch->completed,
+                    'failed' => $batch->failed,
+                    'created_at' => $batch->created_at?->toIso8601String(),
+                ])->values(),
+        ]);
+    }
+}

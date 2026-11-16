@@ -1,18 +1,15 @@
 import { useEffect, useRef, useState } from 'react'
 
 import {
-  ArrowSquareOutIcon,
   ArrowsClockwiseIcon,
-  CheckCircleIcon,
-  CheckIcon,
   InfoIcon,
   MapPinIcon,
-  NewspaperIcon,
-  WarningCircleIcon
+  NewspaperIcon
 } from '@phosphor-icons/react'
 
 import CarouselArrow from '@/components/simedia/CarouselArrow'
 import { SimediaEmptyState } from '@/components/simedia/SimediaUi'
+import { ReferenceCard } from '@/components/simedia/reference/ReferenceCard'
 import { Button } from '@/components/ui/button'
 import { relativeTime } from '@/lib/relative-time'
 import { cn } from '@/lib/utils'
@@ -423,88 +420,19 @@ export const CreatePickDialog = ({
           >
             {items.map((item) => {
               const active = item.id === selectedId
-              const meta = [item.source, item.ago].filter(Boolean).join(' · ')
-
               return (
                 <li key={item.id} className='relative min-w-0 md:w-[208px] md:shrink-0 md:snap-start'>
-                  <button
-                    type='button'
-                    aria-pressed={active}
-                    onClick={() => onSelect({ kind, id: item.id })}
-                    className={cn(
-                      // The selection ring is drawn *inside* the card, as an inset ring on a
-                      // pseudo-element. `ring-2 ring-offset-2` drew it outside the card's box, so a
-                      // selected card clipped at the strip's edge showed its ring as a hard line
-                      // over the fade.
-                      'focus-visible:ring-ring group relative block aspect-[3/4] w-full overflow-hidden rounded-lg text-left focus-visible:ring-2 focus-visible:outline-none',
-                      active
-                        ? 'ring-primary ring-2 ring-inset'
-                        : 'ring-foreground/10 ring-1 ring-inset'
-                    )}
-                  >
-                    {item.imageUrl ? (
-                      <img
-                        src={item.imageUrl}
-                        alt=''
-                        decoding='async'
-                        className='absolute inset-0 size-full object-cover transition-transform duration-200 group-hover:scale-[1.02] motion-reduce:transition-none'
-                      />
-                    ) : (
-                      <span className='bg-muted absolute inset-0 block' />
-                    )}
-
-                    {/* The poster scrim: white type over an arbitrary photo needs its own dark
-                        ground, and it must not follow the app theme the way app chrome does. */}
-                    <span
-                      aria-hidden='true'
-                      className='absolute inset-x-0 bottom-0 h-1/2 bg-[linear-gradient(to_top,var(--scrim),transparent)]'
-                    />
-
-                    <span className='absolute inset-x-0 bottom-0 flex flex-col gap-0.5 p-3'>
-                      {item.quality ? (
-                        <span className='mb-0.5 flex items-center gap-1.5 text-xs font-medium text-white'>
-                          <span
-                            className={cn(
-                              'flex size-4 items-center justify-center rounded-full',
-                              item.quality === 'good'
-                                ? 'bg-brand text-brand-foreground'
-                                : 'bg-destructive text-destructive-foreground'
-                            )}
-                          >
-                            {item.quality === 'good' ? (
-                              <CheckCircleIcon aria-hidden='true' className='size-3' weight='fill' />
-                            ) : (
-                              <WarningCircleIcon aria-hidden='true' className='size-3' weight='fill' />
-                            )}
-                          </span>
-                          {item.quality === 'good' ? 'Good reference' : 'Not recommended'}
-                        </span>
-                      ) : null}
-
-                      <span className='line-clamp-3 text-sm leading-5 font-semibold text-white'>{item.title}</span>
-                      {meta ? (
-                        <span className='truncate text-xs text-white/75'>{meta}</span>
-                      ) : null}
-                    </span>
-
-                    {active ? (
-                      <span className='bg-primary text-primary-foreground absolute top-2 right-2 flex size-6 items-center justify-center rounded-full'>
-                        <CheckIcon aria-hidden='true' className='size-3.5' weight='bold' />
-                      </span>
-                    ) : null}
-                  </button>
-
-                  {item.url ? (
-                    <a
-                      href={item.url}
-                      target='_blank'
-                      rel='noopener noreferrer'
-                      aria-label={kind === 'news' ? 'Open article in a new tab' : 'Open post on Instagram'}
-                      className='bg-background text-foreground focus-visible:ring-ring absolute top-2 left-2 z-20 flex size-7 items-center justify-center rounded-md shadow-sm transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:outline-none'
-                    >
-                      <ArrowSquareOutIcon aria-hidden='true' className='size-4' />
-                    </a>
-                  ) : null}
+                  <ReferenceCard
+                    title={item.title}
+                    source={item.source}
+                    ago={item.ago}
+                    imageUrl={item.imageUrl}
+                    url={item.url}
+                    quality={item.quality}
+                    active={active}
+                    kind={kind}
+                    onSelect={() => onSelect({ kind, id: item.id })}
+                  />
                 </li>
               )
             })}
