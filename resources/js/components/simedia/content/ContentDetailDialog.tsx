@@ -18,6 +18,7 @@ import ContentPreview from '@/components/simedia/content/ContentPreview'
 import SlideDots from '@/components/simedia/SlideDots'
 import SlideTrack from '@/components/simedia/SlideTrack'
 import { Button } from '@/components/ui/button'
+import { ScrollArea } from '@/components/ui/scroll-area'
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
 import { useSlideSwipe } from '@/hooks/use-slide-swipe'
 import { formatCount } from '@/lib/analytics'
@@ -255,7 +256,8 @@ export const ContentDetailDialog = ({
 
       {/* The message area, like the left half of a postcard: it scrolls on its own, so a long
           caption never grows the card. */}
-      <div className='flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-5 py-5'>
+      <ScrollArea className='min-h-0 flex-1'>
+        <div className='flex flex-col gap-4 px-5 py-5'>
         <p className='font-heading text-xl leading-snug font-medium break-words'>{content.title}</p>
 
         {opening ? (
@@ -281,7 +283,8 @@ export const ContentDetailDialog = ({
             This draft is not complete. Add media and details before publishing.
           </p>
         )}
-      </div>
+        </div>
+      </ScrollArea>
 
       {/* The address block: what the post is, pinned to the card's bottom edge so a short caption
           does not leave the card half empty. */}

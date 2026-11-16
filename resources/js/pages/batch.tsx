@@ -16,6 +16,7 @@ import ContentPreview from '@/components/simedia/content/ContentPreview'
 import { ContentStatusIcon } from '@/components/simedia/content/ContentStatusIcon'
 import { SimediaPageHeader } from '@/components/simedia/SimediaUi'
 import { Button } from '@/components/ui/button'
+import { ScrollArea } from '@/components/ui/scroll-area'
 import { Skeleton } from '@/components/ui/skeleton'
 import { DEFAULT_FRAMING } from '@/lib/wizard'
 import { normalizeTextStyle } from '@/lib/text-style'
@@ -253,7 +254,8 @@ const ReferenceList = ({
   kind: 'news' | 'instagram'
   onSelect: (item: Reference) => void
 }) => (
-  <div className='grid max-h-72 gap-2 overflow-y-auto sm:grid-cols-2'>
+  <ScrollArea className='h-72'>
+  <div className='grid gap-2 pr-2 sm:grid-cols-2'>
     {kind === 'instagram'
       ? items.map((item) => (
           <InstagramReferenceCard
@@ -303,6 +305,7 @@ const ReferenceList = ({
         ))}
     {items.length === 0 ? <p className='text-muted-foreground col-span-full py-3 text-sm'>No references available.</p> : null}
   </div>
+  </ScrollArea>
 )
 
 const BatchPage = ({

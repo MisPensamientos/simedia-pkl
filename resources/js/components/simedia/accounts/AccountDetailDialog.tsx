@@ -5,6 +5,7 @@ import { FlipHorizontalIcon, XIcon } from '@phosphor-icons/react'
 import CardFlip from '@/components/kokonutui/card-flip'
 import AccountTemplateCarousel from '@/components/simedia/accounts/AccountTemplateCarousel'
 import { Button } from '@/components/ui/button'
+import { ScrollArea } from '@/components/ui/scroll-area'
 import {
   Dialog,
   DialogClose,
@@ -128,7 +129,8 @@ export const AccountDetailDialog = ({
       </div>
 
       {/* The facts scroll on their own, so a long template description never grows the card. */}
-      <div className='flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-5 py-5'>
+      <ScrollArea className='min-h-0 flex-1'>
+        <div className='flex flex-col gap-4 px-5 py-5'>
         <div className='text-sm'>
           <p className='font-medium break-words'>{template.name}</p>
           <p className='text-muted-foreground text-xs leading-relaxed break-words'>{template.description}</p>
@@ -150,7 +152,8 @@ export const AccountDetailDialog = ({
           <dt className='text-muted-foreground'>Last verified</dt>
           <dd>{formatDate(account.lastVerifiedAt)}</dd>
         </dl>
-      </div>
+        </div>
+      </ScrollArea>
 
       {/* The status sits in the header, so the action that changes it sits at the foot of the card. */}
       {onToggleConnection ? (

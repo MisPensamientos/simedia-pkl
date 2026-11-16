@@ -90,7 +90,7 @@ test('the back face carries the caption, hashtags and the three facts', function
         ->and($file)->not->toContain('Versions')
         ->and($file)->toContain('relativeTime')
         // The writing scrolls inside the back face; a long caption must not grow the card.
-        ->and($file)->toContain('overflow-y-auto');
+        ->and($file)->toContain('ScrollArea');
 });
 
 test('the header names the account location rather than the content type and mode', function () {

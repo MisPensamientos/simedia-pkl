@@ -23,7 +23,7 @@ test('the grid is a gapless masonry that keeps each post ratio', function () {
 
     expect($file)->toContain('export const ContentGrid')
         ->and($file)->toContain('MediaTile')
-        ->and($file)->toContain('columns-2')
+        ->and($file)->toContain('visible.length <= 2')
         ->and($file)->toContain('md:columns-3')
         ->and($file)->toContain('xl:columns-4')
         ->and($file)->toContain('gap-0')

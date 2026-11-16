@@ -561,7 +561,7 @@ test('the account step keeps a fixed height and scrolls its list', function () {
     expect($setup)->toContain("current === 'account' && 'md:h-[540px]!'")
         ->and($dialog)->toContain('min-h-0')
         ->and($dialog)->toContain('max-h-full')
-        ->and($dialog)->toContain('overflow-y-auto');
+        ->and($dialog)->toContain('ScrollArea');
 });
 
 test('prev from media reopens the setup at the last answered question', function () {

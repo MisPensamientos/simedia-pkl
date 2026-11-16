@@ -1,5 +1,6 @@
 import { CheckIcon } from '@phosphor-icons/react'
 
+import { ScrollArea } from '@/components/ui/scroll-area'
 import { cn } from '@/lib/utils'
 import type { InstagramAccount } from '@/types/narvia-types'
 
@@ -39,7 +40,8 @@ export const CreateAccountDialog = ({
   }
 
   return (
-    <ul className='my-auto max-h-full min-h-0 w-full overflow-y-auto' role='listbox' aria-label='Accounts'>
+    <ScrollArea className='my-auto max-h-full min-h-0 w-full overflow-hidden'>
+      <ul role='listbox' aria-label='Accounts'>
       {accounts.map((account) => {
         const active = account.id === activeId
         const disabled = !usable(account)
@@ -87,7 +89,8 @@ export const CreateAccountDialog = ({
           </li>
         )
       })}
-    </ul>
+      </ul>
+    </ScrollArea>
   )
 }
 

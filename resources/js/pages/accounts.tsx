@@ -13,6 +13,7 @@ import { useAccountsWatch } from '@/hooks/use-accounts-watch'
 import AppLayout from '@/layouts/AppLayout'
 import type { AccountRow } from '@/lib/accounts'
 import type { Province } from '@/types/narvia-types'
+import { ScrollArea } from '@/components/ui/scroll-area'
 import { cn } from '@/lib/utils'
 
 type AccountsPageProps = {
@@ -256,7 +257,7 @@ const Accounts = () => {
             />
           </div>
         ) : (
-          <div className='border-border overflow-x-auto rounded-lg border'>
+          <ScrollArea orientation='horizontal' className='border-border rounded-lg border'>
             {/* Fixed layout: the handle is `truncate`, so auto layout would size the column to the
                 longest name. On `sm` the columns split 48/32/20, so Location has room for
                 `Kepulauan Bangka Belitung` and Account stops taking half the table; the phone
@@ -329,7 +330,7 @@ const Accounts = () => {
                 ))}
               </tbody>
             </table>
-          </div>
+          </ScrollArea>
         )}
 
         <AccountDetailDialog

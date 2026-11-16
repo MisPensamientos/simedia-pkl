@@ -5,6 +5,7 @@ import { CheckIcon } from '@phosphor-icons/react'
 import TemplateSlide from '@/components/simedia/wizard/TemplateSlide'
 import { DEFAULT_TEXT_STYLE } from '@/lib/text-style'
 import { DEFAULT_FRAMING, displayAccountHandle } from '@/lib/wizard'
+import { ScrollArea } from '@/components/ui/scroll-area'
 import { cn } from '@/lib/utils'
 import type { NarviaTemplate } from '@/types/narvia-types'
 import type { WizardAspect } from '@/types/wizard'
@@ -34,7 +35,8 @@ export const AccountTemplateStep = ({
 
   return (
     <div className='flex min-h-0 flex-1 flex-col'>
-      <div className='min-h-0 flex-1 overflow-y-auto px-5 py-4'>
+      <ScrollArea className='min-h-0 flex-1 overflow-hidden'>
+        <div className='px-5 py-4'>
         <ul className='grid grid-cols-2 gap-3 sm:grid-cols-3' role='listbox' aria-label='Templates'>
           {templates.map((template, index) => {
             const selected = template.id === value
@@ -89,7 +91,8 @@ export const AccountTemplateStep = ({
             )
           })}
         </ul>
-      </div>
+        </div>
+      </ScrollArea>
 
       <p className='text-muted-foreground border-border border-t px-5 py-3 text-xs'>
         {value

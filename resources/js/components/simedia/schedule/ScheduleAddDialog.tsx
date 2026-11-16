@@ -4,6 +4,7 @@ import { CheckIcon } from '@phosphor-icons/react'
 
 import ContentPreview from '@/components/simedia/content/ContentPreview'
 import { Button } from '@/components/ui/button'
+import { ScrollArea } from '@/components/ui/scroll-area'
 import {
   Dialog,
   DialogContent,
@@ -80,7 +81,8 @@ const ScheduleAddDialog = ({
           </DialogDescription>
         </DialogHeader>
 
-        <div className='min-h-0 flex-1 overflow-y-auto p-4'>
+        <ScrollArea className='min-h-0 flex-1'>
+        <div className='p-4'>
           {contents.length === 0 ? (
             <p className='text-muted-foreground rounded-md border border-dashed p-4 text-sm'>
               No drafts waiting. Everything is either placed or published.
@@ -133,6 +135,7 @@ const ScheduleAddDialog = ({
             </ul>
           )}
         </div>
+        </ScrollArea>
 
         <div className='border-border flex shrink-0 flex-col gap-3 border-t p-4'>
           <div className='flex flex-wrap items-start gap-3'>

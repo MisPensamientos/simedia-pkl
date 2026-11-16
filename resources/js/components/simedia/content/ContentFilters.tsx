@@ -1,6 +1,7 @@
 import { CheckIcon, FunnelIcon } from '@phosphor-icons/react'
 
 import { Button } from '@/components/ui/button'
+import { ScrollArea } from '@/components/ui/scroll-area'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { platforms, type Platform } from '@/configs/platforms'
@@ -117,7 +118,7 @@ export const ContentFilters = ({
           align='start'
           // One axis per tab: three stacked axes made a ~530px panel that filled a phone, and the
           // cap keeps `Clear all` reachable on a short screen.
-          className='w-72 max-w-[calc(100vw-2rem)] gap-2 overflow-y-auto p-3'
+          className='w-72 max-w-[calc(100vw-2rem)] gap-2 p-3'
           style={{ maxHeight: 'min(22rem, calc(100dvh - 8rem))' }}
         >
           <Tabs defaultValue='account'>
@@ -128,7 +129,7 @@ export const ContentFilters = ({
             </TabsList>
 
             <TabsContent value='account'>
-              <div className='max-h-56 overflow-y-auto'>
+              <ScrollArea className='h-56'>
                 <FilterOption
                   selected={value.accountId === 'all'}
                   onClick={() => onChange({ ...value, accountId: 'all' })}
@@ -145,11 +146,11 @@ export const ContentFilters = ({
                     {account.handle}
                   </FilterOption>
                 ))}
-              </div>
+              </ScrollArea>
             </TabsContent>
 
             <TabsContent value='platform'>
-              <div className='max-h-56 overflow-y-auto'>
+              <ScrollArea className='h-56'>
                 <FilterOption
                   selected={value.platform === 'all'}
                   onClick={() => onChange({ ...value, platform: 'all' })}
@@ -166,7 +167,7 @@ export const ContentFilters = ({
                     {platform.label}
                   </FilterOption>
                 ))}
-              </div>
+              </ScrollArea>
             </TabsContent>
 
             <TabsContent value='range'>

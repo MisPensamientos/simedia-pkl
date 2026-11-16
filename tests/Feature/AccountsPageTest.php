@@ -109,7 +109,7 @@ test('the account detail is a flip card with the template in front and the facts
         ->and($dialog)->toContain('AccountTemplateCarousel')
         ->and($dialog)->toContain('detailCardSize(\'4/5\')')
         ->and($dialog)->toContain('style={{ height: size.height }}')
-        ->and($dialog)->toContain('overflow-y-auto')
+        ->and($dialog)->toContain('ScrollArea')
         ->and($dialog)->toContain('truncate')
         ->and($dialog)->toContain('break-words')
         ->and($dialog)->toContain('bg-transparent')

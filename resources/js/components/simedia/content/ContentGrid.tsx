@@ -3,6 +3,7 @@ import { PaperPlaneTiltIcon } from '@phosphor-icons/react'
 import MediaTile from '@/components/simedia/content/MediaTile'
 import ContentPreview from '@/components/simedia/content/ContentPreview'
 import { SimediaEmptyState } from '@/components/simedia/SimediaUi'
+import { cn } from '@/lib/utils'
 import type { GridRow } from '@/lib/content-grid'
 
 /**
@@ -41,6 +42,17 @@ export const ContentGrid = ({
   emptyTitle?: string
   emptyDescription?: string
 }) => {
+  // Few items in four columns read as holes; use only the columns the first page can fill.
+  const visible = rows.slice(0, visibleCount)
+  const columns =
+    visible.length <= 2
+      ? 'columns-1'
+      : visible.length <= 4
+        ? 'columns-2'
+        : visible.length <= 8
+          ? 'columns-2 md:columns-3'
+          : 'columns-2 md:columns-3 xl:columns-4'
+
   // Derived from the heading so a second grid on the same page cannot duplicate the id.
   const headingId = `content-grid-${heading.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`
 
@@ -59,8 +71,8 @@ export const ContentGrid = ({
           description={emptyDescription}
         />
       ) : (
-        <ul className='columns-2 gap-0 md:columns-3 xl:columns-4'>
-          {rows.slice(0, visibleCount).map((row) => {
+        <ul className={cn('gap-0', columns)}>
+          {visible.map((row) => {
             const aspect = row.content?.aspect ?? '4/5'
 
             return (
