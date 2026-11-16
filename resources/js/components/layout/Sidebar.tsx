@@ -56,7 +56,7 @@ const iconColumnClass = cn(
  * The max-width is wide enough for the longest destination ("Dashboard") so the clip, not the
  * text, is what animates.
  */
-const labelClass = cn(
+const collapsedLabelClass = cn(
   'min-w-0 truncate',
   'group-data-[collapsible=icon]:max-w-0!',
   'group-data-[collapsible=icon]:overflow-hidden!',
@@ -75,9 +75,11 @@ const labelClass = cn(
  * context for the choice. Hover alone would collapse the rail the moment the pointer moved onto
  * the panel.
  */
-const SidebarNav = ({ pathname }: { pathname: string }) => {
+const SidebarNav = ({ pathname, pinned }: { pathname: string; pinned: boolean }) => {
   const { isOpen } = useCreate()
   const [createOpen, setCreateOpen] = useState(false)
+  const labelClass = pinned ? 'min-w-0 truncate max-w-48! transition-[max-width] duration-200 ease-linear' : collapsedLabelClass
+  const pinnedRow = pinned ? 'group-data-[collapsible=icon]:w-full! group-data-[collapsible=icon]:p-2!' : undefined
   const [rail, setRail] = useState<HTMLDivElement | null>(null)
 
   return (
@@ -87,16 +89,16 @@ const SidebarNav = ({ pathname }: { pathname: string }) => {
       ref={setRail}
       data-create-open={createOpen ? '' : undefined}
       className={cn(
-        'group/sidenav top-[3.3125rem]! bottom-auto! h-[calc(100svh-3.3125rem)]!',
+        'group/sidenav top-[3.3125rem]! bottom-auto! z-30 h-[calc(100svh-3.3125rem)]!',
         'group-data-[side=left]:border-r-0',
         'group-data-[collapsible=icon]:hover:w-(--sidebar-width)!',
         'group-data-[collapsible=icon]:hover:shadow-xl',
         '[&_[data-slot=sidebar-inner]]:group-data-[collapsible=icon]:group-hover/sidenav:bg-card',
         '[&_[data-slot=sidebar-inner]]:transition-colors',
         // Held open while the Create menu is up, on the same width and curve as the hover state.
-        createOpen && 'group-data-[collapsible=icon]:w-(--sidebar-width)!',
-        createOpen && 'shadow-xl',
-        createOpen && '[&_[data-slot=sidebar-inner]]:bg-card'
+        (createOpen || pinned) && 'group-data-[collapsible=icon]:w-(--sidebar-width)!',
+        (createOpen || pinned) && 'shadow-xl',
+        (createOpen || pinned) && '[&_[data-slot=sidebar-inner]]:bg-card'
       )}
     >
       <SidebarHeader className='px-2 pt-4 pb-3'>
@@ -138,7 +140,7 @@ const SidebarNav = ({ pathname }: { pathname: string }) => {
                         container={rail}
                         trigger={
                           <SidebarMenuButton
-                            className={menuButtonClass}
+                            className={cn(menuButtonClass, pinnedRow)}
                             // The Create page renders outside this shell, so the menu being open is
                             // the only moment the rail can show Create as engaged; the bold stroke
                             // follows it.
@@ -159,7 +161,7 @@ const SidebarNav = ({ pathname }: { pathname: string }) => {
                 return (
                   <SidebarMenuItem key={item.href}>
                     <SidebarMenuButton
-                      className={menuButtonClass}
+                      className={cn(menuButtonClass, pinnedRow)}
                       render={<Link href={item.href} aria-current={active ? 'page' : undefined} />}
                       isActive={active}
                     >

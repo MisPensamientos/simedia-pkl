@@ -1,5 +1,6 @@
 import { useState } from 'react'
 
+import { SidebarSimpleIcon } from '@phosphor-icons/react'
 import { usePage } from '@inertiajs/react'
 
 import CommandPalette from '@/components/layout/CommandPalette'
@@ -13,14 +14,14 @@ const createItem = navItems.find((item) => item.href === '/simedia/content/creat
 const CreateIcon = createItem?.icon
 
 /**
- * Full-width bar above the rail. There is no sidebar trigger: the rail widens on hover and no
- * button is needed to open it.
+ * Full-width bar above the rail. The rail widens on hover and can be pinned open from the
+ * leading toggle, so the labels stay available after the pointer leaves.
  *
  * Below `md` the rail is gone, so Create lives here instead — at the leading edge, where the eye
  * starts, with the same platform menu the rail opens. From `md` up it is hidden: the rail already
  * has the destination and two entry points would be one too many.
  */
-const Header = () => {
+const Header = ({ sidebarPinned, onToggleSidebar }: { sidebarPinned: boolean; onToggleSidebar: () => void }) => {
   const { url } = usePage()
   const [createOpen, setCreateOpen] = useState(false)
   const active = createItem ? isItemActive(createItem, url.split('?')[0]) : false
@@ -28,6 +29,18 @@ const Header = () => {
   return (
     <header className='bg-card border-border sticky top-0 z-50 border-b'>
       <div className='flex items-center justify-end gap-1.5 px-4 py-2 sm:px-6'>
+        <Button
+          type='button'
+          variant='ghost'
+          size='icon'
+          aria-label={sidebarPinned ? 'Close sidebar' : 'Open sidebar'}
+          aria-pressed={sidebarPinned}
+          onClick={onToggleSidebar}
+          className='text-foreground mr-auto hidden size-10 rounded-full md:inline-flex'
+        >
+          <SidebarSimpleIcon aria-hidden='true' className='size-5' />
+        </Button>
+
         {createItem && CreateIcon ? (
           <PlatformFlyout
             open={createOpen}

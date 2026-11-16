@@ -1,6 +1,6 @@
 'use client'
 
-import type { CSSProperties, ReactNode } from 'react'
+import { useState, type CSSProperties, type ReactNode } from 'react'
 
 import { usePage } from '@inertiajs/react'
 
@@ -19,7 +19,7 @@ const ThemedToaster = () => {
   return <Toaster theme={resolvedTheme} closeButton />
 }
 
-const Shell = ({ children }: { children: ReactNode }) => {
+const Shell = ({ children, sidebarPinned, onToggleSidebar }: { children: ReactNode; sidebarPinned: boolean; onToggleSidebar: () => void }) => {
   const { url } = usePage()
   const pathname = url.split('?')[0]
 
@@ -32,10 +32,10 @@ const Shell = ({ children }: { children: ReactNode }) => {
         Skip to main content
       </a>
 
-      <Header />
+      <Header sidebarPinned={sidebarPinned} onToggleSidebar={onToggleSidebar} />
 
       <div className='flex flex-1 flex-col md:flex-row'>
-        <SidebarNav pathname={pathname} />
+        <SidebarNav pathname={pathname} pinned={sidebarPinned} />
 
         <SidebarInset className='flex min-w-0 flex-1 flex-col'>
           <div id='main-content' tabIndex={-1} className='size-full flex-1 px-4 py-6 sm:px-6'>
@@ -55,22 +55,26 @@ const Shell = ({ children }: { children: ReactNode }) => {
  * Wraps every module page. The theme provider lives here rather than in `app.tsx` so the shell owns
  * its own theme and the login page stays untouched.
  */
-const AppLayout = ({ children }: { children: ReactNode }) => (
+const AppLayout = ({ children }: { children: ReactNode }) => {
+  const [sidebarPinned, setSidebarPinned] = useState(false)
+
+  return (
   <ThemeProvider>
     <TooltipProvider>
-      {/* Ctrl+B is deliberately unused (design.md §6): the rail narrows to icons and widens only on
-          hover, so a keyboard toggle would widen it and shift the page. A controlled `open={false}`
-          makes the sidebar provider's shortcut a no-op. The icon rail is 4.5rem wide so a 44px
-          touch target fits inside it. */}
+      {/* The rail can be pinned open. Hover still previews the labels; the header toggle keeps them
+          open after the pointer leaves. The icon rail is 4.5rem wide so a 44px touch target fits. */}
       <SidebarProvider
         open={false}
         onOpenChange={() => undefined}
         style={{ '--sidebar-width-icon': '4.5rem' } as CSSProperties}
       >
-        <Shell>{children}</Shell>
+        <Shell sidebarPinned={sidebarPinned} onToggleSidebar={() => setSidebarPinned((pinned) => !pinned)}>
+          {children}
+        </Shell>
       </SidebarProvider>
     </TooltipProvider>
   </ThemeProvider>
-)
+  )
+}
 
 export default AppLayout

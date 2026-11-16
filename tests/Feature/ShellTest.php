@@ -68,3 +68,16 @@ test('the sidebar lists schedule between content and accounts', function () {
         ->and(strpos($nav, "label: 'Content'"))->toBeLessThan(strpos($nav, "label: 'Schedule'"))
         ->and(strpos($nav, "label: 'Schedule'"))->toBeLessThan(strpos($nav, "label: 'Accounts'"));
 });
+
+test('the header can pin the sidebar open', function () {
+    $header = file_get_contents(resource_path('js/components/layout/Header.tsx'));
+    $layout = file_get_contents(resource_path('js/layouts/AppLayout.tsx'));
+
+    expect($header)->toContain('SidebarSimpleIcon')
+        ->and($header)->toContain('onToggleSidebar')
+        ->and($header)->toContain('aria-pressed={sidebarPinned}')
+        ->and($layout)->toContain('const [sidebarPinned, setSidebarPinned]')
+        ->and($layout)->toContain('open={false}')
+        ->and($layout)->toContain('onOpenChange={() => undefined}')
+        ->and(file_get_contents(resource_path('js/components/layout/Sidebar.tsx')))->toContain('(createOpen || pinned)');
+});
