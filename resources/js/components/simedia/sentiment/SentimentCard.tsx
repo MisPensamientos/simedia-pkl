@@ -45,7 +45,7 @@ export const SentimentCard = ({ post, onOpen }: { post: SentimentPost; onOpen: (
           variant='outline'
           className={cn(
             'absolute top-2 left-2 gap-1 border-0 px-2',
-            positive ? 'bg-brand text-brand-foreground' : 'bg-destructive/10 text-destructive'
+            positive ? 'bg-brand text-brand-foreground' : 'bg-destructive text-destructive-foreground'
           )}
         >
           <StatusIcon aria-hidden='true' className='size-3.5' weight='bold' />
