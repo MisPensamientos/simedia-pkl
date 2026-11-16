@@ -55,7 +55,7 @@ Berlaku untuk semua pekerjaan, termasuk agen.
 | --- | --- | --- |
 | Mode Manual dan Generate with AI | [x] | `CreateModeDialog`; jumlah slide duduk di baris AI dan baru tampil setelah baris itu dipilih |
 | Sumber artikel dan Instagram | [x] | `CreateSourceDialog`, dua baris saja; cakupan nasional/lokal pindah ke tahap referensi |
-| Setup satu dialog, satu pertanyaan per layar | [x] | `CreateSetupDialog`; `account`, `how`, `source`, `reference` berbagi satu cangkang, indikator langkah memakai milik wizard; Manual memendekkan jalur jadi dua langkah; test `create page opens one setup screen before the wizard`, `the setup asks one question per screen and advances with next`, `manual shrinks the setup to two steps and starts from the how step` |
+| Setup satu dialog, satu pertanyaan per layar | [x] | `CreateSetupDialog`; `account`, `how`, `reference` berbagi satu cangkang, indikator langkah memakai milik wizard; Manual memendekkan jalur jadi dua langkah; test `create page opens one setup screen before the wizard`, `the setup asks one question per screen and advances with next`, `manual shrinks the setup to two steps and starts from the how step` |
 | Pilih referensi berbentuk kartu feed | [x] | `CreatePickDialog`; strip gulir horizontal di desktop, kisi dua kolom di ponsel; test `the reference list is a two-column grid on a phone and a strip on desktop` |
 | Post referensi dari Apify per provinsi | [x] | `PostRefresher`, `POST /api/v1/instagram-posts/refresh`, `instagram-posts:refresh`; 10 post per provinsi; baris kurang dari 6 jam dijawab dari penyimpanan; test `the best ten posts replace the province rows`, `the picker filters posts by the account province and the static catalogue is gone`, `a province whose rows are still fresh costs no Apify call` |
 | Refresh referensi sekali bayar | [x] | `PostRefresher::FRESH_HOURS` 6 jam; tombol picker mengirim `force: true`; perintah `instagram-posts:refresh --force`; test `forcing refresh spends the call even inside the freshness window`, `the command passes --force through to the refresher` |
@@ -245,7 +245,7 @@ Diurutkan dari yang paling menghalangi.
 | Aset Vite | [x] | Build lulus; dev server dijalankan `npm run dev` |
 | Database | [x] | PostgreSQL 18.6 lewat compose simedia (`simedia-postgres`, 127.0.0.1:5432); SQLite hanya untuk test |
 | Cache | [x] | Redis 8.2.10 lewat compose simedia (`simedia-redis`, 127.0.0.1:6379), `CACHE_STORE=redis`; sesi dan antrean tetap `database` |
-| Test backend | [x] | `php artisan test --compact`: 631 lulus, 3.513 assertion. `phpunit.xml` memaksa SQLite `:memory:` dan `APP_ENV=testing` lewat `<server>`, sehingga `DB_CONNECTION=pgsql` dari shell tidak menyentuh database pengembangan |
+| Test backend | [x] | `php artisan test --compact`: 631 lulus, 3.491 assertion. `phpunit.xml` memaksa SQLite `:memory:` dan `APP_ENV=testing` lewat `<server>`, sehingga `DB_CONNECTION=pgsql` dari shell tidak menyentuh database pengembangan |
 | Worker antrean | [ ] | Tidak ada proses `queue:work`/`queue:listen` |
 | Penjadwal | [ ] | `schedule:run` tidak berjalan. `routes/console.php` hanya menjadwalkan `publications:process-scheduled`. `artisan dev` menyalakan `queue:listen` tetapi **tidak** `schedule:work`, jadi jadwal `Auto Schedule` tidak pernah terkirim tanpa proses terpisah |
 | Gateway AI | [x] | 9router di `http://localhost:20128/v1`, 44 model, generasi ±1 detik |

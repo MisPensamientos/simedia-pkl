@@ -151,7 +151,6 @@ test('every carousel uses the shared inverse-circle arrow', function () {
         'js/components/simedia/accounts/AccountTemplateCarousel.tsx',
         'js/components/simedia/content/ContentDetailDialog.tsx',
         'js/components/simedia/content/DraftStrip.tsx',
-        'js/components/simedia/create/CreatePickDialog.tsx',
         'js/components/simedia/wizard/DetailStep.tsx',
         'js/components/simedia/wizard/PublicationStep.tsx',
     ] as $file) {

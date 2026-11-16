@@ -1,7 +1,5 @@
 import { PencilSimpleLineIcon, SparkleIcon } from '@phosphor-icons/react'
 
-import { Input } from '@/components/ui/input'
-import { MAX_SLIDES, clampSlideCount } from '@/lib/ai-process'
 import { cn } from '@/lib/utils'
 
 export type CreateMode = 'manual' | 'ai'
@@ -27,24 +25,18 @@ const MODES: { value: CreateMode; label: string; description: string; icon: type
  * Mode step of the setup.
  *
  * Rows, not cards: at two options a list is faster to scan than a grid of tiles, and no icon needs
- * a box around it. The slide count belongs to the generated draft, so it sits in the AI row and is
- * only rendered once that row is chosen — manual work never sees a field it does not use.
+ * a box around it. The slide count lives on the Reference step, beside the source it will shape.
  */
 export const CreateModeDialog = ({
   selected,
-  slideCount,
-  onSelect,
-  onSlideCountChange
+  onSelect
 }: {
   selected: CreateMode | null
-  slideCount: number
   onSelect: (mode: CreateMode) => void
-  onSlideCountChange: (count: number) => void
 }) => (
   <ul className='border-border my-auto flex flex-col'>
     {MODES.map((mode) => {
       const active = selected === mode.value
-      const showsCount = mode.value === 'ai' && active
 
       return (
         <li key={mode.value} className='border-border border-b last:border-b-0'>
@@ -71,24 +63,6 @@ export const CreateModeDialog = ({
                 <span className='text-muted-foreground text-xs'>{mode.description}</span>
               </span>
             </button>
-
-            {showsCount ? (
-              <label className='flex shrink-0 items-center gap-2 text-sm'>
-                <span className='text-muted-foreground sr-only'>Slides</span>
-                <Input
-                  type='number'
-                  inputMode='numeric'
-                  min={1}
-                  max={MAX_SLIDES}
-                  step={1}
-                  value={slideCount > 0 ? String(slideCount) : ''}
-                  onChange={(event) => onSlideCountChange(Number(clampSlideCount(event.target.value)))}
-                  aria-label='Slides'
-                  className='h-8 w-14 text-center'
-                />
-                <span className='text-muted-foreground text-xs'>slides</span>
-              </label>
-            ) : null}
 
             {active ? (
               <span

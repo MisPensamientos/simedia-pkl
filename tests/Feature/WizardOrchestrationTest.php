@@ -144,19 +144,18 @@ test('create page opens one setup screen before the wizard', function () {
     $pick = file_get_contents(resource_path('js/components/simedia/create/CreatePickDialog.tsx'));
 
     expect($file)->toContain("useState<Stage>(initialDraft ? 'wizard' : 'setup')")
-        // The four entry questions are steps of one dialog, in the order the operator answers them.
+        // The AI entry questions are Account, How, and the combined Reference step.
         ->and($setup)->toContain("'account'")
         ->and($setup)->toContain("'how'")
-        ->and($setup)->toContain("'source'")
         ->and($setup)->toContain("'reference'")
+        ->and($setup)->not->toContain("'source'")
         ->and($setup)->toContain('w-[510px]!')
         ->and($setup)->toContain('CreateAccountDialog')
         ->and($setup)->toContain('CreateModeDialog')
-        ->and($setup)->toContain('CreateSourceDialog')
         ->and($setup)->toContain('CreatePickDialog')
         ->and($file)->toContain('draftSeedForReference')
-        ->and($pick)->toContain('overflow-x-auto')
-        ->and($pick)->toContain('snap-x')
+        ->and($pick)->toContain('grid-cols-2')
+        ->and($pick)->toContain('md:grid-cols-4')
         // Instagram posts come from the server now (scraped per province), not a client catalogue.
         ->and($pick)->toContain('postItems(posts, location)');
 });
@@ -220,12 +219,11 @@ test('the phone canvas leaves room for the fields', function () {
 test('the setup rows stay at their natural height', function () {
     $account = file_get_contents(resource_path('js/components/simedia/create/CreateAccountDialog.tsx'));
     $mode = file_get_contents(resource_path('js/components/simedia/create/CreateModeDialog.tsx'));
-    $source = file_get_contents(resource_path('js/components/simedia/create/CreateSourceDialog.tsx'));
 
     // These steps hold two or three choices, so the card is sized to them rather than stretched.
     // Rows keep their own padding and each list still centres itself with `my-auto`, which costs
     // nothing when the list already fills its box.
-    foreach ([$account, $mode, $source] as $file) {
+    foreach ([$account, $mode] as $file) {
         expect($file)->not->toContain('min-h-[4.5rem]')
             ->and($file)->not->toContain('min-h-[5.5rem]')
             ->and($file)->not->toContain('max-md:my-auto')
@@ -251,7 +249,7 @@ test('the wizard is a full screen on a phone, the setup steps are cards', functi
 
     // Reference is judged from its pictures. Four 208px cards plus gaps and gutters need 908px,
     // so the dialog uses 920px; the other setup steps stay at the setup's own width.
-    expect($setup)->toContain("current === 'reference' ? 'w-[920px]!' : 'w-[510px]!'")
+    expect($setup)->toContain("current === 'reference' ? 'w-[920px]! md:h-[40rem]!' : 'w-[510px]!'")
         ->and($wizard)->toContain('(flowLabels ?? WIZARD_STEPS)[step + flowOffset]');
 });
 
@@ -279,20 +277,18 @@ test('the whole create flow reads as one progress bar', function () {
         ->and($wizard)->toContain('flowOffset');
 });
 
-test('the slides input sits beside the AI mode row and only when it is chosen', function () {
+test('the slides input sits on the reference step, not the how step', function () {
     $mode = file_get_contents(resource_path('js/components/simedia/create/CreateModeDialog.tsx'));
-    $source = file_get_contents(resource_path('js/components/simedia/create/CreateSourceDialog.tsx'));
+    $pick = file_get_contents(resource_path('js/components/simedia/create/CreatePickDialog.tsx'));
     $rules = file_get_contents(resource_path('js/lib/ai-process.ts'));
 
-    // The count describes the generated draft, so the source step no longer owns it and manual work
-    // never shows a field it does not need.
-    expect($mode)->toContain('slideCount')
-        ->and($mode)->toContain('onSlideCountChange')
-        ->and($mode)->toContain('clampSlideCount')
-        ->and($mode)->toContain('MAX_SLIDES')
-        ->and($mode)->toContain("mode.value === 'ai'")
-        ->and($source)->not->toContain('source-slide-count')
-        ->and($source)->not->toContain('Switch')
+    expect($mode)->not->toContain('slideCount')
+        ->and($mode)->not->toContain('onSlideCountChange')
+        ->and($mode)->not->toContain('clampSlideCount')
+        ->and($mode)->not->toContain('MAX_SLIDES')
+        ->and($pick)->toContain('reference-slides')
+        ->and($pick)->toContain('clampSlideCount')
+        ->and($pick)->toContain('MAX_SLIDES')
         ->and($rules)->toContain('export const MAX_SLIDES = 5');
 });
 
@@ -304,7 +300,7 @@ test('the reference step owns the scope radio and filters without a request', fu
     // re-filters rows already on the page; only Refresh asks the server for new ones.
     expect($pick)->toContain("type='radio'")
         ->and($pick)->toContain('onScopeChange')
-        ->and($pick)->toContain("kind === 'news'")
+        ->and($pick)->toContain("activeKind === 'news'")
         ->and($pick)->toContain('item.scope !== scope')
         ->and($page)->toContain('onScopeChange');
 });
@@ -359,38 +355,26 @@ test('generated draft runs a process view and lands on media', function () {
         ->and($wizard)->toContain('startAt');
 });
 
-test('the how step caps the slide count at five', function () {
-    $mode = file_get_contents(resource_path('js/components/simedia/create/CreateModeDialog.tsx'));
+test('the reference step caps the slide count at five', function () {
+    $pick = file_get_contents(resource_path('js/components/simedia/create/CreatePickDialog.tsx'));
     $rules = file_get_contents(resource_path('js/lib/ai-process.ts'));
 
-    // The count moved next to the mode that owns it; the source step no longer has a field of its
-    // own to cap.
-    expect($mode)->toContain('clampSlideCount')
-        ->and($mode)->toContain('MAX_SLIDES')
+    expect($pick)->toContain('clampSlideCount')
+        ->and($pick)->toContain('MAX_SLIDES')
         ->and($rules)->toContain('export const MAX_SLIDES = 5');
 });
 
-test('pick strip keeps its gutter off the scroll box', function () {
+test('the reference grid scrolls without growing the dialog', function () {
     $pick = file_get_contents(resource_path('js/components/simedia/create/CreatePickDialog.tsx'));
+    $setup = file_get_contents(resource_path('js/components/simedia/create/CreateSetupDialog.tsx'));
 
-    // The gutter is on the wrapper, never on the scroll container: padding inside it scrolls away
-    // with the cards, which left a half-scrolled card flush against the clip edge and painted a
-    // hard line through the fade. The grid layout has its own gutter on the same wrapper.
-    expect($pick)->toContain('relative flex min-h-0 flex-1 flex-col px-4 py-3 md:block md:shrink-0 md:px-5 md:py-0')
-        // Without the gutter the strip cannot use padding, so a snapped card stops on the gutter's
-        // line through scroll padding, which does not scroll.
-        ->and($pick)->toContain('md:scroll-pl-5')
-        ->and($pick)->not->toContain('slide-count');
-
-    preg_match("/className='([^']*md:overflow-x-auto[^']*)'/", $pick, $strip);
-
-    expect($strip[1] ?? '')->not->toContain('px-');
-
-    // The mask's opaque gate must cover the gutter, or the first card's clipped edge lands inside
-    // the ramp and shows as a hard line at some DPRs.
-    expect((int) preg_match('/FADE_GATE = (\d+)/', $pick, $gate))
-        ->toBe(1)
-        ->and((int) $gate[1])->toBeGreaterThanOrEqual(20);
+    expect($pick)->toContain('overflow-y-auto')
+        ->and($pick)->toContain('grid-cols-2')
+        ->and($pick)->toContain('md:grid-cols-4')
+        ->and($pick)->not->toContain('overflow-x-auto')
+        ->and($pick)->not->toContain('scroll-pl-5')
+        ->and($pick)->not->toContain('FADE_GATE')
+        ->and($setup)->toContain('md:h-[40rem]!');
 });
 
 test('generated draft fills a field on every slide, including the closing one', function () {
@@ -543,7 +527,7 @@ test('the news picker names the local edition province', function () {
     expect($picker)->toContain('MapPinIcon')
         ->and($picker)->toContain('Local edition')
         ->and($picker)->toContain('No province set')
-        ->and($picker)->toContain("kind === 'news' && scope === 'local'");
+        ->and($picker)->toContain("activeKind === 'news' && scope === 'local'");
 });
 
 test('the account picker names the location instead of repeating the username', function () {
@@ -573,5 +557,5 @@ test('prev from media reopens the setup at the last answered question', function
         ->and($flow)->toContain("mode === 'manual' ? 'how' : mode === 'ai' ? 'reference' : 'account'")
         ->and($setup)->toContain('initialStep')
         ->and($setup)->toContain("useState<SetupStep>(initialStep ?? 'account')")
-        ->and($setup)->toContain('useState(kind !== null)');
+        ->and($setup)->not->toContain('sourceAnswered');
 });

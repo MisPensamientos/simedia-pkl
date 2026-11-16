@@ -6,6 +6,8 @@
  * mapping to a real endpoint stays a single function.
  */
 
+export type ReferenceKind = 'news' | 'instagram'
+
 export type WizardSourceMode = 'news' | 'instagram' | 'manual'
 
 /** Where the operator chose to start the draft; `null` means from scratch. */

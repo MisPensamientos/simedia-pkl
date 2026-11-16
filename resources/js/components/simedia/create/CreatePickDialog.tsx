@@ -1,33 +1,26 @@
-import { useEffect, useRef, useState } from 'react'
+import { useState } from 'react'
 
-import {
-  ArrowsClockwiseIcon,
-  MapPinIcon,
-  NewspaperIcon
-} from '@phosphor-icons/react'
-
-import CarouselArrow from '@/components/simedia/CarouselArrow'
-import { SimediaEmptyState } from '@/components/simedia/SimediaUi'
-import { ReferenceCard } from '@/components/simedia/reference/ReferenceCard'
-import { Button } from '@/components/ui/button'
+import { ArrowsClockwiseIcon, InstagramLogoIcon, MapPinIcon, NewspaperIcon } from '@phosphor-icons/react'
 import { toast } from 'sonner'
+
+import { ReferenceCard } from '@/components/simedia/reference/ReferenceCard'
+import { SimediaEmptyState } from '@/components/simedia/SimediaUi'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { MAX_SLIDES, clampSlideCount } from '@/lib/ai-process'
 import { relativeTime } from '@/lib/relative-time'
 import { cn } from '@/lib/utils'
 import type { InstagramPost, NewsItem } from '@/types/narvia-types'
-import type { WizardReference } from '@/types/wizard'
-import type { ReferenceKind } from '@/components/simedia/create/CreateSourceDialog'
+import type { ReferenceKind, WizardReference } from '@/types/wizard'
 
 type PickItem = {
   id: string
   title: string
-  /** Who published it: the newsroom or the account handle. */
   source: string
-  /** Time since publication, in words. */
   ago: string
   imageUrl: string | null
-  /** The publisher's page, opened in a new tab; null when the row has no public link. */
   url: string | null
-  /** Classifier verdict for a reference post; news carries none. */
   quality: 'good' | 'poor' | null
 }
 
@@ -42,12 +35,6 @@ const newsItems = (news: NewsItem[]): PickItem[] =>
     quality: null
   }))
 
-/**
- * Reference posts, narrowed to the account's own province.
- *
- * There is no national list: a post only means something for the place it was scraped from. A post
- * with no handle still shows its engagement, so the card is never blank.
- */
 const postItems = (posts: InstagramPost[], location: string | null): PickItem[] =>
   posts
     .filter((post) => location !== null && post.location === location)
@@ -67,47 +54,10 @@ const SCOPES: { value: 'national' | 'local'; label: string }[] = [
 ]
 
 /**
- * How far the mask stays fully opaque before it starts fading, in px.
+ * Reference step: articles and Instagram posts in one tabbed grid.
  *
- * Wider than the desktop gutter (20px) plus the phone one (16px), so the first card always starts
- * on opaque mask even with a pixel of DPR drift. Otherwise its clipped edge shows as a hard line.
- */
-const FADE_GATE = 32
-
-/** How long the soft part of the ramp is, in px. */
-const FADE_RAMP = 64
-
-/**
- * The strip's edge fade, as a mask value.
- *
- * A side that has nothing left past it gets no ramp at all, so a finished strip reads as finished.
- * The opaque gate in front of each ramp is what keeps a clipped card from showing through: the card
- * edge sits within the gutter, well inside the gate, so even a one-pixel drift is masked.
- */
-const edgeMask = (atStart: boolean, atEnd: boolean): string => {
-  const inner = FADE_GATE + FADE_RAMP
-  const stops: string[] = ['black 0']
-
-  if (!atStart) {
-    stops.push('transparent 0', `black ${FADE_GATE}px`)
-  }
-
-  stops.push(`black calc(100% - ${inner}px)`)
-
-  if (!atEnd) {
-    stops.push(`black calc(100% - ${FADE_GATE}px)`, 'transparent 100%')
-  }
-
-  return `linear-gradient(to right, ${stops.join(', ')})`
-}
-
-/**
- * Reference step of the setup.
- *
- * Cards are posters: the picture is the card, and the headline sits on a dark scrim over its
- * bottom, the way the reference flow shows a story. They run in a scrolling strip so the dialog
- * height stays fixed, with small chevrons and a wheel that both move it. "Start from scratch" is a
- * full row, not a card, because it is not a reference.
+ * The tab is the source question, so the old Source screen is gone. The grid scrolls inside a fixed
+ * dialog while the toolbar, tabs and slide count stay put.
  */
 export const CreatePickDialog = ({
   kind,
@@ -116,55 +66,29 @@ export const CreatePickDialog = ({
   news,
   posts,
   selectedId,
+  slideCount,
+  onSlideCountChange,
+  onKindChange,
   onSelect,
   onScopeChange,
   onRefreshed
 }: {
-  kind: ReferenceKind
+  kind: ReferenceKind | null
   scope: 'national' | 'local'
-  /** The province the chosen account publishes from; a local edition only exists for it. */
   location: string | null
   news: NewsItem[]
   posts: InstagramPost[]
-  /** The reference the setup already holds, so coming back to this step shows the current pick. */
   selectedId: string | null
+  slideCount: number
+  onSlideCountChange: (count: number) => void
+  onKindChange: (kind: ReferenceKind) => void
   onSelect: (reference: WizardReference) => void
-  /** Reported when the operator flips the scope radio; the page clears the pick it replaces. */
   onScopeChange: (scope: 'national' | 'local') => void
-  /** Called after a refresh so the page can reload the new rows; the step stays open. */
   onRefreshed?: () => void
 }) => {
   const [refreshing, setRefreshing] = useState(false)
-  const [atStart, setAtStart] = useState(true)
-  const [atEnd, setAtEnd] = useState(false)
-  const strip = useRef<HTMLUListElement | null>(null)
-
-  // Native scrolling, the same as the draft strip on the Content page: a horizontal wheel or a
-  // swipe moves it, a vertical wheel leaves it to the dialog. A listener that took every wheel
-  // tick and wrote `scrollLeft` itself made the strip feel stuck, so there is none.
-  const syncEdges = (element: HTMLUListElement) => {
-    const max = element.scrollWidth - element.clientWidth
-
-    setAtStart(element.scrollLeft <= 1)
-    setAtEnd(element.scrollLeft >= max - 1)
-  }
-
-  /** One card per press: the strip's own snap point decides where it lands. */
-  const nudge = (direction: 1 | -1) => {
-    const element = strip.current
-    const card = element?.querySelector('li')
-
-    if (!element || !card) {
-      return
-    }
-
-    element.scrollBy({ left: direction * (card.offsetWidth + 12), behavior: 'smooth' })
-  }
-
-
-  // Articles keep the national/local choice the radio above makes. Posts have no scope radio: they
-  // follow the account's province alone, because that is the place the refresh searched.
-  const localMissing = kind === 'news' && scope === 'local' && !location
+  const activeKind = kind ?? 'news'
+  const localMissing = activeKind === 'news' && scope === 'local' && !location
   const newsForScope = news.filter((item) => {
     if (item.scope !== scope) {
       return false
@@ -172,53 +96,20 @@ export const CreatePickDialog = ({
 
     return scope === 'national' || item.category === location
   })
-  const items = kind === 'news' ? newsItems(newsForScope) : postItems(posts, location)
+  const articles = newsItems(newsForScope)
+  const instagram = postItems(posts, location)
+  const items = activeKind === 'news' ? articles : instagram
 
-  const noun = kind === 'news' ? 'article' : 'post'
-
-  // A scope flip can leave fewer cards than before, so the edge flags are re-read after the list
-  // changes rather than only on scroll.
-  useEffect(() => {
-    const element = strip.current
-
-    if (!element) {
-      return
-    }
-
-    const max = element.scrollWidth - element.clientWidth
-
-    setAtStart(element.scrollLeft <= 1)
-    setAtEnd(element.scrollLeft >= max - 1)
-  }, [items.length])
-
-
-  let emptyTitle = `No ${scope} ${noun}s yet`
-  let emptyDescription = 'Switch the scope above, press Refresh, or start from scratch.'
-
-  if (localMissing) {
-    emptyTitle = 'No province set for this account'
-    emptyDescription = 'Finish the account setup first: the local edition follows its province.'
-  } else if (kind === 'news' && scope === 'local') {
-    emptyTitle = `No stories from ${location} yet`
-    emptyDescription = `The local edition follows ${location}. Switch the scope above, press Refresh, or start from scratch.`
-  } else if (kind === 'instagram') {
-    emptyTitle = location ? `No posts from ${location} yet` : 'No province set for this account'
-    emptyDescription = location
+  const emptyTitle = activeKind === 'news' ? `No ${scope} articles yet` : location ? `No posts from ${location} yet` : 'No province set for this account'
+  const emptyDescription = activeKind === 'news'
+    ? 'Press Refresh or switch the scope.'
+    : location
       ? `Press Refresh to search Instagram for posts about ${location}.`
       : 'Finish the account setup first: reference posts follow its province.'
-  }
 
-  /**
-   * Ask the server for fresh rows, then let the page reload the list underneath.
-   *
-   * Each source has its own endpoint: articles come from the publisher feeds, posts from the Apify
-   * scrape of the account's province. The section stays open on purpose: the operator is in the
-   * middle of choosing, and closing it would throw away the reference they were about to pick.
-   */
   const refresh = async () => {
     setRefreshing(true)
-
-    const isPost = kind === 'instagram'
+    const isPost = activeKind === 'instagram'
 
     try {
       const response = await fetch(isPost ? '/api/v1/instagram-posts/refresh' : '/api/v1/news/refresh', {
@@ -229,14 +120,8 @@ export const CreatePickDialog = ({
           'X-Requested-With': 'XMLHttpRequest',
           'X-XSRF-TOKEN': decodeURIComponent(document.cookie.match(/(?:^|;\s*)XSRF-TOKEN=([^;]+)/)?.[1] ?? '')
         },
-        // Pressing this button is the operator asking for fresh rows, so the server is told to spend
-        // the Apify call even inside the freshness window. Opening the step costs nothing; only this
-        // press does. The province narrows the work to the account being picked from.
         body: isPost
-          ? JSON.stringify({
-              force: true,
-              ...(location ? { location, async: true } : {})
-            })
+          ? JSON.stringify({ force: true, ...(location ? { location, async: true } : {}) })
           : scope === 'local' && location
             ? JSON.stringify({ location })
             : scope === 'national'
@@ -265,12 +150,8 @@ export const CreatePickDialog = ({
 
         while (Date.now() < deadline) {
           await new Promise((resolve) => window.setTimeout(resolve, 1_500))
-
           const statusResponse = await fetch(queued.data.status_url, {
-            headers: {
-              Accept: 'application/json',
-              'X-Requested-With': 'XMLHttpRequest'
-            }
+            headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' }
           })
 
           if (!statusResponse.ok) {
@@ -299,10 +180,7 @@ export const CreatePickDialog = ({
         throw new Error('The refresh is still running. Start the queue worker and try again.')
       }
 
-      // Both sources answer the reason a refresh changed nothing; the notice is informational,
-      // not a failed request.
       const { data } = (await response.json()) as { data: { warnings?: string[] } }
-
       const warnings = data.warnings ?? []
 
       if (warnings.length > 0) {
@@ -318,11 +196,44 @@ export const CreatePickDialog = ({
   }
 
   return (
-    <div className='flex min-h-0 flex-1 flex-col'>
-      <div className='border-border flex flex-wrap items-center justify-between gap-x-2 gap-y-1 border-b px-4 py-2 md:px-5'>
-        {/* The scope lives here, beside the rows it filters. Flipping it only re-reads what the page
-            already holds; only Refresh asks the server for new rows. */}
-        {kind === 'news' ? (
+    <Tabs value={activeKind} onValueChange={(value) => onKindChange(value as ReferenceKind)} className='flex min-h-0 flex-1 flex-col gap-0'>
+      <div className='border-border flex flex-wrap items-center justify-between gap-2 border-b px-4 py-2 md:px-5'>
+        <TabsList variant='line' aria-label='Reference source'>
+          <TabsTrigger value='news' className='gap-1.5'>
+            <NewspaperIcon aria-hidden='true' className='size-4' />
+            Articles <span className='text-muted-foreground text-xs tabular-nums'>({articles.length})</span>
+          </TabsTrigger>
+          <TabsTrigger value='instagram' className='gap-1.5'>
+            <InstagramLogoIcon aria-hidden='true' className='size-4' />
+            Instagram <span className='text-muted-foreground text-xs tabular-nums'>({instagram.length})</span>
+          </TabsTrigger>
+        </TabsList>
+
+        <div className='ml-auto flex items-center gap-2'>
+          <label htmlFor='reference-slides' className='flex items-center gap-2 text-sm'>
+            <span className='text-muted-foreground text-xs font-medium'>Slides</span>
+            <Input
+              id='reference-slides'
+              type='number'
+              inputMode='numeric'
+              min={1}
+              max={MAX_SLIDES}
+              step={1}
+              value={slideCount > 0 ? String(slideCount) : ''}
+              onChange={(event) => onSlideCountChange(Number(clampSlideCount(event.target.value)))}
+              className='h-8 w-14 text-center tabular-nums'
+            />
+          </label>
+
+          <Button type='button' variant='ghost' size='sm' className='h-8 gap-1.5 px-2 text-sm' disabled={refreshing} onClick={() => void refresh()}>
+            <ArrowsClockwiseIcon aria-hidden='true' className={cn('size-4', refreshing && 'animate-spin motion-reduce:animate-none')} />
+            {refreshing ? 'Refreshing…' : 'Refresh'}
+          </Button>
+        </div>
+      </div>
+
+      <div className='border-border flex flex-wrap items-center justify-between gap-2 border-b px-4 py-2 md:px-5'>
+        {activeKind === 'news' ? (
           <fieldset className='flex min-w-0 items-center gap-3 text-sm md:gap-4'>
             <legend className='sr-only'>Scope</legend>
             {SCOPES.map((option) => (
@@ -335,9 +246,7 @@ export const CreatePickDialog = ({
                   onChange={() => onScopeChange(option.value)}
                   className='accent-primary size-4'
                 />
-                <span className={scope === option.value ? 'text-foreground' : 'text-muted-foreground'}>
-                  {option.label}
-                </span>
+                <span className={scope === option.value ? 'text-foreground' : 'text-muted-foreground'}>{option.label}</span>
               </label>
             ))}
           </fieldset>
@@ -345,126 +254,42 @@ export const CreatePickDialog = ({
           <span className='text-muted-foreground min-w-0 truncate text-xs'>Follows the account province</span>
         )}
 
-        {kind === 'news' && scope === 'local' ? (
+        {activeKind === 'news' && scope === 'local' ? (
           <span className='text-muted-foreground flex min-w-0 items-center gap-1 text-xs'>
             <MapPinIcon aria-hidden='true' className='size-3.5 shrink-0' />
             <span className='truncate'>Local edition · {location ?? 'No province set'}</span>
           </span>
         ) : null}
-
-        <div className='ml-auto flex items-center gap-2'>
-          <span className='text-muted-foreground hidden text-xs sm:inline'>
-            {items.length} {noun}
-            {items.length === 1 ? '' : 's'}
-          </span>
-
-          {/* There is no schedule for the news refresh, so this is the only way to ask for it.
-              It reads the publishers now and re-renders the caller's list from the new rows. */}
-          <Button
-            type='button'
-            variant='ghost'
-            size='sm'
-            className='h-8 gap-1.5 px-2 text-sm'
-            disabled={refreshing}
-            onClick={() => void refresh()}
-          >
-            <ArrowsClockwiseIcon
-              aria-hidden='true'
-              className={cn('size-4', refreshing && 'animate-spin motion-reduce:animate-none')}
-            />
-            {refreshing ? 'Refreshing…' : 'Refresh'}
-          </Button>
-        </div>
       </div>
 
-      {items.length === 0 ? (
-        <SimediaEmptyState
-          icon={<NewspaperIcon aria-hidden='true' className='size-5' />}
-          title={emptyTitle}
-          description={emptyDescription}
-        />
-      ) : (
-        // A phone gets a two-column grid that flows down the page: a horizontal strip hides most of
-        // the list behind a gesture on a screen that has vertical room to spare. Desktop keeps the
-        // strip, where the dialog is a fixed height and sideways is the only direction left. One
-        // markup serves both — the `md:` rules restore the strip's flex row, widths and snap points.
-        //
-        // The horizontal gutter belongs to this wrapper, never to the scroll container: padding
-        // inside one scrolls away with the cards, so the first card ended up flush against the clip
-        // and a clipped edge showed through the fade.
-        <div className='relative flex min-h-0 flex-1 flex-col px-4 py-3 md:block md:shrink-0 md:px-5 md:py-0'>
-          <ul
-            ref={(element) => {
-              strip.current = element
-
-              if (element) {
-                syncEdges(element)
-              }
-            }}
-            onScroll={(event) => syncEdges(event.currentTarget)}
-            style={
-              {
-                // The mask is the strip's edge cue; on a phone the grid has no sideways edge to
-                // fade, so the `md:` arbitrary property is what turns it on.
-                '--strip-mask': edgeMask(atStart, atEnd)
-              } as React.CSSProperties
-            }
-            // `scroll-pl-5` matches the wrapper's gutter so a snapped or focused card stops inside
-            // it rather than under the edge. Scroll padding does not scroll, so it stays correct.
-            className='no-scrollbar grid min-h-0 flex-1 grid-cols-2 content-start gap-3 overflow-y-auto md:flex md:snap-x md:snap-mandatory md:touch-pan-x md:flex-row md:gap-3 md:overflow-x-auto md:overflow-y-hidden md:scroll-pl-5 md:py-4 md:[mask-image:var(--strip-mask)] md:[-webkit-mask-image:var(--strip-mask)]'
-            aria-label={`Available ${noun}s`}
-          >
-            {items.map((item) => {
-              const active = item.id === selectedId
-              return (
-                <li key={item.id} className='relative min-w-0 md:w-[208px] md:shrink-0 md:snap-start'>
-                  <ReferenceCard
-                    title={item.title}
-                    source={item.source}
-                    ago={item.ago}
-                    imageUrl={item.imageUrl}
-                    url={item.url}
-                    quality={item.quality}
-                    active={active}
-                    kind={kind}
-                    onSelect={() => onSelect({ kind, id: item.id })}
-                  />
-                </li>
-              )
-            })}
+      <TabsContent value={activeKind} className='min-h-0 flex-1 overflow-y-auto px-4 py-3 md:px-5'>
+        {items.length === 0 ? (
+          <SimediaEmptyState
+            icon={<NewspaperIcon aria-hidden='true' className='size-5' />}
+            title={localMissing ? 'No province set for this account' : emptyTitle}
+            description={localMissing ? 'Finish the account setup first: the local edition follows its province.' : emptyDescription}
+          />
+        ) : (
+          <ul className='grid grid-cols-2 gap-3 md:grid-cols-4' aria-label={`Available ${activeKind === 'news' ? 'articles' : 'posts'}`}>
+            {items.map((item) => (
+              <li key={item.id} className='min-w-0'>
+                <ReferenceCard
+                  title={item.title}
+                  source={item.source}
+                  ago={item.ago}
+                  imageUrl={item.imageUrl}
+                  url={item.url}
+                  quality={item.quality}
+                  active={item.id === selectedId}
+                  kind={activeKind}
+                  onSelect={() => onSelect({ kind: activeKind, id: item.id })}
+                />
+              </li>
+            ))}
           </ul>
-
-          {/* Small chevrons at the strip's edges, the same affordance the slide carousels use.
-              They float over the cards rather than take a column, so the strip keeps its width.
-
-              The ink is the surface's opposite, not white: an edge fades *towards* the dialog
-              surface, so a white chevron on a white fade disappeared. Only one side is ever
-              faded into view, so one colour serves both.
-
-              They sit outside the masked box, so they never fade with the strip, and they are
-              desktop-only: the phone layout is a grid that scrolls down, with no sideways edge. */}
-          <CarouselArrow
-            direction='left'
-            label={`Previous ${noun}s`}
-            variant='compact'
-            disabled={atStart}
-            onClick={() => nudge(-1)}
-            className='hidden md:flex'
-          />
-
-          <CarouselArrow
-            direction='right'
-            label={`More ${noun}s`}
-            variant='compact'
-            disabled={atEnd}
-            onClick={() => nudge(1)}
-            className='hidden md:flex'
-          />
-        </div>
-      )}
-
-
-    </div>
+        )}
+      </TabsContent>
+    </Tabs>
   )
 }
 

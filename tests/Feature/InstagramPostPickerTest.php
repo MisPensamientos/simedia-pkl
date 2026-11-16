@@ -41,11 +41,10 @@ test('a user with no account province receives no posts', function () {
 
 test('the picker filters posts by the account province and the static catalogue is gone', function () {
     $picker = file_get_contents(resource_path('js/components/simedia/create/CreatePickDialog.tsx'));
-    $source = file_get_contents(resource_path('js/components/simedia/create/CreateSourceDialog.tsx'));
 
     expect($picker)->toContain('post.location === location')
         ->and($picker)->toContain('location, async: true')
-        ->and($source)->toContain('From Instagram')
+        ->and($picker)->toContain("TabsTrigger value='instagram'")
         ->and(file_exists(resource_path('js/configs/instagram-posts.ts')))->toBeFalse();
 });
 

@@ -5,15 +5,14 @@ import { ArrowLeftIcon, ArrowRightIcon, XIcon } from '@phosphor-icons/react'
 import CreateAccountDialog from '@/components/simedia/create/CreateAccountDialog'
 import CreateModeDialog, { type CreateMode } from '@/components/simedia/create/CreateModeDialog'
 import CreatePickDialog from '@/components/simedia/create/CreatePickDialog'
-import CreateSourceDialog, { type ReferenceKind } from '@/components/simedia/create/CreateSourceDialog'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
 import { flowSetupCount, flowSteps } from '@/lib/wizard'
 import { cn } from '@/lib/utils'
 import type { InstagramAccount, InstagramPost, NewsItem } from '@/types/narvia-types'
-import type { WizardReference } from '@/types/wizard'
+import type { ReferenceKind, WizardReference } from '@/types/wizard'
 
-export type SetupStep = 'account' | 'how' | 'source' | 'reference'
+export type SetupStep = 'account' | 'how' | 'reference'
 
 export type SetupResult = {
   account: InstagramAccount
@@ -24,7 +23,7 @@ export type SetupResult = {
   reference: WizardReference
 }
 
-const STEP_ORDER: SetupStep[] = ['account', 'how', 'source', 'reference']
+const STEP_ORDER: SetupStep[] = ['account', 'how', 'reference']
 
 const STEP_COPY: Record<SetupStep, { title: string; description: string }> = {
   account: {
@@ -35,13 +34,9 @@ const STEP_COPY: Record<SetupStep, { title: string; description: string }> = {
     title: 'How will this post be made?',
     description: 'Write it yourself, or let AI draft it from a reference.'
   },
-  source: {
-    title: 'Choose a source',
-    description: 'Start the draft from an article or an Instagram post.'
-  },
   reference: {
-    title: 'Pick a reference',
-    description: 'Choose the story this post will work from, or start from scratch.'
+    title: 'Choose a reference',
+    description: 'Start from an article or an Instagram post, or start from scratch.'
   }
 }
 
@@ -101,8 +96,6 @@ export const CreateSetupDialog = ({
   onRefreshed?: () => void
 }) => {
   const [step, setStep] = useState<SetupStep>(initialStep ?? 'account')
-  // A source chosen before the wizard opened is still an answer after the setup remounts.
-  const [sourceAnswered, setSourceAnswered] = useState(kind !== null)
 
   // Until a mode is chosen the indicator shows the longest path, so the operator sees every
   // question the flow can ask; picking Manual visibly removes the two it will not.
@@ -128,10 +121,6 @@ export const CreateSetupDialog = ({
 
     if (entry === 'how') {
       return mode !== null
-    }
-
-    if (entry === 'source') {
-      return sourceAnswered
     }
 
     return reference !== null
@@ -186,7 +175,7 @@ export const CreateSetupDialog = ({
           'max-w-[calc(100vw-2rem)]! max-h-[calc(100dvh-2rem)] gap-0 overflow-hidden p-0 max-md:flex! max-md:flex-col!',
           // Reference is judged from its pictures, so on desktop it matches the wizard's Detail
           // step rather than the setup's own width.
-          current === 'reference' ? 'w-[920px]!' : 'w-[510px]!',
+          current === 'reference' ? 'w-[920px]! md:h-[40rem]!' : 'w-[510px]!',
           // The account list is the only step that grows with data. A stable frame keeps the footer
           // in place; the list scrolls inside it once there are more rows than fit.
           current === 'account' && 'md:h-[540px]!',
@@ -289,27 +278,12 @@ export const CreateSetupDialog = ({
           )}
 
           {current === 'how' && (
-            <CreateModeDialog
-              selected={mode}
-              slideCount={slideCount}
-              onSelect={onModeChange}
-              onSlideCountChange={onSlideCountChange}
-            />
-          )}
-
-          {current === 'source' && (
-            <CreateSourceDialog
-              kind={kind}
-              onChange={(nextKind) => {
-                setSourceAnswered(true)
-                onSourceChange(nextKind)
-              }}
-            />
+            <CreateModeDialog selected={mode} onSelect={onModeChange} />
           )}
 
           {/* The reference step is only reachable after a source was picked, so `kind` is set here
               even though the page holds it as nullable until then. */}
-          {current === 'reference' && kind !== null && (
+          {current === 'reference' && (
             <>
               <CreatePickDialog
                 kind={kind}
@@ -318,6 +292,9 @@ export const CreateSetupDialog = ({
                 news={news}
                 posts={posts}
                 selectedId={reference?.id ?? null}
+                slideCount={slideCount}
+                onSlideCountChange={onSlideCountChange}
+                onKindChange={onSourceChange}
                 onSelect={onReferenceChange}
                 onScopeChange={onScopeChange}
                 onRefreshed={onRefreshed}

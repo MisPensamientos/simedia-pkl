@@ -172,7 +172,7 @@ Satu daftar konfigurasi menjadi sumber label, ikon, dan status platform. Label R
 | Data | chart dengan recharts |
 | Komposisi simedia | SimediaPageHeader, SimediaSection, SimediaEmptyState, SimediaErrorBanner, SimediaBadgeRow |
 | Wizard | CreateWizard, WizardStepNav, WizardTopBar, WizardValidationNotice, MediaStep, MediaCropScreen, MediaUpload, DetailStep, PublicationStep, TemplateSlide |
-| Create | CreateSetupDialog, CreateModeDialog, CreateAccountDialog, CreateSourceDialog, CreatePickDialog, AiProcessView |
+| Create | CreateSetupDialog, CreateModeDialog, CreateAccountDialog, CreatePickDialog, AiProcessView |
 | Content | ContentFilters, ContentPreview, MediaTile, DraftStrip, ContentGrid, ContentTabs, ContentDetailDialog |
 | Schedule | ScheduleCalendar, ScheduleCard, ScheduleAddDialog |
 | Sentiment | SentimentSearchBar, SentimentCard, SentimentDetailDialog |
@@ -251,20 +251,20 @@ Create dibuka sebagai satu dialog setup di atas halaman yang sedang aktif — Da
 | Urutan | Tahap | Lebar | Isi |
 | --- | --- | --- | --- |
 | 1 | Account | 510px, tinggi 540px (desktop) | Daftar akun Instagram: handle, provinsi, status; cek di baris terpilih; daftar menggulir bila akun bertambah |
-| 2 | How | 510px | Dua baris mode: Manual dan Generate with AI; baris `Slides` (1–5) muncul di baris AI setelah dipilih |
-| 3 | Source | 510px | Dua baris saja: From an article dan From Instagram; hanya pada jalur Generate with AI |
-| 4 | Reference | 920px | Kisi dua kolom di ponsel, strip gulir horizontal di desktop: kartu ala feed, gambar 4:3, judul tiga baris, waktu relatif, sumber; baris Start from scratch; tombol `Refresh` di kaki dialog |
+| 2 | How | 510px | Dua baris mode: Manual dan Generate with AI |
+| 3 | Reference | 920px | Tabs `Articles`/`Instagram`, grid referensi, dan input `Slides` (1–5) dalam satu layar; hanya pada jalur Generate with AI |
+
 | 5 | Generate with AI | 770px | Lima tahap berurutan dengan bar progres datar, menggantikan isi setup, lalu wizard terbuka |
 | 6 | CreateWizard | 510px dan 770px | Media, Detail, Publication; lebar mengikuti tahap |
 
 Aturan alur Create:
 
-- Keempat pertanyaan setup berbagi satu cangkang `CreateSetupDialog`: judul `text-2xl` serif, deskripsi `text-sm`, baris dengan garis bawah, fokus `ring-2 ring-ring` di dalam baris.
+- Ketiga pertanyaan setup berbagi satu cangkang `CreateSetupDialog`: judul `text-2xl` serif, deskripsi `text-sm`, baris dengan garis bawah, fokus `ring-2 ring-ring` di dalam baris.
 - Langkah Account memakai tinggi tetap 540px di desktop; daftar akun menggulir di dalam isi, sementara judul dan footer tetap. Di ponsel tinggi tetap itu tidak dipakai. Baris akun menampilkan handle sebagai judul, lalu provinsi dan status di bawahnya — username tidak diulang; akun tanpa lokasi menulis `No location set`.
 - Indikator langkah pada setup adalah milik wizard (`flowSteps`, `flowSetupCount`), sehingga setup dan wizard terbaca sebagai satu perjalanan, bukan dua stepper. Sebelum mode dipilih, indikator menampilkan jalur terpanjang; memilih Manual menghapus terlihat dua pertanyaan yang tidak akan ditanyakan.
 - `Next` baru aktif setelah pertanyaan di layar itu dijawab. `Prev` tidak tampil di layar pertama, dan tombol tutup selalu ada; keduanya satu-satunya jalan keluar bersama Escape.
 - Aplikasi ponsel memakai header setinggi `h-14` berisi nama langkah, `Prev`, tutup, dan `Next`/`Start`, ditambah bilah progres tipis; desktop memakai header judul-deskripsi dan footer. Layar ponsel adalah kartu ringkas, kecuali langkah Reference yang memakai layar penuh karena kisi dua kolomnya memang memenuhi layar.
-- Langkah Reference memakai 920px agar empat kartu 208px, tiga gap, dan gutter muat penuh di desktop; langkah Detail/Publication tetap 770px.
+- Langkah Reference memakai 920px dan tinggi tetap 40rem; tabs `Articles`/`Instagram` berbagi grid 2 kolom di ponsel dan 4 kolom di desktop, menggulir di dalam dialog. Langkah Detail/Publication tetap 770px.
 - Kotak gulir horizontal memakai `snap-x snap-mandatory`, scrollbar tersembunyi, kartu `shrink-0`; di ponsel daftar yang sama menjadi kisi dua kolom.
 - Kartu terpilih ditandai cek di pojok dan garis tepi `border-ring`; latar kartu tidak berubah, sama dengan baris akun.
 - Video yang diunggah menjadi Reels: satu video, tidak ada carousel, dan template menggambar satu cover 9:16 dari frame pertama. Media step menampilkan pemutar video, bukan crop foto.
@@ -277,12 +277,12 @@ Aturan alur Create:
 - Kartu post memakai `preview_urls` (`/storage/...`) agar gambar tetap tampil saat host media publik mati. Verdict classifier tampil sebagai satu baris status di atas judul: lingkaran 16px berisi ikon cek dengan warna `brand` untuk `Good reference`, atau ikon peringatan dengan warna `destructive` untuk `Not recommended`. Tidak ada pill mengambang, tidak ada garis tepi berwarna, dan baris lama tanpa verdict tidak diberi penanda. Peringatan server tampil netral dengan `InfoIcon`; hanya kegagalan permintaan yang memakai warna `destructive`. Bila refresh lokal tidak menemukan URL baru, server mengirim warning `no new local articles` dan picker menampilkannya sebagai notice netral, bukan galat. Edisi lokal hanya memuat artikel tiga hari terakhir; refresh mempertahankan yang terbaru dan mengganti yang paling lama, tetap sepuluh bila tersedia.
 - Baris `Start from scratch` selalu ada agar jalur Generate with AI tidak terjebak bila tidak ada referensi yang dipilih; menekannya langsung menyelesaikan setup.
 - Tombol `Refresh` di kaki dialog pemilih meminta server mengambil data baru — artikel lewat `POST /api/v1/news/refresh`, post lewat `POST /api/v1/instagram-posts/refresh` dengan `force: true` dan `location` provinsi akun yang dipilih — lalu memuat ulang props, tanpa menutup dialog: operator sedang memilih, dan menutupnya membuang referensi yang hampir dipilih. Satu tekan hanya memproses satu provinsi, bukan semua provinsi akun. Tanpa `force`, server menjawab dari baris post yang kurang dari 6 jam dengan peringatan dan tidak membayar pencarian Apify; membuka langkah atau memilih tidak membelanjakan apa pun. Selama berjalan ikon berputar dan tombol nonaktif; kegagalan permintaan tampil sebagai baris `role="alert"`, sedangkan peringatan server tampil netral sebagai `role="status"` dengan `InfoIcon`.
-- Cakupan nasional/lokal pindah ke langkah Reference, bukan langkah Source: memilih post Instagram mengunci cakupan ke lokal karena post hanya ada di provinsi akun.
+- Cakupan nasional/lokal berada di tab Articles pada langkah Reference: memilih post Instagram mengunci cakupan ke lokal karena post hanya ada di provinsi akun.
 - Saat cakupan `Local`, toolbar pemilih menyebut `Local edition · <province>` dengan ikon pin di samping radio; cakupan `National` tidak menampilkan lokasi. Akun tanpa provinsi menampilkan `No province set` dan empty state setup yang sudah ada.
 - Draf yang terisi dari referensi langsung membuka tahap Detail.
 - Media memakai layar crop yang sama untuk semua media dengan pilihan 1:1, 4:5, 16:9, dan 9:16; 1:1 adalah default, 9:16 hanya untuk Reels, dan pilihan lain menampilkan peringatan crop untuk Reels. Video lebih dari 20 menit diblokir oleh alert di canvas yang memakai tata letak layar kosong; peringatan rasio dan kesalahan media lain memakai toast. Setiap slide di SlideTrack dikunci selebar frame dan dipotong agar slide tetangga tidak terlihat. Drag hanya menggeser posisi media di dalam frame—zoom tetap milik slider—sehingga video memakai overflow rasio aslinya dan tidak menampilkan area kosong. Di Detail, slide video menampilkan tab `Crop` lebih dulu, lalu `Text` dan `Caption`: cover dipilih dari filmstrip lima frame yang bisa digeser dengan pointer atau keyboard, timeline filmstrip setinggi 80px punya dua handle dan area tengah yang bisa digeser untuk memindahkan seluruh clip, playhead berjalan saat handle digeser, dan switch original audio tersedia. Canvas Detail memakai rasio dan framing yang sama dengan Media; hanya slide aktif yang dirender agar slide tetangga tidak bocor ke tepi, dan video dirender di belakang template sehingga copy Text langsung terlihat sebagai overlay, tanpa FFmpeg saat mengedit. Sumber maksimal 20 menit; batas output 3 detik serta 60 detik untuk carousel video atau 900 detik untuk Reels. Encoding FFmpeg untuk hasil publikasi belum aktif.
-- `Prev` dari Media membuka kembali pertanyaan setup terakhir: Reference pada jalur AI, How pada jalur manual. `Prev` dari Reference kembali ke Source, dan Source tetap dianggap sudah dijawab. Pada draf yang sedang diedit tanpa jawaban setup, `Prev` dari Media kembali ke Account.
-- `Manual` melewati langkah Source dan Reference sepenuhnya.
+- `Prev` dari Media membuka kembali pertanyaan setup terakhir: Reference pada jalur AI, How pada jalur manual. `Prev` dari Reference kembali ke How. Pada draf yang sedang diedit tanpa jawaban setup, `Prev` dari Media kembali ke Account.
+- `Manual` melewati langkah Reference sepenuhnya.
 - Panah kiri di tahap Media meninggalkan wizard dan kembali ke tahap setup; bila draf sudah berubah, muncul dialog konfirmasi yang sama dengan tombol tutup.
 - `Next` di tahap Media tidak berjalan tanpa media; notice menyebut `Add a photo or video` dan kotak unggah mendapat fokus.
 - Empty state Media menampilkan satu tanda foto dengan lencana putar bulat di sudut kanan bawah. Keduanya dekoratif; teks `Drop a photo or video here` tetap satu-satunya instruksi.
@@ -292,7 +292,7 @@ Aturan alur Create:
 - `Publish now` tidak boleh tampil bersama `Schedule`: dua tombol terminal dalam satu layar saling bertentangan dan terbit ke Instagram sulit ditarik. `Schedule` mati sampai `Date` dan `Time` terisi, dan `Date` memakai `min` hari ini sehingga jadwal tidak bisa jatuh ke masa lalu. `Publish now` menyimpan draf lalu memanggil `POST /api/v1/contents/publish` untuk draf itu, sehingga tidak perlu menekan `Schedule` lebih dulu; `Schedule` menyimpan draf lalu memanggil `POST /api/v1/contents/{id}/schedule` dengan waktu UTC.
 - Kolom fakta Publication bergulir dengan scrollbar tersembunyi; dengan jadwal terbuka isinya lebih tinggi dari panel, dan tombol `Publish now` serta catatan penutup tetap terjangkau lewat gulir.
 - Jumlah slide diisi di baris AI pada langkah How, bukan di dalam wizard. Nilai di atas lima dikoreksi saat diketik, sehingga kolom tidak pernah menampilkan angka yang tidak bisa ditampung draf.
-- Baris Slides memakai lebar penuh konten dengan label di kiri dan input di tepi kanan, supaya tidak ada bidang kosong di samping input dan tepi kanannya sejajar baris mode.
+- Input Slides berada di toolbar kanan langkah Reference, sejajar horizontal dengan tabs dan Refresh; nilainya dibatasi 1–5 tanpa teks bantuan.
 - Strip kartu referensi menaruh gutter `md:px-5` di pembungkus, bukan di `ul` yang ikut tergulir, dan `md:scroll-pl-5` mengembalikan snap serta fokus kartu ke dalam gutter. Mask memakai gerbang opak 32px lalu ramp 64px, sehingga gutter 16–20px selalu di area opak dan pergeseran satu piksel tidak menembus fade.
 - Tahap Generate with AI memakai bar progres datar tanpa gradien; tahap yang berjalan ditandai lingkaran berputar dan kata `In progress`, yang selesai ditandai cek dan `Done`. Tampilannya `AiProcessView` di dalam dialog yang sama, bukan dialog kedua di atasnya.
 - Hasil generate mendarat di tahap Media supaya gambar yang dihasilkan terlihat pertama, baru Detail dengan teks yang sudah terisi.

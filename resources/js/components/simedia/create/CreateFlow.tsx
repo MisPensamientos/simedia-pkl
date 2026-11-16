@@ -7,7 +7,7 @@ import CreateSetupDialog, { type SetupResult, type SetupStep } from '@/component
 import CreateWizard from '@/components/simedia/wizard/CreateWizard'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
 import type { CreateMode } from '@/components/simedia/create/CreateModeDialog'
-import type { ReferenceKind } from '@/components/simedia/create/CreateSourceDialog'
+import type { ReferenceKind } from '@/types/wizard'
 import {
   DEFAULT_FRAMING,
   buildSavePayload,

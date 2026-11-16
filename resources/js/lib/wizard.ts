@@ -24,7 +24,7 @@ import { normalizeTextStyle } from '@/lib/text-style'
 export const WIZARD_STEPS = ['Media', 'Detail', 'Publication'] as const
 
 /** The questions answered before the wizard opens, in the order the setup asks them. */
-export const SETUP_STEPS = ['Account', 'How', 'Source', 'Reference'] as const
+export const SETUP_STEPS = ['Account', 'How', 'Reference'] as const
 
 /**
  * Every step of Create in one list.
