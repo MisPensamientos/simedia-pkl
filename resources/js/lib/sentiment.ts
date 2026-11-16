@@ -21,3 +21,34 @@ export const captionHeadline = (caption: string, limit = 120): string => {
 
   return first.length > limit ? `${first.slice(0, limit - 1).trimEnd()}…` : first.trim()
 }
+
+/**
+ * What the AI needs beyond the seed: the direction of the draft and the optional article evidence.
+ *
+ * Create's generator reads `instructions` from the generation row; Sentiment uses it so Contra and
+ * Pro cannot produce the same draft from the same post.
+ */
+export const stanceInstructions = (
+  stance: SentimentStance,
+  article: { title: string; source: string; summary: string | null; url: string } | null
+): string => {
+  const direction =
+    stance === 'contra'
+      ? 'Write the draft as a counter to the Instagram post. Argue against the claim it makes.'
+      : 'Write the draft supporting the Instagram post. Defend the position it takes.'
+
+  if (article === null) {
+    return direction
+  }
+
+  const summary = (article.summary ?? '').trim()
+  const reference = [
+    `Reference article: “${article.title}” — ${article.source}.`,
+    `URL: ${article.url}`,
+    summary
+  ]
+    .filter((part) => part !== '')
+    .join('\n')
+
+  return `${direction}\n\nUse the article only for facts:\n${reference}`.slice(0, 1000)
+}

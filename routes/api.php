@@ -63,6 +63,9 @@ Route::middleware(['web', 'auth', 'throttle:60,1'])->prefix('v1')->name('api.v1.
     Route::post('/news/refresh', [NewsController::class, 'refresh'])
         ->middleware('throttle:6,1')
         ->name('news.refresh');
+    Route::post('/news/search', [NewsController::class, 'search'])
+        ->middleware('throttle:6,1')
+        ->name('news.search');
 
     // A picture the wizard needs at a public HTTPS URL, which is what the save payload accepts.
     Route::post('/media', [MediaController::class, 'store'])->name('media.store');

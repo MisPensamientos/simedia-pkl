@@ -75,19 +75,52 @@ test('a carousel keeps its children as slide images', function () {
         ->and($post['image_urls'])->toBe(['https://cdn.test/1.jpg', 'https://cdn.test/2.jpg', 'https://cdn.test/3.jpg']);
 });
 
-test('the keyword search calls the second actor with the keyword input', function () {
-    Http::fake(['api.apify.com/*' => Http::response([['shortCode' => 'K1']])]);
+test('the keyword search calls the chosen actor and maps its schema', function () {
+    Http::fake(['api.apify.com/*' => Http::response([
+        [
+            'shortCode' => 'K1',
+            'caption' => 'Banjir besar di kalteng',
+            'timestamp' => '2026-11-16T00:00:00.000Z',
+            'likesCount' => 10,
+            'commentsCount' => 2,
+            'ownerUsername' => 'warta',
+            'type' => 'Sidecar',
+            'hashtags' => ['kalteng', 'banjir'],
+            'displayUrl' => 'https://cdn.test/1.jpg',
+        ],
+        ['_type' => 'summary', 'posts_delivered' => 1],
+        ['_type' => 'error', 'message' => 'ignored'],
+    ])]);
     config([
         'services.apify.token' => 'test-token',
-        'services.apify.keyword_actor' => 'apidojo~instagram-scraper',
+        'services.apify.keyword_actor' => 'themineworks~instagram-keyword-posts-scraper',
     ]);
 
     $items = app(ApifyInstagramClient::class)->searchPosts('kalteng', 25);
 
-    expect($items)->toHaveCount(1);
-    Http::assertSent(fn ($request) => str_contains($request->url(), 'apidojo~instagram-scraper')
+    expect($items)->toHaveCount(1)
+        ->and($items[0]['shortCode'])->toBe('K1')
+        ->and($items[0]['ownerUsername'])->toBe('warta')
+        ->and($items[0]['type'])->toBe('Sidecar')
+        ->and($items[0]['hashtags'])->toBe(['#kalteng', '#banjir'])
+        ->and($items[0]['displayUrl'])->toBe('https://cdn.test/1.jpg');
+    Http::assertSent(fn ($request) => str_contains($request->url(), 'themineworks~instagram-keyword-posts-scraper')
         && $request['keywords'] === ['kalteng']
-        && $request['maxItems'] === 25);
+        && $request['maxPostsPerKeyword'] === 25
+        && $request['includeRelatedKeywords'] === false
+        && $request['googleFallback'] === false
+        && $request['newerThan'] === '30 days');
+});
+
+test('a response with no post rows is reported instead of stored', function () {
+    Http::fake(['api.apify.com/*' => Http::response([
+        ['_type' => 'summary'],
+        ['_type' => 'error', 'message' => 'no keyword'],
+    ])]);
+    config(['services.apify.token' => 'test-token', 'services.apify.keyword_actor' => 'themineworks~instagram-keyword-posts-scraper']);
+
+    expect(fn () => app(ApifyInstagramClient::class)->searchPosts('kalteng'))
+        ->toThrow(RuntimeException::class, 'returned no posts');
 });
 
 test('the keyword actor is optional and says so when it is missing', function () {
@@ -102,7 +135,7 @@ test('the keyword actor is optional and says so when it is missing', function ()
 
 test('the keyword token never appears in the failure', function () {
     Http::fake(['api.apify.com/*' => Http::response(['error' => ['type' => 'forbidden']], 403)]);
-    config(['services.apify.token' => 'super-secret-keyword-token', 'services.apify.keyword_actor' => 'apidojo~instagram-scraper']);
+    config(['services.apify.token' => 'super-secret-keyword-token', 'services.apify.keyword_actor' => 'themineworks~instagram-keyword-posts-scraper']);
 
     try {
         app(ApifyInstagramClient::class)->searchPosts('kalteng');

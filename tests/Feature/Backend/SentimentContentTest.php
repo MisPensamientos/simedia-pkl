@@ -2,6 +2,7 @@
 
 use App\Models\Content;
 use App\Models\InstagramAccount;
+use App\Models\NewsItem;
 use App\Models\SentimentPost;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -115,4 +116,53 @@ test('the dialog generates full content through the create pipeline', function (
         ->and($dialog)->not->toContain('Copy')
         ->and($page)->toContain('accounts: InstagramAccount[]')
         ->and($page)->toContain('accounts={accounts}');
+});
+
+test('a news article becomes the content reference and attribution', function () {
+    $user = User::factory()->create();
+    $account = InstagramAccount::factory()->for($user)->create();
+    $post = SentimentPost::factory()->for($user)->create(['caption' => 'Banjir di kalteng.']);
+    $article = NewsItem::factory()->create([
+        'title' => 'Banjir merendam Kalteng',
+        'source' => 'Antara',
+        'url' => 'https://www.antaranews.com/berita/1/banjir',
+        'summary' => 'Ratusan rumah terendam.',
+    ]);
+
+    $this->actingAs($user)->postJson("/api/v1/sentiment-posts/{$post->id}/contents", [
+        'stance' => 'contra',
+        'account_id' => $account->id,
+        'news_item_id' => $article->id,
+    ])->assertCreated();
+
+    $content = Content::firstOrFail();
+
+    expect($content->title)->toBe('Banjir merendam Kalteng')
+        ->and($content->news_source)->toBe('Antara')
+        ->and($content->news_url)->toBe('https://www.antaranews.com/berita/1/banjir')
+        ->and($content->versions()->first()->supporting_text)->toBe('Ratusan rumah terendam.');
+});
+
+test('a missing news article is rejected', function () {
+    $user = User::factory()->create();
+    $account = InstagramAccount::factory()->for($user)->create();
+    $post = SentimentPost::factory()->for($user)->create();
+
+    $this->actingAs($user)->postJson("/api/v1/sentiment-posts/{$post->id}/contents", [
+        'stance' => 'contra',
+        'account_id' => $account->id,
+        'news_item_id' => 999999,
+    ])->assertUnprocessable()->assertJsonValidationErrors('news_item_id');
+});
+
+test('the dialog exposes the article reference and stance instructions', function () {
+    $dialog = file_get_contents(resource_path('js/components/simedia/sentiment/SentimentDetailDialog.tsx'));
+    $lib = file_get_contents(resource_path('js/lib/sentiment.ts'));
+
+    expect($dialog)->toContain('Reference article')
+        ->and($dialog)->toContain('news_item_id')
+        ->and($dialog)->toContain('stanceInstructions')
+        ->and($lib)->toContain('Argue against')
+        ->and($lib)->toContain('Defend the position')
+        ->and($lib)->toContain('Reference article:');
 });

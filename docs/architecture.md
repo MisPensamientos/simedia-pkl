@@ -89,7 +89,7 @@ Struktur yang masih berupa rencana dan belum ada: `Services/Cache` dan `Services
 | post_metrics | Metrik harian per pos terbit | Milik pengguna, konten, dan akun |
 | instagram_posts | Post referensi hasil scrape per provinsi | Berdiri sendiri; diganti tiap refresh; satu baris per `location` + `short_code`; `usable` menyimpan verdict classifier, null untuk baris lama |
 | news_items | Artikel hasil `news:refresh` | Berdiri sendiri; satu baris per URL per edisi |
-| sentiment_posts | Post hasil pencarian keyword, putusan kelas, dan tautan Content per stance | Milik pengguna; unik per `user_id` + `keyword` + `short_code`; `contra_content_id`/`pro_content_id` null saat draf dihapus |
+| sentiment_posts | Sepuluh post berita teratas per keyword, putusan kelas, dan tautan Content per stance | Milik pengguna; unik per `user_id` + `keyword` + `short_code`; `rank` 1–10, `score`, `ranked_at`; `contra_content_id`/`pro_content_id` null saat draf dihapus |
 
 Id seluruh tabel berupa bigint, bukan ULID seperti di narvia-v1: frontend simedia memakai `id: number` di TypeScript, dan backend yang menyesuaikan. Kunci opsional yang kosong tidak dikirim resource, sehingga bentuk balasan cocok dengan tipe opsional di sisi klien.
 
@@ -129,6 +129,7 @@ Endpoint JSON berada di bawah `/api/v1`. Halaman memakainya untuk mutasi; tiga e
 | GET /create-data | Akun terhubung, berita, dan post referensi untuk flow Create |
 | GET /news | Membaca artikel satu edisi, terbaru dulu |
 | POST /news/refresh | Menyegarkan edisi nasional dan provinsi milik pemanggil; `location` membatasi ke satu provinsi dan `scope: national` hanya menyegarkan edisi nasional; dibatasi 6 panggilan per menit |
+| POST /news/search | Mencari artikel langsung ke halaman pencarian Antara, Kompas, Detik, RSS CNN/CNBC/Kumparan, dan sitemap Narasi; hasil 30 hari yang memuat keyword di-cache 30 menit lalu di-upsert ke `news_items`; dibatasi 6 panggilan per menit |
 | POST /instagram-posts/refresh | Mengantrekan refresh post referensi untuk satu provinsi akun; `async` menjawab 202 dengan `status_url`; `location` membatasi ke satu provinsi; provinsi dengan baris kurang dari 6 jam dijawab dari penyimpanan kecuali `force: true`; dibatasi 6 panggilan per menit |
 | GET /instagram-posts/refresh/status | Status job refresh post: queued, running, done, atau failed |
 | POST /media | Mengunggah foto atau video (MP4/MOV, maksimal 300 MB) dan mengembalikan `path`, URL publik, `kind`, dan `mime` |
@@ -150,8 +151,8 @@ Endpoint JSON berada di bawah `/api/v1`. Halaman memakainya untuk mutasi; tiga e
 | POST /publications/{id}/cancel | Membatalkan publikasi yang belum dikirim |
 | PATCH /publications/{id}/schedule | Memindahkan publikasi `PENDING` ke waktu lain; waktu lampau dan publikasi yang sudah mulai ditolak |
 | POST /publications/{id}/reconcile | Menyelesaikan publikasi `UNKNOWN` secara manual |
-| POST /sentiment-searches | Mencari post Instagram berdasarkan keyword lewat aktor Apify kedua, menyaring caption, mengklasifikasi post baru, lalu menyimpan hasilnya; dibatasi 6 panggilan per menit |
-| POST /sentiment-posts/{id}/contents | Membuat atau memakai ulang satu Content draft untuk stance `contra`/`pro`, dengan akun milik pemanggil; AI dan gambar dilanjutkan lewat endpoint Content yang sama dengan Create |
+| POST /sentiment-searches | Mencari post Instagram berdasarkan keyword lewat aktor `themineworks/instagram-keyword-posts-scraper`, menyaring caption, menyaring post berita lewat `NewsGate`, meranking 30 hari terakhir, lalu menyimpan 10 teratas; dibatasi 6 panggilan per menit |
+| POST /sentiment-posts/{id}/contents | Membuat atau memakai ulang satu Content draft untuk stance `contra`/`pro`, dengan akun milik pemanggil dan `news_item_id` opsional; AI dan gambar dilanjutkan lewat endpoint Content yang sama dengan Create |
 
 Rute bulk dan publish didaftarkan sebelum `/contents/{id}` supaya tidak terbaca sebagai id. Seluruh grup memakai middleware `web` dan `auth` dengan pembatas 60 permintaan per menit; `news/refresh` menambah pembatas 6 per menit. CSRF dan sesi berlaku sama seperti halaman. Wizard memakai tiga endpoint berurutan: simpan draf, lalu `publish` untuk terbit sekarang atau `schedule` untuk waktu pilihan pengguna. Target menyimpan `media_urls` yang sama dengan slide versi terpilih, karena guard publikasi memeriksa daftar media milik target.
 
@@ -162,13 +163,15 @@ Halaman Schedule memanggil `POST /contents/{id}/schedule` sekali per draf dalam 
 | Halaman | Rute | Props |
 | --- | --- | --- |
 | Schedule | `GET /simedia/schedule` | `contents`, `publications`, `accounts`, `lastDay` — sama dengan Content |
-| Sentiment | `GET /simedia/sentiment` | `keywords`, `selectedKeyword`, `posts`, `accounts` — hanya baris dan akun milik pemanggil, maksimum 60 post per keyword |
+| Sentiment | `GET /simedia/sentiment` | `keywords`, `selectedKeyword`, `posts`, `accounts`, `news` — hanya baris dan akun milik pemanggil, tepat 10 post ber-rank, maksimum 8 artikel yang cocok dari 30 hari terakhir |
 
 ### Prop Sentiment
 
-`SentimentController` mengirim keyword unik milik pemanggil, keyword terpilih dari `?keyword=`, maksimum 60 post untuk keyword itu, dan akun Instagram terhubung milik pemanggil. Baris dibentuk `SentimentPostResource`: fakta post, kelas `positive`/`negative`, alasan, dan dua slot `contra`/`pro` berisi `ContentResource` yang sudah memuat versi dan target. Halaman tidak mengambil data kedua; semua yang tampil datang bersama props.
+`SentimentController` mengirim keyword unik yang punya baris ber-rank, keyword terpilih dari `?keyword=`, maksimum 10 post ber-rank, akun Instagram terhubung, dan maksimum 8 `news_items` yang judul atau ringkasannya memuat keyword dari 30 hari terakhir. Artikel dari cache dipakai sebagai referensi opsional; bila kosong, dialog memanggil `POST /news/search` untuk mencari langsung ke penerbit. Baris dibentuk `SentimentPostResource`: fakta post, kelas `positive`/`negative`, alasan, dan dua slot `contra`/`pro` berisi `ContentResource` yang sudah memuat versi dan target. Halaman tidak mengambil data kedua; semua yang tampil datang bersama props.
 
-Pencarian adalah mutasi sinkron. `POST /api/v1/sentiment-searches` menjalankan aktor keyword Apify, membuang post yang caption-nya tidak menyebut keyword sebagai kata utuh, mengklasifikasi hanya post baru, lalu meng-upsert fakta post. `sentiment*` dan kedua tautan Content tidak pernah ditimpa oleh pencarian ulang. Kegagalan scrape dijawab `201` dengan `warning`; kegagalan klasifikasi dijawab `503` sebelum satu baris pun ditulis, dan `503` juga dipakai bila endpoint pembuatan atau penulisan draft gagal. Dua slot menunjuk ke `contents` lewat `contra_content_id` dan `pro_content_id`; endpoint `POST /api/v1/sentiment-posts/{id}/contents` hanya menyemai draft dan menautkannya. Generate teks, pemilihan versi, dan gambar memakai jalur Create yang sudah ada. Baris milik operator lain dijawab `404`, dan akun yang bukan milik pemanggil atau tidak terhubung ditolak `422`.
+Aktor keyword memakai `APIFY_KEYWORD_ACTOR`; default `themineworks~instagram-keyword-posts-scraper`. Aktor ini berjalan dari kredit Apify free plan (sekitar 2.200 post per $5), bukan mode demo. Request membatasi `includeRelatedKeywords` dan `googleFallback` ke false serta `newerThan` 30 hari. Baris `summary`/`error` aktor dibuang; video disimpan sebagai satu post dengan cover thumbnail, sementara Create tetap tidak menerima video dari referensi ini. Kandidat dibatasi 30 hari terakhir; `NewsGate` membuang iklan, jual beli, undangan acara, dan postingan pribadi sebelum ranking. Skor `likes + 2 × comments`, lalu tanggal terbit terbaru menjadi pemecah seri; hanya 10 teratas disimpan. Pencarian berjalan sinkron dengan batas 120 detik; unduhan cover 10 post memakai satu pool paralel agar tidak melewati batas 30 detik bawaan PHP. Baris lama tanpa Content dihapus, baris dengan Content dipertahankan dengan `rank` null agar draft tetap dapat dibuka dari modul Content.
+
+Pencarian adalah mutasi sinkron. `POST /api/v1/sentiment-searches` menjalankan aktor keyword Apify, membuang post yang caption-nya tidak menyebut keyword sebagai kata utuh, mengklasifikasi hanya post baru, lalu meng-upsert fakta post. `sentiment*` dan kedua tautan Content tidak pernah ditimpa oleh pencarian ulang. Kegagalan scrape dijawab `201` dengan `warning`; kegagalan klasifikasi dijawab `503` sebelum satu baris pun ditulis, dan `503` juga dipakai bila endpoint pembuatan atau penulisan draft gagal. Dua slot menunjuk ke `contents` lewat `contra_content_id` dan `pro_content_id`; endpoint `POST /api/v1/sentiment-posts/{id}/contents` hanya menyemai draft dan menautkannya. Generate teks, pemilihan versi, dan gambar memakai jalur Create yang sudah ada. Referensi artikel menjadi `news_source`, `news_url`, judul, dan `supporting_text` seed; instruksi stance dan ringkasan artikel dikirim lewat `instructions` pada generation agar Contra dan Pro tidak menghasilkan draft yang sama. Baris milik operator lain dijawab `404`, dan akun yang bukan milik pemanggil atau tidak terhubung ditolak `422`.
 
 ### Konvensi API
 

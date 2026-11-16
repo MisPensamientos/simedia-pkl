@@ -5,6 +5,7 @@ use App\Models\SentimentPost;
 use App\Models\User;
 use App\Services\Instagram\ApifyInstagramClient;
 use App\Services\Instagram\PostImageStore;
+use App\Services\Sentiment\NewsGate;
 use App\Services\Sentiment\SentimentClassifier;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 
@@ -13,7 +14,9 @@ uses(RefreshDatabase::class);
 test('searching answers 201 with the stored count', function () {
     $user = User::factory()->create();
     $this->mock(ApifyInstagramClient::class, fn ($mock) => $mock->shouldReceive('searchPosts')->andReturn(fakeKeywordItems('kalteng', 2)));
-    $this->mock(PostImageStore::class, fn ($mock) => $mock->shouldReceive('download')->andReturn([]));
+    $this->mock(PostImageStore::class, fn ($mock) => $mock->shouldReceive('downloadMany')->andReturn([]));
+    $this->mock(NewsGate::class, fn ($mock) => $mock->shouldReceive('keep')
+        ->andReturnUsing(fn (array $posts): array => array_column($posts, 'short_code')));
     $this->mock(SentimentClassifier::class, fn ($mock) => $mock->shouldReceive('classify')->andReturn([
         'KW-0' => ['sentiment' => Sentiment::Positive, 'reason' => 'R'],
         'KW-1' => ['sentiment' => Sentiment::Negative, 'reason' => 'R'],

@@ -20,7 +20,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  */
 #[Fillable([
     'user_id', 'keyword', 'short_code', 'url', 'owner_username', 'caption', 'hashtags',
-    'likes', 'comments', 'type', 'slide_count', 'image_urls', 'published_at', 'synced_at',
+    'likes', 'comments', 'rank', 'score', 'ranked_at', 'type', 'slide_count', 'image_urls', 'published_at', 'synced_at',
     'sentiment', 'sentiment_reason', 'sentiment_at',
     'contra_content_id', 'contra_written_at', 'pro_content_id', 'pro_written_at',
 ])]
@@ -37,6 +37,7 @@ class SentimentPost extends Model
             'sentiment' => Sentiment::class,
             'published_at' => 'datetime',
             'synced_at' => 'datetime',
+            'ranked_at' => 'datetime',
             'sentiment_at' => 'datetime',
             'contra_written_at' => 'datetime',
             'pro_written_at' => 'datetime',

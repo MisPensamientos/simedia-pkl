@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\InstagramAccount;
+use App\Models\NewsItem;
 use App\Models\SentimentPost;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -64,4 +65,37 @@ test('the page sends the English copy the auditor checks', function () {
     expect($page)->toContain('Sentiment')
         ->and($page)->toContain('Search')
         ->and($page)->not->toContain('Sentimen ');
+});
+
+test('the page sends only the ten ranked posts and hides unranked drafts', function () {
+    $user = User::factory()->create();
+    SentimentPost::factory()->for($user)->count(12)->sequence(
+        fn ($sequence) => ['rank' => $sequence->index + 1]
+    )->create(['keyword' => 'kalteng']);
+    SentimentPost::factory()->for($user)->create(['keyword' => 'lama', 'rank' => null]);
+
+    $this->actingAs($user)->get('/simedia/sentiment?keyword=kalteng')
+        ->assertInertia(fn (Assert $page) => $page
+            ->has('posts', 10)
+            ->has('posts.0')
+            ->has('posts.9'));
+});
+
+test('the page sends recent articles whose title or summary mentions the keyword', function () {
+    $user = User::factory()->create();
+    NewsItem::factory()->create([
+        'title' => 'Banjir di Kalteng',
+        'summary' => 'Warga Kalteng terdampak.',
+        'published_at' => now()->subDay(),
+    ]);
+    NewsItem::factory()->create([
+        'title' => 'Kalteng lama',
+        'summary' => '',
+        'published_at' => now()->subDays(31),
+    ]);
+
+    $this->actingAs($user)->get('/simedia/sentiment?keyword=kalteng')
+        ->assertInertia(fn (Assert $page) => $page
+            ->has('news', 1)
+            ->where('news.0.title', 'Banjir di Kalteng'));
 });

@@ -210,7 +210,7 @@ Aturan komponen:
 | Schedule | Kepala halaman, `Add drafts`, toolbar kalender dengan tiga tampilan, kalender minggu/bulan/daftar | Menempatkan draf pada hari dan menulis jamnya |
 | Accounts | Kepala halaman, tiga KPI, tabel tiga kolom (Account, Location, Status), dialog detail dua kolom | Membuka detail akun |
 | Analytics | Kepala halaman, baris filter yang sama dengan Content, empat KPI, satu grafik gabungan, kisi pos, detail pos | Menyaring akun, platform, dan rentang |
-| Sentiment | Kepala halaman, panel pencarian keyword, ringkasan kelas, kisi kartu bukti, dialog detail dua kolom pembuatan konten | Mencari keyword, membuat Content Contra atau Pro dengan AI |
+| Sentiment | Kepala halaman, panel pencarian keyword, panel Reference articles, ringkasan kelas, kisi kartu bukti, dialog detail dua kolom pembuatan konten | Mencari keyword, mencari artikel sumber, membuat Content Contra atau Pro dengan AI |
 
 Aturan pola:
 
@@ -422,23 +422,29 @@ Dengan `All time`, kisi dan KPI memuat seluruh pos terbit, sedangkan grafik teta
 
 ### Alur Sentiment
 
-Sentiment menjawab satu pertanyaan: bagaimana Instagram membicarakan keyword ini, dan sudut apa yang bisa ditulis redaksi. Halaman ini bukan monitor merek dan bukan analitik tren; setiap baris adalah hasil pencarian berbayar yang disimpan.
+Sentiment menjawab satu pertanyaan: bagaimana Instagram membicarakan keyword ini, dan sudut apa yang bisa ditulis redaksi. Halaman ini bukan monitor merek dan bukan analitik tren; setiap baris adalah hasil pencarian berbayar yang disimpan, dibatasi sepuluh post berita paling relevan.
 
 | Bagian | Ketentuan |
 | --- | --- |
 | Panel cari | Satu label `Search posts by keyword`, kolom dengan ikon kaca pembesar, tombol `Search` setinggi 44px, dan chip keyword yang pernah dicari |
-| Ringkasan | `Posts mentioning “keyword”`, jumlah post, jumlah Positive dan Negative dengan ikon tren |
+| Ringkasan | `Posts mentioning “keyword”`, maksimum 10 post berita teratas, jumlah Positive dan Negative dengan ikon tren |
 | Kisi | Empat kolom di desktop, dua di tablet, satu di ponsel; kartu memuat gambar 4:3, badge kelas kiri atas, handle, potongan caption, like, komentar, dan umur post |
-| Dialog | Handle dan metadata di kepala, gambar dan caption di kiri, alasan kelas, pemilih akun, dan dua kolom pembuatan konten di kanan |
+| Dialog | Handle dan metadata di kepala, gambar dan caption di kiri, alasan kelas, referensi artikel, pemilih akun, dan dua kolom pembuatan konten di kanan |
 | Keadaan | Kosong sebelum pencarian, memuat berupa kisi kerangka, galat di bawah kolom cari, terisi berupa kisi |
 
 Aturan alur Sentiment:
 
 - Pencarian adalah mutasi berbayar, bukan pemuatan halaman. Chip keyword membuka tautan `?keyword=` tanpa memanggil penyedia; pencarian baru memanggil `POST /api/v1/sentiment-searches` lalu mengunjungi halaman dengan keyword dari jawaban server.
+- Hasil dibatasi sepuluh post. Sebelum ranking, `KeywordGate` memastikan caption menyebut keyword dan `NewsGate` membuang iklan, jual beli, undangan acara, dan postingan pribadi. Hanya 30 hari terakhir yang dihitung, lalu diurutkan dengan `likes + 2 × comments` dan tanggal terbaru.
 - Selama pencarian berjalan, tombol `Search` nonaktif dan kisi diganti kerangka. Galat validasi 422 atau kegagalan penyedia tampil sebagai satu kalimat `role="alert"` di bawah kolom, bukan banner terpisah.
 - Badge kelas selalu memuat teks dan ikon, bukan warna saja. Positive memakai `bg-brand text-brand-foreground`, Negative memakai `bg-destructive/10 text-destructive`.
 - Kartu adalah satu tombol dengan nama aksesibel berisi handle, kelas, dan potongan caption. Hover mengangkat kartu 2px dan memperbesar gambar 1.02; `prefers-reduced-motion` mematikan keduanya.
 - Dialog hanya satu lapisan. Dua kolom `Contra` dan `Pro` selalu tampil sejajar, karena keduanya pembanding, bukan tab. Kolom yang sesuai kelas ditandai `Suggested`, bukan dikunci; kedua tombol selalu aktif.
+- Pemilih `Reference article` menawarkan maksimum delapan artikel dari `news_items` yang judul atau ringkasannya memuat keyword. Default artikel terbaru; pilihan `No reference` tetap boleh.
+- Panel `Reference articles` duduk di halaman setelah pencarian, bukan hanya di dialog. Artikel cache tampil sebagai baris dengan cover 48px, judul, sumber, dan waktu; bila cover kosong, ikon koran netral; bila tidak ada artikel, panel menampilkan `Find articles`.
+- Tombol `Find articles`/`Refresh articles` memanggil pencarian langsung ke penerbit; saat berjalan tombol menampilkan `Searching…`, dan hasil kosong menyebut 30 hari terakhir.
+- Artikel terpilih menampilkan ringkasan dua baris dan tautan sumber. Artikel menjadi `news_source`, `news_url`, judul, dan `supporting_text` draft; post Instagram tetap subjek stance.
+- Instruksi generation menyebut arah `against` atau `supporting` beserta artikel terpilih, sehingga Contra dan Pro tidak memakai prompt yang sama.
 - Pemilih `Create with` menentukan akun dan template untuk draft baru. Tanpa akun terhubung, kedua tombol nonaktif dan dialog menautkan ke Accounts.
 - Slot kosong menampilkan satu kalimat arahan dan tombol `Generate contra content`/`Generate pro content`. Tombol menjalankan pipeline Create, bukan penulis teks terpisah.
 - Selama berjalan, kolom menampilkan `Writing the draft…` lalu `Drawing slides…`; kedua tombol nonaktif untuk mencegah biaya ganda.

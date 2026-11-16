@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 
 import { PulseIcon, TrendDownIcon, TrendUpIcon } from '@phosphor-icons/react'
 import { router, usePage } from '@inertiajs/react'
@@ -6,12 +6,14 @@ import { toast } from 'sonner'
 
 import { SentimentCard } from '@/components/simedia/sentiment/SentimentCard'
 import { SentimentDetailDialog } from '@/components/simedia/sentiment/SentimentDetailDialog'
+import { SentimentNewsReferences } from '@/components/simedia/sentiment/SentimentNewsReferences'
 import { SentimentSearchBar } from '@/components/simedia/sentiment/SentimentSearchBar'
 import { SimediaEmptyState, SimediaPageHeader } from '@/components/simedia/SimediaUi'
 import { Skeleton } from '@/components/ui/skeleton'
+import { contentRequest } from '@/lib/content-generation'
 import { SENTIMENT_LABEL } from '@/lib/sentiment'
 import AppLayout from '@/layouts/AppLayout'
-import type { InstagramAccount } from '@/types/narvia-types'
+import type { InstagramAccount, NewsItem } from '@/types/narvia-types'
 import type { SentimentPost } from '@/types/sentiment'
 
 type SentimentPageProps = {
@@ -19,6 +21,7 @@ type SentimentPageProps = {
   selectedKeyword: string | null
   posts: SentimentPost[]
   accounts: InstagramAccount[]
+  news: NewsItem[]
 }
 
 const SearchSkeleton = () => (
@@ -43,12 +46,47 @@ const SearchSkeleton = () => (
  * page reads its rows as props: no second fetch, no board that disagrees with the server.
  */
 const Sentiment = () => {
-  const { keywords, selectedKeyword, posts, accounts } = usePage<SentimentPageProps>().props
+  const { keywords, selectedKeyword, posts, accounts, news } = usePage<SentimentPageProps>().props
   const { errors } = usePage<{ errors: Record<string, string> }>().props
   const [value, setValue] = useState('')
   const [searching, setSearching] = useState(false)
   const [error, setError] = useState<string | null>(errors.keyword ?? null)
   const [openId, setOpenId] = useState<number | null>(null)
+  const [newsItems, setNewsItems] = useState<NewsItem[]>(news)
+  const [newsSearching, setNewsSearching] = useState(false)
+  const [newsError, setNewsError] = useState<string | null>(null)
+
+  useEffect(() => {
+    setNewsItems(news)
+    setNewsError(null)
+  }, [news])
+
+  const findNews = async () => {
+    if (selectedKeyword === null) {
+      return
+    }
+
+    setNewsSearching(true)
+    setNewsError(null)
+
+    try {
+      const payload = await contentRequest<{ data: NewsItem[]; warnings?: string[] }>(
+        'POST',
+        '/api/v1/news/search',
+        { keyword: selectedKeyword }
+      )
+
+      setNewsItems(payload.data)
+
+      if (payload.data.length === 0) {
+        setNewsError(payload.warnings?.[0] ?? 'No article mentions this keyword in the last 30 days.')
+      }
+    } catch (caught) {
+      setNewsError(caught instanceof Error ? caught.message : 'The article search failed.')
+    } finally {
+      setNewsSearching(false)
+    }
+  }
 
   const search = async () => {
     const keyword = value.trim()
@@ -126,7 +164,7 @@ const Sentiment = () => {
       <div className='flex flex-col gap-6'>
         <SimediaPageHeader
           title='Sentiment'
-          description='Search a keyword, read how Instagram frames it, and write a counter or a supporting draft for any post.'
+          description='Search a keyword, read the ten most engaged recent news posts, and generate a counter or supporting draft for any of them.'
         />
 
         <SentimentSearchBar
@@ -138,6 +176,16 @@ const Sentiment = () => {
           onValueChange={setValue}
           onSubmit={search}
         />
+
+        {selectedKeyword !== null && !searching ? (
+          <SentimentNewsReferences
+            keyword={selectedKeyword}
+            news={newsItems}
+            searching={newsSearching}
+            error={newsError}
+            onFind={() => void findNews()}
+          />
+        ) : null}
 
         {searching ? (
           <section aria-label='Searching posts' aria-busy='true' className='flex flex-col gap-4'>
@@ -166,7 +214,7 @@ const Sentiment = () => {
                   Posts mentioning “{selectedKeyword}”
                 </h2>
                 <p className='text-muted-foreground text-xs'>
-                  {posts.length} {posts.length === 1 ? 'post' : 'posts'} from the latest stored search
+                  {posts.length} {posts.length === 1 ? 'news post' : 'news posts'} from the latest search
                 </p>
               </div>
               <dl className='flex items-center gap-4 text-xs'>
@@ -196,7 +244,12 @@ const Sentiment = () => {
         )}
 
         {open !== null ? (
-          <SentimentDetailDialog post={open} accounts={accounts} onClose={() => setOpenId(null)} />
+          <SentimentDetailDialog
+            post={open}
+            accounts={accounts}
+            news={newsItems}
+            onClose={() => setOpenId(null)}
+          />
         ) : null}
       </div>
     </AppLayout>

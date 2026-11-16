@@ -7,7 +7,9 @@ use App\Models\User;
 use App\Services\Ai\RiverTextGenerator;
 use App\Services\Instagram\ApifyInstagramClient;
 use App\Services\Instagram\PostImageStore;
+use App\Services\Instagram\PostNormalizer;
 use App\Services\Sentiment\KeywordGate;
+use App\Services\Sentiment\NewsGate;
 use App\Services\Sentiment\SentimentClassifier;
 use App\Services\Sentiment\SentimentSearcher;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -68,7 +70,8 @@ test('a post whose caption is about something else is not sent to the model even
     $items[0]['hashtags'] = ['#kalteng'];
 
     $this->mock(ApifyInstagramClient::class, fn ($mock) => $mock->shouldReceive('searchPosts')->andReturn($items));
-    $this->mock(PostImageStore::class, fn ($mock) => $mock->shouldReceive('download')->andReturn([]));
+    $this->mock(PostImageStore::class, fn ($mock) => $mock->shouldReceive('downloadMany')->andReturn([]));
+    mockNewsGate();
     $this->mock(SentimentClassifier::class, function ($mock) {
         $mock->shouldReceive('classify')->once()
             ->withArgs(fn ($posts) => collect($posts)->pluck('short_code')->all() === ['KW-1'])
@@ -153,6 +156,13 @@ test('the prompt forbids a third class and treats captions as data', function ()
         ->and($prompt)->toContain('data');
 });
 
+/** Keep every candidate as news; individual tests narrow this when they exercise the gate. */
+function mockNewsGate(): void
+{
+    test()->mock(NewsGate::class, fn ($mock) => $mock->shouldReceive('keep')
+        ->andReturnUsing(fn (array $posts): array => array_column($posts, 'short_code')));
+}
+
 /**
  * @param  list<array<string, mixed>>  $items
  * @param  array<string, array{sentiment: Sentiment, reason: string}>|null  $verdicts
@@ -160,7 +170,8 @@ test('the prompt forbids a third class and treats captions as data', function ()
 function mockSearchDependencies(array $items, ?array $verdicts = null): void
 {
     test()->mock(ApifyInstagramClient::class, fn ($mock) => $mock->shouldReceive('searchPosts')->andReturn($items));
-    test()->mock(PostImageStore::class, fn ($mock) => $mock->shouldReceive('download')->andReturn([]));
+    test()->mock(PostImageStore::class, fn ($mock) => $mock->shouldReceive('downloadMany')->andReturn([]));
+    mockNewsGate();
     test()->mock(SentimentClassifier::class, fn ($mock) => $mock->shouldReceive('classify')
         ->andReturn($verdicts ?? fakeKeywordVerdicts($items)));
 }
@@ -183,7 +194,8 @@ test('a post that never mentions the keyword is not sent to the model', function
     $items[0]['hashtags'] = ['#jakarta'];
 
     $this->mock(ApifyInstagramClient::class, fn ($mock) => $mock->shouldReceive('searchPosts')->andReturn($items));
-    $this->mock(PostImageStore::class, fn ($mock) => $mock->shouldReceive('download')->andReturn([]));
+    $this->mock(PostImageStore::class, fn ($mock) => $mock->shouldReceive('downloadMany')->andReturn([]));
+    mockNewsGate();
     $this->mock(SentimentClassifier::class, function ($mock) {
         $mock->shouldReceive('classify')->once()
             ->withArgs(fn ($posts) => collect($posts)->pluck('short_code')->all() === ['KW-1'])
@@ -196,7 +208,8 @@ test('a post that never mentions the keyword is not sent to the model', function
 test('a failed classification stores no row', function () {
     $user = User::factory()->create();
     $this->mock(ApifyInstagramClient::class, fn ($mock) => $mock->shouldReceive('searchPosts')->andReturn(fakeKeywordItems('kalteng', 2)));
-    $this->mock(PostImageStore::class, fn ($mock) => $mock->shouldReceive('download')->andReturn([]));
+    $this->mock(PostImageStore::class, fn ($mock) => $mock->shouldReceive('downloadMany')->andReturn([]));
+    mockNewsGate();
     $this->mock(SentimentClassifier::class, fn ($mock) => $mock->shouldReceive('classify')->andThrow(new RuntimeException('bad answer')));
 
     expect(fn () => app(SentimentSearcher::class)->search($user, 'kalteng'))->toThrow(RuntimeException::class);
@@ -211,7 +224,7 @@ test('a search with no matching post is stored and reported as empty', function 
 
     expect($result['stored'])->toBe(0)
         ->and($result['found'])->toBe(0)
-        ->and($result['warning'])->toBe('tidak ada: no post mentions the keyword.');
+        ->and($result['warning'])->toBe('tidak ada: no recent news post mentions the keyword.');
 });
 
 test('a provider outage is reported as a warning, not a crash', function () {
@@ -227,7 +240,8 @@ test('a re-search does not pay to classify posts it already judged', function ()
     $items = fakeKeywordItems('kalteng', 2);
 
     $this->mock(ApifyInstagramClient::class, fn ($mock) => $mock->shouldReceive('searchPosts')->andReturn($items));
-    $this->mock(PostImageStore::class, fn ($mock) => $mock->shouldReceive('download')->andReturn([]));
+    $this->mock(PostImageStore::class, fn ($mock) => $mock->shouldReceive('downloadMany')->andReturn([]));
+    mockNewsGate();
     $this->mock(SentimentClassifier::class, function ($mock) {
         // First pass judges both; the second pass must judge none of them again.
         $mock->shouldReceive('classify')->once()
@@ -248,7 +262,8 @@ test('a re-search that finds one new post classifies only that post', function (
     $first = fakeKeywordItems('kalteng', 1);
 
     $this->mock(ApifyInstagramClient::class, fn ($mock) => $mock->shouldReceive('searchPosts')->andReturn($first));
-    $this->mock(PostImageStore::class, fn ($mock) => $mock->shouldReceive('download')->andReturn([]));
+    $this->mock(PostImageStore::class, fn ($mock) => $mock->shouldReceive('downloadMany')->andReturn([]));
+    mockNewsGate();
     $this->mock(SentimentClassifier::class, function ($mock) use ($first) {
         $mock->shouldReceive('classify')->once()->withArgs(fn ($posts) => count($posts) === 1)
             ->andReturn(fakeKeywordVerdicts($first));
@@ -293,4 +308,112 @@ test('searching again keeps the verdict and both drafts', function () {
         ->and($fresh->sentiment_reason)->toBe('Original reason.')
         ->and($fresh->contra_content_id)->toBe($contra->id)
         ->and($fresh->pro_content_id)->toBe($pro->id);
+});
+
+test('a search stores only the ten highest ranked news posts', function () {
+    $user = User::factory()->create();
+    $items = fakeKeywordItems('kalteng', 12);
+
+    foreach ($items as $index => $item) {
+        $items[$index]['likesCount'] = 100 + $index;
+        $items[$index]['commentsCount'] = 0;
+    }
+
+    mockSearchDependencies($items);
+
+    $result = app(SentimentSearcher::class)->search($user, 'kalteng');
+
+    expect($result['stored'])->toBe(10)
+        ->and($result['found'])->toBe(12)
+        ->and(SentimentPost::where('user_id', $user->id)->count())->toBe(10)
+        ->and(SentimentPost::where('user_id', $user->id)->max('rank'))->toBe(10)
+        ->and(SentimentPost::where('user_id', $user->id)->orderBy('rank')->first()->short_code)->toBe('KW-11');
+});
+
+test('comments weigh more than likes and a tie goes to the newer post', function () {
+    $user = User::factory()->create();
+    $items = fakeKeywordItems('kalteng', 2);
+    $items[0]['likesCount'] = 100;
+    $items[0]['commentsCount'] = 0;
+    $items[1]['likesCount'] = 80;
+    $items[1]['commentsCount'] = 20;
+    $items[1]['timestamp'] = now()->subHour()->toIso8601String();
+
+    mockSearchDependencies($items);
+    app(SentimentSearcher::class)->search($user, 'kalteng');
+
+    expect(SentimentPost::where('short_code', 'KW-1')->value('rank'))->toBe(1)
+        ->and(SentimentPost::where('short_code', 'KW-1')->value('score'))->toBe(120);
+});
+
+test('posts older than the news window are dropped', function () {
+    $user = User::factory()->create();
+    $items = fakeKeywordItems('kalteng', 1);
+    $items[0]['timestamp'] = now()->subDays(40)->toIso8601String();
+
+    mockSearchDependencies($items);
+
+    $result = app(SentimentSearcher::class)->search($user, 'kalteng');
+
+    expect($result['stored'])->toBe(0)
+        ->and($result['warning'])->toContain('no recent news post');
+});
+
+test('the news gate drops an advertisement before sentiment classification', function () {
+    $user = User::factory()->create();
+    $items = fakeKeywordItems('kalteng', 2);
+    $items[0]['caption'] = 'Promo diskon kalteng, beli sekarang!';
+    $items[1]['caption'] = 'Banjir di kalteng merendam jalan utama.';
+
+    $this->mock(ApifyInstagramClient::class, fn ($mock) => $mock->shouldReceive('searchPosts')->andReturn($items));
+    $this->mock(PostImageStore::class, fn ($mock) => $mock->shouldReceive('downloadMany')->andReturn([]));
+    $this->mock(NewsGate::class, fn ($mock) => $mock->shouldReceive('keep')
+        ->andReturnUsing(fn (array $posts): array => ['KW-1']));
+    $this->mock(SentimentClassifier::class, fn ($mock) => $mock->shouldReceive('classify')
+        ->once()
+        ->withArgs(fn (array $posts): bool => array_column($posts, 'short_code') === ['KW-1'])
+        ->andReturn(['KW-1' => ['sentiment' => Sentiment::Negative, 'reason' => 'Flood.']]));
+
+    app(SentimentSearcher::class)->search($user, 'kalteng');
+
+    expect(SentimentPost::count())->toBe(1)
+        ->and(SentimentPost::first()->short_code)->toBe('KW-1');
+});
+
+test('a stale row with a generated draft is kept but leaves the ranked board', function () {
+    $user = User::factory()->create();
+    $old = SentimentPost::factory()->for($user)->create(['short_code' => 'OLD', 'rank' => 1]);
+    $old->forceFill(['contra_content_id' => Content::factory()->for($user)->create()->id])->save();
+
+    mockSearchDependencies(fakeKeywordItems('kalteng', 1));
+    app(SentimentSearcher::class)->search($user, 'kalteng');
+
+    expect($old->fresh())->not->toBeNull()
+        ->and($old->fresh()->rank)->toBeNull();
+});
+
+test('a stale row without a generated draft is deleted', function () {
+    $user = User::factory()->create();
+    SentimentPost::factory()->for($user)->create(['short_code' => 'OLD', 'rank' => 1]);
+
+    mockSearchDependencies(fakeKeywordItems('kalteng', 1));
+    app(SentimentSearcher::class)->search($user, 'kalteng');
+
+    expect(SentimentPost::where('short_code', 'OLD')->exists())->toBeFalse();
+});
+
+test('a video search result is stored with its cover image', function () {
+    $user = User::factory()->create();
+    $items = fakeKeywordItems('kalteng', 1);
+    $items[0]['type'] = 'Video';
+    $items[0]['displayUrl'] = 'https://cdn.test/cover.jpg';
+
+    $normalized = app(PostNormalizer::class)->normalize($items, true);
+    mockSearchDependencies($items);
+
+    app(SentimentSearcher::class)->search($user, 'kalteng');
+
+    expect($normalized[0]['type'])->toBe('Video')
+        ->and($normalized[0]['image_urls'])->toBe(['https://cdn.test/cover.jpg'])
+        ->and(SentimentPost::firstOrFail()->type)->toBe('Video');
 });

@@ -9,6 +9,7 @@ use App\Enums\Stance;
 use App\Enums\VersionSource;
 use App\Models\Content;
 use App\Models\InstagramAccount;
+use App\Models\NewsItem;
 use App\Models\SentimentPost;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -23,9 +24,14 @@ use Illuminate\Support\Str;
  */
 class SentimentContentSeeder
 {
-    public function seed(SentimentPost $post, Stance $stance, InstagramAccount $account, int $userId): Content
-    {
-        return DB::transaction(function () use ($post, $stance, $account, $userId): Content {
+    public function seed(
+        SentimentPost $post,
+        Stance $stance,
+        InstagramAccount $account,
+        int $userId,
+        ?NewsItem $article = null,
+    ): Content {
+        return DB::transaction(function () use ($post, $stance, $account, $userId, $article): Content {
             $slot = "{$stance->value}_content_id";
             $existing = $post->{$slot};
 
@@ -33,6 +39,15 @@ class SentimentContentSeeder
                 $content = Content::query()->where('user_id', $userId)->find($existing);
 
                 if ($content instanceof Content) {
+                    if ($article instanceof NewsItem) {
+                        // Keep the operator's title and text; only the attribution follows the
+                        // reference the next generation was told to use.
+                        $content->forceFill([
+                            'news_source' => $article->source,
+                            'news_url' => $article->url,
+                        ])->save();
+                    }
+
                     return $content->load(['versions', 'targets']);
                 }
             }
@@ -41,20 +56,20 @@ class SentimentContentSeeder
             $type = $slides > 1 ? ContentType::Carousel : ContentType::SingleImage;
             $cover = $post->image_urls[0] ?? null;
             $headline = $this->headline($post->caption ?? '');
+            $title = $article instanceof NewsItem ? $article->title : $headline;
+            $supporting = $article instanceof NewsItem ? $article->summary : $post->caption;
             $handle = $account->displayHandle();
 
             $content = new Content;
             $content->forceFill([
                 'user_id' => $userId,
-                'title' => $headline,
+                'title' => $title,
                 'content_type' => $type,
                 'aspect' => ContentAspect::Portrait,
                 'status' => ContentStatus::Draft,
                 'media_url' => $cover,
-                // The source is the Instagram post, not an article. A news source here would open
-                // Create's article picker when the draft is edited.
-                'news_source' => null,
-                'news_url' => null,
+                'news_source' => $article?->source,
+                'news_url' => $article?->url,
                 'text_style' => null,
                 'image_style' => null,
             ])->save();
@@ -65,7 +80,7 @@ class SentimentContentSeeder
                 'headline' => $headline,
                 'caption' => $post->caption ?? $headline,
                 'hashtags' => $post->hashtags ?? [],
-                'supporting_text' => $post->caption,
+                'supporting_text' => $supporting,
                 'cover_category' => '',
                 'cover_handle' => $handle,
                 'slide_headlines' => array_fill(0, $slides, ''),

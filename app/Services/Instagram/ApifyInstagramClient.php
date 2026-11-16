@@ -98,7 +98,10 @@ class ApifyInstagramClient
                     .'/acts/'.$actor.'/run-sync-get-dataset-items',
                     [
                         'keywords' => [trim($keyword)],
-                        'maxItems' => max(1, $limit),
+                        'maxPostsPerKeyword' => max(1, $limit),
+                        'includeRelatedKeywords' => false,
+                        'googleFallback' => false,
+                        'newerThan' => '30 days',
                     ],
                 );
         } catch (ConnectionException) {
@@ -115,6 +118,53 @@ class ApifyInstagramClient
             throw new RuntimeException('Instagram scraping returned no list.');
         }
 
-        return array_values(array_filter($items, 'is_array'));
+        $items = array_values(array_filter(
+            $items,
+            static fn (mixed $item): bool => is_array($item)
+                && ! array_key_exists('_type', $item)
+                && is_string($item['shortCode'] ?? null)
+                && $item['shortCode'] !== '',
+        ));
+
+        if ($items === []) {
+            throw new RuntimeException('Instagram keyword search returned no posts.');
+        }
+
+        return array_values(array_map(
+            fn (array $item): array => $this->keywordItem($item),
+            $items,
+        ));
+    }
+
+    /**
+     * The keyword actor has its own schema; the normalizer reads the hashtag actor's schema.
+     *
+     * Map once here so every caller of `searchPosts` sees the same keys as `fetchPosts`. Video
+     * posts are kept as `Video` and then dropped by the normalizer, matching the module's boundary.
+     *
+     * @param  array<string, mixed>  $item
+     * @return array<string, mixed>
+     */
+    private function keywordItem(array $item): array
+    {
+        $caption = is_string($item['caption'] ?? null) ? $item['caption'] : '';
+        $hashtags = is_array($item['hashtags'] ?? null) ? $item['hashtags'] : [];
+        $tags = array_values(array_filter(array_map(
+            static fn (mixed $tag): string => '#'.ltrim((string) $tag, '#'),
+            $hashtags,
+        ), static fn (string $tag): bool => $tag !== '#'));
+
+        return [
+            'shortCode' => $item['shortCode'] ?? null,
+            'ownerUsername' => $item['ownerUsername'] ?? null,
+            'caption' => $caption,
+            'hashtags' => array_values(array_unique($tags)),
+            'likesCount' => (int) ($item['likesCount'] ?? 0),
+            'commentsCount' => (int) ($item['commentsCount'] ?? 0),
+            'type' => is_string($item['type'] ?? null) ? $item['type'] : 'Image',
+            'timestamp' => $item['timestamp'] ?? null,
+            'displayUrl' => $item['displayUrl'] ?? $item['thumbnailUrl'] ?? null,
+            'childPosts' => [],
+        ];
     }
 }

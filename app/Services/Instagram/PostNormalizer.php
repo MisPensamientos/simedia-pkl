@@ -17,7 +17,7 @@ final class PostNormalizer
      * @param  array<int, array<string, mixed>>  $items
      * @return list<array<string, mixed>>
      */
-    public function normalize(array $items): array
+    public function normalize(array $items, bool $includeVideo = false): array
     {
         $seen = [];
         $posts = [];
@@ -29,7 +29,7 @@ final class PostNormalizer
                 continue;
             }
 
-            $type = $this->type($item);
+            $type = $this->type($item, $includeVideo);
             $caption = is_string($item['caption'] ?? null) ? trim($item['caption']) : '';
 
             if ($type === null || preg_match('/[\p{L}\p{N}]/u', $caption) !== 1) {
@@ -61,11 +61,12 @@ final class PostNormalizer
      *
      * @param  array<string, mixed>  $item
      */
-    private function type(array $item): ?string
+    private function type(array $item, bool $includeVideo): ?string
     {
         return match ($item['type'] ?? null) {
             'Image' => 'Single Image',
             'Sidecar' => 'Carousel',
+            'Video' => $includeVideo ? 'Video' : null,
             default => null,
         };
     }

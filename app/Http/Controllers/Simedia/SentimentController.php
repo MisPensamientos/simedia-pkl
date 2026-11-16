@@ -4,8 +4,10 @@ namespace App\Http\Controllers\Simedia;
 
 use App\Http\Controllers\Controller;
 use App\Http\Resources\Api\V1\InstagramAccountResource;
+use App\Http\Resources\Api\V1\NewsItemResource;
 use App\Http\Resources\Api\V1\SentimentPostResource;
 use App\Models\InstagramAccount;
+use App\Models\NewsItem;
 use App\Models\SentimentPost;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -20,8 +22,8 @@ use Inertia\Response;
  */
 class SentimentController extends Controller
 {
-    /** How many posts one keyword sends to the page. */
-    private const POSTS = 60;
+    /** How many ranked posts one keyword sends to the page. */
+    private const POSTS = 10;
 
     public function index(Request $request): Response
     {
@@ -29,6 +31,7 @@ class SentimentController extends Controller
 
         $keywords = SentimentPost::query()
             ->where('user_id', $userId)
+            ->whereNotNull('rank')
             ->distinct()
             ->orderBy('keyword')
             ->pluck('keyword')
@@ -50,9 +53,22 @@ class SentimentController extends Controller
                     'contraContent.versions', 'contraContent.targets',
                     'proContent.versions', 'proContent.targets',
                 ])
-                ->orderByDesc('likes')
-                ->orderByDesc('published_at')
+                ->whereNotNull('rank')
+                ->orderBy('rank')
                 ->limit(self::POSTS)
+                ->get();
+
+        $news = $selected === null
+            ? collect()
+            : NewsItem::query()
+                ->where(function ($query) use ($selected): void {
+                    $like = '%'.mb_strtolower($selected).'%';
+                    $query->whereRaw('lower(title) like ?', [$like])
+                        ->orWhereRaw('lower(summary) like ?', [$like]);
+                })
+                ->where('published_at', '>=', now()->subDays(30))
+                ->orderByDesc('published_at')
+                ->limit(8)
                 ->get();
 
         $accounts = InstagramAccount::query()
@@ -67,6 +83,7 @@ class SentimentController extends Controller
             'selectedKeyword' => $selected,
             'posts' => SentimentPostResource::collection($posts)->resolve(),
             'accounts' => InstagramAccountResource::collection($accounts)->resolve(),
+            'news' => NewsItemResource::collection($news)->resolve(),
         ]);
     }
 }
