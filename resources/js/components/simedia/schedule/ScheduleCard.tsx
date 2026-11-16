@@ -1,5 +1,6 @@
 import { CalendarCheckIcon, XIcon } from '@phosphor-icons/react'
 
+import { ContentStatusIcon } from '@/components/simedia/content/ContentStatusIcon'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { cn } from '@/lib/utils'
@@ -19,13 +20,26 @@ const timeOf = (iso: string | null): string => {
   return `${pad(at.getHours())}:${pad(at.getMinutes())}`
 }
 
-/**
- * One compact row in a day column: a small post image, its title, the destination account, and
- * the hour. The poster itself belongs in the detail dialog, not a calendar cell.
- */
+const stateLabel = (state: string | null): string | null =>
+  state === 'PENDING'
+    ? 'Pending'
+    : state === 'SUBMITTING'
+      ? 'Sending'
+      : state === 'PUBLISHED'
+        ? 'Published'
+        : state === 'FAILED'
+          ? 'Failed'
+          : state === 'UNKNOWN'
+            ? 'Unknown'
+            : state === 'CANCELLED'
+              ? 'Cancelled'
+              : null
+
+/** One row in a day column, or the fuller card used by List. */
 export const ScheduleCard = ({
   item,
   accounts,
+  variant = 'week',
   onOpen,
   onCancel,
   onTimeChange,
@@ -33,6 +47,7 @@ export const ScheduleCard = ({
 }: {
   item: ScheduleItem
   accounts: InstagramAccount[]
+  variant?: 'week' | 'list'
   onOpen?: () => void
   onCancel?: () => void
   onTimeChange?: (time: string) => void
@@ -47,6 +62,73 @@ export const ScheduleCard = ({
     item.content.targets?.[0]?.rendered_media_urls?.[0] ??
     item.content.media_url ??
     null
+  const state = isPublication ? item.publication.state : null
+  const status = stateLabel(state)
+  const canCancel = isPublication && state === 'PENDING'
+  const cancel = canCancel && onCancel ? (
+    <Button
+      type='button'
+      variant='secondary'
+      size='icon-xs'
+      aria-label={`Cancel the publication of ${item.content.title}`}
+      onClick={onCancel}
+      className='absolute top-1 right-1 z-10'
+    >
+      <XIcon aria-hidden='true' className='size-3' />
+    </Button>
+  ) : null
+  const timeField = isPublication && onTimeChange ? (
+    <Input
+      type='time'
+      value={time ?? undefined}
+      aria-label={`Time for ${item.content.title}`}
+      onChange={(event) => onTimeChange(event.target.value)}
+      className='h-7 w-full min-w-0 px-1 tabular-nums'
+    />
+  ) : (
+    <span className='text-muted-foreground text-[11px]'>Not scheduled</span>
+  )
+
+  if (variant === 'list') {
+    return (
+      <div className='group border-border bg-card relative flex w-full min-w-0 max-w-[11rem] flex-col gap-2 rounded-lg border p-2'>
+        <button
+          type='button'
+          onClick={onOpen}
+          aria-label={`Open ${item.content.title}`}
+          className='focus-visible:ring-ring relative block w-full overflow-hidden rounded-md focus-visible:ring-2 focus-visible:outline-none'
+        >
+          <span className='bg-muted aspect-[4/5] block w-full'>
+            {image ? (
+              <img src={image} alt='' loading='lazy' decoding='async' className='size-full object-cover' />
+            ) : (
+              <CalendarCheckIcon aria-hidden='true' className='text-muted-foreground absolute inset-0 m-auto size-5' />
+            )}
+          </span>
+          {status ? (
+            <span className='bg-background/80 text-foreground absolute top-1.5 left-1.5 flex items-center gap-1 rounded-full px-1.5 py-0.5 text-[10px]'>
+              <ContentStatusIcon state={status} className='size-3' />
+              {status}
+            </span>
+          ) : null}
+        </button>
+
+        <button
+          type='button'
+          onClick={onOpen}
+          className={cn(
+            'focus-visible:ring-ring min-w-0 text-left focus-visible:ring-2 focus-visible:outline-none',
+            canCancel && 'pr-5'
+          )}
+        >
+          <span className='block truncate text-xs font-medium'>{handle}</span>
+        </button>
+
+        {timeField}
+        {cancel}
+      </div>
+    )
+  }
 
   return (
     <div
@@ -55,51 +137,47 @@ export const ScheduleCard = ({
         isPublication ? 'border-border bg-card' : 'border-dashed border-border'
       )}
     >
-      <button
-        type='button'
-        onClick={onOpen}
-        aria-label={`Open ${item.content.title}`}
-        className='focus-visible:ring-ring block min-w-0 rounded-md text-left focus-visible:ring-2 focus-visible:outline-none'
-      >
-        <span
-          className={cn(
-            'bg-muted relative block w-full overflow-hidden rounded-md',
-            compact ? 'h-12' : 'h-16'
-          )}
-        >
-          {image ? (
-            <img src={image} alt='' loading='lazy' decoding='async' className='size-full object-cover' />
-          ) : (
-            <CalendarCheckIcon aria-hidden='true' className='text-muted-foreground absolute inset-0 m-auto size-4' />
-          )}
-        </span>
-        <span className={cn('mt-2 block truncate font-medium', compact ? 'text-xs' : 'text-sm')}>{handle}</span>
-      </button>
-
-      {isPublication && onTimeChange ? (
-        <Input
-          type='time'
-          value={time ?? undefined}
-          aria-label={`Time for ${item.content.title}`}
-          onChange={(event) => onTimeChange(event.target.value)}
-          className='h-7 w-full min-w-0 px-1 tabular-nums'
-        />
-      ) : (
-        <span className='text-muted-foreground block text-[11px]'>Not scheduled</span>
-      )}
-
-      {onCancel ? (
-        <Button
+      <div className='flex min-w-0 items-center gap-2'>
+        <button
           type='button'
-          variant='secondary'
-          size='icon-xs'
-          aria-label={`Cancel the publication of ${item.content.title}`}
-          onClick={onCancel}
-          className='absolute top-1 right-1 z-10'
+          onClick={onOpen}
+          aria-label={`Open ${item.content.title}`}
+          className='focus-visible:ring-ring shrink-0 rounded-md focus-visible:ring-2 focus-visible:outline-none'
         >
-          <XIcon aria-hidden='true' className='size-3' />
-        </Button>
-      ) : null}
+          <span
+            className={cn(
+              'bg-muted relative block overflow-hidden rounded-md',
+              compact ? 'h-10 w-8' : 'h-[50px] w-10'
+            )}
+          >
+            {image ? (
+              <img src={image} alt='' loading='lazy' decoding='async' className='size-full object-cover' />
+            ) : (
+              <CalendarCheckIcon aria-hidden='true' className='text-muted-foreground absolute inset-0 m-auto size-4' />
+            )}
+          </span>
+        </button>
+
+        <button
+          type='button'
+          onClick={onOpen}
+          className={cn(
+            'focus-visible:ring-ring min-w-0 flex-1 text-left focus-visible:ring-2 focus-visible:outline-none',
+            canCancel && 'pr-5'
+          )}
+        >
+          <span className='block truncate text-xs font-medium'>{handle}</span>
+          {status ? (
+            <span className='text-muted-foreground mt-0.5 flex items-center gap-1 text-[10px]'>
+              <ContentStatusIcon state={status} className='size-3' />
+              {status}
+            </span>
+          ) : null}
+        </button>
+      </div>
+
+      {timeField}
+      {cancel}
     </div>
   )
 }

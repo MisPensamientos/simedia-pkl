@@ -301,6 +301,13 @@ const Schedule = () => {
   }
 
   const cancel = async (publicationId: number) => {
+    const removed = publications.find((entry) => entry.id === publicationId)
+
+    if (!removed || removed.state !== 'PENDING') {
+      toast.error('Only a pending publication can be cancelled.')
+      return
+    }
+
     setPublications((current) => current.filter((entry) => entry.id !== publicationId))
 
     if (publicationId < 0) {
@@ -311,6 +318,9 @@ const Schedule = () => {
       await apiRequest('POST', `/api/v1/publications/${publicationId}/cancel`, {})
       router.reload()
     } catch (caught) {
+      setPublications((current) =>
+        current.some((entry) => entry.id === publicationId) ? current : [...current, removed]
+      )
       toast.error(caught instanceof Error ? caught.message : 'The publication could not be cancelled.')
       router.reload()
     }

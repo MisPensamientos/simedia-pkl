@@ -211,14 +211,14 @@ test('a day card shows image, account, and hour without a title', function () {
 
     expect($card)->toContain('handle')
         ->and($card)->not->toContain('line-clamp-2')
-        ->and($card)->toContain('h-16')
+        ->and($card)->toContain('h-[50px] w-10')
         ->and($card)->toContain('object-cover')
         ->and($card)->toContain('type=\'time\'')
         ->and($card)->toContain('compact')
-        ->and($card)->not->toContain('aspect-[4/5]')
         ->and($card)->not->toContain('ContentPreview')
         ->and(file_get_contents(resource_path('js/components/simedia/schedule/ScheduleCalendar.tsx')))
-        ->toContain('no-scrollbar');
+        ->toContain('w-[8.75rem]')
+        ->toContain("<ScrollArea orientation='horizontal'");
 });
 
 test('the week label names the range and the month view names the month', function () {
@@ -236,4 +236,25 @@ test('a draft in the add dialog is drawn as its template, not a flat photo', fun
     expect($dialog)->toContain('ContentPreview')
         ->and($dialog)->toContain('aspect-[4/5]')
         ->and($dialog)->not->toContain('<img');
+});
+
+test('published items keep a status marker and no cancel action', function () {
+    $card = file_get_contents(resource_path('js/components/simedia/schedule/ScheduleCard.tsx'));
+    $page = file_get_contents(resource_path('js/pages/schedule.tsx'));
+
+    expect($card)->toContain("state === 'PENDING'")
+        ->and($card)->toContain('ContentStatusIcon')
+        ->and($card)->toContain('canCancel && onCancel')
+        ->and($page)->toContain("removed.state !== 'PENDING'")
+        ->and($page)->toContain('[...current, removed]');
+});
+
+test('the list view uses a full frame card with the status over the image', function () {
+    $card = file_get_contents(resource_path('js/components/simedia/schedule/ScheduleCard.tsx'));
+    $calendar = file_get_contents(resource_path('js/components/simedia/schedule/ScheduleCalendar.tsx'));
+
+    expect($card)->toContain("variant === 'list'")
+        ->and($card)->toContain('aspect-[4/5]')
+        ->and($card)->toContain('absolute top-1.5 left-1.5')
+        ->and($calendar)->toContain("variant='list'");
 });

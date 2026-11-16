@@ -12,6 +12,7 @@ import {
 
 import ScheduleCard from '@/components/simedia/schedule/ScheduleCard'
 import { Button } from '@/components/ui/button'
+import { ScrollArea } from '@/components/ui/scroll-area'
 import { Skeleton } from '@/components/ui/skeleton'
 import { dayLabel, monthCells } from '@/lib/schedule'
 import { cn } from '@/lib/utils'
@@ -134,7 +135,8 @@ const WeekGrid = ({
   onCancel?: (publicationId: number) => void
   onTimeChange?: (publicationId: number, time: string) => void
 }) => (
-  <div className='hidden gap-3 lg:flex'>
+  <ScrollArea orientation='horizontal' className='hidden lg:block'>
+  <div className='flex gap-2 pb-3'>
     {columns.map((column, index) => {
       const isToday = column.date === today
 
@@ -144,7 +146,7 @@ const WeekGrid = ({
           data-date={column.date}
           aria-label={`${DAY_LABEL[index % 7]} ${column.date}`}
           className={cn(
-            'border-border flex h-[28rem] min-w-0 flex-1 flex-col gap-2 overflow-hidden rounded-lg border p-2',
+            'border-border flex h-[28rem] w-[8.75rem] max-w-[9.5rem] shrink-0 flex-col gap-2 overflow-hidden rounded-lg border p-2',
             isToday && 'border-foreground'
           )}
           {...dropHandlers(column.date, setOver, onDrop)}
@@ -189,6 +191,7 @@ const WeekGrid = ({
       )
     })}
   </div>
+  </ScrollArea>
 )
 
 /**
@@ -316,7 +319,7 @@ const ListView = ({
                 key={`${item.kind}-${item.content.id}`}
                 item={item}
                 accounts={accounts}
-                compact
+                variant='list'
                 onOpen={() => onOpenItem(item.content.id)}
                 onCancel={
                   item.kind === 'publication' && onCancel
