@@ -276,7 +276,7 @@ test('a local refresh with no new urls says so and keeps the edition', function 
         $items .= rssItem(
             'Bandung cerita '.$i,
             'https://jabar.antaranews.com/berita/'.(7000 + $i).'/a'.$i,
-            'Thu, 12 Nov 2026 0'.(9 - ($i % 9)).':00:00 +0700',
+            now()->subHours($i)->toRssString(),
         );
     }
 
