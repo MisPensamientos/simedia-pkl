@@ -17,16 +17,18 @@ const frameTimes = (start: number, end: number, count: number): number[] => {
 export const useVideoFrames = (
   media: WizardMedia | null,
   count = 5
-): { frames: string[]; coverFrames: { url: string; time: number }[]; loading: boolean } => {
+): { frames: string[]; coverFrames: { url: string; time: number }[]; loading: boolean; duration: number | null } => {
   const [frames, setFrames] = useState<string[]>([])
   const [coverFrames, setCoverFrames] = useState<{ url: string; time: number }[]>([])
   const [loading, setLoading] = useState(false)
+  const [duration, setDuration] = useState<number | null>(null)
 
   useEffect(() => {
     if (media?.kind !== 'video') {
       setFrames([])
       setCoverFrames([])
       setLoading(false)
+      setDuration(null)
 
       return
     }
@@ -71,6 +73,8 @@ export const useVideoFrames = (
         video.addEventListener('error', () => reject(new Error('Video could not be read.')), { once: true })
       })
 
+      setDuration(Number.isFinite(video.duration) ? video.duration : null)
+
       const trim: string[] = []
       const cover: { url: string; time: number }[] = []
       const start = media.clipStart ?? 0
@@ -97,8 +101,10 @@ export const useVideoFrames = (
 
     capture().catch(() => {
       if (!cancelled) {
-        setFrames([])
-        setCoverFrames([])
+        const fallback = media.coverUrl ? [{ url: media.coverUrl, time: 0 }] : []
+
+        setFrames(fallback.map((frame) => frame.url))
+        setCoverFrames(fallback)
         setLoading(false)
       }
     })
@@ -108,9 +114,9 @@ export const useVideoFrames = (
       video.removeAttribute('src')
       video.load()
     }
-  }, [media?.id, media?.url, media?.duration, media?.clipStart, media?.clipEnd, media?.kind, count])
+  }, [media?.id, media?.url, media?.duration, media?.clipStart, media?.clipEnd, media?.coverUrl, media?.kind, count])
 
-  return { frames, coverFrames, loading }
+  return { frames, coverFrames, loading, duration }
 }
 
 export default useVideoFrames

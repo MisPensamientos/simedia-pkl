@@ -283,7 +283,6 @@ const InstaDeckCard = ({
   role,
   title,
   body,
-  category,
   handle,
   photoCredit,
   showSource,
@@ -293,7 +292,6 @@ const InstaDeckCard = ({
   role: TemplateRole
   title: string
   body: string
-  category: string
   handle: string
   photoCredit?: string
   showSource?: boolean
@@ -330,12 +328,6 @@ const InstaDeckCard = ({
         className='absolute flex flex-col overflow-hidden bg-white p-[4.5cqw] text-black'
         style={cardStyle}
       >
-        {role === 'content' && category ? (
-          <span className='uppercase' style={{ fontSize: '2.4cqw', fontWeight: 700, letterSpacing: '0.06em', lineHeight: 1.2 }}>
-            {category}
-          </span>
-        ) : null}
-
         <p
           className='mt-[2cqw] break-words font-semibold'
           style={{ fontSize: titleSize, lineHeight: 1.02, letterSpacing: '-0.035em', margin: 0, textWrap: 'balance' }}
@@ -674,7 +666,6 @@ export const TemplateSlide = ({
           role={resolvedRole}
           title={title}
           body={isContent ? (opening ?? '') : (isCta ? (opening ?? '') : '')}
-          category={category}
           handle={handle}
           photoCredit={photoCredit}
           showSource={showSource}

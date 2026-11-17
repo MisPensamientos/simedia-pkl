@@ -482,17 +482,20 @@ export const CreateFlow = ({
       // Drawn slides win; a provider outage leaves the reference's own picture in place, so the
       // wizard still opens with something to look at.
       const drawn = mediaFromGenerated(ai.mediaUrls ?? [])
-      const media = drawn.length > 0 ? drawn : (seed.media ?? [])
-      const format = formatForMediaCount(media.length)
+      const isReel = seed.format === 'Reels'
+      const media = isReel ? (seed.media ?? []) : drawn.length > 0 ? drawn : (seed.media ?? [])
+      const format = isReel ? 'Reels' : formatForMediaCount(media.length)
       const slides = slidesFor(media.length, [], carouselSlideCount({ format, slideCount: media.length, media }))
 
       setGenerated({
         ...seed,
+        accountName: account?.handle ?? seed.accountName ?? '',
         // The seed row already carries the account's template; the wizard must agree with it, or
         // the preview draws one design while the saved target holds another.
         templateId: account?.template_id ?? null,
         media,
         format,
+        aspect: isReel ? '9/16' : seed.aspect,
         slideCount: Math.max(1, media.length),
         slides: slidesFromSeed({ slides }, ai.slideHeadlines ?? [], ai.slideBodies),
         headline: ai.headline ?? seed.headline,
@@ -503,6 +506,9 @@ export const CreateFlow = ({
       })
     }
   })
+
+  const wizardSeed = generated ?? draftSeedForReference(reference, news, instagramPosts)
+  const wizardDraft = account ? { ...wizardSeed, accountName: account.handle } : wizardSeed
 
   return (
     <>
@@ -601,7 +607,7 @@ export const CreateFlow = ({
               // journey instead of restarting the numbering at Media.
               flowLabels={flowSteps(mode === 'ai')}
               flowOffset={flowSetupCount(mode === 'ai')}
-              initialDraft={generated ?? draftSeedForReference(reference, news, instagramPosts)}
+              initialDraft={wizardDraft}
               // An edited draft already has its pictures, so it opens on Detail and can step back to
               // Media; a fresh draft starts wherever its seed puts it.
               startAt={generated ? (initialDraft ? (initialStep ?? 1) : 0) : undefined}

@@ -59,16 +59,17 @@ export const useAiGeneration = ({
     const article = chosen?.kind === 'news' ? news.find((item) => String(item.id) === chosen.id) ?? null : null
     const post = chosen?.kind === 'instagram' ? posts.find((entry) => String(entry.id) === chosen.id) ?? null : null
     const title = article?.title ?? post?.headline ?? 'Untitled draft'
-    const isCarousel = slideCount > 1
+    const isReel = post?.type === 'Reels' && typeof post.video_url === 'string' && post.video_url.startsWith('https://')
+    const isCarousel = !isReel && slideCount > 1
     const slides = isCarousel ? Math.max(2, slideCount) : 1
     const cover = article?.imageUrl ?? post?.image_urls[0] ?? null
-    const seedMedia = cover !== null && cover.startsWith('https://') ? [cover] : []
+    const seedMedia = isReel ? [post.video_url as string] : cover !== null && cover.startsWith('https://') ? [cover] : []
 
     try {
       const seed = {
         title,
-        content_type: isCarousel ? 'Carousel' : 'Single Image',
-        aspect: '4/5',
+        content_type: isReel ? 'Reels' : isCarousel ? 'Carousel' : 'Single Image',
+        aspect: isReel ? '9/16' : '4/5',
         headline: title,
         caption: article?.summary || post?.caption || title,
         hashtags: post?.hashtags ?? [],

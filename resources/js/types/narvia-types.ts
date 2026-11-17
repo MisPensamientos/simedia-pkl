@@ -189,7 +189,7 @@ export type InstagramPost = {
   id: number
   short_code: string
   handle: string | null
-  type: 'Single Image' | 'Carousel'
+  type: 'Single Image' | 'Carousel' | 'Reels'
   slide_count: number
   headline: string
   opening: string
@@ -198,6 +198,7 @@ export type InstagramPost = {
   likes: number
   comments: number
   image_urls: string[]
+  video_url?: string | null
   preview_urls: string[]
   /** Classifier verdict; null for rows written before the column existed. */
   usable: boolean | null

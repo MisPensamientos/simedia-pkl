@@ -52,6 +52,33 @@ test('the best ten posts replace the province rows', function () {
         ->and(InstagramPost::where('short_code', 'POST-4')->exists())->toBeFalse();
 });
 
+test('a video post is stored as a Reels reference with its video URL', function () {
+    $video = [[
+        'shortCode' => 'REEL-1',
+        'type' => 'Video',
+        'caption' => 'Warga Banda Aceh menyusuri pantai.',
+        'likesCount' => 10,
+        'commentsCount' => 2,
+        'timestamp' => now()->subDay()->toIso8601String(),
+        'displayUrl' => 'https://cdn.test/reel-cover.jpg',
+        'videoUrl' => 'https://cdn.test/reel.mp4',
+        'hashtags' => ['#aceh'],
+        'ownerUsername' => 'aceh.newsroom',
+    ]];
+
+    $this->mock(ApifyInstagramClient::class, fn ($mock) => $mock->shouldReceive('fetchPosts')->andReturn($video));
+    $this->mock(PostClassifier::class, fn ($mock) => $mock->shouldReceive('keep')->andReturn(['REEL-1']));
+    $this->mock(PostImageStore::class, fn ($mock) => $mock->shouldReceive('downloadMany')->andReturn([['https://cdn.test/reel-cover.jpg']]));
+
+    app(PostRefresher::class)->refresh('Aceh', force: true);
+
+    $post = InstagramPost::where('short_code', 'REEL-1')->firstOrFail();
+
+    expect($post->type)->toBe('Reels')
+        ->and($post->video_url)->toBe('https://cdn.test/reel.mp4')
+        ->and($post->image_urls)->toBe(['https://cdn.test/reel-cover.jpg']);
+});
+
 test('a refused classification still fills the quota and says so', function () {
     InstagramPost::factory()->count(3)->create(['location' => 'Aceh']);
 

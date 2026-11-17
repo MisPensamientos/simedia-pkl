@@ -20,15 +20,25 @@ test('the preview draws the template canvas with the content copy', function () 
         ->and($preview)->toContain('slide_covers')
         ->and($preview)->toContain('rawCover')
         ->and($preview)->not->toContain('rendered_media_urls?.[0]')
-        ->and($preview)->toContain('aspect={content.aspect');
+        ->and($preview)->toContain('aspect={content.aspect')
+        ->and($preview)->toContain('normalizeTextStyle(content.text_style)')
+        ->and($preview)->toContain('role={role}')
+        ->and($preview)->toContain("isCta ? 'cta'")
+        ->and($preview)->toContain("handle={displayAccountHandle(handle ?? version?.cover_handle ?? '')}");
 });
 
 test('both the draft strip and the detail dialog render the preview', function () {
     $strip = file_get_contents(resource_path('js/components/simedia/content/DraftStrip.tsx'));
     $dialog = file_get_contents(resource_path('js/components/simedia/content/ContentDetailDialog.tsx'));
 
+    $page = file_get_contents(resource_path('js/pages/content.tsx'));
+
     expect($strip)->toContain('ContentPreview')
         ->and($dialog)->toContain('ContentPreview')
+        ->and($dialog)->toContain('handle={account?.handle ?? null}')
+        ->and($strip)->toContain('accounts: InstagramAccount[]')
+        ->and($strip)->toContain('handle={handle}')
+        ->and($page)->toContain('accounts={accounts}')
         // The raw photo is the source material, not the post.
         ->and($dialog)->not->toContain("className='h-full w-full object-cover'");
 });

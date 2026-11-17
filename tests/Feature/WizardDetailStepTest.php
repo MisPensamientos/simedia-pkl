@@ -10,6 +10,30 @@ test('detail step splits canvas and a scrolling editor column', function () {
         ->and($file)->toContain('TextField');
 });
 
+test('AI Reels and mixed carousel video slides load cover frames and trim duration', function () {
+    $detail = file_get_contents(resource_path('js/components/simedia/wizard/DetailStep.tsx'));
+    $frames = file_get_contents(resource_path('js/hooks/use-video-frames.ts'));
+
+    expect($detail)->toContain('videoFrames.duration')
+        ->and($detail)->toContain('Using the preview frame as the cover.')
+        ->and($detail)->toContain('clipStart: activeMedia.clipStart ?? 0')
+        ->and($frames)->toContain('duration: number | null')
+        ->and($frames)->toContain('media.coverUrl ? [{ url: media.coverUrl, time: 0 }]');
+});
+
+test('editorial card locks category and opening from AI and editing', function () {
+    $detail = file_get_contents(resource_path('js/components/simedia/wizard/DetailStep.tsx'));
+    $field = file_get_contents(resource_path('js/components/simedia/wizard/TextField.tsx'));
+    $wizard = file_get_contents(resource_path('js/lib/wizard.ts'));
+
+    expect($detail)->toContain('lockStaticFields')
+        ->and($detail)->toContain('readOnly={lockStaticFields}')
+        ->and($detail)->toContain("lockStaticFields ? {} : rewriteActions('opening'")
+        ->and($field)->toContain('readOnly?: boolean')
+        ->and($wizard)->toContain("STATIC_FIELDS_LOCKED_TEMPLATE_IDS = new Set(['simedia-carousel-instadeck'])")
+        ->and($wizard)->toContain('locksStaticFields(draft.templateId)');
+});
+
 test('the closing slide requires a conclusion title as well as closing text', function () {
     $wizard = file_get_contents(resource_path('js/lib/wizard.ts'));
     $notice = file_get_contents(resource_path('js/components/simedia/wizard/WizardValidationNotice.tsx'));

@@ -167,7 +167,7 @@ export const ContentDetailDialog = ({
             {slides.map((slide, slideIndex) => (
               <div key={`${slide}-${slideIndex}`} className='h-full w-full'>
                 {/* The post, not its source photo: the content's own template with its own copy. */}
-                <ContentPreview content={content} slideIndex={slideIndex} className='h-full! w-full!' playable />
+                <ContentPreview content={content} slideIndex={slideIndex} handle={account?.handle ?? null} className='h-full! w-full!' playable />
               </div>
             ))}
           </SlideTrack>

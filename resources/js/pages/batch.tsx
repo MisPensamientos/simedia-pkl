@@ -758,7 +758,7 @@ const BatchPage = ({
               {(active.items ?? []).map((item) => (
                 <div key={item.id} className='flex min-w-0 items-center gap-3 px-4 py-3'>
                   <div className='bg-muted relative h-14 w-12 shrink-0 overflow-hidden rounded'>
-                    {item.content ? <ContentPreview content={item.content} className='h-full! w-full!' /> : <Skeleton className='h-full w-full rounded-none' />}
+                    {item.content ? <ContentPreview content={item.content} handle={item.account.handle} className='h-full! w-full!' /> : <Skeleton className='h-full w-full rounded-none' />}
                   </div>
                   <div className='min-w-0 flex-1'>
                     <p className='truncate text-sm font-medium'>{item.account.handle ?? 'Account'}</p>

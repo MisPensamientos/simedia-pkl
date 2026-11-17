@@ -64,11 +64,11 @@ class ContentGenerationController extends Controller
     }
 
     /**
-     * AI text is only for drafts that have not been queued for publication.
+     * AI text is available for image, carousel, and Reels drafts that have not been queued for publication.
      */
     protected function assertAiEligible(Content $content): void
     {
-        if (! in_array($content->content_type, [ContentType::SingleImage, ContentType::Carousel], true)) {
+        if (! in_array($content->content_type, [ContentType::SingleImage, ContentType::Carousel, ContentType::Reels], true)) {
             throw ValidationException::withMessages([
                 'content_type' => 'AI composition is only available for Single Image and Carousel.',
             ]);

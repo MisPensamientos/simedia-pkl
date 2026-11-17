@@ -7,6 +7,7 @@ use App\Enums\VersionSource;
 use App\Jobs\GenerateContentTextJob;
 use App\Models\Content;
 use App\Models\ContentGeneration;
+use App\Models\InstagramAccount;
 use App\Models\Schedule;
 use App\Models\User;
 use App\Services\Ai\RiverTextGenerator;
@@ -66,6 +67,20 @@ beforeEach(function () {
         'services.river.base_url' => 'https://river.test/v1',
         'services.river.model' => 'river-test-model',
     ]);
+});
+
+test('a Reels draft can use AI composition', function () {
+    Queue::fake();
+    $user = User::factory()->create();
+    $content = carouselDraft($user);
+    $content->forceFill(['content_type' => ContentType::Reels])->save();
+
+    $this->actingAs($user)->postJson("/api/v1/contents/{$content->id}/generations", [
+        'version_id' => $content->selected_version_id,
+        'scope' => 'all',
+    ])->assertStatus(202);
+
+    Queue::assertPushed(GenerateContentTextJob::class);
 });
 
 test('a generation stores a pending row and returns 202 with its id', function () {
@@ -130,6 +145,42 @@ test('the job writes an ai version without selecting it', function () {
         ->and($aiVersion->caption)->toBe('New caption')
         ->and($aiVersion->hashtags)->toBe(['#harbour', '#dawn'])
         ->and($aiVersion->user_edited)->toBeFalse();
+});
+
+test('an editorial template keeps its category and opening out of the AI rewrite', function () {
+    Http::fake([
+        'river.test/*' => Http::response(aiReply([
+            'headline' => 'New headline',
+            'supporting_text' => 'AI opening that must not be used.',
+            'cover_category' => 'AI CATEGORY',
+            'caption' => 'New caption',
+            'hashtags' => ['#new'],
+            'slide_headlines' => ['Cover title', 'Middle title', 'Closing conclusion'],
+            'slide_bodies' => ['Cover body', 'Middle body', 'Closing text.'],
+        ])),
+    ]);
+
+    $user = User::factory()->create();
+    $account = InstagramAccount::factory()->for($user)->create();
+    $content = carouselDraft($user, 3);
+    $content->targets()->create([
+        'instagram_account_id' => $account->id,
+        'template_id' => 'simedia-carousel-instadeck',
+    ]);
+
+    $generation = ContentGeneration::factory()->for($content)->create([
+        'status' => AiGenerationStatus::Pending,
+        'scope' => 'all',
+        'input' => ['version_id' => $content->selected_version_id, 'scope' => 'all'],
+    ]);
+
+    (new GenerateContentTextJob($generation->id))->handle(app(RiverTextGenerator::class));
+
+    $aiVersion = $content->versions()->where('source', VersionSource::Ai)->first();
+
+    expect($aiVersion->headline)->toBe('New headline')
+        ->and($aiVersion->supporting_text)->toBe('Old opening')
+        ->and($aiVersion->cover_category)->toBe('NEWS');
 });
 
 test('a caption scope leaves every other field alone', function () {

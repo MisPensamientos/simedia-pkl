@@ -42,7 +42,7 @@ const postItems = (posts: InstagramPost[], location: string | null): PickItem[] 
     .map((post) => ({
       id: String(post.id),
       title: post.headline,
-      source: `${post.handle ?? 'Instagram'} · ${post.likes + post.comments} interactions`,
+      source: `${post.type === 'Reels' ? 'Reels · ' : ''}${post.handle ?? 'Instagram'} · ${post.likes + post.comments} interactions`,
       ago: post.published_at === null ? '' : relativeTime(post.published_at),
       imageUrl: post.preview_urls[0] ?? post.image_urls[0] ?? null,
       url: post.short_code ? `https://www.instagram.com/p/${post.short_code}/` : null,

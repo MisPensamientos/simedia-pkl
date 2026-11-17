@@ -4,7 +4,7 @@ import TemplateSlide from '@/components/simedia/wizard/TemplateSlide'
 import { VideoPlayToggle } from '@/components/simedia/VideoPlayToggle'
 import { TEMPLATES } from '@/configs/templates'
 import { slideUrls } from '@/lib/content-grid'
-import { DEFAULT_TEXT_STYLE } from '@/lib/text-style'
+import { normalizeTextStyle } from '@/lib/text-style'
 import { DEFAULT_FRAMING, displayAccountHandle } from '@/lib/wizard'
 import { cn } from '@/lib/utils'
 import type { Content } from '@/types/narvia-types'
@@ -21,12 +21,15 @@ import type { WizardAspect } from '@/types/wizard'
 export const ContentPreview = ({
   content,
   slideIndex = 0,
+  handle,
   className,
   playable = false
 }: {
   content: Content
   /** Which slide to draw: 0 is the cover, matching the detail dialog's carousel position. */
   slideIndex?: number
+  /** The target account handle, when the caller has the account row. */
+  handle?: string | null
   className?: string
   /** The detail dialog may play a Reel or a video slide; cards stay still. */
   playable?: boolean
@@ -69,13 +72,15 @@ export const ContentPreview = ({
   }
 
   const isCover = slideIndex === 0
+  const isCta = content.content_type === 'Carousel' && !isCover && slideIndex === sourceSlides.length - 1
+  const role = isCta ? 'cta' : isCover ? (content.content_type === 'Carousel' ? 'cover' : 'single') : 'content'
 
   const slide = (
     <TemplateSlide
       aspect={content.aspect as WizardAspect}
       layout={template.layout}
       slideIndex={slideIndex}
-      slideCount={slideUrls(content).length}
+      slideCount={sourceSlides.length}
       photoCredit={version?.photo_credit ?? undefined}
       showSource={version?.show_source ?? false}
       newsSource={content.news_source}
@@ -94,9 +99,9 @@ export const ContentPreview = ({
       category={(version?.cover_category ?? 'BERITA').toUpperCase()}
       headline={slideHeadline(content, slideIndex)}
       opening={isCover ? (version?.supporting_text ?? '') : slideBody(content, slideIndex)}
-      handle={displayAccountHandle(version?.cover_handle ?? '')}
-      textStyle={DEFAULT_TEXT_STYLE}
-      isSlide={!isCover}
+      handle={displayAccountHandle(handle ?? version?.cover_handle ?? '')}
+      textStyle={normalizeTextStyle(content.text_style)}
+      role={role}
       className={playable && videoUrl ? 'h-full! w-full!' : className}
     />
   )

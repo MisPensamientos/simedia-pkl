@@ -204,6 +204,12 @@ const videoClipValid = (media: WizardMedia | undefined, format: WizardFormat): b
     && end <= videoMaxSeconds(format)
 }
 
+/** Editorial Card reads category and opening from the account, so the model and editor leave them alone. */
+export const STATIC_FIELDS_LOCKED_TEMPLATE_IDS = new Set(['simedia-carousel-instadeck'])
+
+export const locksStaticFields = (templateId: string | null | undefined): boolean =>
+  templateId !== null && templateId !== undefined && STATIC_FIELDS_LOCKED_TEMPLATE_IDS.has(templateId)
+
 export const stepComplete = (step: WizardStep, draft: WizardDraft): boolean => {
   switch (step) {
     case 0: {
@@ -229,12 +235,22 @@ export const stepComplete = (step: WizardStep, draft: WizardDraft): boolean => {
         return false
       }
 
-      if (!draft.title.trim() || !draft.category.trim() || !draft.caption.trim() || !draft.hashtags.trim()) {
+      if (!draft.title.trim() || !draft.caption.trim() || !draft.hashtags.trim()) {
+        return false
+      }
+
+      const locked = locksStaticFields(draft.templateId)
+
+      if (!locked && !draft.category.trim()) {
         return false
       }
 
       // The cover draws both the opening text and the headline in every format, so both are required.
-      if (!draft.opening.trim() || !draft.headline.trim()) {
+      if (!locked && !draft.opening.trim()) {
+        return false
+      }
+
+      if (!draft.headline.trim()) {
         return false
       }
 
@@ -343,12 +359,27 @@ export const draftSeedForReference = (
       return {}
     }
 
-    // A post starts from its cover only; the remaining slides are drawn from the copy the model
-    // writes, the same way an article contributes one picture. The local path is for the canvas;
-    // the absolute URL is what the save endpoint accepts.
+    // A Reel carries its own video; an image post starts from its cover only.
     const cover = post.preview_urls?.[0] ?? post.image_urls[0]
-    const media = cover ? mediaFrom([cover], 'instagram', post.image_urls[0]) : []
-    const format = formatForMediaCount(media.length)
+    const video = post.type === 'Reels' && post.video_url ? post.video_url : null
+    const media: WizardDraft['media'] = video
+      ? [{
+          id: `instagram-reel-${post.id}-${Date.now()}`,
+          name: 'reference-reel.mp4',
+          size: 0,
+          mime: 'video/mp4',
+          url: video,
+          source: 'instagram' as const,
+          framing: DEFAULT_FRAMING,
+          kind: 'video' as const,
+          coverUrl: cover ?? undefined,
+          coverSelected: false
+        }]
+      : cover
+        ? mediaFrom([cover], 'instagram', post.image_urls[0])
+        : []
+    const format = video ? 'Reels' : formatForMediaCount(media.length)
+    const aspect = video ? '9/16' : undefined
 
     return {
       sourceMode: 'instagram',
@@ -361,6 +392,7 @@ export const draftSeedForReference = (
       hashtags: post.hashtags.join(' '),
       media,
       format,
+      ...(aspect ? { aspect } : {}),
       slideCount: Math.max(1, media.length),
       slides: slidesFor(media.length, [], carouselSlideCount({ format, slideCount: media.length, media }))
     }

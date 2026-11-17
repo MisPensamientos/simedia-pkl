@@ -350,6 +350,7 @@ const Content = () => {
               <>
                 <DraftStrip
                   contents={visibleDrafts}
+                  accounts={accounts}
                   onOpen={setSelectedId}
                   onEdit={editDraft}
                   onDelete={requestDelete}

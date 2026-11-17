@@ -7,7 +7,7 @@ import MediaTile from '@/components/simedia/content/MediaTile'
 import ContentPreview from '@/components/simedia/content/ContentPreview'
 import { SimediaEmptyState } from '@/components/simedia/SimediaUi'
 import { slideUrls } from '@/lib/content-grid'
-import type { Content } from '@/types/narvia-types'
+import type { Content, InstagramAccount } from '@/types/narvia-types'
 import { relativeTime } from '@/lib/relative-time'
 
 /** The strip's edge fade: opaque gate, then a soft ramp; a finished side gets no ramp. */
@@ -44,6 +44,7 @@ const edgeMask = (atStart: boolean, atEnd: boolean): string => {
  */
 export const DraftStrip = ({
   contents,
+  accounts,
   onOpen,
   onEdit,
   onDelete,
@@ -52,6 +53,7 @@ export const DraftStrip = ({
   onSelect
 }: {
   contents: Content[]
+  accounts: InstagramAccount[]
   onOpen: (id: number) => void
   onEdit?: (id: number) => void
   onDelete?: (id: number) => void
@@ -117,14 +119,17 @@ export const DraftStrip = ({
             style={{ '--strip-mask': edgeMask(atStart, atEnd) } as React.CSSProperties}
             className='no-scrollbar flex scroll-pl-1 snap-x snap-mandatory gap-3 overflow-x-auto px-1 py-1 [mask-image:var(--strip-mask)] [-webkit-mask-image:var(--strip-mask)]'
           >
-          {contents.map((content) => (
+          {contents.map((content) => {
+            const handle = accounts.find((entry) => entry.id === content.targets?.[0]?.account_id)?.handle ?? null
+
+            return (
             <li key={content.id} className='w-[212px] shrink-0 snap-start'>
               <MediaTile
                 title={content.title}
                 imageUrl={content.media_url ?? content.targets?.[0]?.preview_url ?? null}
                 // The post as it will look, not the source photo: the account's template with this
                 // content's own copy.
-                preview={<ContentPreview content={content} className='h-full! w-full!' />}
+                preview={<ContentPreview content={content} handle={handle} className='h-full! w-full!' />}
                 stateLabel='Draft'
                 time={content.updated_at ? relativeTime(content.updated_at) : ''}
                 meta={content.title}
@@ -138,7 +143,8 @@ export const DraftStrip = ({
                 onSelect={onSelect ? () => onSelect(content.id) : undefined}
               />
             </li>
-          ))}
+            )
+          })}
           </ul>
 
           {/* The same chevrons the reference strip uses: outside the masked box so they never

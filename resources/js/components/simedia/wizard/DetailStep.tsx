@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
 import { CircleDashedIcon, ImageSquareIcon } from '@phosphor-icons/react'
 
@@ -67,6 +67,7 @@ export const DetailStep = ({
   onShowSource,
   onCreditInCaption,
   newsSource,
+  lockStaticFields = false,
   tab,
   onTabChange,
   invalidFields = []
@@ -84,6 +85,8 @@ export const DetailStep = ({
   onShowSource: (value: boolean) => void
   onCreditInCaption: (value: boolean) => void
   newsSource?: string | null
+  /** Editorial Card owns category and opening; the editor cannot change them. */
+  lockStaticFields?: boolean
   tab: DetailTabKey
   onTabChange: (tab: DetailTabKey) => void
   /** Ids of fields that are still empty after a blocked Next. */
@@ -107,6 +110,22 @@ export const DetailStep = ({
   const activeTab = tabs.some((item) => item.id === tab) ? tab : 'text'
   const isCoverSlide = safeIndex === 0
   const isCtaSlide = draft.format === 'Carousel' && safeIndex === total - 1
+
+  useEffect(() => {
+    if (!isVideo || !activeMedia || videoFrames.duration === null) {
+      return
+    }
+
+    if (activeMedia.duration === videoFrames.duration && activeMedia.clipStart !== undefined && activeMedia.clipEnd !== undefined) {
+      return
+    }
+
+    onMediaChange(activeMedia.id, {
+      duration: videoFrames.duration,
+      clipStart: activeMedia.clipStart ?? 0,
+      clipEnd: activeMedia.clipEnd ?? videoFrames.duration
+    })
+  }, [activeMedia, isVideo, onMediaChange, videoFrames.duration])
 
   const rewriteActions = (field: RewriteField, value: string, apply: (value: string) => void) => ({
     onHook: () => void rewrite.run({ field, action: 'hook', value, onApply: apply }),
@@ -315,9 +334,11 @@ export const DetailStep = ({
                       placeholder='Category shown on the cover'
                       value={draft.category}
                       maxLength={24}
+                      readOnly={lockStaticFields}
+                      aria-readonly={lockStaticFields || undefined}
                       onChange={(event) => onField('category', event.target.value)}
                       aria-invalid={isInvalid('content-category') || undefined}
-                      className={cn('h-10 w-full min-w-0 rounded-lg border bg-muted px-3 text-sm placeholder:text-muted-foreground focus-visible:outline-none', isInvalid('content-category') ? 'border-destructive ring-destructive/20 ring-2 hover:border-destructive focus-visible:border-destructive focus-visible:ring-destructive/30' : 'border-input hover:border-ring/60 focus-visible:border-ring focus-visible:ring-ring/40 focus-visible:ring-2')}
+                      className={cn('h-10 w-full min-w-0 rounded-lg border bg-muted px-3 text-sm placeholder:text-muted-foreground focus-visible:outline-none', isInvalid('content-category') ? 'border-destructive ring-destructive/20 ring-2 hover:border-destructive focus-visible:border-destructive focus-visible:ring-destructive/30' : 'border-input hover:border-ring/60 focus-visible:border-ring focus-visible:ring-ring/40 focus-visible:ring-2', lockStaticFields && 'cursor-default opacity-70')}
                     />
                   </div>
 
@@ -334,7 +355,8 @@ export const DetailStep = ({
                   />
 
                   <TextField
-                    {...rewriteActions('opening', draft.opening, (value) => onField('opening', value))}
+                    {...(lockStaticFields ? {} : rewriteActions('opening', draft.opening, (value) => onField('opening', value)))}
+                    readOnly={lockStaticFields}
                     fieldKey='cover_opening'
                     label='Opening text'
                     value={draft.opening}
@@ -527,7 +549,12 @@ export const DetailStep = ({
                       })
                       .catch(() => {
                         if (coverRequest.current === request) {
-                          toast.error('The cover frame could not be captured.')
+                          onMediaChange(activeMedia.id, {
+                            coverUrl,
+                            coverFrameTime,
+                            coverSelected: true
+                          })
+                          toast.info('Using the preview frame as the cover.')
                         }
                       })
                   }}

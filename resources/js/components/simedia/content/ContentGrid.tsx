@@ -80,7 +80,7 @@ export const ContentGrid = ({
               <MediaTile
                 title={row.title}
                 imageUrl={row.imageUrl}
-                preview={row.content ? <ContentPreview content={row.content} className='h-full! w-full!' /> : undefined}
+                preview={row.content ? <ContentPreview content={row.content} handle={row.meta === 'Unassigned' ? null : row.meta} className='h-full! w-full!' /> : undefined}
                 aspectClass={aspect === '1/1' ? 'aspect-[1/1]' : aspect === '9/16' ? 'aspect-[9/16]' : 'aspect-[4/5]'}
                 bare
                 stateLabel={row.stateLabel}

@@ -41,6 +41,7 @@ Rules:
 - Keep the slide count and slide roles: cover, content, then closing.
 - Every content slide needs a non-empty headline and body.
 - The closing slide needs a non-empty conclusion title and closing text.
+- When `locked_fields` lists a field, do not rewrite it; preserve the value in `current`.
 - Never write a caption longer than 2200 characters.
 {$cta}
 PROMPT;

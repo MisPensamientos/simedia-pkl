@@ -81,6 +81,12 @@ Berlaku untuk semua pekerjaan, termasuk agen.
 | Closing dari LLM | [x] | Prompt mengisi `slide_headlines[last]` sebagai judul kesimpulan dan `slide_bodies[last]` sebagai closing text |
 | Scrollbar template | [x] | Picker Location dan Template memakai `ScrollArea` shadcn dengan tinggi dialog terkunci; scrollbar terlihat |
 | Template Editorial Card | [x] | Kartu putih auto-height, handle akun kapital, tiga pill closing, tanpa counter; test `TemplateCatalogueTest` |
+| Refresh Kalsel | [x] | Actor hashtag memakai `resultsType: reels`; live refresh Kalsel menyimpan 10 post (1 image, 6 carousel, 3 Reels) |
+| Reels cover dan trim | [x] | Handle memakai akun target; durasi video memicu trim; frame fallback ke cover; test `CreateAiFlowTest`, `WizardDetailStepTest` |
+| AI composition Reels | [x] | `ContentGenerationController` menerima `ContentType::Reels`; test `ContentGenerationTest` |
+| Scrape Reels | [x] | `video_url` disimpan, picker menandai Reels, seed wizard memakai satu video 9:16; test `PostRefresherTest`, `CreateAiFlowTest` |
+| Field statis Editorial Card | [x] | Category dan Opening text read-only; AI mempertahankan nilai sumber lewat `locked_fields`; test `ContentGenerationTest`, `WizardDetailStepTest` |
+| Pratinjau konten seragam | [x] | `ContentPreview` memakai role cta, text style tersimpan, dan handle akun; detail/grid/strip/dashboard/batch mengirim handle; test `ContentPreviewTest` | `ContentPreview` memakai role cta, text style tersimpan, dan handle akun; detail/grid/dashboard mengirim handle; test `ContentPreviewTest` |
 | Kredit foto | [x] | `photo_credit`, `show_source`, `credit_in_caption` tersimpan per versi dan dirender opsional |
 | Teks template Indonesia | [x] | Sampel cover/content, fallback body, footer `Baca selengkapnya`/`Geser`, kategori `BERITA`, dan `Latar sintetis` memakai bahasa Indonesia |
 | Desain closing slide | [x] | `ClosingPanel` full-bleed: judul kesimpulan, closing text, tombol `Simpan & Bagikan`; tanpa badge/handle; test `WizardPrimitivesTest`, `WizardDetailStepTest` |

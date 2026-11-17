@@ -16,6 +16,7 @@ import {
   defaultAspectForMedia,
   formatForMedia,
   formatForMediaCount,
+  locksStaticFields,
   normalizeFraming,
   slidesFor,
   stepComplete
@@ -617,6 +618,7 @@ export const CreateWizard = ({ accounts, account, initialDraft, startAt, templat
             onPhotoCredit={(value) => patch({ photoCredit: value })}
             onShowSource={(value) => patch({ showSource: value })}
             onCreditInCaption={(value) => patch({ creditInCaption: value })}
+            lockStaticFields={locksStaticFields(draft.templateId)}
             newsSource={news.find((item) => String(item.id) === draft.newsId)?.source ?? null}
             onMediaChange={(id, patch) => setDraft((current) => ({
               ...current,

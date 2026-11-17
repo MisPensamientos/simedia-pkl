@@ -30,6 +30,27 @@ test('the ai flow seeds a draft, writes it, selects the version, then draws the 
         ->and($select)->toBeLessThan($batch);
 });
 
+test('a seeded reference always uses the selected target account name', function () {
+    $flow = file_get_contents(resource_path('js/components/simedia/create/CreateFlow.tsx'));
+
+    expect($flow)->toContain('accountName: account?.handle ?? seed.accountName')
+        ->and($flow)->toContain('{ ...wizardSeed, accountName: account.handle }');
+});
+
+test('an Instagram Reels reference seeds a one-video draft and skips image generation', function () {
+    $wizard = file_get_contents(resource_path('js/lib/wizard.ts'));
+    $hook = file_get_contents(resource_path('js/lib/use-ai-generation.ts'));
+    $picker = file_get_contents(resource_path('js/components/simedia/create/CreatePickDialog.tsx'));
+
+    expect($wizard)->toContain("post.type === 'Reels'")
+        ->and($wizard)->toContain("kind: 'video'")
+        ->and($wizard)->toContain("video ? 'Reels' : formatForMediaCount(media.length)")
+        ->and($hook)->toContain("post?.type === 'Reels'")
+        ->and($hook)->toContain("content_type: isReel ? 'Reels'")
+        ->and($hook)->toContain("aspect: isReel ? '9/16'")
+        ->and($picker)->toContain("post.type === 'Reels' ? 'Reels · '");
+});
+
 test('a carousel seed carries one slide per requested slide, so the draft is valid', function () {
     $hook = file_get_contents(resource_path('js/lib/use-ai-generation.ts'));
 

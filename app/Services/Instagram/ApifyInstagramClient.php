@@ -47,7 +47,9 @@ class ApifyInstagramClient
                     .'/run-sync-get-dataset-items',
                     [
                         'directUrls' => $directUrls,
-                        'resultsType' => 'posts',
+                        // The current Instagram actor answers a hashtag page with an empty
+                        // `posts` result but returns the tagged feed under `reels`.
+                        'resultsType' => 'reels',
                         'resultsLimit' => max(1, $limitPerTag),
                         'onlyPostsNewerThan' => (string) config('services.apify.newer_than', '30 days'),
                         'addParentData' => false,
@@ -140,7 +142,7 @@ class ApifyInstagramClient
      * The keyword actor has its own schema; the normalizer reads the hashtag actor's schema.
      *
      * Map once here so every caller of `searchPosts` sees the same keys as `fetchPosts`. Video
-     * posts are kept as `Video` and then dropped by the normalizer, matching the module's boundary.
+     * posts carry their URL through to the Reels reference.
      *
      * @param  array<string, mixed>  $item
      * @return array<string, mixed>
@@ -164,6 +166,7 @@ class ApifyInstagramClient
             'type' => is_string($item['type'] ?? null) ? $item['type'] : 'Image',
             'timestamp' => $item['timestamp'] ?? null,
             'displayUrl' => $item['displayUrl'] ?? $item['thumbnailUrl'] ?? null,
+            'videoUrl' => $item['videoUrl'] ?? null,
             'childPosts' => [],
         ];
     }

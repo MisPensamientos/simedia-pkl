@@ -14,7 +14,7 @@ test('the client sends hashtag urls and returns the dataset items', function () 
     Http::assertSent(fn ($request) => str_contains($request->url(), 'apify~instagram-scraper')
         && str_contains($request->url(), 'run-sync-get-dataset-items')
         && $request['directUrls'] === ['https://www.instagram.com/explore/tags/aceh/']
-        && $request['resultsType'] === 'posts'
+        && $request['resultsType'] === 'reels'
         // Ten per hashtag: a round spends less credit and the rounds top up only when needed.
         && $request['resultsLimit'] === 10);
 });

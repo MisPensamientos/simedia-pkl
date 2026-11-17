@@ -5,8 +5,8 @@ namespace App\Services\Instagram;
 /**
  * Turns the actor's raw items into the shape the rest of the flow reads.
  *
- * Video is dropped because the wizard only offers Single Image and Carousel; a Reel has no template
- * and cannot be republished through this app. A caption with no letters or digits is dropped too:
+ * Video is kept as a Reels reference now that Create supports a one-video Reel. A caption with
+ * no letters or digits is dropped too:
  * emoji-only captions carry nothing an operator could rewrite, and the classifier would have to
  * guess. A repeated short code keeps its first occurrence, so the unique index is never asked to
  * reject what two hashtags both returned.
@@ -39,6 +39,7 @@ final class PostNormalizer
             $seen[$code] = true;
 
             $images = $this->images($item);
+            $videoUrl = $this->videoUrl($item, $type);
             $posts[] = [
                 'short_code' => $code,
                 'owner_username' => is_string($item['ownerUsername'] ?? null) ? $item['ownerUsername'] : null,
@@ -49,6 +50,7 @@ final class PostNormalizer
                 'type' => $type,
                 'slide_count' => max(1, count($images)),
                 'image_urls' => $images,
+                'video_url' => $videoUrl,
                 'published_at' => $this->timestamp($item),
             ];
         }
@@ -57,7 +59,7 @@ final class PostNormalizer
     }
 
     /**
-     * The two formats the wizard supports, or null for anything else.
+     * The formats the wizard supports, or null for anything else.
      *
      * @param  array<string, mixed>  $item
      */
@@ -69,6 +71,17 @@ final class PostNormalizer
             'Video' => $includeVideo ? 'Video' : null,
             default => null,
         };
+    }
+
+    private function videoUrl(array $item, string $type): ?string
+    {
+        if ($type !== 'Video') {
+            return null;
+        }
+
+        $url = $item['videoUrl'] ?? null;
+
+        return is_string($url) && str_starts_with($url, 'https://') ? $url : null;
     }
 
     /**

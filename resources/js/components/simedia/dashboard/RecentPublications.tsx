@@ -38,7 +38,7 @@ export const RecentPublications = ({
     return {
       id: String(row.content.id),
       title: row.content.title,
-      preview: <ContentPreview content={row.content} className='h-full! w-full!' />,
+      preview: <ContentPreview content={row.content} handle={row.account?.handle ?? null} className='h-full! w-full!' />,
       location: row.account?.handle ?? 'Unassigned',
       badge: <ContentStatusIcon state={STATE_LABEL[row.publication.state]} />,
       dates: at === null ? undefined : relativeTime(at)

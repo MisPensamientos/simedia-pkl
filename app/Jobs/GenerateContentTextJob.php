@@ -5,6 +5,7 @@ namespace App\Jobs;
 use App\Enums\AiGenerationStatus;
 use App\Enums\ContentType;
 use App\Enums\VersionSource;
+use App\Models\Content;
 use App\Models\ContentGeneration;
 use App\Models\ContentVersion;
 use App\Services\Ai\RiverTextGenerator;
@@ -150,6 +151,7 @@ class GenerateContentTextJob implements ShouldQueue
                 'url' => $content->news_url,
             ],
             'slide_roles' => $this->slideRoles($content->content_type, $slideCount),
+            'locked_fields' => $this->locksStaticFields($content) ? ['cover_category', 'supporting_text'] : [],
             'cta' => CtaCopy::CONTEXT,
             'current' => [
                 'headline' => $source->headline,
@@ -189,6 +191,7 @@ class GenerateContentTextJob implements ShouldQueue
     {
         $scope = $generation->scope;
         $isCarousel = $generation->content->content_type === ContentType::Carousel;
+        $lockedStaticFields = $this->locksStaticFields($generation->content);
 
         $fields = [
             'headline' => $source->headline,
@@ -223,11 +226,13 @@ class GenerateContentTextJob implements ShouldQueue
 
             $fields['headline'] = $output['headline'];
 
-            if (! isset($output['supporting_text']) || ! is_string($output['supporting_text']) || trim($output['supporting_text']) === '') {
-                throw new RuntimeException('The AI returned no opening text.');
-            }
+            if (! $lockedStaticFields) {
+                if (! isset($output['supporting_text']) || ! is_string($output['supporting_text']) || trim($output['supporting_text']) === '') {
+                    throw new RuntimeException('The AI returned no opening text.');
+                }
 
-            $fields['supporting_text'] = $output['supporting_text'];
+                $fields['supporting_text'] = $output['supporting_text'];
+            }
 
             if (! array_key_exists('hashtags', $output)) {
                 throw new RuntimeException('The AI returned no hashtags.');
@@ -239,7 +244,7 @@ class GenerateContentTextJob implements ShouldQueue
                 throw new RuntimeException('The AI returned no hashtags.');
             }
 
-            if (array_key_exists('cover_category', $output) && $output['cover_category'] !== null) {
+            if (! $lockedStaticFields && array_key_exists('cover_category', $output) && $output['cover_category'] !== null) {
                 if (! is_string($output['cover_category']) || mb_strlen($output['cover_category']) > 24) {
                     throw new RuntimeException('The AI category label is invalid.');
                 }
@@ -322,6 +327,11 @@ class GenerateContentTextJob implements ShouldQueue
         }
 
         return 0;
+    }
+
+    private function locksStaticFields(Content $content): bool
+    {
+        return $content->targets()->where('template_id', 'simedia-carousel-instadeck')->exists();
     }
 
     protected function sanitize(string $message): string

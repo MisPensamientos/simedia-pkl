@@ -29,6 +29,7 @@ export const TextField = ({
   invalid = false,
   idPrefix = 'text-field',
   slideIndex,
+  readOnly = false,
   onHook,
   onShorten,
   rewriting = null,
@@ -54,6 +55,8 @@ export const TextField = ({
   idPrefix?: string
   /** Position of the slide this field edits; makes the id unique across carousel slides. */
   slideIndex?: number
+  /** Static template field: no editing, no rewrite actions. */
+  readOnly?: boolean
   /** Rewrite the field as a short hook; hidden when the caller has no action. */
   onHook?: () => void
   /** Shorten the field without changing its field. */
@@ -114,10 +117,12 @@ export const TextField = ({
         rows={1}
         maxRows={maxRows}
         value={value}
+        readOnly={readOnly}
         placeholder={placeholder}
         onChange={(event) => onChange(event.target.value)}
         aria-invalid={invalid || undefined}
         className={cn(
+          readOnly && 'cursor-default opacity-70',
           // One grey fill for every editor field, matching the plain inputs above the textareas;
           // the dark variant is repeated because the textarea primitive sets its own dark fill.
           'bg-muted dark:bg-muted min-h-11 resize-none rounded-lg',

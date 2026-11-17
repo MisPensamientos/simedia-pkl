@@ -87,7 +87,7 @@ class PostRefresher
 
             $candidates = [];
 
-            foreach ($this->normalizer->normalize($items) as $post) {
+            foreach ($this->normalizer->normalize($items, includeVideo: true) as $post) {
                 $code = $post['short_code'];
 
                 // A post can carry several of the province's tags, and a later round can return a
@@ -158,9 +158,10 @@ class PostRefresher
                 'hashtags' => $post['hashtags'],
                 'likes' => $post['likes'],
                 'comments' => $post['comments'],
-                'type' => $post['type'],
+                'type' => $post['type'] === 'Video' ? 'Reels' : $post['type'],
                 'slide_count' => $post['slide_count'],
                 'image_urls' => $images[$index] ?? [],
+                'video_url' => $post['video_url'] ?? null,
                 'usable' => isset($accepted[$post['short_code']]),
                 'published_at' => $post['published_at'],
                 'synced_at' => now(),
