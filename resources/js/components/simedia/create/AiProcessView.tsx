@@ -22,7 +22,8 @@ export const AiProcessView = ({
   error,
   onDone,
   onCancel,
-  onRetry
+  onRetry,
+  activeStage
 }: {
   /** The chosen article or post, named in the description so the operator knows what is being read. */
   sourceTitle: string
@@ -31,6 +32,8 @@ export const AiProcessView = ({
   onDone: () => void
   onCancel: () => void
   onRetry: () => void
+  /** Optional server-driven stage override; Sentiment knows when drawing starts. */
+  activeStage?: number
 }) => {
   const failed = status === 'failed'
   const finished = status === 'completed'
@@ -47,7 +50,8 @@ export const AiProcessView = ({
   }, [finished, onDone])
 
   // A pending request has not started producing text yet; anything past that is mid-write.
-  const stageIndex = failed || finished ? AI_PROCESS_STAGES.length : status === 'idle' ? 0 : 2
+  const stageIndex =
+    failed || finished ? AI_PROCESS_STAGES.length : (activeStage ?? (status === 'idle' ? 0 : 2))
 
   return (
     <>

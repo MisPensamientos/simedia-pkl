@@ -1,11 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 
-import { CheckIcon, WarningCircleIcon } from '@phosphor-icons/react'
 import { router } from '@inertiajs/react'
 
+import AiProcessView from '@/components/simedia/create/AiProcessView'
 import { useCreate } from '@/components/simedia/create/CreateProvider'
-import { GenerationProgress } from '@/components/simedia/sentiment/GenerationProgress'
-import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
 import { contentRequest, generateContent } from '@/lib/content-generation'
 import { articleStanceInstructions, stanceInstructions } from '@/lib/sentiment'
@@ -134,61 +132,28 @@ export const GenerationDialog = ({
       `simedia:edit-draft:${content.current.id}`,
       JSON.stringify(draftFromContent(content.current, request.accountHandle))
     )
+    sessionStorage.setItem(`simedia:open-at:${content.current.id}`, 'media')
     onClose()
     openCreate(content.current.id)
   }
 
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className='max-h-[calc(100dvh-2rem)] overflow-y-auto p-0 sm:max-w-lg'>
-        <div className='border-border flex flex-col gap-1 border-b p-6 pr-12'>
-          <DialogTitle className='text-xl leading-7'>Generating content</DialogTitle>
-          <DialogDescription className='line-clamp-2'>{sourceTitle}</DialogDescription>
+      <DialogContent className='w-[770px]! max-w-[calc(100vw-2rem)]! gap-0 p-0'>
+        <div className='border-border flex flex-col gap-1 border-b px-5 pt-5 pr-12 pb-3'>
+          <DialogTitle className='font-heading text-2xl leading-8 font-semibold'>Generate with AI</DialogTitle>
+          <DialogDescription className='sr-only'>Writing the draft from “{sourceTitle}”.</DialogDescription>
         </div>
 
-        <div className='flex flex-col gap-4 p-6'>
-          {status === 'running' ? <GenerationProgress phase={phase} /> : null}
-
-          {status === 'failed' ? (
-            <div role='alert' className='border-border flex items-start gap-3 rounded-lg border p-4'>
-              <WarningCircleIcon aria-hidden='true' className='text-destructive mt-0.5 size-5 shrink-0' />
-              <div className='flex flex-col gap-1'>
-                <p className='text-sm font-medium'>The draft could not be generated</p>
-                <p className='text-muted-foreground text-sm'>{error ?? 'The provider did not answer. Try again.'}</p>
-              </div>
-            </div>
-          ) : null}
-
-          {status === 'done' ? (
-            <div className='flex flex-col items-center gap-3 py-4 text-center'>
-              <span className='bg-brand-soft text-brand flex size-10 items-center justify-center rounded-full'>
-                <CheckIcon aria-hidden='true' className='size-5' weight='bold' />
-              </span>
-              <div className='flex flex-col gap-1'>
-                <p className='text-sm font-medium'>Draft ready</p>
-                <p className='text-muted-foreground text-sm'>Open it in Create to review the slides and publish.</p>
-              </div>
-            </div>
-          ) : null}
-        </div>
-
-        <div className='border-border flex items-center justify-between gap-2 border-t p-4'>
-          <Button type='button' variant='ghost' size='sm' onClick={onClose}>
-            Cancel
-          </Button>
-
-          {status === 'failed' ? (
-            <Button type='button' size='sm' onClick={() => void run()}>
-              Try again
-            </Button>
-          ) : null}
-
-          {status === 'done' ? (
-            <Button type='button' size='sm' onClick={openDraft}>
-              Open in Create
-            </Button>
-          ) : null}
-        </div>
+        <AiProcessView
+          sourceTitle={sourceTitle}
+          status={status === 'done' ? 'completed' : status === 'failed' ? 'failed' : 'processing'}
+          error={error}
+          activeStage={status === 'done' ? 5 : status === 'failed' ? 0 : phase === 'drawing' ? 3 : 2}
+          onDone={openDraft}
+          onCancel={onClose}
+          onRetry={() => void run()}
+        />
       </DialogContent>
     </Dialog>
   )

@@ -23,7 +23,7 @@ import { useAiGeneration } from '@/lib/use-ai-generation'
 import { TEMPLATES } from '@/configs/templates'
 import { captureVideoCover } from '@/lib/video'
 import type { InstagramAccount, InstagramPost, NewsItem } from '@/types/narvia-types'
-import type { WizardDraft, WizardMedia, WizardReference, WizardSavePayload } from '@/types/wizard'
+import type { WizardDraft, WizardMedia, WizardReference, WizardSavePayload, WizardStep } from '@/types/wizard'
 
 export type CreateFlowProps = {
   accounts: InstagramAccount[]
@@ -391,6 +391,18 @@ export const CreateFlow = ({
     }
   })
 
+  const [initialStep] = useState<WizardStep | null>(() => {
+    if (!editId) {
+      return null
+    }
+
+    const key = `simedia:open-at:${editId}`
+    const value = sessionStorage.getItem(key)
+
+    sessionStorage.removeItem(key)
+
+    return value === 'media' ? 0 : null
+  })
   const [stage, setStage] = useState<Stage>(initialDraft ? 'wizard' : 'setup')
   const [account, setAccount] = useState<InstagramAccount | null>(() => {
     if (!initialDraft) {
@@ -580,7 +592,7 @@ export const CreateFlow = ({
               initialDraft={generated ?? draftSeedForReference(reference, news, instagramPosts)}
               // An edited draft already has its pictures, so it opens on Detail and can step back to
               // Media; a fresh draft starts wherever its seed puts it.
-              startAt={generated ? (initialDraft ? 1 : 0) : undefined}
+              startAt={generated ? (initialDraft ? (initialStep ?? 1) : 0) : undefined}
               templates={TEMPLATES}
               news={news}
               onClose={leave}

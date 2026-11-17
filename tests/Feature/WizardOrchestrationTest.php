@@ -345,7 +345,7 @@ test('generated draft runs a process view and lands on media', function () {
         // A retry reuses the draft an earlier attempt saved, so the id travels with the pick.
         ->and($page)->toContain('void generation.start(result.reference, draftContentId)')
         // A generated draft opens on Media (`0`); an edited draft opens on Detail (`1`).
-        ->and($page)->toContain('startAt={generated ? (initialDraft ? 1 : 0) : undefined}')
+        ->and($page)->toContain('startAt={generated ? (initialDraft ? (initialStep ?? 1) : 0) : undefined}')
         ->and($process)->toContain('motion-reduce:animate-none')
         ->and($process)->not->toContain('bg-gradient')
         ->and($process)->not->toContain('setInterval')

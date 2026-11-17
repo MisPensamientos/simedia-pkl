@@ -162,14 +162,15 @@ test('both detail dialogs offer slides and show the create progress view', funct
     $post = file_get_contents(resource_path('js/components/simedia/sentiment/SentimentDetailDialog.tsx'));
     $article = file_get_contents(resource_path('js/components/simedia/sentiment/NewsArticleContentDialog.tsx'));
     $loader = file_get_contents(resource_path('js/components/simedia/sentiment/GenerationDialog.tsx'));
-    $progress = file_get_contents(resource_path('js/components/simedia/sentiment/GenerationProgress.tsx'));
     $pipeline = file_get_contents(resource_path('js/lib/content-generation.ts'));
 
     expect($post)->toContain('sentiment-slides')
         ->and($article)->toContain('article-slides')
-        ->and($loader)->toContain('GenerationProgress')
+        ->and($loader)->toContain('AiProcessView')
         ->and($loader)->toContain('DialogContent')
-        ->and($progress)->toContain('AI_PROCESS_STAGES')
-        ->and($progress)->toContain('progressbar')
+        ->and($loader)->toContain('w-[770px]!')
+        ->and($loader)->toContain('activeStage')
+        ->and($loader)->toContain('onDone={openDraft}')
+        ->and($loader)->toContain('simedia:open-at')
         ->and($pipeline)->toContain('stance');
 });

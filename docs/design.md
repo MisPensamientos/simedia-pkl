@@ -449,7 +449,7 @@ Aturan alur Sentiment:
 - Tombol `Find articles`/`Refresh articles` duduk di header grid dan memanggil pencarian langsung ke penerbit; saat berjalan menampilkan `Searching…`, dan hasil kosong menyebut 30 hari terakhir.
 - Klik kartu post membuka `SentimentDetailDialog`; klik kartu artikel membuka `NewsArticleContentDialog`. Keduanya menawarkan Contra dan Pro.
 - Detail artikel dan post sama-sama satu kolom `max-w-2xl`: header, badge kelas, cover dan teks, blok alasan, pemilih akun, lalu dua tombol stance. Akun dan `Slides` berada satu baris di desktop, menumpuk di ponsel; tidak ada teks bantuan nilai slide. Dialog post memakai tinggi tetap `min(52rem, 100dvh - 2rem)`; caption yang dibuka menggulir di dalam area caption, bukan mengubah tinggi dialog.
-- Saat generate dimulai, detail ditutup dan `GenerationDialog` tersendiri terbuka. Dialog itu menampilkan lima tahap Create, progress bar, Cancel, Try again, dan Open in Create. Tidak ada loader inline atau dua dialog bertumpuk.
+- Saat generate dimulai, detail ditutup dan `GenerationDialog` tersendiri terbuka. Dialog itu memakai `AiProcessView`: lima tahap Create, status Done/In progress, progress bar, Cancel, dan Try again. Setelah selesai, dialog langsung membuka wizard Create pada tahap Media; tidak ada layar Draft ready atau tombol Open in Create.
 - Caption post yang panjang memakai `PostCaption`: area caption selalu `h-36` setelah terdeteksi panjang; `Read more` mengubah overflow menjadi `overflow-y-auto` tanpa mengubah tinggi, `Show less` mengembalikannya ke `overflow-hidden`. Caption pendek memakai tinggi alami tanpa kontrol. Header dan body dialog memakai flex; body `min-h-0 flex-1 overflow-y-auto`.
 - Setiap kartu artikel membuka dialog artikel dengan cover, ringkasan, sumber, baris akun + Slides, dan dua stance Contra/Pro. Generate menutup detail dan menjalankan `GenerationDialog`; hasilnya Content draft yang dibuka lewat wizard Create.
 - Pemilih artikel tidak ada di dialog post. Post hanya memakai caption dan stance; artikel dipakai saat operator menekan kartu artikel.
@@ -459,7 +459,7 @@ Aturan alur Sentiment:
 - Pemilih `Create with` menentukan akun dan template untuk draft baru. Tanpa akun terhubung, kedua tombol nonaktif dan dialog menautkan ke Accounts.
 - Slot kosong menampilkan satu kalimat arahan dan tombol `Generate contra content`/`Generate pro content`. Tombol menjalankan pipeline Create, bukan penulis teks terpisah.
 - Detail post dan artikel punya input `Slides` 1–5; 1 menjadi Single Image, 2–5 menjadi Carousel.
-- Selama berjalan, detail menampilkan `GenerationProgress` yang sama dengan wizard Create: lima tahap, spinner, dan progress bar; input serta tombol nonaktif. Error muncul di detail dan `Try again` tersedia.
+- Selama berjalan, `GenerationDialog` menampilkan `AiProcessView` yang sama dengan wizard Create: lima tahap, spinner, dan progress bar. Error muncul di view itu dan `Try again` tersedia.
 - Slot selesai menampilkan gambar, headline, format Content, status draft, `Open in Create`, dan `Generate again`. Tidak ada `Copy` caption.
 - `Open in Create` menyimpan draft ke jalur `sessionStorage` yang sama dengan modul Content lalu membuka wizard; draft tetap dapat disunting dan diterbitkan dari sana.
 - Menulis satu slot tidak menyentuh slot lain dan tidak menutup dialog. Satu stance hanya memiliki satu Content; generate ulang menambah versi AI di Content yang sama.

@@ -73,6 +73,7 @@ Berlaku untuk semua pekerjaan, termasuk agen.
 | Karosel 2–5 slide | [x] | Server dan wizard menerima 2–5; test `a two slide carousel can be saved as ready`, `a two slide carousel can be published` |
 | Generasi teks AI | [x] | `useAiGeneration`, `GenerateContentTextJob`, gateway 9router |
 | Aksi Hook dan Shorten | [x] | `useTextRewrite` dan `POST /api/v1/text/rewrite`; `TextField` menampilkan Hook/Shorten pada Cover title, Point title, Opening text, dan Explanation; test `TextRewriteTest`, `WizardDetailStepTest` |
+| Loader Sentiment | [x] | `GenerationDialog` memakai `AiProcessView`; setelah selesai otomatis membuka wizard Create di Media; test `NewsSearchTest`, `WizardOrchestrationTest` |
 | Gambar Sentiment multi-slide | [x] | `slideUrls` memilih daftar slide terpanjang dari target/versi, sehingga gambar batch AI pada Sentiment tampil; test `ContentGridTest` |
 | Aturan CTA | [x] | `CtaCopy` memvalidasi judul kesimpulan/closing copy; tombol `Simpan & Bagikan` tetap; test `CtaCopyTest` |
 | Closing dari LLM | [x] | Prompt mengisi `slide_headlines[last]` sebagai judul kesimpulan dan `slide_bodies[last]` sebagai closing text |
