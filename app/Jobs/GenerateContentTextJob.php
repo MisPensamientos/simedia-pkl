@@ -8,6 +8,7 @@ use App\Enums\VersionSource;
 use App\Models\ContentGeneration;
 use App\Models\ContentVersion;
 use App\Services\Ai\RiverTextGenerator;
+use App\Services\Content\CtaCopy;
 use App\Services\Sentiment\StancePrompt;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
@@ -146,6 +147,7 @@ class GenerateContentTextJob implements ShouldQueue
                 'url' => $content->news_url,
             ],
             'slide_roles' => $this->slideRoles($content->content_type, $slideCount),
+            'cta' => CtaCopy::CONTEXT,
             'current' => [
                 'headline' => $source->headline,
                 'caption' => $source->caption,
@@ -268,6 +270,8 @@ class GenerateContentTextJob implements ShouldQueue
             if (trim($bodies[$expected - 1]) === '') {
                 throw new RuntimeException('The AI left the CTA slide empty.');
             }
+
+            CtaCopy::validate($bodies[$expected - 1], $generation->content->news_source);
 
             $fields['slide_headlines'] = $headlines;
             $fields['slide_bodies'] = $bodies;

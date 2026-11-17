@@ -3,6 +3,7 @@
 namespace App\Services\Sentiment;
 
 use App\Enums\Stance;
+use App\Services\Content\CtaCopy;
 
 /**
  * The system prompt for a Sentiment draft. The stance is the job's context, not a hint hidden in
@@ -15,6 +16,8 @@ final class StancePrompt
         $direction = $stance === Stance::Contra
             ? 'Write the full content as a counter-position. Reject or challenge the central claim. Use the source facts only as the claim being answered. Do not write a neutral summary. Do not support the claim.'
             : 'Write the full content as a supporting position. Defend the central claim and use the source facts as evidence that it holds. Do not write a neutral summary. Do not argue against the claim.';
+
+        $cta = CtaCopy::PROMPT_RULES;
 
         return <<<PROMPT
 You write social media copy in Indonesian for a newsroom.
@@ -39,6 +42,7 @@ Rules:
 - Every content slide needs a non-empty headline and body.
 - The CTA slide needs a non-empty body; its headline may be an empty string.
 - Never write a caption longer than 2200 characters.
+{$cta}
 PROMPT;
     }
 

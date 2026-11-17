@@ -10,7 +10,7 @@ Terakhir diperbarui: 2026-11-11, pada commit `ef7b8ad`.
 
 | Hal | Keadaan |
 | --- | --- |
-| Test | `php artisan test --compact`: **533 lulus**, 3.083 assertion |
+| Test | `php artisan test --compact`: **659 lulus**, 3.573 assertion |
 | Type check, lint, build | `npm run typecheck`, `npx eslint resources/js`, `npm run build` — bersih |
 | Berkas test / berkas frontend | 75 berkas test, 108 berkas `.ts`/`.tsx` |
 | Halaman | Lima: Dashboard, Content, Schedule, Accounts, Analytics; Create adalah modal di halaman mana pun |
@@ -72,6 +72,7 @@ Berlaku untuk semua pekerjaan, termasuk agen.
 | Batal generasi tidak menimpa wizard | [x] | `run` ref di `use-ai-generation.ts`; retry memakai PATCH draf yang sama |
 | Karosel 2–5 slide | [x] | Server dan wizard menerima 2–5; test `a two slide carousel can be saved as ready`, `a two slide carousel can be published` |
 | Generasi teks AI | [x] | `useAiGeneration`, `GenerateContentTextJob`, gateway 9router |
+| Aturan CTA | [x] | `CtaCopy` membatasi CTA ke like, comment, share, dan follow, serta menolak `simak terus`, `baca selengkapnya`, sumber, dan artikel; test `CtaCopyTest` |
 | Generasi gambar AI | [x] | `GenerateImageBatchJob`, Cloudflare `flux-1-schnell` |
 | Batas tunggu generasi | [x] | `GENERATION_WAIT_MS` 3 menit, pesan menyebut worker antrean |
 | Draft mewarisi template akun | [x] | `emptyDraft(accountName, templateId)` |
@@ -246,6 +247,18 @@ Diurutkan dari yang paling menghalangi.
 | 18 | Metrik Analytics belum dari API | Menunggu sumber metrik; baris `post_metrics` masih dari seeder | Besar |
 | 19 | Audit PO seluruh modul | Menunggu Product Owner | — |
 
+### 5a. Rencana foto referensi HD
+
+| Butir | Status | Bukti / keputusan |
+| --- | --- | --- |
+| Ukur resolusi sumber sebelum render | [ ] | Simpan `image_width`/`image_height`; target 1080×1080, 1080×1350, dan 1080×1920; tandai `low-resolution` bila skala > 1.2× |
+| Pilih kandidat gambar terbesar | [ ] | Artikel memakai `og:image` resolusi penuh; Instagram memakai `displayUrl`, bukan `thumbnailUrl`; carousel memakai kandidat terbesar |
+| Ambil frame video dari sumber | [ ] | Video/post video memakai frame resolusi asli, bukan preview card |
+| Upscale hanya bila sumber kurang | [ ] | Lanczos + unsharp untuk kekurangan kecil; super-resolution untuk kekurangan besar; jangan upscale dua kali |
+| Render dan ekspor memakai sumber hasil normalisasi | [ ] | Upscale sebelum `snapshotSlide`; simpan file baru; ekspor tetap 1080px; hindari kompresi ganda |
+| Fallback dan peringatan jujur | [ ] | Tampilkan `Low-resolution source` dan `Enhance image`; jangan klaim HD jika hanya interpolasi |
+| Test kualitas gambar | [ ] | 1200×675 pada 4:5 memakai upscale; sumber ≥ target tidak di-upscale; video memakai frame asli; 1:1/4:5/9:16 tetap benar |
+
 ## 6. Lingkungan
 
 | Hal | Status | Catatan |
@@ -254,7 +267,7 @@ Diurutkan dari yang paling menghalangi.
 | Aset Vite | [x] | Build lulus; dev server dijalankan `npm run dev` |
 | Database | [x] | PostgreSQL 18.6 lewat compose simedia (`simedia-postgres`, 127.0.0.1:5432); SQLite hanya untuk test |
 | Cache | [x] | Redis 8.2.10 lewat compose simedia (`simedia-redis`, 127.0.0.1:6379), `CACHE_STORE=redis`; sesi dan antrean tetap `database` |
-| Test backend | [x] | `php artisan test --compact`: 636 lulus, 3.537 assertion. `phpunit.xml` memaksa SQLite `:memory:` dan `APP_ENV=testing` lewat `<server>`, sehingga `DB_CONNECTION=pgsql` dari shell tidak menyentuh database pengembangan |
+| Test backend | [x] | `php artisan test --compact`: 659 lulus, 3.573 assertion. `phpunit.xml` memaksa SQLite `:memory:` dan `APP_ENV=testing` lewat `<server>`, sehingga `DB_CONNECTION=pgsql` dari shell tidak menyentuh database pengembangan |
 | Worker antrean | [ ] | Tidak ada proses `queue:work`/`queue:listen` |
 | Penjadwal | [ ] | `schedule:run` tidak berjalan. `routes/console.php` hanya menjadwalkan `publications:process-scheduled`. `artisan dev` menyalakan `queue:listen` tetapi **tidak** `schedule:work`, jadi jadwal `Auto Schedule` tidak pernah terkirim tanpa proses terpisah |
 | Gateway AI | [x] | 9router di `http://localhost:20128/v1`, 44 model, generasi ±1 detik |

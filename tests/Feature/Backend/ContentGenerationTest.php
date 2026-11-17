@@ -100,7 +100,7 @@ test('the job writes an ai version without selecting it', function () {
             'caption' => 'New caption',
             'hashtags' => ['#harbour', '#dawn'],
             'slide_headlines' => ['Cover title', 'Middle title', ''],
-            'slide_bodies' => ['Cover body', 'Middle body', 'Close with us'],
+            'slide_bodies' => ['Cover body', 'Middle body', 'Sukai, komentari, dan ikuti akun ini.'],
         ])),
     ]);
 
@@ -157,6 +157,34 @@ test('a caption scope leaves every other field alone', function () {
         ->and($aiVersion->hashtags)->toBe(['#new'])
         ->and($aiVersion->headline)->toBe('Old headline')
         ->and($aiVersion->supporting_text)->toBe('Old opening');
+});
+
+test('a CTA that points away from the account fails the generation', function () {
+    Http::fake([
+        'river.test/*' => Http::response(aiReply([
+            'headline' => 'New headline',
+            'supporting_text' => 'New opening',
+            'caption' => 'New caption',
+            'hashtags' => ['#a'],
+            'slide_headlines' => ['Cover title', 'Middle title', ''],
+            'slide_bodies' => ['Cover body', 'Middle body', 'Simak informasi terbaru dari akun ini di artikel Kompas.'],
+        ])),
+    ]);
+
+    $user = User::factory()->create();
+    $content = carouselDraft($user, 3);
+
+    $generation = ContentGeneration::factory()->for($content)->create([
+        'status' => AiGenerationStatus::Pending,
+        'scope' => 'slides',
+        'input' => ['version_id' => $content->selected_version_id, 'scope' => 'slides'],
+    ]);
+
+    (new GenerateContentTextJob($generation->id))->handle(app(RiverTextGenerator::class));
+
+    expect($generation->refresh()->status)->toBe(AiGenerationStatus::Failed)
+        ->and($generation->error)->toContain('CTA')
+        ->and($content->versions()->count())->toBe(1);
 });
 
 test('a slide count that does not match fails the generation honestly', function () {

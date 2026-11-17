@@ -190,7 +190,7 @@ Pencarian adalah mutasi sinkron. `POST /api/v1/sentiment-searches` menjalankan a
 
 | Job | Tugas |
 | --- | --- |
-| GenerateContentTextJob | Membuat versi teks AI baru lewat gateway; satu percobaan; tidak pernah memilih versi |
+| GenerateContentTextJob | Membuat versi teks AI baru lewat gateway; satu percobaan; tidak pernah memilih versi; `CtaCopy` menolak CTA yang mengarah ke sumber berita, artikel, akun lain, URL, atau handle |
 | GenerateImageBatchJob | Membuat satu batch dan satu gambar per slide; mencoba ulang dengan jeda sampai 30 kali; satu penyedia, tanpa cadangan |
 | RefreshInstagramPostsJob | Menjalankan PostRefresher satu provinsi di antrean; status di cache |
 | PublishPublicationJob | Mengunci jadwal, memeriksa slide render (`rendered_media_urls`) dan media publik, menerbitkan lewat Composio, mencatat hasil; satu percobaan, tidak pernah diulang otomatis |

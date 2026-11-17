@@ -453,6 +453,7 @@ Aturan alur Sentiment:
 - Pemilih artikel tidak ada di dialog post. Post hanya memakai caption dan stance; artikel dipakai saat operator menekan kartu artikel.
 - Instruksi stance bukan satu-satunya pembeda: `stance` dikirim ke generation dan memilih system prompt Contra/Pro di server.
 - Instruksi generation menyebut arah `against` atau `supporting` beserta artikel terpilih, sehingga Contra dan Pro tidak memakai prompt yang sama.
+- CTA hanya mengajak like, comment, share, atau follow. Share wajib menunjuk postingan ini, follow wajib menunjuk akun ini, dan `simak terus` maupun `baca selengkapnya` dilarang. Sumber berita, artikel, handle, URL, akun lain, dan ajakan lain ditolak sebelum versi AI disimpan.
 - Pemilih `Create with` menentukan akun dan template untuk draft baru. Tanpa akun terhubung, kedua tombol nonaktif dan dialog menautkan ke Accounts.
 - Slot kosong menampilkan satu kalimat arahan dan tombol `Generate contra content`/`Generate pro content`. Tombol menjalankan pipeline Create, bukan penulis teks terpisah.
 - Detail post dan artikel punya input `Slides` 1–5; 1 menjadi Single Image, 2–5 menjadi Carousel.
@@ -483,6 +484,7 @@ Menekan kartu membuka dialog detail yang sama dengan modul Content, ditambah blo
 | Huruf | Archivo |
 | Skala teks | 1 sampai 100 persen per kolom; 100 adalah ukuran dasar template |
 | Kolom | Judul cover, teks pembuka, judul poin, penjelasan, CTA |
+| CTA | Hanya like, comment, share, atau follow; handle digambar template |
 | Perataan | Isi rata kanan kiri; judul, tag, CTA, dan handle rata kiri |
 | Media | object-contain; gambar tidak dipotong |
 | Atribusi | Sumber gambar tampil di kanvas dan di caption |

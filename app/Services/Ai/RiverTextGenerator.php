@@ -2,6 +2,7 @@
 
 namespace App\Services\Ai;
 
+use App\Services\Content\CtaCopy;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Http;
 use RuntimeException;
@@ -89,7 +90,9 @@ class RiverTextGenerator
 
     protected function systemPrompt(): string
     {
-        return <<<'PROMPT'
+        $cta = CtaCopy::PROMPT_RULES;
+
+        return <<<PROMPT
 You write social media copy in Indonesian for simedia.
 Write short, factual copy that a human will review.
 
@@ -112,7 +115,7 @@ Rules:
 - Every content slide needs a non-empty headline and body.
 - The CTA slide needs a non-empty body; its headline may be an empty string.
 - Never write a caption longer than 2200 characters.
-- Add no follow request beyond the one asked for.
+{$cta}
 PROMPT;
     }
 }

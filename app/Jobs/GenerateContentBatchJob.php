@@ -8,6 +8,7 @@ use App\Models\Content;
 use App\Models\ContentBatch;
 use App\Models\ContentBatchItem;
 use App\Services\Ai\RiverTextGenerator;
+use App\Services\Content\CtaCopy;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Support\Facades\DB;
@@ -89,6 +90,7 @@ class GenerateContentBatchJob implements ShouldQueue
                     'slide_count' => $slideCount,
                 ],
                 'slide_roles' => $slideCount === 1 ? ['single'] : ['cover', ...array_fill(0, max(0, $slideCount - 2), 'content'), 'cta'],
+                'cta' => CtaCopy::CONTEXT,
             ]);
 
             $headline = $this->text($output['headline'] ?? null, 'headline');
@@ -103,6 +105,7 @@ class GenerateContentBatchJob implements ShouldQueue
             if ($format === ContentType::Carousel) {
                 $slideHeadlines = $this->strings($output['slide_headlines'] ?? null, $slideCount);
                 $slideBodies = $this->strings($output['slide_bodies'] ?? null, $slideCount);
+                CtaCopy::validate($slideBodies[$slideCount - 1]);
                 $slideMediaUrls = $referenceImage ? array_fill(0, $slideCount, $referenceImage) : null;
             }
 
