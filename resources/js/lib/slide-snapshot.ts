@@ -23,6 +23,11 @@ export type SlideSnapshot = {
   handle: string
   textStyle: TextStyle
   role: TemplateRole
+  slideIndex?: number
+  slideCount?: number
+  photoCredit?: string
+  showSource?: boolean
+  newsSource?: string | null
 }
 
 /** The design canvas' height, derived from the ratio the draft chose. */
@@ -82,6 +87,12 @@ export const snapshotSlide = async (slide: SlideSnapshot): Promise<Blob> => {
     root.render(
       createElement(TemplateSlide, {
         aspect: slide.aspect,
+        layout: template?.layout,
+        slideIndex: slide.slideIndex,
+        slideCount: slide.slideCount,
+        photoCredit: slide.photoCredit,
+        showSource: slide.showSource,
+        newsSource: slide.newsSource,
         accent: template?.accent,
         tagBackground: template?.tagBackground,
         footerBackground: template?.footerBackground,
@@ -149,6 +160,12 @@ export const snapshotTemplateOverlay = async (slide: SlideOverlaySnapshot): Prom
     root.render(
       createElement(TemplateSlide, {
         aspect: slide.aspect,
+        layout: template?.layout,
+        slideIndex: slide.slideIndex,
+        slideCount: slide.slideCount,
+        photoCredit: slide.photoCredit,
+        showSource: slide.showSource,
+        newsSource: slide.newsSource,
         accent: template?.accent,
         tagBackground: template?.tagBackground,
         footerBackground: template?.footerBackground,

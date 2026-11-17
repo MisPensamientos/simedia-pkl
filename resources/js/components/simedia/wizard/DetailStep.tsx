@@ -63,6 +63,10 @@ export const DetailStep = ({
   onSlideField,
   onTextStyle,
   onMediaChange,
+  onPhotoCredit,
+  onShowSource,
+  onCreditInCaption,
+  newsSource,
   tab,
   onTabChange,
   invalidFields = []
@@ -76,6 +80,10 @@ export const DetailStep = ({
   onSlideField: (slideId: string, field: 'headline' | 'body', value: string) => void
   onTextStyle: (key: TextStyleKey, percent: number) => void
   onMediaChange: (id: string, patch: Partial<WizardMedia>) => void
+  onPhotoCredit: (value: string) => void
+  onShowSource: (value: boolean) => void
+  onCreditInCaption: (value: boolean) => void
+  newsSource?: string | null
   tab: DetailTabKey
   onTabChange: (tab: DetailTabKey) => void
   /** Ids of fields that are still empty after a blocked Next. */
@@ -148,6 +156,12 @@ export const DetailStep = ({
                 <div key={media.id} className='relative flex h-full w-full items-center justify-center'>
                   <TemplateSlide
                     aspect={draft.aspect}
+                    layout={template?.layout}
+                    slideIndex={safeIndex}
+                    slideCount={total}
+                    photoCredit={draft.photoCredit}
+                    showSource={draft.showSource}
+                    newsSource={newsSource}
                     accent={template?.accent}
                     tagBackground={template?.tagBackground}
                     footerBackground={template?.footerBackground}
@@ -187,6 +201,12 @@ export const DetailStep = ({
               <TemplateSlide
                 key={draft.slides[slideIndex]?.id ?? slideIndex}
                 aspect={draft.aspect}
+                layout={template?.layout}
+                slideIndex={safeIndex}
+                slideCount={total}
+                photoCredit={draft.photoCredit}
+                showSource={draft.showSource}
+                newsSource={newsSource}
                 accent={template?.accent}
                 tagBackground={template?.tagBackground}
                 footerBackground={template?.footerBackground}
@@ -404,6 +424,44 @@ export const DetailStep = ({
                 idPrefix='text-field-caption'
                 invalid={isInvalid('text-field-caption')}
               />
+
+              <div className='border-border flex flex-col gap-2 rounded-lg border p-3'>
+                <Label htmlFor='photo-credit' className='text-sm font-medium'>
+                  Photo credit <span className='text-muted-foreground text-xs font-normal'>(optional)</span>
+                </Label>
+                <input
+                  id='photo-credit'
+                  value={draft.photoCredit}
+                  maxLength={160}
+                  onChange={(event) => onPhotoCredit(event.target.value)}
+                  placeholder='e.g. Photo: @account / Unsplash / ANTARA'
+                  className='h-10 w-full min-w-0 rounded-lg border border-input bg-muted px-3 text-sm placeholder:text-muted-foreground hover:border-ring/60 focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:outline-none'
+                />
+                <p className='text-muted-foreground text-xs leading-5'>
+                  Small label in the slide corner. Leave empty to hide it.
+                </p>
+
+                <label className='flex items-center gap-2 text-xs'>
+                  <input
+                    type='checkbox'
+                    checked={draft.showSource}
+                    disabled={!newsSource}
+                    onChange={(event) => onShowSource(event.target.checked)}
+                    className='accent-primary size-4'
+                  />
+                  Show news source {newsSource ? `"Sumber: ${newsSource}"` : '(no source)'}
+                </label>
+
+                <label className='flex items-center gap-2 text-xs'>
+                  <input
+                    type='checkbox'
+                    checked={draft.creditInCaption}
+                    onChange={(event) => onCreditInCaption(event.target.checked)}
+                    className='accent-primary size-4'
+                  />
+                  Write it in the caption too
+                </label>
+              </div>
 
               <div className='flex flex-col gap-1.5'>
                 <Label htmlFor='content-hashtags' className='text-sm font-medium'>

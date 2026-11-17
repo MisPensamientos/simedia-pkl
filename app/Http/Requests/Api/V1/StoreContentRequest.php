@@ -53,6 +53,9 @@ class StoreContentRequest extends FormRequest
             'supporting_text' => ['sometimes', 'nullable', 'string'],
             'cover_category' => ['sometimes', 'nullable', 'string', 'max:24'],
             'cover_handle' => ['sometimes', 'nullable', 'string', 'max:30', 'regex:/^[A-Za-z0-9._]+$/'],
+            'photo_credit' => ['sometimes', 'nullable', 'string', 'max:160'],
+            'show_source' => ['sometimes', 'boolean'],
+            'credit_in_caption' => ['sometimes', 'boolean'],
             'slide_headlines' => ['sometimes', 'nullable', 'array'],
             // An empty slot is the placeholder a seed carries, and `ConvertEmptyStringsToNull` has
             // already turned it into null by the time these rules run. Both spellings mean "no text

@@ -73,6 +73,12 @@ export const ContentPreview = ({
   const slide = (
     <TemplateSlide
       aspect={content.aspect as WizardAspect}
+      layout={template.layout}
+      slideIndex={slideIndex}
+      slideCount={slideUrls(content).length}
+      photoCredit={version?.photo_credit ?? undefined}
+      showSource={version?.show_source ?? false}
+      newsSource={content.news_source}
       accent={template.accent}
       tagBackground={template.tagBackground}
       footerBackground={template.footerBackground}

@@ -151,3 +151,13 @@ test('an instagram batch can assign one post per account', function () {
     ])->assertCreated()
         ->assertJsonPath('data.total', 2);
 });
+
+test('the batch reference section can refresh its source', function () {
+    $page = file_get_contents(resource_path('js/pages/batch.tsx'));
+
+    expect($page)->toContain('refreshReferences')
+        ->and($page)->toContain('ArrowsClockwiseIcon')
+        ->and($page)->toContain("'/api/v1/news/refresh'")
+        ->and($page)->toContain("'/api/v1/instagram-posts/refresh'")
+        ->and($page)->toContain("router.reload({ only: ['news', 'posts'] })");
+});

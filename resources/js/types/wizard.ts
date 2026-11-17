@@ -123,6 +123,9 @@ export type WizardDraft = {
   opening: string
   caption: string
   hashtags: string
+  photoCredit: string
+  showSource: boolean
+  creditInCaption: boolean
   imageStyle: string | null
   schedule: WizardSchedule
 }
@@ -142,6 +145,9 @@ export type WizardSavePayload = {
   supporting_text: string | null
   cover_category: string | null
   cover_handle: string | null
+  photo_credit: string | null
+  show_source: boolean
+  credit_in_caption: boolean
   slide_headlines: string[]
   slide_bodies: string[]
   slide_media_urls: string[]

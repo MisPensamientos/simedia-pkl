@@ -226,6 +226,7 @@ test('the location step searches the whole province catalogue', function () {
     expect($step)->toContain('CommandInput')
         ->and($step)->toContain('CommandGroup')
         ->and($step)->toContain('province.island')
+        ->and($step)->toContain('ScrollArea')
         ->and($step)->toContain('aria-selected');
 });
 
@@ -233,6 +234,7 @@ test('the template step previews each template on its own backdrop', function ()
     $step = file_get_contents(resource_path('js/components/simedia/accounts/AccountTemplateStep.tsx'));
 
     expect($step)->toContain('TemplateSlide')
+        ->and($step)->toContain('ScrollArea')
         ->and($step)->toContain('template.backdrop')
         ->and($step)->toContain('template.accent')
         ->and($step)->toContain('imageUrl={null}');

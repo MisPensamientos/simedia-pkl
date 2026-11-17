@@ -22,6 +22,7 @@ return [
         'simedia-carousel-newsroom',
         'simedia-carousel-broadcast',
         'simedia-carousel-evening',
+        'simedia-carousel-instadeck',
     ],
 
 ];

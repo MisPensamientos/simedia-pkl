@@ -141,6 +141,12 @@ export const PublicationStep = ({
               <TemplateSlide
                 key={slides[slideIndex]?.id ?? slideIndex}
                 aspect={draft.aspect}
+                layout={template?.layout}
+                slideIndex={safeIndex}
+                slideCount={total}
+                photoCredit={draft.photoCredit}
+                showSource={draft.showSource}
+                newsSource={news?.source ?? null}
                 accent={template?.accent}
                 tagBackground={template?.tagBackground}
                 footerBackground={template?.footerBackground}

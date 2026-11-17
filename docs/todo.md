@@ -73,10 +73,15 @@ Berlaku untuk semua pekerjaan, termasuk agen.
 | Karosel 2–5 slide | [x] | Server dan wizard menerima 2–5; test `a two slide carousel can be saved as ready`, `a two slide carousel can be published` |
 | Generasi teks AI | [x] | `useAiGeneration`, `GenerateContentTextJob`, gateway 9router |
 | Aksi Hook dan Shorten | [x] | `useTextRewrite` dan `POST /api/v1/text/rewrite`; `TextField` menampilkan Hook/Shorten pada Cover title, Point title, Opening text, dan Explanation; test `TextRewriteTest`, `WizardDetailStepTest` |
+| Refresh Batch Reference | [x] | Tombol `Refresh` memanggil news/instagram refresh dan memuat ulang props; test `BatchTest` |
+| Slot Sentiment ringkas | [x] | Cover 64×80 di samping teks; input Slides aktif dan jumlah berbeda membuat seed baru; test `SentimentContentTest` |
 | Loader Sentiment | [x] | `GenerationDialog` memakai `AiProcessView`; setelah selesai otomatis membuka wizard Create di Media; test `NewsSearchTest`, `WizardOrchestrationTest` |
 | Gambar Sentiment multi-slide | [x] | `slideUrls` memilih daftar slide terpanjang dari target/versi, sehingga gambar batch AI pada Sentiment tampil; test `ContentGridTest` |
 | Aturan CTA | [x] | `CtaCopy` memvalidasi judul kesimpulan/closing copy; tombol `Simpan & Bagikan` tetap; test `CtaCopyTest` |
 | Closing dari LLM | [x] | Prompt mengisi `slide_headlines[last]` sebagai judul kesimpulan dan `slide_bodies[last]` sebagai closing text |
+| Scrollbar template | [x] | Picker Location dan Template memakai `ScrollArea` shadcn dengan tinggi dialog terkunci; scrollbar terlihat |
+| Template Editorial Card | [x] | Kartu putih auto-height, handle akun kapital, tiga pill closing, tanpa counter; test `TemplateCatalogueTest` |
+| Kredit foto | [x] | `photo_credit`, `show_source`, `credit_in_caption` tersimpan per versi dan dirender opsional |
 | Teks template Indonesia | [x] | Sampel cover/content, fallback body, footer `Baca selengkapnya`/`Geser`, kategori `BERITA`, dan `Latar sintetis` memakai bahasa Indonesia |
 | Desain closing slide | [x] | `ClosingPanel` full-bleed: judul kesimpulan, closing text, tombol `Simpan & Bagikan`; tanpa badge/handle; test `WizardPrimitivesTest`, `WizardDetailStepTest` |
 | Generasi gambar AI | [x] | `GenerateImageBatchJob`, Cloudflare `flux-1-schnell` |

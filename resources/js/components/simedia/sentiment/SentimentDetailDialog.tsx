@@ -54,6 +54,21 @@ export const SentimentDetailDialog = ({
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
+    const current = contents.contra ?? contents.pro
+
+    if (current === null) {
+      return
+    }
+
+    const version = current.versions?.find((entry) => entry.id === current.selected_version_id)
+    const count = version?.slide_bodies?.length
+
+    if (typeof count === 'number' && count > 0) {
+      setSlides(Math.min(5, Math.max(1, count)))
+    }
+  }, [contents])
+
+  useEffect(() => {
     setContents({ contra: post.contra, pro: post.pro })
   }, [post.contra, post.pro])
 
@@ -208,7 +223,6 @@ export const SentimentDetailDialog = ({
                 min={1}
                 max={5}
                 value={slides}
-                disabled={contents.contra !== null || contents.pro !== null}
                 onChange={(event) => setSlides(Number(clampSlideCount(event.target.value)) || 1)}
                 className='w-full tabular-nums'
               />
@@ -259,29 +273,31 @@ export const SentimentDetailDialog = ({
                       </>
                     ) : (
                       <div className='flex flex-col gap-3'>
-                        <div className='bg-muted aspect-[4/3] overflow-hidden rounded-md'>
-                          {content.media_url === null ? (
-                            <span className='text-muted-foreground flex size-full flex-col items-center justify-center gap-1.5 text-xs'>
-                              <ImageSquareIcon aria-hidden='true' className='size-5' />
-                              No image
-                            </span>
-                          ) : (
-                            <img
-                              src={content.media_url}
-                              alt=''
-                              loading='lazy'
-                              className='size-full object-cover'
-                            />
-                          )}
-                        </div>
-                        <div className='flex flex-col gap-0.5'>
-                          <p className='line-clamp-2 text-sm font-medium'>{version?.headline ?? content.title}</p>
-                          <p className='text-muted-foreground text-xs'>
-                            {content.content_type} · Draft · needs review
-                          </p>
-                          <p className='text-muted-foreground text-xs'>
-                            With {contentAccount === null ? 'an unavailable account' : `@${contentAccount.handle}`}
-                          </p>
+                        <div className='flex items-start gap-3'>
+                          <div className='bg-muted h-20 w-16 shrink-0 overflow-hidden rounded-md'>
+                            {content.media_url === null ? (
+                              <span className='text-muted-foreground flex size-full flex-col items-center justify-center gap-1 text-[10px]'>
+                                <ImageSquareIcon aria-hidden='true' className='size-4' />
+                                No image
+                              </span>
+                            ) : (
+                              <img
+                                src={content.media_url}
+                                alt=''
+                                loading='lazy'
+                                className='size-full object-cover'
+                              />
+                            )}
+                          </div>
+                          <div className='flex min-w-0 flex-1 flex-col gap-0.5'>
+                            <p className='line-clamp-2 text-sm font-medium'>{version?.headline ?? content.title}</p>
+                            <p className='text-muted-foreground text-xs'>
+                              {content.content_type} · Draft · needs review
+                            </p>
+                            <p className='text-muted-foreground text-xs'>
+                              With {contentAccount === null ? 'an unavailable account' : `@${contentAccount.handle}`}
+                            </p>
+                          </div>
                         </div>
                         <div className='flex flex-wrap gap-2'>
                           <Button type='button' size='sm' onClick={() => openDraft(content)}>

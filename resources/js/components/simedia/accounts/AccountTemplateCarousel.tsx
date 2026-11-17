@@ -51,10 +51,13 @@ export const AccountTemplateCarousel = ({
       className='bg-muted relative h-full w-full overflow-hidden'
     >
       <SlideTrack index={active}>
-        {SLIDES.map((slide) => (
+        {SLIDES.map((slide, slideIndex) => (
           <TemplateSlide
             key={slide.role}
             aspect={PREVIEW_ASPECT}
+            layout={template.layout}
+            slideIndex={slideIndex}
+            slideCount={SLIDES.length}
             accent={template.accent}
             tagBackground={template.tagBackground}
             footerBackground={template.footerBackground}

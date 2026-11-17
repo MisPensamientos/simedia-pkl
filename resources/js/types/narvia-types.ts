@@ -34,6 +34,9 @@ export type ContentVersion = {
   supporting_text?: string | null
   cover_category?: string | null
   cover_handle?: string | null
+  photo_credit?: string | null
+  show_source?: boolean
+  credit_in_caption?: boolean
   slide_headlines?: string[]
   slide_bodies?: string[]
   slide_media_urls?: (string | null)[]
@@ -210,7 +213,7 @@ export type Province = {
   island: string
 }
 
-export type TemplateLayout = 'narvia-default'
+export type TemplateLayout = 'narvia-default' | 'instadeck-card'
 
 /**
  * What stands in for a photo when a template is previewed without one.

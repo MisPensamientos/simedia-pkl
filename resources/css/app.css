@@ -258,3 +258,37 @@
     }
 }
 
+
+/* Sonner puts its close button outside the toast's top-left. Keep it inside, at the right,
+   so the whole toast reads as one rounded surface. */
+[data-sonner-toast][data-styled='true'] {
+    padding-right: 2.5rem !important;
+}
+
+[data-sonner-toast][data-styled='true'] [data-close-button] {
+    top: 8px !important;
+    right: 8px !important;
+    left: auto !important;
+    transform: none !important;
+}
+
+/* The Command list and the template picker both scroll inside a fixed dialog. Force a visible
+   scrollbar instead of relying on the platform's hidden overlay bar. */
+[data-slot='command-list'] {
+    scrollbar-width: thin;
+    scrollbar-color: var(--muted-foreground) var(--muted);
+    scrollbar-gutter: stable;
+}
+
+[data-slot='command-list']::-webkit-scrollbar {
+    width: 8px;
+}
+
+[data-slot='command-list']::-webkit-scrollbar-track {
+    background: var(--muted);
+}
+
+[data-slot='command-list']::-webkit-scrollbar-thumb {
+    background: var(--muted-foreground);
+    border-radius: 999px;
+}

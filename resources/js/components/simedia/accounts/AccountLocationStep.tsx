@@ -3,6 +3,7 @@ import { useMemo, useState } from 'react'
 import { CheckIcon, MapPinIcon } from '@phosphor-icons/react'
 
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command'
+import { ScrollArea } from '@/components/ui/scroll-area'
 import { cn } from '@/lib/utils'
 import type { Province } from '@/types/narvia-types'
 
@@ -51,7 +52,8 @@ export const AccountLocationStep = ({
           />
         </div>
 
-        <CommandList className='max-h-none flex-1 overflow-y-auto px-2 py-2'>
+        <ScrollArea className='min-h-0 flex-1'>
+        <CommandList className='max-h-none overflow-visible px-2 py-2'>
           <CommandEmpty className='text-muted-foreground py-8 text-center text-sm'>
             No province matches that search.
           </CommandEmpty>
@@ -81,6 +83,7 @@ export const AccountLocationStep = ({
             </CommandGroup>
           ))}
         </CommandList>
+        </ScrollArea>
       </Command>
 
       <p className='text-muted-foreground border-border border-t px-5 py-3 text-xs'>

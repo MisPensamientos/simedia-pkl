@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { router } from '@inertiajs/react'
 import {
   ArrowSquareOutIcon,
+  ArrowsClockwiseIcon,
   CheckIcon,
   GlobeHemisphereWestIcon,
   InstagramLogoIcon,
@@ -179,16 +180,21 @@ const statusTone = (status: string): string =>
 const Section = ({
   title,
   description,
+  action,
   children
 }: {
   title: string
   description: string
+  action?: React.ReactNode
   children: React.ReactNode
 }) => (
   <section className='border-border border-b px-5 py-5'>
-    <div className='mb-4 flex flex-col gap-1'>
-      <h2 className='text-sm font-medium'>{title}</h2>
-      <p className='text-muted-foreground text-xs leading-5'>{description}</p>
+    <div className='mb-4 flex items-start justify-between gap-3'>
+      <div className='flex min-w-0 flex-col gap-1'>
+        <h2 className='text-sm font-medium'>{title}</h2>
+        <p className='text-muted-foreground text-xs leading-5'>{description}</p>
+      </div>
+      {action}
     </div>
     {children}
   </section>
@@ -330,6 +336,7 @@ const BatchPage = ({
   const [active, setActive] = useState<Batch | null>(null)
   const [history, setHistory] = useState(batches)
   const [rendering, setRendering] = useState(false)
+  const [refreshing, setRefreshing] = useState(false)
   const renderKey = useRef<number | null>(null)
 
   const isMulti = referenceType === 'national' || referenceType === 'local' || referenceType === 'instagram'
@@ -462,6 +469,66 @@ const BatchPage = ({
       ? nationalReference !== null
       : selected.every((id) => assignments[id] !== undefined))
 
+  const refreshReferences = async () => {
+    setRefreshing(true)
+
+    try {
+      if (referenceType === 'instagram') {
+        const location = activeAccount?.location ?? accounts.find((entry) => selected.includes(entry.id))?.location ?? null
+
+        if (location === null) {
+          throw new Error('Select an account with a province before refreshing Instagram references.')
+        }
+
+        const queued = await api<{ queued: boolean; status_url?: string }>('POST', '/api/v1/instagram-posts/refresh', {
+          force: true,
+          location,
+          async: true
+        })
+
+        if (queued.status_url) {
+          const deadline = Date.now() + 60_000
+
+          while (Date.now() < deadline) {
+            await new Promise((resolve) => window.setTimeout(resolve, 1_500))
+            const status = await api<{ status: string; warning: string | null }>('GET', queued.status_url)
+
+            if (status.status === 'done') {
+              if (status.warning) {
+                toast.info(status.warning)
+              }
+
+              break
+            }
+
+            if (status.status === 'failed') {
+              throw new Error(status.warning ?? 'The Instagram refresh failed.')
+            }
+          }
+        }
+      } else {
+        if (referenceType === 'local' && !activeAccount?.location) {
+          throw new Error('Select an account with a province before refreshing local references.')
+        }
+
+        await api('POST', '/api/v1/news/refresh', referenceType === 'local'
+          ? { location: activeAccount?.location }
+          : { scope: 'national' })
+      }
+
+      setSelected([])
+      setAssignments({})
+      setNationalReference(null)
+      setActiveAccountId(null)
+      router.reload({ only: ['news', 'posts'] })
+      toast.success('References refreshed.')
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'The references could not be refreshed.')
+    } finally {
+      setRefreshing(false)
+    }
+  }
+
   const start = async () => {
     if (!allAssigned) {
       toast.error(referenceType === 'local' ? 'Assign a reference to every account.' : 'Choose a reference and account.')
@@ -528,7 +595,16 @@ const BatchPage = ({
         {!active ? (
           <div className='grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_280px]'>
             <div className='border-border overflow-hidden rounded-xl border'>
-              <Section title='Reference' description='National reaches many accounts. Local assigns one story per account.'>
+              <Section
+                title='Reference'
+                description='National reaches many accounts. Local assigns one story per account.'
+                action={(
+                  <Button type='button' variant='outline' size='sm' className='shrink-0' disabled={refreshing} onClick={() => void refreshReferences()}>
+                    <ArrowsClockwiseIcon aria-hidden='true' className={cn('size-4', refreshing && 'animate-spin motion-reduce:animate-none')} />
+                    {refreshing ? 'Refreshing…' : 'Refresh'}
+                  </Button>
+                )}
+              >
                 <div className='mb-3 flex flex-wrap gap-2'>
                   {[
                     { value: 'national', label: 'National', icon: GlobeHemisphereWestIcon },

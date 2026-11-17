@@ -74,7 +74,7 @@ export const AccountSetupWizard = ({
       <DialogContent
         showCloseButton={false}
         className={cn(
-          'flex max-h-[calc(100dvh-2rem)] max-w-[calc(100vw-2rem)]! flex-col gap-0 overflow-hidden rounded-xl p-0',
+          'flex h-[min(52rem,calc(100dvh-2rem))] max-h-[calc(100dvh-2rem)] max-w-[calc(100vw-2rem)]! flex-col gap-0 overflow-hidden rounded-xl p-0',
           step === 0 ? 'w-[510px]!' : 'w-[770px]!'
         )}
       >

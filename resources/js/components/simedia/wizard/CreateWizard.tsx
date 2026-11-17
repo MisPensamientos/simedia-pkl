@@ -71,6 +71,9 @@ const emptyDraft = (accountName: string, templateId: string | null): WizardDraft
   opening: '',
   caption: '',
   hashtags: '',
+  photoCredit: '',
+  showSource: false,
+  creditInCaption: false,
   imageStyle: null,
   schedule: { enabled: false, date: '', time: '' }
 })
@@ -611,6 +614,10 @@ export const CreateWizard = ({ accounts, account, initialDraft, startAt, templat
             onHashtags={(value) => patch({ hashtags: value })}
             onSlideField={setSlideField}
             onTextStyle={setTextStyle}
+            onPhotoCredit={(value) => patch({ photoCredit: value })}
+            onShowSource={(value) => patch({ showSource: value })}
+            onCreditInCaption={(value) => patch({ creditInCaption: value })}
+            newsSource={news.find((item) => String(item.id) === draft.newsId)?.source ?? null}
             onMediaChange={(id, patch) => setDraft((current) => ({
               ...current,
               media: current.media.map((item) => (item.id === id ? { ...item, ...patch } : item))

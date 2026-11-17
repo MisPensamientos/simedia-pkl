@@ -10,4 +10,11 @@ test('the create page can actually show a toast', function () {
     expect($page)->toContain('toast.error')
         ->and($page)->not->toContain('<Toaster')
         ->and($layout)->toContain('<ThemedToaster />');
+
+    $css = file_get_contents(resource_path('css/app.css'));
+
+    expect($css)->toContain("[data-sonner-toast][data-styled='true'] [data-close-button]")
+        ->and($css)->toContain('top: 8px !important')
+        ->and($css)->toContain('right: 8px !important')
+        ->and($css)->toContain('transform: none !important');
 });

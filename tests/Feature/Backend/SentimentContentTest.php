@@ -54,6 +54,34 @@ test('asking for the same stance again reuses the linked draft', function () {
     expect($second)->toBe($first)->and(Content::count())->toBe(1);
 });
 
+test('changing the slide count creates a new seed for the stance', function () {
+    $user = User::factory()->create();
+    $account = InstagramAccount::factory()->for($user)->create();
+    $post = SentimentPost::factory()->for($user)->create([
+        'slide_count' => 1,
+        'image_urls' => ['https://cdn.test/cover.jpg'],
+    ]);
+
+    $first = $this->actingAs($user)->postJson("/api/v1/sentiment-posts/{$post->id}/contents", [
+        'stance' => 'contra',
+        'account_id' => $account->id,
+        'slides' => 1,
+    ])->assertCreated()->json('data.content.id');
+
+    $second = $this->actingAs($user)->postJson("/api/v1/sentiment-posts/{$post->id}/contents", [
+        'stance' => 'contra',
+        'account_id' => $account->id,
+        'slides' => 3,
+    ])->assertOk()->json('data.content.id');
+
+    $content = Content::query()->findOrFail($second);
+
+    expect($second)->not->toBe($first)
+        ->and($content->content_type->value)->toBe('Carousel')
+        ->and($content->versions()->first()->slide_bodies)->toHaveCount(3)
+        ->and($post->fresh()->contra_content_id)->toBe($second);
+});
+
 test('another operator account is rejected', function () {
     $user = User::factory()->create();
     $account = InstagramAccount::factory()->for(User::factory())->create();

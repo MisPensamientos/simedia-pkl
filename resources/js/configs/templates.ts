@@ -127,6 +127,18 @@ export const TEMPLATES: NarviaTemplate[] = [
     footerBackground: 'oklch(0.26 0.09 303.9 / 55%)',
     backdrop: syntheticBackdrop(303.9)
   }
+,
+  {
+    id: 'simedia-carousel-instadeck',
+    name: 'Editorial Card',
+    description: 'White editorial cards over a full-bleed photo.',
+    contentType: 'Carousel',
+    layout: 'instadeck-card',
+    accent: 'oklch(0 0 0)',
+    tagBackground: 'oklch(0 0 0)',
+    footerBackground: 'oklch(0 0 0 / 45%)',
+    backdrop: syntheticBackdrop(0)
+  }
 ]
 
 /**

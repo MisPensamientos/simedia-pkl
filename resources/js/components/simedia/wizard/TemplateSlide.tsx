@@ -1,13 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
 import type { CSSProperties, RefObject } from 'react'
 
-import { ArrowRightIcon } from '@phosphor-icons/react'
+import { ArrowRightIcon, BellIcon, BookmarkSimpleIcon, PaperPlaneTiltIcon } from '@phosphor-icons/react'
 
 import { framingStyle } from '@/lib/wizard'
 import { normalizeTextStyle, textStyleCqw, textStyleScale } from '@/lib/text-style'
 import { cn } from '@/lib/utils'
 import type { MediaFraming, TextStyle, WizardAspect } from '@/types/wizard'
-import type { TemplateBackdrop } from '@/types/narvia-types'
+import type { TemplateBackdrop, TemplateLayout } from '@/types/narvia-types'
 
 const SIDE_INSET = '7%'
 const FOOTER_HEIGHT = '12%'
@@ -22,6 +22,12 @@ export type TemplateRole = 'cover' | 'content' | 'cta' | 'single'
 
 export type TemplateSlideProps = {
   aspect: WizardAspect
+  layout?: TemplateLayout
+  slideIndex?: number
+  slideCount?: number
+  photoCredit?: string
+  showSource?: boolean
+  newsSource?: string | null
   /**
    * The template's three canvas colours. Optional: a caller without a template falls back to the
    * `--template-*` values in `app.css`, which is what every slide used before templates carried
@@ -273,6 +279,109 @@ const Footer = ({ label, handle, t }: { label: string; handle: string; t: Tokens
   </div>
 )
 
+const InstaDeckCard = ({
+  role,
+  title,
+  body,
+  category,
+  handle,
+  photoCredit,
+  showSource,
+  newsSource,
+  t
+}: {
+  role: TemplateRole
+  title: string
+  body: string
+  category: string
+  handle: string
+  photoCredit?: string
+  showSource?: boolean
+  newsSource?: string | null
+  t: Tokens
+}) => {
+  const brand = handle.replace(/^@/, '').toUpperCase()
+  const creditLines = [
+    showSource && newsSource ? `Sumber: ${newsSource}` : null,
+    photoCredit?.trim() ?? null
+  ].filter((line): line is string => Boolean(line))
+  const isCover = role === 'cover' || role === 'single'
+  const isClosing = role === 'cta'
+  const cardStyle: CSSProperties = isCover
+    ? { left: '4%', right: '4%', bottom: '10%', maxHeight: '78%' }
+    : isClosing
+      ? { left: '3%', right: '3%', bottom: '9%', maxHeight: '72%' }
+      : { left: '6%', right: '6%', bottom: '8%', maxHeight: '58%' }
+  const titleSize = isCover ? `calc(${t.titleFont} * 1.26)` : `calc(${t.contentTitleFont} * 1.17)`
+  const pill = (label: string, Icon: typeof BookmarkSimpleIcon) => (
+    <span
+      key={label}
+      className='inline-flex items-center justify-center gap-[1.2cqw] rounded-full border border-black/70 px-[3cqw] py-[2cqw]'
+      style={{ fontSize: '2.35cqw', fontWeight: 600, lineHeight: 1 }}
+    >
+      <Icon aria-hidden='true' style={{ width: '3.1cqw', height: '3.1cqw' }} />
+      {label}
+    </span>
+  )
+
+  return (
+    <div className='absolute inset-0 z-10'>
+      <div
+        className='absolute flex flex-col overflow-hidden bg-white p-[4.5cqw] text-black'
+        style={cardStyle}
+      >
+        {role === 'content' && category ? (
+          <span className='uppercase' style={{ fontSize: '2.4cqw', fontWeight: 700, letterSpacing: '0.06em', lineHeight: 1.2 }}>
+            {category}
+          </span>
+        ) : null}
+
+        <p
+          className='mt-[2cqw] break-words font-semibold'
+          style={{ fontSize: titleSize, lineHeight: 1.02, letterSpacing: '-0.035em', margin: 0, textWrap: 'balance' }}
+        >
+          {title || (isClosing ? 'Kesimpulan' : 'Judul utama')}
+        </p>
+
+        {role === 'content' && body ? (
+          <p
+            className='mt-[2.4cqw] break-words'
+            style={{ fontSize: t.contentBodyFont, lineHeight: 1.38, margin: 0, textWrap: 'pretty' }}
+          >
+            {body}
+          </p>
+        ) : null}
+
+        {isClosing ? (
+          <div className='mt-[3cqw] flex flex-wrap gap-[2cqw]'>
+            {pill('Simpan', BookmarkSimpleIcon)}
+            {pill('Bagikan', PaperPlaneTiltIcon)}
+            {pill('Notifikasi', BellIcon)}
+          </div>
+        ) : null}
+
+        {brand ? (
+          <span
+            className='mt-[3cqw] ml-auto uppercase'
+            style={{ fontSize: '2.4cqw', fontWeight: 800, letterSpacing: '-0.02em', lineHeight: 1 }}
+          >
+            {brand}
+          </span>
+        ) : null}
+      </div>
+
+      {creditLines.length > 0 ? (
+        <div
+          className='absolute bottom-[2.2%] left-[4%] flex max-w-[70%] flex-col gap-[0.5cqw] rounded-[0.6cqw] px-[1.8cqw] py-[1cqw] text-white'
+          style={{ background: 'rgba(0,0,0,0.55)', fontSize: '1.7cqw', lineHeight: 1.25 }}
+        >
+          {creditLines.map((line) => <span key={line}>{line}</span>)}
+        </div>
+      ) : null}
+    </div>
+  )
+}
+
 const ClosingPanel = ({
   title,
   body,
@@ -423,6 +532,10 @@ const VideoLayer = ({
 /** One canvas, rendered from data. Geometry follows the 1080px design canvas via `cqw`. */
 export const TemplateSlide = ({
   aspect,
+  layout = 'narvia-default',
+  photoCredit,
+  showSource = false,
+  newsSource,
   accent,
   tagBackground,
   footerBackground,
@@ -556,7 +669,19 @@ export const TemplateSlide = ({
         <div aria-hidden='true' className='absolute inset-0' style={{ background: PHOTO_SCRIM }} />
       )}
 
-      {isCta ? (
+      {layout === 'instadeck-card' ? (
+        <InstaDeckCard
+          role={resolvedRole}
+          title={title}
+          body={isContent ? (opening ?? '') : (isCta ? (opening ?? '') : '')}
+          category={category}
+          handle={handle}
+          photoCredit={photoCredit}
+          showSource={showSource}
+          newsSource={newsSource}
+          t={t}
+        />
+      ) : isCta ? (
         <ClosingPanel title={title} body={body ?? ''} t={t} />
       ) : (
         <div

@@ -18,11 +18,10 @@ test('media portal clean has three variants with different accents', function ()
 
     preg_match_all("#accent: '(oklch\\([^']+\\))'#", $templates, $matches);
 
-    // Nine templates, seven unique accents: the compatibility alias shares Pine's palette, and the
-    // carousel newsroom shares it too. What matters is that the three variants differ from
-    // each other, which the distinct count proves.
-    expect(count($matches[1]))->toBe(9)
-        ->and(count(array_unique($matches[1])))->toBe(7);
+    // Ten templates, eight unique accents: the compatibility alias shares Pine's palette, the
+    // carousel newsroom shares it too, and InstaDeck uses black.
+    expect(count($matches[1]))->toBe(10)
+        ->and(count(array_unique($matches[1])))->toBe(8);
 
     preg_match_all("#id: 'simedia-portal-(pine|ink|ember)'[^}]*?accent: '(oklch\\([^']+\\))'#s", $templates, $variants);
 
@@ -50,8 +49,8 @@ test('every template carries the two canvas backgrounds its accent needs', funct
     $templates = file_get_contents(resource_path('js/configs/templates.ts'));
 
     // One entry per template id, so a template added without these fields is caught here.
-    expect(substr_count($templates, 'tagBackground:'))->toBe(9)
-        ->and(substr_count($templates, 'footerBackground:'))->toBe(9);
+    expect(substr_count($templates, 'tagBackground:'))->toBe(10)
+        ->and(substr_count($templates, 'footerBackground:'))->toBe(10);
 });
 
 test('the canvas actually consumes the accent instead of hiding it in a span', function () {
@@ -77,10 +76,24 @@ test('every template declares a synthetic backdrop and says so on the canvas', f
     // label states that it is not a real photo.
     expect($types)->toContain('TemplateBackdrop')
         ->and($types)->toContain("kind: 'synthetic'")
-        ->and(substr_count($templates, 'backdrop:'))->toBe(9)
+        ->and(substr_count($templates, 'backdrop:'))->toBe(10)
         ->and($templates)->toContain('Latar sintetis')
         ->and($slide)->toContain('backdrop')
         ->and($slide)->toContain('backdrop.label');
+});
+
+test('instadeck pro uses the card layout and upper-case account brand', function () {
+    $templates = file_get_contents(resource_path('js/configs/templates.ts'));
+    $slide = file_get_contents(resource_path('js/components/simedia/wizard/TemplateSlide.tsx'));
+
+    expect($templates)->toContain("id: 'simedia-carousel-instadeck'")
+        ->and($templates)->toContain("name: 'Editorial Card'")
+        ->and($templates)->not->toContain('InstaDeck Pro')
+        ->and($templates)->toContain("layout: 'instadeck-card'")
+        ->and($slide)->toContain('InstaDeckCard')
+        ->and($slide)->toContain("replace(/^@/, '').toUpperCase()")
+        ->and($slide)->toContain("maxHeight: '78%'")
+        ->and($slide)->not->toContain('slideIndex !== undefined && slideCount');
 });
 
 test('a slide without a backdrop still falls back to the plain canvas', function () {

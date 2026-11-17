@@ -451,6 +451,7 @@ Aturan alur Sentiment:
 - Detail artikel dan post sama-sama satu kolom `max-w-2xl`: header, badge kelas, cover dan teks, blok alasan, pemilih akun, lalu dua tombol stance. Akun dan `Slides` berada satu baris di desktop, menumpuk di ponsel; tidak ada teks bantuan nilai slide. Dialog post memakai tinggi tetap `min(52rem, 100dvh - 2rem)`; caption yang dibuka menggulir di dalam area caption, bukan mengubah tinggi dialog.
 - Saat generate dimulai, detail ditutup dan `GenerationDialog` tersendiri terbuka. Dialog itu memakai `AiProcessView`: lima tahap Create, status Done/In progress, progress bar, Cancel, dan Try again. Setelah selesai, dialog langsung membuka wizard Create pada tahap Media; tidak ada layar Draft ready atau tombol Open in Create.
 - Caption post yang panjang memakai `PostCaption`: area caption selalu `h-36` setelah terdeteksi panjang; `Read more` mengubah overflow menjadi `overflow-y-auto` tanpa mengubah tinggi, `Show less` mengembalikannya ke `overflow-hidden`. Caption pendek memakai tinggi alami tanpa kontrol. Header dan body dialog memakai flex; body `min-h-0 flex-1 overflow-y-auto`.
+- Slot Contra/Pro memakai cover kecil 64×80 di samping judul, tipe, status, dan akun; input Slides tetap aktif agar Generate again dapat membuat konten baru dengan jumlah slide berbeda.
 - Setiap kartu artikel membuka dialog artikel dengan cover, ringkasan, sumber, baris akun + Slides, dan dua stance Contra/Pro. Generate menutup detail dan menjalankan `GenerationDialog`; hasilnya Content draft yang dibuka lewat wizard Create.
 - Pemilih artikel tidak ada di dialog post. Post hanya memakai caption dan stance; artikel dipakai saat operator menekan kartu artikel.
 - Instruksi stance bukan satu-satunya pembeda: `stance` dikirim ke generation dan memilih system prompt Contra/Pro di server.
@@ -486,6 +487,8 @@ Menekan kartu membuka dialog detail yang sama dengan modul Content, ditambah blo
 | Huruf | Archivo |
 | Skala teks | 1 sampai 100 persen per kolom; 100 adalah ukuran dasar template |
 | Kolom | Judul cover, teks pembuka, judul poin, penjelasan, CTA |
+| Kredit | Kredit foto opsional; sumber berita dan caption mengikuti checkbox |
+| Editorial Card | Kartu putih auto-height di atas foto, handle akun kapital, tombol Simpan/Bagikan/Notifikasi; tanpa counter |
 | Penutup | Judul kesimpulan, closing text, tombol `Simpan & Bagikan`; tanpa badge/handle |
 | Perataan | Isi rata kanan kiri; judul, tag, CTA, dan handle rata kiri |
 | Media | object-contain; gambar tidak dipotong |

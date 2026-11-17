@@ -194,7 +194,8 @@ const uploadBlob = async (blob: Blob, name: string): Promise<string> => {
 const renderSlides = async (
   draft: WizardDraft,
   account: InstagramAccount | null,
-  mediaUrls: (string | null)[]
+  mediaUrls: (string | null)[],
+  newsSource: string | null
 ): Promise<string[]> => {
   const reel = draft.format === 'Reels'
   const total = reel ? 1 : Math.max(1, draft.media.length)
@@ -223,6 +224,11 @@ const renderSlides = async (
       const blob = await snapshotSlide({
         aspect: draft.aspect,
         templateId: draft.templateId,
+        slideIndex: index,
+        slideCount: draft.media.length,
+        photoCredit: draft.photoCredit,
+        showSource: draft.showSource,
+        newsSource,
         imageUrl: reel ? reelCover : await proxied(mediaUrls[index] ?? media?.url ?? null),
         framing: media?.framing ?? DEFAULT_FRAMING,
         category: draft.category || 'BERITA',
@@ -256,7 +262,8 @@ const renderSlides = async (
  */
 const uploadVideoOverlays = async (
   draft: WizardDraft,
-  account: InstagramAccount | null
+  account: InstagramAccount | null,
+  newsSource: string | null
 ): Promise<(string | null)[]> => {
   const handle = account?.handle ? `@${account.handle.replace(/^@/, '')}` : ''
 
@@ -272,6 +279,11 @@ const uploadVideoOverlays = async (
       const blob = await snapshotTemplateOverlay({
         aspect: draft.aspect,
         templateId: draft.templateId,
+        slideIndex: index,
+        slideCount: draft.media.length,
+        photoCredit: draft.photoCredit,
+        showSource: draft.showSource,
+        newsSource,
         category: draft.category || 'BERITA',
         headline: cover || closing ? draft.headline : (row?.headline ?? ''),
         body: cover ? draft.opening : (row?.body ?? ''),
@@ -607,8 +619,8 @@ export const CreateFlow = ({
               )
               const media = await uploadMedia(draft)
               // Rendered from the uploaded copies: a `blob:` preview exists only in this tab.
-              const rendered = await renderSlides(draft, account, media.slide_media_urls as (string | null)[])
-              const overlays = await uploadVideoOverlays(draft, account)
+              const rendered = await renderSlides(draft, account, media.slide_media_urls as (string | null)[], newsItem?.source ?? null)
+              const overlays = await uploadVideoOverlays(draft, account, newsItem?.source ?? null)
               const covers = await uploadVideoCovers(draft)
 
               // A generated draft already exists on the server; the wizard fills that row rather than

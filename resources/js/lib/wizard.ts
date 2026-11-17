@@ -428,6 +428,9 @@ export const draftFromContent = (content: Content, accountHandle: string): Parti
     opening: version?.supporting_text ?? '',
     caption: version?.caption ?? '',
     hashtags: version?.hashtags?.join(' ') ?? '',
+    photoCredit: version?.photo_credit ?? '',
+    showSource: version?.show_source ?? false,
+    creditInCaption: version?.credit_in_caption ?? false,
     format,
     aspect: content.aspect,
     slideCount: total,
@@ -456,6 +459,13 @@ export const buildSavePayload = (
   newsSource: { source: string; url: string } | null
 ): WizardSavePayload => {
   const isCarousel = draft.format === 'Carousel'
+  const creditLines = [
+    draft.showSource && newsSource?.source ? `Sumber: ${newsSource.source}` : null,
+    draft.photoCredit.trim() === '' ? null : draft.photoCredit.trim()
+  ].filter((line): line is string => line !== null)
+  const caption = draft.creditInCaption && creditLines.length > 0 && !creditLines.every((line) => draft.caption.includes(line))
+    ? `${draft.caption.trim()}\n\n${creditLines.join('\n')}`
+    : draft.caption.trim()
   const cover = draft.media[0]
   const coverUrl = cover ? (cover.publicUrl ?? cover.url) : null
 
@@ -464,7 +474,7 @@ export const buildSavePayload = (
     content_type: draft.format,
     aspect: draft.aspect,
     headline: draft.headline.trim(),
-    caption: draft.caption.trim(),
+    caption,
     hashtags: parseHashtags(draft.hashtags),
     media_url: coverUrl,
     news_source: draft.sourceMode === 'news' ? (newsSource?.source ?? null) : null,
@@ -474,6 +484,9 @@ export const buildSavePayload = (
     supporting_text: draft.opening.trim() || null,
     cover_category: draft.category.trim() || null,
     cover_handle: accountHandleForPayload(draft.accountName),
+    photo_credit: draft.photoCredit.trim() || null,
+    show_source: draft.showSource,
+    credit_in_caption: draft.creditInCaption,
     slide_headlines: isCarousel ? draft.slides.map((slide) => slide.headline.trim()) : [],
     slide_bodies: isCarousel ? draft.slides.map((slide) => slide.body.trim()) : [],
     slide_media_urls: draft.media.map((media) => media.publicUrl ?? media.url),

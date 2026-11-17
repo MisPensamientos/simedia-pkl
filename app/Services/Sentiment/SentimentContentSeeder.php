@@ -33,12 +33,15 @@ class SentimentContentSeeder
         return DB::transaction(function () use ($post, $stance, $account, $userId, $slides): Content {
             $slot = "{$stance->value}_content_id";
             $existing = $post->{$slot};
+            $requestedSlides = $slides;
 
             if ($existing !== null) {
                 $content = Content::query()->where('user_id', $userId)->find($existing);
 
                 if ($content instanceof Content) {
-                    return $content->load(['versions', 'targets']);
+                    if ($requestedSlides === null || $this->slideCount($content) === $requestedSlides) {
+                        return $content->load(['versions', 'targets']);
+                    }
                 }
             }
 
@@ -91,6 +94,14 @@ class SentimentContentSeeder
 
             return $content->load(['versions', 'targets']);
         });
+    }
+
+    private function slideCount(Content $content): int
+    {
+        $version = $content->versions->firstWhere('id', $content->selected_version_id)
+            ?? $content->versions->first();
+
+        return max(1, count($version?->slide_bodies ?? []));
     }
 
     /**
