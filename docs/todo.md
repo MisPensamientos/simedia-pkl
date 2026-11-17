@@ -10,7 +10,7 @@ Terakhir diperbarui: 2026-11-17, pada commit `09910fc`.
 
 | Hal | Keadaan |
 | --- | --- |
-| Test | `php artisan test --compact`: **659 lulus**, 3.573 assertion |
+| Test | `php artisan test --compact`: **664 lulus**, 3.598 assertion |
 | Type check, lint, build | `npm run typecheck`, `npx eslint resources/js`, `npm run build` — bersih |
 | Berkas test / berkas frontend | 75 berkas test, 108 berkas `.ts`/`.tsx` |
 | Halaman | Lima: Dashboard, Content, Schedule, Accounts, Analytics; Create adalah modal di halaman mana pun |
@@ -72,6 +72,7 @@ Berlaku untuk semua pekerjaan, termasuk agen.
 | Batal generasi tidak menimpa wizard | [x] | `run` ref di `use-ai-generation.ts`; retry memakai PATCH draf yang sama |
 | Karosel 2–5 slide | [x] | Server dan wizard menerima 2–5; test `a two slide carousel can be saved as ready`, `a two slide carousel can be published` |
 | Generasi teks AI | [x] | `useAiGeneration`, `GenerateContentTextJob`, gateway 9router |
+| Aksi Hook dan Shorten | [x] | `useTextRewrite` dan `POST /api/v1/text/rewrite`; `TextField` menampilkan Hook/Shorten pada Cover title, Point title, Opening text, dan Explanation; test `TextRewriteTest`, `WizardDetailStepTest` |
 | Aturan CTA | [x] | `CtaCopy` membatasi CTA ke like, comment, share, dan follow, serta menolak `simak terus`, `baca selengkapnya`, sumber, dan artikel; test `CtaCopyTest` |
 | Generasi gambar AI | [x] | `GenerateImageBatchJob`, Cloudflare `flux-1-schnell` |
 | Batas tunggu generasi | [x] | `GENERATION_WAIT_MS` 3 menit, pesan menyebut worker antrean |
@@ -267,7 +268,7 @@ Diurutkan dari yang paling menghalangi.
 | Aset Vite | [x] | Build lulus; dev server dijalankan `npm run dev` |
 | Database | [x] | PostgreSQL 18.6 lewat compose simedia (`simedia-postgres`, 127.0.0.1:5432); SQLite hanya untuk test |
 | Cache | [x] | Redis 8.2.10 lewat compose simedia (`simedia-redis`, 127.0.0.1:6379), `CACHE_STORE=redis`; sesi dan antrean tetap `database` |
-| Test backend | [x] | `php artisan test --compact`: 659 lulus, 3.573 assertion. `phpunit.xml` memaksa SQLite `:memory:` dan `APP_ENV=testing` lewat `<server>`, sehingga `DB_CONNECTION=pgsql` dari shell tidak menyentuh database pengembangan |
+| Test backend | [x] | `php artisan test --compact`: 664 lulus, 3.598 assertion. `phpunit.xml` memaksa SQLite `:memory:` dan `APP_ENV=testing` lewat `<server>`, sehingga `DB_CONNECTION=pgsql` dari shell tidak menyentuh database pengembangan |
 | Worker antrean | [ ] | Tidak ada proses `queue:work`/`queue:listen` |
 | Penjadwal | [ ] | `schedule:run` tidak berjalan. `routes/console.php` hanya menjadwalkan `publications:process-scheduled`. `artisan dev` menyalakan `queue:listen` tetapi **tidak** `schedule:work`, jadi jadwal `Auto Schedule` tidak pernah terkirim tanpa proses terpisah |
 | Gateway AI | [x] | 9router di `http://localhost:20128/v1`, 44 model, generasi ±1 detik |

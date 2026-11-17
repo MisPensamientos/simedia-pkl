@@ -134,6 +134,7 @@ Endpoint JSON berada di bawah `/api/v1`. Halaman memakainya untuk mutasi; tiga e
 | POST /instagram-posts/refresh | Mengantrekan refresh post referensi untuk satu provinsi akun; `async` menjawab 202 dengan `status_url`; `location` membatasi ke satu provinsi; provinsi dengan baris kurang dari 6 jam dijawab dari penyimpanan kecuali `force: true`; dibatasi 6 panggilan per menit |
 | GET /instagram-posts/refresh/status | Status job refresh post: queued, running, done, atau failed |
 | POST /media | Mengunggah foto atau video (MP4/MOV, maksimal 300 MB) dan mengembalikan `path`, URL publik, `kind`, dan `mime` |
+| POST /text/rewrite | Menulis ulang satu field wizard sebagai `hook` atau versi `shorten`; mengembalikan teks hasil validasi batas |
 | POST /media/proxy | Menyalin gambar publik ke origin ini untuk ekspor kanvas; menjawab path `/storage/...`; host privat ditolak |
 | POST /contents | Membuat draf baru |
 | GET /contents/{id} | Membaca satu konten milik pengguna |

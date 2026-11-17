@@ -1,4 +1,5 @@
 import { AutoGrowTextarea } from '@/components/simedia/wizard/AutoGrowTextarea'
+import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
 import { Slider } from '@/components/ui/slider'
 import { TEXT_STYLE_FIELDS } from '@/lib/text-style'
@@ -28,6 +29,12 @@ export const TextField = ({
   invalid = false,
   idPrefix = 'text-field',
   slideIndex,
+  onHook,
+  onShorten,
+  rewriting = null,
+  rewriteBusy = false,
+  canHook = false,
+  canShorten = false,
   className
 }: {
   fieldKey: TextStyleKey
@@ -47,6 +54,16 @@ export const TextField = ({
   idPrefix?: string
   /** Position of the slide this field edits; makes the id unique across carousel slides. */
   slideIndex?: number
+  /** Rewrite the field as a short hook; hidden when the caller has no action. */
+  onHook?: () => void
+  /** Shorten the field without changing its field. */
+  onShorten?: () => void
+  /** Which rewrite is running for this field, if any. */
+  rewriting?: 'hook' | 'shorten' | null
+  /** A rewrite on any field is running, so every action stays disabled. */
+  rewriteBusy?: boolean
+  canHook?: boolean
+  canShorten?: boolean
   className?: string
 }) => {
   // A stable id, not : the validation notice addresses fields by id across tabs.
@@ -58,10 +75,39 @@ export const TextField = ({
 
   return (
     <div className={cn('flex flex-col gap-2', className)}>
-      <Label htmlFor={id} className='text-sm font-medium break-words whitespace-normal'>
-        {label}
-        {hint ? <span className='text-muted-foreground text-xs font-normal'>{hint}</span> : null}
-      </Label>
+      <div className='flex flex-wrap items-start justify-between gap-2'>
+        <Label htmlFor={id} className='min-w-0 text-sm font-medium break-words whitespace-normal'>
+          {label}
+          {hint ? <span className='text-muted-foreground text-xs font-normal'>{hint}</span> : null}
+        </Label>
+
+        {onHook || onShorten ? (
+          <div className='flex shrink-0 items-center gap-1'>
+            {onHook && canHook ? (
+              <Button
+                type='button'
+                variant='ghost'
+                size='xs'
+                disabled={rewriteBusy}
+                onClick={onHook}
+              >
+                {rewriting === 'hook' ? 'Making hook…' : 'Hook'}
+              </Button>
+            ) : null}
+            {onShorten && canShorten ? (
+              <Button
+                type='button'
+                variant='ghost'
+                size='xs'
+                disabled={rewriteBusy}
+                onClick={onShorten}
+              >
+                {rewriting === 'shorten' ? 'Shortening…' : 'Shorten'}
+              </Button>
+            ) : null}
+          </div>
+        ) : null}
+      </div>
 
       <AutoGrowTextarea
         id={id}

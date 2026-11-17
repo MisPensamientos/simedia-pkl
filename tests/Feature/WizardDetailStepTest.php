@@ -9,6 +9,25 @@ test('detail step splits canvas and a scrolling editor column', function () {
         ->and($file)->toContain('TextField');
 });
 
+test('the copy fields expose Hook and Shorten rewrites', function () {
+    $detail = file_get_contents(resource_path('js/components/simedia/wizard/DetailStep.tsx'));
+    $field = file_get_contents(resource_path('js/components/simedia/wizard/TextField.tsx'));
+    $hook = file_get_contents(resource_path('js/hooks/use-text-rewrite.ts'));
+
+    expect($detail)->toContain("rewriteActions('cover_title'")
+        ->and($detail)->toContain("rewriteActions('opening'")
+        ->and($detail)->toContain("rewriteActions('slide_title'")
+        ->and($detail)->toContain("rewriteActions('explanation'")
+        ->and($detail)->not->toContain("rewriteActions('cta_text'")
+        ->and($field)->toContain("rewriting === 'hook' ? 'Making hook…' : 'Hook'")
+        ->and($field)->toContain("rewriting === 'shorten' ? 'Shortening…' : 'Shorten'")
+        ->and($field)->toContain('rewriteBusy')
+        ->and($hook)->toContain('/api/v1/text/rewrite')
+        ->and($hook)->toContain('TEXT_REWRITE_LIMITS')
+        ->and($hook)->toContain("toast.success(action === 'hook' ? 'Hook ready' : 'Shortened'")
+        ->and($hook)->toContain("label: 'Undo'");
+});
+
 test('detail step places the size slider inside every copy field', function () {
     $file = file_get_contents(resource_path('js/components/simedia/wizard/DetailStep.tsx'));
 

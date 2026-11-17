@@ -10,6 +10,7 @@ use App\Http\Controllers\Api\V1\MediaController;
 use App\Http\Controllers\Api\V1\NewsController;
 use App\Http\Controllers\Api\V1\PublicationController;
 use App\Http\Controllers\Api\V1\SentimentController;
+use App\Http\Controllers\Api\V1\TextRewriteController;
 use App\Http\Controllers\Simedia\AnalyticsController;
 use App\Http\Controllers\Simedia\CreateController;
 use Illuminate\Support\Facades\Route;
@@ -71,6 +72,9 @@ Route::middleware(['web', 'auth', 'throttle:60,1'])->prefix('v1')->name('api.v1.
 
     // A picture the wizard needs at a public HTTPS URL, which is what the save payload accepts.
     Route::post('/media', [MediaController::class, 'store'])->name('media.store');
+    Route::post('/text/rewrite', [TextRewriteController::class, 'rewrite'])
+        ->middleware('throttle:20,1')
+        ->name('text.rewrite');
     // Same-origin copies of pictures from other hosts, so the export canvas can read them.
     Route::post('/media/proxy', [MediaController::class, 'proxy'])->name('media.proxy');
 

@@ -15,6 +15,7 @@ import { Switch } from '@/components/ui/switch'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { captureVideoFrame } from '@/lib/video'
 import { useVideoFrames } from '@/hooks/use-video-frames'
+import { TEXT_REWRITE_LIMITS, useTextRewrite, type RewriteField } from '@/hooks/use-text-rewrite'
 import { useSlideSwipe } from '@/hooks/use-slide-swipe'
 import { toast } from 'sonner'
 import { carouselSlideCount, displayAccountHandle } from '@/lib/wizard'
@@ -97,12 +98,22 @@ export const DetailStep = ({
   const previewVideo = useRef<HTMLVideoElement>(null)
   const [playhead, setPlayhead] = useState(0)
   const [videoPlaying, setVideoPlaying] = useState(false)
+  const rewrite = useTextRewrite()
   const coverRequest = useRef(0)
   const tabs = isVideo ? [{ id: 'crop' as const, label: 'Crop' }, ...DETAIL_TABS] : DETAIL_TABS
   const activeTab = tabs.some((item) => item.id === tab) ? tab : 'text'
   const isCoverSlide = safeIndex === 0
   const isCtaSlide = draft.format === 'Carousel' && safeIndex === total - 1
   const overflow = estimateOverflow(draft.headline, draft.opening, draft.aspect)
+
+  const rewriteActions = (field: RewriteField, value: string, apply: (value: string) => void) => ({
+    onHook: () => void rewrite.run({ field, action: 'hook', value, onApply: apply }),
+    onShorten: () => void rewrite.run({ field, action: 'shorten', value, onApply: apply }),
+    rewriting: rewrite.pending?.field === field ? rewrite.pending.action : null,
+    rewriteBusy: rewrite.pending !== null,
+    canHook: value.trim().length >= 10,
+    canShorten: value.trim().length > TEXT_REWRITE_LIMITS[field].shorten
+  })
 
   if (!draft.slides.length) {
     return (
@@ -307,6 +318,7 @@ export const DetailStep = ({
                   </div>
 
                   <TextField
+                    {...rewriteActions('cover_title', draft.headline, (value) => onField('headline', value))}
                     fieldKey='cover_title'
                     label='Cover title'
                     value={draft.headline}
@@ -318,6 +330,7 @@ export const DetailStep = ({
                   />
 
                   <TextField
+                    {...rewriteActions('opening', draft.opening, (value) => onField('opening', value))}
                     fieldKey='cover_opening'
                     label='Opening text'
                     value={draft.opening}
@@ -332,6 +345,7 @@ export const DetailStep = ({
                 <>
                   {!isCtaSlide && (
                     <TextField
+                      {...rewriteActions('slide_title', slide?.headline ?? '', (value) => slide && onSlideField(slide.id, 'headline', value))}
                       fieldKey='slide_title'
                       label='Point title'
                       value={slide?.headline ?? ''}
@@ -345,6 +359,9 @@ export const DetailStep = ({
                   )}
 
                   <TextField
+                    {...(isCtaSlide
+                      ? {}
+                      : rewriteActions('explanation', slide?.body ?? '', (value) => slide && onSlideField(slide.id, 'body', value)))}
                     fieldKey={isCtaSlide ? 'cta_text' : 'slide_body'}
                     label={isCtaSlide ? 'Call to action' : 'Explanation'}
                     value={slide?.body ?? ''}
