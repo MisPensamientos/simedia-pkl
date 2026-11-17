@@ -21,7 +21,7 @@ export const SlideTrack = ({
   className?: string
 }) => (
   <div
-    className={cn('flex h-full w-full overflow-hidden transition-transform duration-300 ease-out', className)}
+    className={cn('flex h-full w-full overflow-visible transition-transform duration-300 ease-out', className)}
     style={{ transform: `translateX(-${index * 100}%)` }}
   >
     {Children.map(children, (child) => (

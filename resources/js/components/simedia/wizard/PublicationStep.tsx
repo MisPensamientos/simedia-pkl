@@ -13,7 +13,7 @@ import { Label } from '@/components/ui/label'
 import { Separator } from '@/components/ui/separator'
 import { Switch } from '@/components/ui/switch'
 import { useSlideSwipe } from '@/hooks/use-slide-swipe'
-import { carouselSlideCount, displayAccountHandle, todayIsoDate } from '@/lib/wizard'
+import { carouselSlideCount, displayAccountHandle, slidesFor, todayIsoDate } from '@/lib/wizard'
 import { cn } from '@/lib/utils'
 import type { InstagramAccount, NarviaTemplate } from '@/types/narvia-types'
 import type { WizardDraft, WizardSchedule } from '@/types/wizard'
@@ -78,7 +78,10 @@ export const PublicationStep = ({
     ? displayAccountHandle(draft.accountName)
     : (accounts.find((account) => account.connected)?.handle ?? '')
   const total = carouselSlideCount(draft)
-  const safeIndex = Math.min(activeSlide, total - 1)
+  // Publication can open a draft whose slide copy is shorter than its media array. Pad the rows so
+  // every tab has a mounted child; otherwise the track translates onto an empty slot.
+  const slides = slidesFor(total, draft.slides)
+  const safeIndex = Math.min(activeSlide, slides.length - 1)
   const swipe = useSlideSwipe({ count: total, index: safeIndex, onChange: setActiveSlide })
   const connected = accounts.some((account) => account.connected)
   const activeMedia = draft.media[safeIndex] ?? null
@@ -130,13 +133,13 @@ export const PublicationStep = ({
           {Array.from({ length: total }, (_, slideIndex) => {
             const cover = slideIndex === 0
             const closing = draft.format === 'Carousel' && slideIndex === total - 1
-            const row = draft.slides[slideIndex] ?? null
+            const row = slides[slideIndex] ?? null
             const media = draft.media[slideIndex]
             const playingSlide = slideIndex === safeIndex
 
             return (
               <TemplateSlide
-                key={draft.slides[slideIndex]?.id ?? slideIndex}
+                key={slides[slideIndex]?.id ?? slideIndex}
                 aspect={draft.aspect}
                 accent={template?.accent}
                 tagBackground={template?.tagBackground}

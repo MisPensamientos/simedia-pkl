@@ -11,6 +11,22 @@ test('publication step leads with the canvas and states facts as label value pai
         ->and($file)->toContain("label='News source'");
 });
 
+test('the slide track lets the parent clip every slide', function () {
+    $track = file_get_contents(resource_path('js/components/simedia/SlideTrack.tsx'));
+
+    expect($track)->toContain('overflow-visible')
+        ->and($track)->not->toContain('w-full overflow-hidden transition');
+});
+
+test('publication fills missing slide rows so every tab has a canvas', function () {
+    $file = file_get_contents(resource_path('js/components/simedia/wizard/PublicationStep.tsx'));
+
+    expect($file)->toContain('slidesFor(total, draft.slides)')
+        ->and($file)->toContain('const row = slides[slideIndex] ?? null')
+        ->and($file)->toContain('key={slides[slideIndex]?.id ?? slideIndex}')
+        ->and($file)->toContain('slides.length - 1');
+});
+
 test('publication step does not rebuild the source gallery and card stack', function () {
     $file = file_get_contents(resource_path('js/components/simedia/wizard/PublicationStep.tsx'));
 

@@ -10,7 +10,7 @@ Terakhir diperbarui: 2026-11-17, pada commit `00ced8f`.
 
 | Hal | Keadaan |
 | --- | --- |
-| Test | `php artisan test --compact`: **664 lulus**, 3.598 assertion |
+| Test | `php artisan test --compact`: **666 lulus**, 3.604 assertion |
 | Type check, lint, build | `npm run typecheck`, `npx eslint resources/js`, `npm run build` — bersih |
 | Berkas test / berkas frontend | 75 berkas test, 108 berkas `.ts`/`.tsx` |
 | Halaman | Lima: Dashboard, Content, Schedule, Accounts, Analytics; Create adalah modal di halaman mana pun |
@@ -76,6 +76,7 @@ Berlaku untuk semua pekerjaan, termasuk agen.
 | Aturan CTA | [x] | `CtaCopy` membatasi CTA ke like, comment, share, dan follow, serta menolak `simak terus`, `baca selengkapnya`, sumber, dan artikel; test `CtaCopyTest` |
 | Generasi gambar AI | [x] | `GenerateImageBatchJob`, Cloudflare `flux-1-schnell` |
 | Batas tunggu generasi | [x] | `GENERATION_WAIT_MS` 3 menit, pesan menyebut worker antrean |
+| Slide Publication lengkap | [x] | `PublicationStep` memakai `slidesFor(total, draft.slides)`; `SlideTrack` membiarkan parent memotong; tab Slide 2/Closing tampil; test `WizardPublicationStepTest` |
 | Draft mewarisi template akun | [x] | `emptyDraft(accountName, templateId)` |
 | Tombol refresh berita | [x] | `CreatePickDialog` tombol `Refresh` → `POST /api/v1/news/refresh` atau `POST /api/v1/instagram-posts/refresh`; `NewsRefresher` dipakai bersama perintah terminal; test `the picker offers a refresh that stays open and reports failure`, `the refresh endpoint is not scheduled` |
 | Pratinjau proses AI di dalam setup | [x] | `AiProcessView` menggantikan isi setup alih-alih menumpuk dialog; `CreateAiProcessDialog` dihapus; test `generated draft runs a process view and lands on media` |
@@ -268,7 +269,7 @@ Diurutkan dari yang paling menghalangi.
 | Aset Vite | [x] | Build lulus; dev server dijalankan `npm run dev` |
 | Database | [x] | PostgreSQL 18.6 lewat compose simedia (`simedia-postgres`, 127.0.0.1:5432); SQLite hanya untuk test |
 | Cache | [x] | Redis 8.2.10 lewat compose simedia (`simedia-redis`, 127.0.0.1:6379), `CACHE_STORE=redis`; sesi dan antrean tetap `database` |
-| Test backend | [x] | `php artisan test --compact`: 664 lulus, 3.598 assertion. `phpunit.xml` memaksa SQLite `:memory:` dan `APP_ENV=testing` lewat `<server>`, sehingga `DB_CONNECTION=pgsql` dari shell tidak menyentuh database pengembangan |
+| Test backend | [x] | `php artisan test --compact`: 666 lulus, 3.604 assertion. `phpunit.xml` memaksa SQLite `:memory:` dan `APP_ENV=testing` lewat `<server>`, sehingga `DB_CONNECTION=pgsql` dari shell tidak menyentuh database pengembangan |
 | Worker antrean | [ ] | Tidak ada proses `queue:work`/`queue:listen` |
 | Penjadwal | [ ] | `schedule:run` tidak berjalan. `routes/console.php` hanya menjadwalkan `publications:process-scheduled`. `artisan dev` menyalakan `queue:listen` tetapi **tidak** `schedule:work`, jadi jadwal `Auto Schedule` tidak pernah terkirim tanpa proses terpisah |
 | Gateway AI | [x] | 9router di `http://localhost:20128/v1`, 44 model, generasi ±1 detik |
