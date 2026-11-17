@@ -249,9 +249,10 @@ export const stepComplete = (step: WizardStep, draft: WizardDraft): boolean => {
       const contentSlides = draft.slides.slice(1, -1)
       const ctaSlide = draft.slides[draft.slides.length - 1]
 
-      // The cover continues its main headline, and the closing slide only needs its call to action.
+      // The cover continues its main headline; the closing slide owns both its conclusion title and closing text.
       return (
         contentSlides.every((slide) => slide.headline.trim() && slide.body.trim()) &&
+        Boolean(ctaSlide?.headline.trim()) &&
         Boolean(ctaSlide?.body.trim())
       )
     }

@@ -20,16 +20,16 @@ test('the helpers hide the whole secret and never print an invalid date', functi
         ->and($lib)->toContain('Number.isNaN');
 });
 
-test('the demo seed covers ten connected accounts in ten provinces', function () {
+test('the demo seed covers twenty connected accounts in twenty provinces', function () {
     $this->seed([DemoUserSeeder::class, DemoAccountsSeeder::class]);
 
-    // Ten connected demo rows: the original three plus seven added so the fixed account list
-    // visibly scrolls and every row names a different province.
-    expect(InstagramAccount::query()->count())->toBe(10)
-        ->and(InstagramAccount::query()->where('status', 'connected')->count())->toBe(10)
+    // Twenty connected demo rows: enough for the account list, analytics breakdown, and the
+    // Create account step, with every row naming a different province.
+    expect(InstagramAccount::query()->count())->toBe(20)
+        ->and(InstagramAccount::query()->where('status', 'connected')->count())->toBe(20)
         ->and(InstagramAccount::query()->where('status', 'disconnected')->count())->toBe(0)
         ->and(InstagramAccount::query()->where('platform', 'tiktok')->count())->toBe(0)
-        ->and(InstagramAccount::query()->distinct()->count('location'))->toBe(10)
+        ->and(InstagramAccount::query()->distinct()->count('location'))->toBe(20)
         // Each row carries a sample avatar, so the table and the dialog draw a picture instead of
         // falling back to the initial letter.
         ->and(InstagramAccount::query()->whereNull('profile_picture_url')->count())->toBe(0)

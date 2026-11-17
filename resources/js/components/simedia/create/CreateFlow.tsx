@@ -225,7 +225,7 @@ const renderSlides = async (
         templateId: draft.templateId,
         imageUrl: reel ? reelCover : await proxied(mediaUrls[index] ?? media?.url ?? null),
         framing: media?.framing ?? DEFAULT_FRAMING,
-        category: draft.category || 'NEWS',
+        category: draft.category || 'BERITA',
         headline: cover || closing ? draft.headline : (row?.headline ?? ''),
         body: cover ? draft.opening : (row?.body ?? ''),
         handle,
@@ -272,7 +272,7 @@ const uploadVideoOverlays = async (
       const blob = await snapshotTemplateOverlay({
         aspect: draft.aspect,
         templateId: draft.templateId,
-        category: draft.category || 'NEWS',
+        category: draft.category || 'BERITA',
         headline: cover || closing ? draft.headline : (row?.headline ?? ''),
         body: cover ? draft.opening : (row?.body ?? ''),
         handle,

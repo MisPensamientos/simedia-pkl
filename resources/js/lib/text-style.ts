@@ -20,7 +20,7 @@ export const TEXT_STYLE_FIELDS: readonly {
   { key: 'cover_opening', label: 'Opening text', baseCqw: 2.75, minPercent: 1, maxPercent: 100 },
   { key: 'slide_title', label: 'Point title', baseCqw: 7, minPercent: 1, maxPercent: 100 },
   { key: 'slide_body', label: 'Explanation', baseCqw: 2.75, minPercent: 1, maxPercent: 100 },
-  { key: 'cta_text', label: 'CTA text', baseCqw: 5.3, minPercent: 1, maxPercent: 100 }
+  { key: 'cta_text', label: 'Closing text', baseCqw: 2.75, minPercent: 1, maxPercent: 100 }
 ]
 
 export const DEFAULT_TEXT_STYLE: TextStyle = {

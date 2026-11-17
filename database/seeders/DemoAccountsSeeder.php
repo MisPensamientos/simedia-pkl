@@ -44,6 +44,16 @@ class DemoAccountsSeeder extends Seeder
             ['sample.politics', 'Bali', 'simedia-single-halftone', 'instagram', true],
             ['sample.sports', 'Sumatera Utara', 'simedia-single-mono', 'instagram', true],
             ['sample.tech', 'Sulawesi Selatan', 'simedia-carousel-evening', 'instagram', true],
+            ['sample.aceh', 'Aceh', 'simedia-portal-pine', 'instagram', true],
+            ['sample.sumbar', 'Sumatera Barat', 'simedia-single-halftone', 'instagram', true],
+            ['sample.riau', 'Riau', 'simedia-carousel-newsroom', 'instagram', true],
+            ['sample.jambi', 'Jambi', 'simedia-single-mono', 'instagram', true],
+            ['sample.sumsel', 'Sumatera Selatan', 'simedia-carousel-broadcast', 'instagram', true],
+            ['sample.lampung', 'Lampung', 'simedia-portal-ink', 'instagram', true],
+            ['sample.kalbar', 'Kalimantan Barat', 'simedia-single-portal', 'instagram', true],
+            ['sample.kaltim', 'Kalimantan Timur', 'simedia-carousel-evening', 'instagram', true],
+            ['sample.ntb', 'Nusa Tenggara Barat', 'simedia-portal-ember', 'instagram', true],
+            ['sample.papua', 'Papua', 'simedia-single-mono', 'instagram', true],
         ];
 
         foreach ($rows as [$handle, $location, $template, $platform, $connected]) {

@@ -4,9 +4,20 @@ test('detail step splits canvas and a scrolling editor column', function () {
     $file = file_get_contents(resource_path('js/components/simedia/wizard/DetailStep.tsx'));
 
     expect($file)->toContain('w-[274px]')
+        ->and($file)->not->toContain('The copy may be longer than its space')
         ->and($file)->toContain('overflow-y-auto')
         ->and($file)->toContain('TemplateSlide')
         ->and($file)->toContain('TextField');
+});
+
+test('the closing slide requires a conclusion title as well as closing text', function () {
+    $wizard = file_get_contents(resource_path('js/lib/wizard.ts'));
+    $notice = file_get_contents(resource_path('js/components/simedia/wizard/WizardValidationNotice.tsx'));
+
+    expect($wizard)->toContain('Boolean(ctaSlide?.headline.trim())')
+        ->and($wizard)->toContain('Boolean(ctaSlide?.body.trim())')
+        ->and($notice)->toContain("label: 'Conclusion title'")
+        ->and($notice)->toContain('text-field-slide_title-${position}');
 });
 
 test('the copy fields expose Hook and Shorten rewrites', function () {
@@ -19,6 +30,8 @@ test('the copy fields expose Hook and Shorten rewrites', function () {
         ->and($detail)->toContain("rewriteActions('slide_title'")
         ->and($detail)->toContain("rewriteActions('explanation'")
         ->and($detail)->not->toContain("rewriteActions('cta_text'")
+        ->and($detail)->toContain("label='Conclusion title'")
+        ->and($detail)->toContain("label='Closing text'")
         ->and($field)->toContain("rewriting === 'hook' ? 'Making hook…' : 'Hook'")
         ->and($field)->toContain("rewriting === 'shorten' ? 'Shortening…' : 'Shorten'")
         ->and($field)->toContain('rewriteBusy')
@@ -45,16 +58,17 @@ test('detail step copy is english', function () {
     }
 });
 
-test('template canvas uses template tokens and english defaults', function () {
+test('template canvas uses template tokens and indonesian content defaults', function () {
     $file = file_get_contents(resource_path('js/components/simedia/wizard/TemplateSlide.tsx'));
 
     // The badge and footer are outlined in white ink; the accent token now lives in app.css and is
     // no longer referenced by the canvas component itself.
     expect($file)->toContain('var(--template-ink)')
         ->and($file)->toContain('var(--template-canvas)')
-        ->and($file)->toContain("'NEWS'")
-        ->and($file)->not->toContain('BERITA')
-        ->and($file)->not->toContain('Baca selengkapnya');
+        ->and($file)->toContain("'BERITA'")
+        ->and($file)->toContain('Baca selengkapnya')
+        ->and($file)->toContain('Geser')
+        ->and($file)->not->toContain('A sample point title');
 });
 
 test('every detail field shares one grey fill', function () {

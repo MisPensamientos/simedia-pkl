@@ -23,7 +23,7 @@ import type { NarviaTemplate, TemplateBackdrop } from '@/types/narvia-types'
  */
 const syntheticBackdrop = (hue: number): TemplateBackdrop => ({
   kind: 'synthetic',
-  label: 'Synthetic backdrop',
+  label: 'Latar sintetis',
   gradient: `linear-gradient(165deg, oklch(0.34 0.05 ${hue}) 0%, oklch(0.19 0.03 ${hue}) 58%, oklch(0.11 0.01 ${hue}) 100%)`
 })
 

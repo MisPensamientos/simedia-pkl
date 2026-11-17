@@ -267,8 +267,12 @@ class GenerateContentTextJob implements ShouldQueue
                 }
             }
 
+            if (trim($headlines[$expected - 1]) === '') {
+                throw new RuntimeException('The AI left the closing title empty.');
+            }
+
             if (trim($bodies[$expected - 1]) === '') {
-                throw new RuntimeException('The AI left the CTA slide empty.');
+                throw new RuntimeException('The AI left the closing slide empty.');
             }
 
             CtaCopy::validate($bodies[$expected - 1], $generation->content->news_source);

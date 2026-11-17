@@ -78,7 +78,7 @@ test('every template declares a synthetic backdrop and says so on the canvas', f
     expect($types)->toContain('TemplateBackdrop')
         ->and($types)->toContain("kind: 'synthetic'")
         ->and(substr_count($templates, 'backdrop:'))->toBe(9)
-        ->and($templates)->toContain('Synthetic backdrop')
+        ->and($templates)->toContain('Latar sintetis')
         ->and($slide)->toContain('backdrop')
         ->and($slide)->toContain('backdrop.label');
 });

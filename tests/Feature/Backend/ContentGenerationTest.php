@@ -99,8 +99,8 @@ test('the job writes an ai version without selecting it', function () {
             'cover_category' => 'MARKET',
             'caption' => 'New caption',
             'hashtags' => ['#harbour', '#dawn'],
-            'slide_headlines' => ['Cover title', 'Middle title', ''],
-            'slide_bodies' => ['Cover body', 'Middle body', 'Sukai, komentari, dan ikuti akun ini.'],
+            'slide_headlines' => ['Cover title', 'Middle title', 'Closing conclusion'],
+            'slide_bodies' => ['Cover body', 'Middle body', 'Keputusan ini menutup polemik yang panjang.'],
         ])),
     ]);
 
@@ -166,7 +166,7 @@ test('a CTA that points away from the account fails the generation', function ()
             'supporting_text' => 'New opening',
             'caption' => 'New caption',
             'hashtags' => ['#a'],
-            'slide_headlines' => ['Cover title', 'Middle title', ''],
+            'slide_headlines' => ['Cover title', 'Middle title', 'Closing conclusion'],
             'slide_bodies' => ['Cover body', 'Middle body', 'Simak informasi terbaru dari akun ini di artikel Kompas.'],
         ])),
     ]);
@@ -183,7 +183,7 @@ test('a CTA that points away from the account fails the generation', function ()
     (new GenerateContentTextJob($generation->id))->handle(app(RiverTextGenerator::class));
 
     expect($generation->refresh()->status)->toBe(AiGenerationStatus::Failed)
-        ->and($generation->error)->toContain('CTA')
+        ->and($generation->error)->toContain('closing')
         ->and($content->versions()->count())->toBe(1);
 });
 

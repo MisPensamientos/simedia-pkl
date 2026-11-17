@@ -111,9 +111,9 @@ Rules:
 - Do not invent facts, quotes, numbers, or source names.
 - Do not write a `Sumber:` or `(Sumber: ...)` line into the caption; the system adds attribution itself.
 - Use `news.title` and `news.summary` as the primary source; add no fact beyond that context.
-- Keep the slide count and slide roles: cover, content, then CTA.
+- Keep the slide count and slide roles: cover, content, then closing.
 - Every content slide needs a non-empty headline and body.
-- The CTA slide needs a non-empty body; its headline may be an empty string.
+- The closing slide needs a non-empty conclusion title and closing text.
 - Never write a caption longer than 2200 characters.
 {$cta}
 PROMPT;

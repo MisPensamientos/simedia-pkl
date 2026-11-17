@@ -5,53 +5,45 @@ use App\Services\Ai\RiverTextGenerator;
 use App\Services\Content\CtaCopy;
 use App\Services\Sentiment\StancePrompt;
 
-test('the CTA accepts engagement that points at this post or account', function (string $body) {
+test('the closing copy accepts a factual conclusion without an engagement ask', function (string $body) {
     expect(fn () => CtaCopy::validate($body))->not->toThrow(RuntimeException::class);
 })->with([
-    'Sukai postingan ini.',
-    'Tinggalkan komentar.',
-    'Bagikan postingan ini.',
-    'Bagikan konten ini.',
-    'Ikuti akun ini.',
-    'Sukai, komentari, bagikan postingan ini, dan ikuti akun ini.',
+    'Keputusan ini menutup polemik yang panjang.',
+    'Program ini menjadi titik balik bagi desa.',
+    'Warga kini memiliki akses air bersih sepanjang tahun.',
 ]);
 
-test('the CTA rejects invitations that point elsewhere', function (string $body) {
+test('the closing copy rejects links, sources, and engagement asks', function (string $body) {
     expect(fn () => CtaCopy::validate($body))->toThrow(RuntimeException::class);
 })->with([
     'Simak terus kabar terbaru Timnas Futsal Indonesia.',
-    'Simak terus kabar dari akun ini.',
-    'Simak informasi terbaru dari akun ini.',
     'Simak informasi selengkapnya di artikel Kompas.',
     'Baca artikel Kompas untuk informasi lengkap.',
-    'Simak berita selengkapnya di sumber.',
     'Kunjungi artikel aslinya.',
-    'Bagikan ke akun lain.',
-    'Ikuti @akunlain.',
+    'Ikuti akun ini untuk update berikutnya.',
+    'Bagikan postingan ini ke temanmu.',
+    'Sukai dan komentari postingan ini.',
     'Kunjungi tautan di bio.',
-    'Baca selengkapnya.',
     'Sukai postingan di https://example.test.',
-    'Ikuti akun ini dan baca selengkapnya.',
-    'Tanpa ajakan.',
+    'Ikuti @akunlain.',
+    '   ',
 ]);
 
-test('the CTA rejects the source publication passed by the content', function () {
-    expect(fn () => CtaCopy::validate('Ikuti akun ini di Kompas.', 'Kompas'))
+test('the closing copy rejects the source publication passed by the content', function () {
+    expect(fn () => CtaCopy::validate('Warga menantikan keputusan lanjutan dari Kompas.', 'Kompas'))
         ->toThrow(RuntimeException::class);
 });
 
-test('every content prompt carries the same CTA contract', function () {
+test('every content prompt carries the closing-slide contract', function () {
     $prompt = new ReflectionMethod(RiverTextGenerator::class, 'systemPrompt');
     $default = $prompt->invoke(app(RiverTextGenerator::class));
     $stance = StancePrompt::system(Stance::Pro);
 
     foreach ([$default, $stance] as $copy) {
-        expect($copy)->toContain('share this post')
-            ->and($copy)->toContain('Never write "simak terus"')
-            ->and($copy)->toContain('Never write "simak terus", "simak informasi", or "baca selengkapnya"')
+        expect($copy)->toContain('non-empty conclusion title')
+            ->and($copy)->toContain('non-empty closing text')
+            ->and($copy)->toContain('Simpan & Bagikan')
             ->and($copy)->toContain('Never point to another account')
-            ->and($copy)->toContain('Never repeat the account handle')
             ->and($copy)->toContain('Never name the source publication');
-
     }
 });

@@ -11,9 +11,9 @@ import type { NarviaTemplate } from '@/types/narvia-types'
 import type { WizardAspect } from '@/types/wizard'
 
 const SLIDES = [
-  { role: 'cover', label: 'Cover', headline: 'A sample headline for the cover slide', opening: 'The opening line that sets up the story.' },
-  { role: 'content', label: 'Content 1', headline: 'A sample point title', opening: 'A short explanation that makes this point easy to follow.' },
-  { role: 'cta', label: 'CTA', headline: 'Follow', opening: 'Follow for more stories like this.' }
+  { role: 'cover', label: 'Cover', headline: 'Judul contoh untuk slide cover', opening: 'Kalimat pembuka yang menyiapkan cerita.' },
+  { role: 'content', label: 'Content 1', headline: 'Judul poin contoh', opening: 'Penjelasan singkat agar poin ini mudah diikuti.' },
+  { role: 'cta', label: 'Closing', headline: 'Kesimpulan', opening: 'Dua kalimat penutup yang merangkum cerita ini.' }
 ] as const
 
 /** The default output ratio, shared by every account preview regardless of template. */

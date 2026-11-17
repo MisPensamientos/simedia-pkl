@@ -78,7 +78,7 @@ Struktur yang masih berupa rencana dan belum ada: `Services/Cache` dan `Services
 | users | Pemilik data | Punya konten, akun, jadwal |
 | contents | Konten | Milik pengguna; punya versi, target, jadwal, batch gambar |
 | content_versions | Versi teks | Milik konten; sumber pengguna atau AI |
-| content_targets | Foto sumber (`media_urls`), slide hasil render (`rendered_media_urls`), dan template per akun | Milik konten dan akun |
+| content_targets | Foto sumber (`media_urls`), slide hasil render (`rendered_media_urls`), dan template per akun. Setelah image batch, daftar slide yang lebih panjang ada di `content_versions.slide_media_urls` | Milik konten dan akun |
 | content_generations | Permintaan teks AI | Milik konten dan pengguna |
 | image_generation_batches | Batch gambar | Milik konten dan versi |
 | image_generations | Satu hasil gambar | Milik batch |
@@ -191,7 +191,7 @@ Pencarian adalah mutasi sinkron. `POST /api/v1/sentiment-searches` menjalankan a
 
 | Job | Tugas |
 | --- | --- |
-| GenerateContentTextJob | Membuat versi teks AI baru lewat gateway; satu percobaan; tidak pernah memilih versi; `CtaCopy` menolak CTA yang mengarah ke sumber berita, artikel, akun lain, URL, atau handle |
+| GenerateContentTextJob | Membuat versi teks AI baru lewat gateway; satu percobaan; tidak pernah memilih versi; `CtaCopy` memvalidasi closing copy: menolak sumber berita, artikel, akun lain, URL, handle, dan ajakan engagement |
 | GenerateImageBatchJob | Membuat satu batch dan satu gambar per slide; mencoba ulang dengan jeda sampai 30 kali; satu penyedia, tanpa cadangan |
 | RefreshInstagramPostsJob | Menjalankan PostRefresher satu provinsi di antrean; status di cache |
 | PublishPublicationJob | Mengunci jadwal, memeriksa slide render (`rendered_media_urls`) dan media publik, menerbitkan lewat Composio, mencatat hasil; satu percobaan, tidak pernah diulang otomatis |

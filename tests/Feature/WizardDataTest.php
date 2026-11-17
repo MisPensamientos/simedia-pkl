@@ -29,7 +29,7 @@ test('wizard types keep the api field names for the save payload', function () {
 test('text style fields are labelled in english with a percent range', function () {
     $file = file_get_contents(resource_path('js/lib/text-style.ts'));
 
-    foreach (['Cover title', 'Opening text', 'Point title', 'Explanation', 'CTA text'] as $label) {
+    foreach (['Cover title', 'Opening text', 'Point title', 'Explanation', 'Closing text'] as $label) {
         expect($file)->toContain("label: '{$label}'");
     }
 
@@ -108,7 +108,6 @@ test('the reels template canvas is nine by sixteen and has one slide', function 
         ->and($wizard)->toContain('Reels: { min: 1, max: 1 }')
         ->and($wizard)->toContain("format === 'Reels' ? 1");
 });
-
 
 test('a reel completes detail and validates its clip range', function () {
     $wizard = file_get_contents(resource_path('js/lib/wizard.ts'));

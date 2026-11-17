@@ -10,7 +10,7 @@ Terakhir diperbarui: 2026-11-17, pada commit `8115198`.
 
 | Hal | Keadaan |
 | --- | --- |
-| Test | `php artisan test --compact`: **666 lulus**, 3.604 assertion |
+| Test | `php artisan test --compact`: **666 lulus**, 3.666 assertion |
 | Type check, lint, build | `npm run typecheck`, `npx eslint resources/js`, `npm run build` — bersih |
 | Berkas test / berkas frontend | 75 berkas test, 108 berkas `.ts`/`.tsx` |
 | Halaman | Lima: Dashboard, Content, Schedule, Accounts, Analytics; Create adalah modal di halaman mana pun |
@@ -73,7 +73,11 @@ Berlaku untuk semua pekerjaan, termasuk agen.
 | Karosel 2–5 slide | [x] | Server dan wizard menerima 2–5; test `a two slide carousel can be saved as ready`, `a two slide carousel can be published` |
 | Generasi teks AI | [x] | `useAiGeneration`, `GenerateContentTextJob`, gateway 9router |
 | Aksi Hook dan Shorten | [x] | `useTextRewrite` dan `POST /api/v1/text/rewrite`; `TextField` menampilkan Hook/Shorten pada Cover title, Point title, Opening text, dan Explanation; test `TextRewriteTest`, `WizardDetailStepTest` |
-| Aturan CTA | [x] | `CtaCopy` membatasi CTA ke like, comment, share, dan follow, serta menolak `simak terus`, `baca selengkapnya`, sumber, dan artikel; test `CtaCopyTest` |
+| Gambar Sentiment multi-slide | [x] | `slideUrls` memilih daftar slide terpanjang dari target/versi, sehingga gambar batch AI pada Sentiment tampil; test `ContentGridTest` |
+| Aturan CTA | [x] | `CtaCopy` memvalidasi judul kesimpulan/closing copy; tombol `Simpan & Bagikan` tetap; test `CtaCopyTest` |
+| Closing dari LLM | [x] | Prompt mengisi `slide_headlines[last]` sebagai judul kesimpulan dan `slide_bodies[last]` sebagai closing text |
+| Teks template Indonesia | [x] | Sampel cover/content, fallback body, footer `Baca selengkapnya`/`Geser`, kategori `BERITA`, dan `Latar sintetis` memakai bahasa Indonesia |
+| Desain closing slide | [x] | `ClosingPanel` full-bleed: judul kesimpulan, closing text, tombol `Simpan & Bagikan`; tanpa badge/handle; test `WizardPrimitivesTest`, `WizardDetailStepTest` |
 | Generasi gambar AI | [x] | `GenerateImageBatchJob`, Cloudflare `flux-1-schnell` |
 | Batas tunggu generasi | [x] | `GENERATION_WAIT_MS` 3 menit, pesan menyebut worker antrean |
 | Slide Publication lengkap | [x] | `PublicationStep` memakai `slidesFor(total, draft.slides)`; `SlideTrack` membiarkan parent memotong; tab Slide 2/Closing tampil; test `WizardPublicationStepTest` |
@@ -207,7 +211,8 @@ Berlaku untuk semua pekerjaan, termasuk agen.
 | Retry publikasi | [x] | Kartu detail menampilkan `Retry publication` saat publikasi `FAILED` dan konten masih draf; memanggil endpoint publish lalu reload |
 | Rasio detail konten | [x] | Dialog detail menurunkan lebar dari rasio dan tinggi, lalu tinggi dari lebar; canvas 4:5/1:1/9:16 tidak diregangkan dan menyusut dengan rasio tetap |
 | External link referensi | [x] | Kartu artikel dan post punya ikon tautan di kiri atas; membuka tab baru tanpa memilih kartu |
-| Akun picker dan seed | [x] | Subtitle akun memakai provinsi, bukan username; langkah Account tinggi 540px di desktop dan daftar menggulir; seed demo menjadi 10 akun di 10 provinsi |
+| Data demo | [x] | 20 akun, 50 published dengan rasio 4:5/1:1/16:9 bergantian, 10 draft, metrik harian tersebar hingga 90 hari |
+| Akun picker dan seed | [x] | Subtitle akun memakai provinsi, bukan username; langkah Account tinggi 540px di desktop dan daftar menggulir; seed demo menjadi 20 akun di 20 provinsi |
 | Animasi pita rasio | [x] | Satu highlight bergeser 200ms antar rasio; reduced motion dimatikan |
 | Video trim | [!] | Tab Crop di Detail: cover, timeline dua handle, original audio; encoding/persistensi menunggu FFmpeg |
 | Panah carousel seragam | [x] | `CarouselArrow` dipakai di picker, draft strip, detail konten, template akun, Detail, dan Publication |
@@ -269,7 +274,7 @@ Diurutkan dari yang paling menghalangi.
 | Aset Vite | [x] | Build lulus; dev server dijalankan `npm run dev` |
 | Database | [x] | PostgreSQL 18.6 lewat compose simedia (`simedia-postgres`, 127.0.0.1:5432); SQLite hanya untuk test |
 | Cache | [x] | Redis 8.2.10 lewat compose simedia (`simedia-redis`, 127.0.0.1:6379), `CACHE_STORE=redis`; sesi dan antrean tetap `database` |
-| Test backend | [x] | `php artisan test --compact`: 666 lulus, 3.604 assertion. `phpunit.xml` memaksa SQLite `:memory:` dan `APP_ENV=testing` lewat `<server>`, sehingga `DB_CONNECTION=pgsql` dari shell tidak menyentuh database pengembangan |
+| Test backend | [x] | `php artisan test --compact`: 666 lulus, 3.666 assertion. `phpunit.xml` memaksa SQLite `:memory:` dan `APP_ENV=testing` lewat `<server>`, sehingga `DB_CONNECTION=pgsql` dari shell tidak menyentuh database pengembangan |
 | Worker antrean | [ ] | Tidak ada proses `queue:work`/`queue:listen` |
 | Penjadwal | [ ] | `schedule:run` tidak berjalan. `routes/console.php` hanya menjadwalkan `publications:process-scheduled`. `artisan dev` menyalakan `queue:listen` tetapi **tidak** `schedule:work`, jadi jadwal `Auto Schedule` tidak pernah terkirim tanpa proses terpisah |
 | Gateway AI | [x] | 9router di `http://localhost:20128/v1`, 44 model, generasi ±1 detik |

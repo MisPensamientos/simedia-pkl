@@ -25,13 +25,14 @@ test('the demo seed carries a version for every caption and both statuses', func
     $this->seed([DemoUserSeeder::class, DemoAccountsSeeder::class, DemoContentSeeder::class]);
 
     // Content has no caption of its own; it lives on the selected version, and every row needs one.
-    expect(Content::query()->count())->toBe(10)
+    expect(Content::query()->count())->toBe(60)
         ->and(Content::query()->whereDoesntHave('versions')->count())->toBe(0)
         ->and(Content::query()->whereNull('selected_version_id')->count())->toBe(0)
-        // Five posts, five publications, five drafts waiting: every page has one set to show.
-        ->and(Content::query()->where('status', 'Published')->count())->toBe(5)
-        ->and(Content::query()->where('status', 'Draft')->count())->toBe(5)
-        ->and(Schedule::query()->where('state', 'PUBLISHED')->count())->toBe(5)
+        // Fifty posts and fifty publications, plus ten drafts waiting: every page has ample data.
+        ->and(Content::query()->where('status', 'Published')->count())->toBe(50)
+        ->and(Content::query()->where('status', 'Draft')->count())->toBe(10)
+        ->and(Schedule::query()->where('state', 'PUBLISHED')->count())->toBe(50)
+        ->and(Content::query()->where('status', 'Published')->distinct()->count('aspect'))->toBeGreaterThanOrEqual(3)
         // The date the grid buckets on; without it every post falls back to `updated_at`.
         ->and(Schedule::query()->whereNull('published_at')->count())->toBe(0)
         // A draft never holds a publication, or the Schedule page would show it twice.

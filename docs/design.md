@@ -279,7 +279,7 @@ Aturan alur Create:
 - Semua panah carousel memakai `CarouselArrow`: lingkaran `bg-foreground` dengan caret `text-background` dan `weight='bold'`. Varian `overlay` memberi area klik setinggi gambar; varian `compact` memakai lingkaran 36px di strip dan canvas. Tidak ada panah caret telanjang atau lingkaran dengan warna berbeda.
 - Kartu post memakai `preview_urls` (`/storage/...`) agar gambar tetap tampil saat host media publik mati. Verdict classifier tampil sebagai satu baris status di atas judul: lingkaran 16px berisi ikon cek dengan warna `brand` untuk `Good reference`, atau ikon peringatan dengan warna `destructive` untuk `Not recommended`. Tidak ada pill mengambang, tidak ada garis tepi berwarna, dan baris lama tanpa verdict tidak diberi penanda. Peringatan server tampil netral dengan `InfoIcon`; hanya kegagalan permintaan yang memakai warna `destructive`. Bila refresh lokal tidak menemukan URL baru, server mengirim warning `no new local articles` dan picker menampilkannya sebagai notice netral, bukan galat. Edisi lokal hanya memuat artikel tiga hari terakhir; refresh mempertahankan yang terbaru dan mengganti yang paling lama, tetap sepuluh bila tersedia.
 - Baris `Start from scratch` selalu ada agar jalur Generate with AI tidak terjebak bila tidak ada referensi yang dipilih; menekannya langsung menyelesaikan setup.
-- `Cover title`, `Point title`, `Opening text`, dan `Explanation` punya aksi `Hook` dan `Shorten` di label. Hook adalah kalimat pemancing yang tetap memakai fakta teks, bukan clickbait palsu; Shorten mempertahankan fakta. Keduanya memakai hook UI yang sama, menampilkan loading, dan menyediakan Undo. CTA, caption, dan category tidak punya aksi ini.
+- `Cover title`, `Point title`, `Opening text`, `Explanation`, `Conclusion title`, dan `Closing text` punya aksi `Hook` dan `Shorten` di label. Hook adalah kalimat pemancing yang tetap memakai fakta teks, bukan clickbait palsu; Shorten mempertahankan fakta. Keduanya memakai hook UI yang sama, menampilkan loading, dan menyediakan Undo. Caption dan category tidak punya aksi ini.
 - Tombol `Refresh` di kaki dialog pemilih meminta server mengambil data baru — artikel lewat `POST /api/v1/news/refresh`, post lewat `POST /api/v1/instagram-posts/refresh` dengan `force: true` dan `location` provinsi akun yang dipilih — lalu memuat ulang props, tanpa menutup dialog: operator sedang memilih, dan menutupnya membuang referensi yang hampir dipilih. Satu tekan hanya memproses satu provinsi, bukan semua provinsi akun. Tanpa `force`, server menjawab dari baris post yang kurang dari 6 jam dengan peringatan dan tidak membayar pencarian Apify; membuka langkah atau memilih tidak membelanjakan apa pun. Selama berjalan ikon berputar dan tombol nonaktif; kegagalan permintaan tampil sebagai baris `role="alert"`, sedangkan peringatan server tampil netral sebagai `role="status"` dengan `InfoIcon`.
 - Cakupan nasional/lokal berada di tab Articles pada langkah Reference. Berpindah ke tab Instagram tidak mengubah cakupan artikel; kembali ke Articles mempertahankan Nasional/Lokal yang dipilih.
 - Saat cakupan `Local`, toolbar pemilih menyebut `Local edition · <province>` dengan ikon pin di samping radio; cakupan `National` tidak menampilkan lokasi. Akun tanpa provinsi menampilkan `No province set` dan empty state setup yang sudah ada.
@@ -455,7 +455,7 @@ Aturan alur Sentiment:
 - Pemilih artikel tidak ada di dialog post. Post hanya memakai caption dan stance; artikel dipakai saat operator menekan kartu artikel.
 - Instruksi stance bukan satu-satunya pembeda: `stance` dikirim ke generation dan memilih system prompt Contra/Pro di server.
 - Instruksi generation menyebut arah `against` atau `supporting` beserta artikel terpilih, sehingga Contra dan Pro tidak memakai prompt yang sama.
-- CTA hanya mengajak like, comment, share, atau follow. Share wajib menunjuk postingan ini, follow wajib menunjuk akun ini, dan `simak terus` maupun `baca selengkapnya` dilarang. Sumber berita, artikel, handle, URL, akun lain, dan ajakan lain ditolak sebelum versi AI disimpan.
+- Slide penutup berisi judul kesimpulan, closing text, dan tombol tetap `Simpan & Bagikan`; tidak ada badge kategori, handle, atau panel CTA lama. `CtaCopy` menolak URL, sumber berita, artikel, handle, akun lain, dan ajakan engagement sebelum versi AI disimpan.
 - Pemilih `Create with` menentukan akun dan template untuk draft baru. Tanpa akun terhubung, kedua tombol nonaktif dan dialog menautkan ke Accounts.
 - Slot kosong menampilkan satu kalimat arahan dan tombol `Generate contra content`/`Generate pro content`. Tombol menjalankan pipeline Create, bukan penulis teks terpisah.
 - Detail post dan artikel punya input `Slides` 1–5; 1 menjadi Single Image, 2–5 menjadi Carousel.
@@ -486,7 +486,7 @@ Menekan kartu membuka dialog detail yang sama dengan modul Content, ditambah blo
 | Huruf | Archivo |
 | Skala teks | 1 sampai 100 persen per kolom; 100 adalah ukuran dasar template |
 | Kolom | Judul cover, teks pembuka, judul poin, penjelasan, CTA |
-| CTA | Hanya like, comment, share, atau follow; handle digambar template |
+| Penutup | Judul kesimpulan, closing text, tombol `Simpan & Bagikan`; tanpa badge/handle |
 | Perataan | Isi rata kanan kiri; judul, tag, CTA, dan handle rata kiri |
 | Media | object-contain; gambar tidak dipotong |
 | Atribusi | Sumber gambar tampil di kanvas dan di caption |

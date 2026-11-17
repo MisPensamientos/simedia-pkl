@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react'
 
-import { CircleDashedIcon, ImageSquareIcon, WarningIcon } from '@phosphor-icons/react'
+import { CircleDashedIcon, ImageSquareIcon } from '@phosphor-icons/react'
 
 import CarouselArrow from '@/components/simedia/CarouselArrow'
 import TemplateSlide, { type TemplateRole } from '@/components/simedia/wizard/TemplateSlide'
@@ -9,7 +9,6 @@ import TextField from '@/components/simedia/wizard/TextField'
 import SlideDots from '@/components/simedia/SlideDots'
 import VideoCoverPicker from '@/components/simedia/wizard/VideoCoverPicker'
 import { VideoTimeline, formatClipTime } from '@/components/simedia/wizard/VideoTimeline'
-import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Label } from '@/components/ui/label'
 import { Switch } from '@/components/ui/switch'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
@@ -29,10 +28,6 @@ const DETAIL_TABS = [
   { id: 'text', label: 'Text' },
   { id: 'caption', label: 'Caption' }
 ] as const
-
-/** Conservative check: does the copy look longer than the space it has? */
-const estimateOverflow = (headline: string, opening: string, aspect: WizardDraft['aspect']): boolean =>
-  headline.trim().length + opening.trim().length > (aspect === '1/1' ? 150 : 190)
 
 const EmptyState = ({ title, description }: { title: string; description: string }) => (
   <div className='flex flex-col items-center justify-center gap-3 px-6 py-12 text-center'>
@@ -104,7 +99,6 @@ export const DetailStep = ({
   const activeTab = tabs.some((item) => item.id === tab) ? tab : 'text'
   const isCoverSlide = safeIndex === 0
   const isCtaSlide = draft.format === 'Carousel' && safeIndex === total - 1
-  const overflow = estimateOverflow(draft.headline, draft.opening, draft.aspect)
 
   const rewriteActions = (field: RewriteField, value: string, apply: (value: string) => void) => ({
     onHook: () => void rewrite.run({ field, action: 'hook', value, onApply: apply }),
@@ -167,7 +161,7 @@ export const DetailStep = ({
                     onVideoTimeUpdate={setPlayhead}
                     onVideoPlayingChange={setVideoPlaying}
                     framing={media.framing}
-                    category={draft.category || 'NEWS'}
+                    category={draft.category || 'BERITA'}
                     headline={isCover ? draft.headline : (row?.headline ?? '')}
                     opening={isCover ? draft.opening : (row?.body ?? '')}
                     handle={displayAccountHandle(draft.accountName)}
@@ -216,7 +210,7 @@ export const DetailStep = ({
                   draft.media[slideIndex]?.framing ??
                   row?.framing ?? { fit: 'cover', x: 50, y: 50, zoom: 1 }
                 }
-                category={draft.category || 'NEWS'}
+                category={draft.category || 'BERITA'}
                 headline={isCover ? draft.headline : (row?.headline ?? '')}
                 opening={isCover ? draft.opening : (row?.body ?? '')}
                 handle={displayAccountHandle(draft.accountName)}
@@ -274,16 +268,6 @@ export const DetailStep = ({
         </TabsList>
 
         <div className='no-scrollbar min-h-0 flex-1 overflow-y-auto'>
-          {overflow && (
-            <Alert variant='destructive' className='mb-3'>
-              <WarningIcon />
-              <AlertDescription>
-                The copy may be longer than its space. The canvas shrinks the text to fit; shorten the copy or lower
-                its size.
-              </AlertDescription>
-            </Alert>
-          )}
-
           <TabsContent value='text'>
             <div className='flex flex-col gap-4'>
               {isCoverSlide ? (
@@ -343,43 +327,63 @@ export const DetailStep = ({
                 </>
               ) : (
                 <>
-                  {!isCtaSlide && (
-                    <TextField
-                      {...rewriteActions('slide_title', slide?.headline ?? '', (value) => slide && onSlideField(slide.id, 'headline', value))}
-                      fieldKey='slide_title'
-                      label='Point title'
-                      value={slide?.headline ?? ''}
-                      percent={draft.textStyle.slide_title}
-                      onChange={(value) => slide && onSlideField(slide.id, 'headline', value)}
-                      onPercentChange={(percent) => onTextStyle('slide_title', percent)}
-                      placeholder='Short headline for this slide'
-                      invalid={isInvalid(`text-field-slide_title-${safeIndex + 1}`)}
-                      slideIndex={safeIndex + 1}
-                    />
-                  )}
+                  {isCtaSlide ? (
+                    <>
+                      <TextField
+                        {...rewriteActions('slide_title', slide?.headline ?? '', (value) => slide && onSlideField(slide.id, 'headline', value))}
+                        fieldKey='slide_title'
+                        label='Conclusion title'
+                        value={slide?.headline ?? ''}
+                        percent={draft.textStyle.slide_title}
+                        onChange={(value) => slide && onSlideField(slide.id, 'headline', value)}
+                        onPercentChange={(percent) => onTextStyle('slide_title', percent)}
+                        placeholder='The conclusion this post leaves behind'
+                        invalid={isInvalid(`text-field-slide_title-${safeIndex + 1}`)}
+                        slideIndex={safeIndex + 1}
+                      />
 
-                  <TextField
-                    {...(isCtaSlide
-                      ? {}
-                      : rewriteActions('explanation', slide?.body ?? '', (value) => slide && onSlideField(slide.id, 'body', value)))}
-                    fieldKey={isCtaSlide ? 'cta_text' : 'slide_body'}
-                    label={isCtaSlide ? 'Call to action' : 'Explanation'}
-                    value={slide?.body ?? ''}
-                    percent={draft.textStyle[isCtaSlide ? 'cta_text' : 'slide_body']}
-                    onChange={(value) => slide && onSlideField(slide.id, 'body', value)}
-                    onPercentChange={(percent) => onTextStyle(isCtaSlide ? 'cta_text' : 'slide_body', percent)}
-                    placeholder={
-                      isCtaSlide
-                        ? 'Ask your audience to follow or save this post'
-                        : 'A sentence or two that explains this point'
-                    }
-                    invalid={isInvalid(
-                      isCtaSlide
-                        ? `text-field-cta_text-${safeIndex + 1}`
-                        : `text-field-slide_body-${safeIndex + 1}`
-                    )}
-                    slideIndex={safeIndex + 1}
-                  />
+                      <TextField
+                        {...rewriteActions('explanation', slide?.body ?? '', (value) => slide && onSlideField(slide.id, 'body', value))}
+                        fieldKey='cta_text'
+                        label='Closing text'
+                        value={slide?.body ?? ''}
+                        percent={draft.textStyle.cta_text}
+                        onChange={(value) => slide && onSlideField(slide.id, 'body', value)}
+                        onPercentChange={(percent) => onTextStyle('cta_text', percent)}
+                        placeholder='One or two sentences that close the story'
+                        invalid={isInvalid(`text-field-cta_text-${safeIndex + 1}`)}
+                        slideIndex={safeIndex + 1}
+                      />
+                    </>
+                  ) : (
+                    <>
+                      <TextField
+                        {...rewriteActions('slide_title', slide?.headline ?? '', (value) => slide && onSlideField(slide.id, 'headline', value))}
+                        fieldKey='slide_title'
+                        label='Point title'
+                        value={slide?.headline ?? ''}
+                        percent={draft.textStyle.slide_title}
+                        onChange={(value) => slide && onSlideField(slide.id, 'headline', value)}
+                        onPercentChange={(percent) => onTextStyle('slide_title', percent)}
+                        placeholder='Short headline for this slide'
+                        invalid={isInvalid(`text-field-slide_title-${safeIndex + 1}`)}
+                        slideIndex={safeIndex + 1}
+                      />
+
+                      <TextField
+                        {...rewriteActions('explanation', slide?.body ?? '', (value) => slide && onSlideField(slide.id, 'body', value))}
+                        fieldKey='slide_body'
+                        label='Explanation'
+                        value={slide?.body ?? ''}
+                        percent={draft.textStyle.slide_body}
+                        onChange={(value) => slide && onSlideField(slide.id, 'body', value)}
+                        onPercentChange={(percent) => onTextStyle('slide_body', percent)}
+                        placeholder='A sentence or two that explains this point'
+                        invalid={isInvalid(`text-field-slide_body-${safeIndex + 1}`)}
+                        slideIndex={safeIndex + 1}
+                      />
+                    </>
+                  )}
                 </>
               )}
             </div>

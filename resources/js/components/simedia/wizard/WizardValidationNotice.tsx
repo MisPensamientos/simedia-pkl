@@ -85,11 +85,22 @@ export const missingForStep = (step: WizardStep, draft: WizardDraft): MissingFie
       }
     })
 
+    if (closing && closing !== cover && !closing.headline.trim()) {
+      const position = draft.slides.length
+
+      missing.push({
+        label: 'Conclusion title',
+        fieldId: `text-field-slide_title-${position}`,
+        tab: 'text',
+        slideIndex: position - 1
+      })
+    }
+
     if (closing && closing !== cover && !closing.body.trim()) {
       const position = draft.slides.length
 
       missing.push({
-        label: 'Call to action',
+        label: 'Closing text',
         fieldId: `text-field-cta_text-${position}`,
         tab: 'text',
         slideIndex: position - 1

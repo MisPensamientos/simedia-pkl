@@ -16,7 +16,7 @@ const COPY_MAX_RATIO = 0.68
 // copy above that chrome instead of hiding the headline behind it.
 const REELS_BOTTOM_SAFE = '22%'
 const FONT_FAMILY = 'var(--font-template), ui-sans-serif, system-ui, sans-serif'
-const DEFAULT_CONTENT_BODY = 'A short explanation that makes this point easy to follow.'
+const DEFAULT_CONTENT_BODY = 'Penjelasan singkat agar poin ini mudah diikuti.'
 
 export type TemplateRole = 'cover' | 'content' | 'cta' | 'single'
 
@@ -84,12 +84,11 @@ const tokens = (aspect: WizardAspect, style: TextStyle) => {
     footerPadLeft: c(2.3),
     footerPadRight: c(2.9),
     copyBottomGap: c(1.2),
-    ctaHandle: c(3.6),
     ctaBody: styled('cta_text'),
-    ctaRuleGap: c(6),
-    ctaPad: c(11.4),
-    ctaPadTop: c(4),
-    ctaPadBottom: c(3.2)
+    ctaButtonFont: c(2.2),
+    ctaButtonPadY: c(1.8),
+    ctaButtonPadX: c(2.4),
+    ctaButtonGap: c(2.2)
   }
 }
 
@@ -274,121 +273,60 @@ const Footer = ({ label, handle, t }: { label: string; handle: string; t: Tokens
   </div>
 )
 
-const CtaPanel = ({
-  values,
-  handle,
-  t,
-  square
+const ClosingPanel = ({
+  title,
+  body,
+  t
 }: {
-  values: { text: string; keyword?: string }
-  handle: string
+  title: string
+  body: string
   t: Tokens
-  square: boolean
-}) => {
-  const boxRef = useRef<HTMLDivElement>(null)
-  const copyRef = useRef<HTMLDivElement>(null)
-
-  useEffect(() => {
-    const box = boxRef.current
-    const copy = copyRef.current
-
-    if (!box || !copy) {
-      return
-    }
-
-    let cancelled = false
-
-    const measure = () => {
-      if (cancelled) {
-        return
-      }
-
-      box.style.setProperty('--cta-fit', '1')
-
-      const naturalHeight = copy.scrollHeight
-      const availableHeight = copy.clientHeight
-
-      if (naturalHeight > availableHeight + 1) {
-        box.style.setProperty('--cta-fit', String(Math.max(0.78, availableHeight / Math.max(naturalHeight, 1))))
-        box.dataset.ctaFit = 'adjusted'
-      } else {
-        box.style.removeProperty('--cta-fit')
-        delete box.dataset.ctaFit
-      }
-    }
-
-    const frame = requestAnimationFrame(measure)
-
-    document.fonts?.ready.then(measure).catch(() => undefined)
-
-    return () => {
-      cancelled = true
-      cancelAnimationFrame(frame)
-    }
-  }, [t.ctaBody, values.text, handle])
-
-  return (
-    <div className='relative z-10 grid h-full place-items-center'>
-      <div
-        ref={boxRef}
-        className='bg-black text-white'
+}) => (
+  <div
+    className='relative z-10 flex h-full flex-col justify-end'
+    style={{ padding: `0 ${SIDE_INSET} 7%`, gap: t.ctaButtonGap }}
+  >
+    <div style={{ display: 'flex', flexDirection: 'column', gap: t.summaryGap }}>
+      <p
+        className='font-extrabold break-words'
         style={{
-          width: '64%',
-          height: square ? '66%' : '68%',
-          display: 'flex',
-          flexDirection: 'column',
-          minWidth: 0,
-          minHeight: 0,
-          margin: 'auto',
-          paddingLeft: t.ctaPad,
-          paddingRight: t.ctaPad,
-          paddingTop: t.ctaPadTop,
-          paddingBottom: t.ctaPadBottom,
-          boxSizing: 'border-box',
-          // The closing slide carries the template's colour on its frame, so it belongs to the
-          // same design as the cover rather than being a generic black card.
-          border: '1px solid var(--template-accent)'
+          color: 'var(--template-ink)',
+          fontSize: t.contentTitleFont,
+          lineHeight: 1.05,
+          letterSpacing: '-0.04em',
+          margin: 0,
+          textWrap: 'balance'
         }}
       >
-        <div ref={copyRef} className='flex min-h-0 min-w-0 flex-1 flex-col justify-center'>
-          <p
-            className='w-full max-w-full font-medium break-words'
-            style={{ fontSize: `calc(${t.ctaBody} * var(--cta-fit, 1))`, lineHeight: 1.1, minWidth: 0 }}
-          >
-            {values.text || 'Follow for more stories like this.'}
-          </p>
-        </div>
-        <div style={{ marginTop: 'auto' }}>
-          <span className='inline-block max-w-full'>
-            <span
-              aria-hidden='true'
-              className='block'
-              style={{
-                height: 1,
-                marginBottom: `calc(${t.ctaRuleGap} / 2)`,
-                backgroundImage: 'linear-gradient(90deg, #ffffff, transparent)'
-              }}
-            />
-            <p
-              className='max-w-full font-extrabold'
-              style={{
-                fontSize: t.ctaHandle,
-                lineHeight: 1,
-                minWidth: 0,
-                overflow: 'hidden',
-                textOverflow: 'ellipsis',
-                whiteSpace: 'nowrap',
-                margin: 0
-              }}
-            >
-              {handle}
-            </p>
-          </span>
-        </div>
-      </div>
+        {title || 'Kesimpulan'}
+      </p>
+      {body ? (
+        <p
+          className='break-words text-white'
+          style={{ fontSize: t.ctaBody, lineHeight: 1.42, margin: 0, textWrap: 'pretty' }}
+        >
+          {body}
+        </p>
+      ) : null}
     </div>
-  )
-}
+
+    <div
+      className='flex w-full items-center justify-between'
+      style={{
+        background: 'var(--template-accent)',
+        color: 'var(--template-ink)',
+        borderRadius: '0.9cqw',
+        padding: `${t.ctaButtonPadY} ${t.ctaButtonPadX}`,
+        boxSizing: 'border-box'
+      }}
+    >
+      <span style={{ fontSize: t.ctaButtonFont, fontWeight: 700, lineHeight: 1 }}>Simpan &amp; Bagikan</span>
+      <span aria-hidden='true' className='flex items-center justify-center' style={{ width: t.footerArrow, height: t.footerArrow }}>
+        <ArrowRightIcon className='size-[65%]' />
+      </span>
+    </div>
+  </div>
+)
 
 const VideoLayer = ({
   url,
@@ -500,11 +438,11 @@ export const TemplateSlide = ({
   onVideoTimeUpdate,
   onVideoPlayingChange,
   framing,
-  category = 'NEWS',
+  category = 'BERITA',
   headline,
   opening,
   handle = '@account',
-  footerLabel = 'Read more',
+  footerLabel = 'Baca selengkapnya',
   textStyle,
   role,
   isSlide = false,
@@ -515,7 +453,7 @@ export const TemplateSlide = ({
   const isCta = resolvedRole === 'cta'
   const style = normalizeTextStyle(textStyle)
   const t = tokens(aspect, style)
-  const title = isCta ? (headline ?? '') : headline || (isContent ? 'POINT TITLE' : 'MAIN CONTENT TITLE')
+  const title = isCta ? (headline ?? '') : headline || (isContent ? 'JUDUL POIN' : 'JUDUL UTAMA')
   const body = isContent ? (opening?.trim() ? opening : DEFAULT_CONTENT_BODY) : opening
   const titleScale = isContent ? textStyleScale(style, 'slide_title') : textStyleScale(style, 'cover_title')
   const bodyScale = isContent ? textStyleScale(style, 'slide_body') : textStyleScale(style, 'cover_opening')
@@ -619,7 +557,7 @@ export const TemplateSlide = ({
       )}
 
       {isCta ? (
-        <CtaPanel values={{ text: body ?? '', keyword: title || undefined }} handle={handle} t={t} square={aspect === '1/1'} />
+        <ClosingPanel title={title} body={body ?? ''} t={t} />
       ) : (
         <div
           className='relative z-10 grid h-full'
@@ -680,7 +618,7 @@ export const TemplateSlide = ({
             )}
           </div>
           <Footer
-            label={resolvedRole === 'single' ? footerLabel : 'Swipe'}
+            label={resolvedRole === 'single' ? footerLabel : 'Geser'}
             handle={handle}
             t={t}
           />

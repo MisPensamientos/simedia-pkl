@@ -14,7 +14,7 @@ use App\Models\User;
 use Illuminate\Database\Seeder;
 
 /**
- * Five published posts with a publication row each, plus five drafts.
+ * Fifty published posts with a publication row each, plus ten drafts.
  *
  * Every post is written against its account's own template, and the picture is only the source
  * material: `ContentPreview` draws the template with the post's headline, category and handle over
@@ -28,22 +28,33 @@ use Illuminate\Database\Seeder;
  */
 class DemoContentSeeder extends Seeder
 {
-    /** Five posts across the three connected accounts: two, two, and one. */
-    private const POSTS = [
-        ['Harbour market at first light', 'Carousel', 5, 5],
-        ['The rice terraces after the rain', 'Single Image', 1, 9],
-        ['A coop that pays in cash', 'Carousel', 4, 12],
-        ['Fishermen turn to seaweed', 'Single Image', 1, 18],
-        ['The waste bank in numbers', 'Carousel', 3, 25],
-    ];
-
-    /** Five drafts, so the strip, the Drafts tab and the Schedule's waiting list have something. */
-    private const DRAFTS = [
-        ['Perubahan rute angkutan', 'Carousel', 3, 1],
-        ['Koperasi nelayan', 'Carousel', 4, 2],
-        ['Pekan literasi', 'Carousel', 3, 3],
-        ['Irigasi tetes', 'Single Image', 1, 4],
-        ['Pasar pagi', 'Single Image', 1, 6],
+    /**
+     * Fifty published posts and ten drafts. The gaps are two days apart so the 90-day analytics
+     * window has a rising and falling history instead of one flat spike.
+     *
+     * @var list<string>
+     */
+    private const TOPICS = [
+        'Harbour market at first light',
+        'The rice terraces after the rain',
+        'A coop that pays in cash',
+        'Fishermen turn to seaweed',
+        'The waste bank in numbers',
+        'Pasar pagi di tepi sungai',
+        'Irigasi tetes masuk desa',
+        'Sekolah lapang cuaca',
+        'Bank sampah unit baru',
+        'Jalur angkutan berubah',
+        'Panen raya di pesisir',
+        'Koperasi nelayan tumbuh',
+        'Literasi digital warga',
+        'Embung kecil yang menolong',
+        'Kebun bibit bersama',
+        'Penerangan jalan desa',
+        'Pasar ikan kembali ramai',
+        'Ancaman kabut asap',
+        'Rel kereta barang',
+        'Air bersih untuk dusun',
     ];
 
     public function run(): void
@@ -64,10 +75,18 @@ class DemoContentSeeder extends Seeder
             return;
         }
 
-        foreach (self::POSTS as $index => [$title, $type, $slides, $daysAgo]) {
+        $topics = self::TOPICS;
+
+        for ($index = 0; $index < 50; $index++) {
             $account = $accounts[$index % $accounts->count()];
-            $at = now()->subDays($daysAgo)->startOfHour();
-            $content = $this->content($user, $account, $title, $type, $slides, $at, ContentStatus::Published);
+            $title = $topics[$index % count($topics)];
+            $type = $index % 3 === 0 ? 'Single Image' : 'Carousel';
+            $slides = $type === 'Carousel' ? 3 + ($index % 3) : 1;
+            // Two days between posts: the 90-day chart has a shape, and the Content page has
+            // enough history to paginate.
+            $at = now()->subDays(1 + $index * 2)->startOfHour();
+            $aspect = [ContentAspect::Portrait, ContentAspect::Square, ContentAspect::Wide][$index % 3];
+            $content = $this->content($user, $account, $title, $type, $slides, $at, ContentStatus::Published, $aspect);
 
             $schedule = new Schedule;
             $schedule->forceFill([
@@ -84,10 +103,13 @@ class DemoContentSeeder extends Seeder
             ])->save();
         }
 
-        foreach (self::DRAFTS as $index => [$title, $type, $slides, $daysAgo]) {
+        for ($index = 0; $index < 10; $index++) {
             $account = $accounts[$index % $accounts->count()];
-            $at = now()->subDays($daysAgo)->startOfHour();
-            $this->content($user, $account, $title, $type, $slides, $at, ContentStatus::Draft);
+            $title = $topics[$index % count($topics)].' (draft)';
+            $type = $index % 2 === 0 ? 'Carousel' : 'Single Image';
+            $slides = $type === 'Carousel' ? 3 : 1;
+            $at = now()->subDays($index)->startOfHour();
+            $this->content($user, $account, $title, $type, $slides, $at, ContentStatus::Draft, ContentAspect::Portrait);
         }
     }
 
@@ -101,17 +123,18 @@ class DemoContentSeeder extends Seeder
         string $type,
         int $slides,
         \DateTimeInterface $at,
-        ContentStatus $status
+        ContentStatus $status,
+        ContentAspect $aspect
     ): Content {
         $isCarousel = $type === 'Carousel';
-        $slideUrls = array_map(fn (int $i): string => $this->picture($title, $i), range(0, $slides - 1));
+        $slideUrls = array_map(fn (int $i): string => $this->picture($title, $i, $aspect), range(0, $slides - 1));
 
         $content = new Content;
         $content->forceFill([
             'user_id' => $user->id,
             'title' => $title,
             'content_type' => ContentType::from($type),
-            'aspect' => ContentAspect::Portrait,
+            'aspect' => $aspect,
             'status' => $status,
             // Real photographs so the sample looks like something an operator saved; the seam in
             // `TemplateSlide` only shows on a picture, never on a flat block.
@@ -155,10 +178,16 @@ class DemoContentSeeder extends Seeder
     /**
      * A stable 4:5 photograph per post and slide.
      */
-    private function picture(string $title, int $slide): string
+    private function picture(string $title, int $slide, ContentAspect $aspect): string
     {
         $seed = strtolower(preg_replace('/[^a-z0-9]+/i', '-', $title));
+        [$width, $height] = match ($aspect) {
+            ContentAspect::Square => [1080, 1080],
+            ContentAspect::Wide => [1600, 900],
+            ContentAspect::Reels => [1080, 1920],
+            ContentAspect::Portrait => [1080, 1350],
+        };
 
-        return 'https://picsum.photos/seed/'.trim((string) $seed, '-').'-'.$slide.'/1080/1350';
+        return 'https://picsum.photos/seed/'.trim((string) $seed, '-').'-'.$slide.'/'.$width.'/'.$height;
     }
 }

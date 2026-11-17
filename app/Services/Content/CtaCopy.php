@@ -5,41 +5,44 @@ namespace App\Services\Content;
 use RuntimeException;
 
 /**
- * The one CTA contract shared by Create and Sentiment: every invitation points at this post or
- * this account, and nothing else.
+ * The closing-slide contract shared by Create and Sentiment.
+ *
+ * The canvas supplies the "Simpan & Bagikan" button, so the model writes a conclusion title and
+ * closing copy, never an engagement instruction. The text still must not point at a source,
+ * another account, or a URL.
  */
 final class CtaCopy
 {
     public const PROMPT_RULES = <<<'RULES'
-- For the CTA slide, invite only one or more of: like this post, comment on this post, share this post, follow this account.
-- Every CTA must point to this post or this account.
-- "Bagikan" must name "postingan ini" or "konten ini".
-- "Ikuti" must name "akun ini".
-- Add no other call to action.
+- The closing slide has a non-empty conclusion title and a non-empty closing text.
+- Write the last `slide_headlines` entry as the conclusion title for the closing slide.
+- Write the last `slide_bodies` entry as the closing text for the closing slide; it is not a call to action.
+- Write the conclusion as a short summary of what the post leaves behind.
+- Write the closing text as one or two sentences that close the story, not as a call to action.
+- The "Simpan & Bagikan" button is drawn by the template; do not write a button label or an invitation to like, comment, follow, or share.
 - Never write "simak terus", "simak informasi", or "baca selengkapnya".
 - Never point to another account, another person, an external site, or a URL.
 - Never repeat the account handle; the template draws it.
 - Never name the source publication or publisher.
 - Never mention the source article, "artikel", "sumber", or "selengkapnya".
-- Do not invite the reader to read, open, visit, or find the article.
-- Keep the CTA to one short sentence.
 RULES;
 
     /**
      * @var array<string, mixed>
      */
     public const CONTEXT = [
-        'target' => 'this_account',
-        'allowed' => ['like', 'comment', 'share', 'follow'],
-        'share_targets' => ['postingan ini', 'konten ini'],
-        'follow_targets' => ['akun ini'],
+        'closing' => true,
+        'title_key' => 'slide_headlines[last]',
+        'body_key' => 'slide_bodies[last]',
+        'button_label' => 'Simpan & Bagikan',
+        'target' => 'this_post',
         'handle_in_template' => true,
         'source_target' => false,
         'forbidden_mentions' => ['source publication', 'article', 'selengkapnya', 'simak', 'URL'],
     ];
 
     /**
-     * @throws RuntimeException when the CTA points away from this post or account.
+     * @throws RuntimeException when the closing copy points away from this post or account.
      */
     public static function validate(string $body, ?string $source = null): void
     {
@@ -47,36 +50,25 @@ RULES;
         $lower = mb_strtolower($text);
 
         if ($text === '') {
-            throw new RuntimeException('The AI left the CTA slide empty.');
+            throw new RuntimeException('The AI left the closing slide empty.');
         }
 
         if (str_contains($lower, 'http') || str_contains($lower, 'www.') || str_contains($text, '@')) {
-            throw new RuntimeException('The CTA must not contain a URL or account handle.');
+            throw new RuntimeException('The closing text must not contain a URL or account handle.');
         }
 
-        foreach (['akun lain', 'klik', 'kunjungi', 'baca', 'artikel', 'sumber', 'selengkapnya', 'swipe', 'geser', 'subscribe', 'langganan', 'unduh', 'tautan', 'link', 'bio'] as $forbidden) {
+        foreach (['akun lain', 'klik', 'kunjungi', 'baca', 'artikel', 'sumber', 'selengkapnya', 'simak', 'swipe', 'geser', 'subscribe', 'langganan', 'unduh', 'tautan', 'link', 'bio'] as $forbidden) {
             if (str_contains($lower, $forbidden)) {
-                throw new RuntimeException('The CTA must only invite engagement with this account.');
+                throw new RuntimeException('The closing text must only refer to this post.');
             }
         }
 
+        if (preg_match('/\b(follow|ikuti|like|sukai|komentari|komentar|bagikan|share)\b/u', $lower) === 1) {
+            throw new RuntimeException('The closing text must close the story, not ask for engagement.');
+        }
+
         if ($source !== null && mb_strlen(trim($source)) >= 3 && str_contains($lower, mb_strtolower(trim($source)))) {
-            throw new RuntimeException('The CTA must not point to the source publication.');
-        }
-
-        if (! preg_match('/\b(sukai|like|komentari|komentar|comment|bagikan|share|ikuti|follow)\b/u', $lower)) {
-            throw new RuntimeException('The CTA must invite likes, comments, shares, or follows on this account only.');
-        }
-
-        if ((str_contains($lower, 'bagikan') || str_contains($lower, 'share'))
-            && ! str_contains($lower, 'postingan ini')
-            && ! str_contains($lower, 'konten ini')) {
-            throw new RuntimeException('The CTA share must point to this post.');
-        }
-
-        if ((str_contains($lower, 'ikuti') || str_contains($lower, 'follow'))
-            && ! str_contains($lower, 'akun ini')) {
-            throw new RuntimeException('The CTA follow must point to this account.');
+            throw new RuntimeException('The closing text must not point to the source publication.');
         }
     }
 }

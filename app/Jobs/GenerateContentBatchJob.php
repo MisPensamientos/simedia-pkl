@@ -105,6 +105,11 @@ class GenerateContentBatchJob implements ShouldQueue
             if ($format === ContentType::Carousel) {
                 $slideHeadlines = $this->strings($output['slide_headlines'] ?? null, $slideCount);
                 $slideBodies = $this->strings($output['slide_bodies'] ?? null, $slideCount);
+
+                if (trim($slideHeadlines[$slideCount - 1]) === '') {
+                    throw new RuntimeException('The AI left the closing title empty.');
+                }
+
                 CtaCopy::validate($slideBodies[$slideCount - 1]);
                 $slideMediaUrls = $referenceImage ? array_fill(0, $slideCount, $referenceImage) : null;
             }

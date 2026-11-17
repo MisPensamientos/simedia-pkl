@@ -86,14 +86,19 @@ const untilLastFilled = (urls: (string | null)[]): (string | null)[] => {
  */
 export const slideUrls = (content: Content): (string | null)[] => {
   const targetSlides = untilLastFilled(content.targets?.[0]?.media_urls ?? [])
+  const version =
+    content.versions?.find((entry) => entry.id === content.selected_version_id) ?? content.versions?.[0]
+  const versionSlides = untilLastFilled(version?.slide_media_urls ?? [])
+
+  // An image batch fills the selected version slide by slide; the target's media list can still be
+  // the one-cover seed from Sentiment. The longer list is the one that contains the drawn slides.
+  if (versionSlides.length > targetSlides.length) {
+    return versionSlides
+  }
 
   if (targetSlides.length > 0) {
     return targetSlides
   }
-
-  const version =
-    content.versions?.find((entry) => entry.id === content.selected_version_id) ?? content.versions?.[0]
-  const versionSlides = untilLastFilled(version?.slide_media_urls ?? [])
 
   return versionSlides.length > 0 ? versionSlides : content.media_url ? [content.media_url] : []
 }
