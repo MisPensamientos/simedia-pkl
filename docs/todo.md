@@ -4,7 +4,7 @@ Dokumen ini adalah sumber kebenaran status. Setiap baris harus bisa dibuktikan: 
 
 Keterangan status: `[x]` selesai dengan bukti, `[ ]` belum, `[!]` terhambat menunggu keputusan atau sumber daya, `[-]` di luar cakupan.
 
-Terakhir diperbarui: 2026-11-17, pada commit `8115198`.
+Terakhir diperbarui: 2026-11-17, pada commit `4c0ba3f`.
 
 ## 1. Ringkasan
 
