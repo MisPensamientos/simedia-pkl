@@ -53,6 +53,7 @@ export type ContentTarget = {
   template_id: string | null
   media_urls: string[]
   rendered_media_urls: string[]
+  rendered_fingerprint: string | null
   preview_url: string | null
 }
 

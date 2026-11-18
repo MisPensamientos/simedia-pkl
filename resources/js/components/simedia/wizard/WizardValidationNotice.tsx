@@ -1,7 +1,6 @@
 import { CaretDownIcon } from '@phosphor-icons/react'
 
 import { cn } from '@/lib/utils'
-import { locksStaticFields } from '@/lib/wizard'
 import type { WizardDraft, WizardStep } from '@/types/wizard'
 
 export type DetailTabKey = 'text' | 'caption' | 'crop'
@@ -33,25 +32,12 @@ export const missingForStep = (step: WizardStep, draft: WizardDraft): MissingFie
       missing.push({ label: 'Title', fieldId: 'content-title', tab: 'text', slideIndex: 0 })
     }
 
-    const locked = locksStaticFields(draft.templateId)
-
-    if (!locked && !draft.category.trim()) {
-      missing.push({ label: 'Category', fieldId: 'content-category', tab: 'text', slideIndex: 0 })
-    }
-
     if (!draft.caption.trim()) {
       missing.push({ label: 'Caption', fieldId: 'text-field-caption', tab: 'caption' })
     }
 
     if (!draft.hashtags.trim()) {
       missing.push({ label: 'Hashtags', fieldId: 'content-hashtags', tab: 'caption' })
-    }
-
-    // Opening text and the cover title are drawn on the cover in both formats, so both are required
-    // either way. They must be listed before the format check, or a one-slide draft blocks Next
-    // without naming the field that is missing.
-    if (!locked && !draft.opening.trim()) {
-      missing.push({ label: 'Opening text', fieldId: 'text-field-cover_opening', tab: 'text', slideIndex: 0 })
     }
 
     if (!draft.headline.trim()) {

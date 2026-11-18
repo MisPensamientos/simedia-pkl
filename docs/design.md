@@ -295,13 +295,16 @@ Aturan alur Create:
 - Langkah Publication menutup kolom fakta dengan switch `Schedule content`, dan switch itu memilih satu aksi terminal per keadaan. Saat tertutup muncul tombol `Publish now`; saat terbuka muncul kolom `Date` dan `Time` tanpa tombol. Kolomnya dirender bersyarat, bukan disembunyikan, sehingga tab tidak pernah berhenti di kolom yang tidak terlihat.
 - Switch yang sama mengganti aksi tombol di bilah atas: `Save draft` menjadi `Schedule`. Bilah atas merender aksi bernama apa pun sebagai teks, dan aksi generik `Next` tetap berupa panah. Tiga aksi memanggil `onSave` dengan `submission.action` berisi `draft`, `schedule`, atau `publish`.
 - `Publish now` tidak boleh tampil bersama `Schedule`: dua tombol terminal dalam satu layar saling bertentangan dan terbit ke Instagram sulit ditarik. `Schedule` mati sampai `Date` dan `Time` terisi, dan `Date` memakai `min` hari ini sehingga jadwal tidak bisa jatuh ke masa lalu. `Publish now` menyimpan draf lalu memanggil `POST /api/v1/contents/publish` untuk draf itu, sehingga tidak perlu menekan `Schedule` lebih dulu; `Schedule` menyimpan draf lalu memanggil `POST /api/v1/contents/{id}/schedule` dengan waktu UTC.
+- Save draft, Schedule, dan Publish now memakai kontrak readiness yang sama untuk semua template. Category dan opening bersifat opsional; Editorial Card tetap menampilkannya read-only, tetapi tidak punya jalur save khusus. Setelah aksi selesai, Create kembali ke Content tab `All`, bukan `Drafts`.
+- Save draft selalu berakhir dengan `rendered_media_urls`; render dipakai ulang jika fingerprint input masih sama. Schedule dan Publish now memakai render itu tanpa menggambar ulang; jika render gagal, aksi dihentikan sebelum save.
 - Kolom fakta Publication bergulir dengan scrollbar tersembunyi; dengan jadwal terbuka isinya lebih tinggi dari panel, dan tombol `Publish now` serta catatan penutup tetap terjangkau lewat gulir.
 - Jumlah slide diisi di baris AI pada langkah How, bukan di dalam wizard. Nilai di atas lima dikoreksi saat diketik, sehingga kolom tidak pernah menampilkan angka yang tidak bisa ditampung draf.
 - Input Slides berada di toolbar kanan langkah Reference, sejajar horizontal dengan tabs dan Refresh; nilainya dibatasi 1–5 tanpa teks bantuan.
 - Strip kartu referensi menaruh gutter `md:px-5` di pembungkus, bukan di `ul` yang ikut tergulir, dan `md:scroll-pl-5` mengembalikan snap serta fokus kartu ke dalam gutter. Mask memakai gerbang opak 32px lalu ramp 64px, sehingga gutter 16–20px selalu di area opak dan pergeseran satu piksel tidak menembus fade.
 - Tahap Generate with AI memakai bar progres datar tanpa gradien; tahap yang berjalan ditandai lingkaran berputar dan kata `In progress`, yang selesai ditandai cek dan `Done`. Tampilannya `AiProcessView` di dalam dialog yang sama, bukan dialog kedua di atasnya.
+- Copy AI memakai Google AI Studio. Setiap slide mendapat fokus berbeda; headline/body tidak boleh berulang, caption tidak menyalin kalimat slide, dan hashtag harus unik. Pelanggaran diperbaiki sekali, lalu generation gagal jika masih berulang.
 - Hasil generate mendarat di tahap Media supaya gambar yang dihasilkan terlihat pertama, baru Detail dengan teks yang sudah terisi.
-- Gambar AI mengikuti judul dan copy slide, bukan potret bawaan. Reference dari cover dipakai untuk mempertahankan wajah tokoh publik atau subjek berita; orang tak bernama ditampilkan dari belakang atau samping, dipotong, disiluet, atau di-blur. Tanpa reference, wajah yang bisa dikenali tidak digambar. Untuk cerita bertokoh publik, slide gambar pertama yang sedang dibuat memakai satu scene press-conference tetap; tokoh politik memakai template politik dengan latar pemerintah/partai tanpa logo, sedangkan tokoh publik lain memakai template netral. Slide 2 menampilkan orang biasa yang melakukan aktivitas berita dengan wajah terlihat, berbeda satu sama lain, dan tidak mirip tokoh; untuk cerita tokoh politik, slide 2 memakai template political-citizen walaupun slide 1 sudah berisi foto sumber; slide 3 dan seterusnya memakai bangunan, alam, objek, atau orang tanpa wajah jelas. Hanya slide gambar pertama yang memakai model gambar tokoh melalui Cloudflare langsung; slide lain memakai FLUX.1 Schnell langsung ke Cloudflare.
+- Gambar AI mengikuti judul dan copy slide. Cover memakai foto sumber. Slide 2 dan seterusnya memakai FLUX.1 schnell text-to-image tanpa reference; wajah orang boleh terlihat tetapi setiap orang anonim, berbeda, dan tidak menyerupai tokoh publik atau orang di cover. Tidak ada scene press-conference tetap. Overlay template tetap menggambar nama dan copy asli.
 - Semua dialog Create memasang `disablePointerDismissal`: klik di luar dialog tidak menutupnya. Hanya tombol tutup, `Prev`, atau Escape yang menutup, supaya klik nyasar tidak membuang draf yang sudah diisi.
 
 ### Alur Content
@@ -488,12 +491,12 @@ Menekan kartu membuka dialog detail yang sama dengan modul Content, ditambah blo
 | Huruf | Archivo |
 | Skala teks | 1 sampai 100 persen per kolom; 100 adalah ukuran dasar template |
 | Kolom | Judul cover, teks pembuka, judul poin, penjelasan, CTA |
-| Kredit | Kredit foto opsional; sumber berita dan caption mengikuti checkbox |
+| Kredit | Sumber berita opsional; baris `Sumber:` di kanan atas kanvas. Checkbox `Show news source` ada di tab Text slide 1; checkbox `Write source in the caption too` ada di bawah caption. Photo credit tidak lagi ditampilkan atau diminta |
 | Editorial Card | Kartu putih auto-height di atas foto, handle akun kapital, tombol Simpan/Bagikan/Notifikasi; tanpa counter |
 | Penutup | Judul kesimpulan, closing text, tombol `Simpan & Bagikan`; tanpa badge/handle |
 | Perataan | Isi rata kanan kiri; judul, tag, CTA, dan handle rata kiri |
 | Media | object-contain; gambar tidak dipotong |
-| Atribusi | Sumber gambar tampil di kanvas dan di caption |
+| Atribusi | Sumber gambar tampil di kanvas dan, bila dipilih, di caption sebagai `Sumber:`; caption tidak menduplikasi baris yang sudah ada |
 | Tema | Kanvas tidak mengikuti tema gelap aplikasi |
 | Bila teks meluap | Bungkus dulu, kecilkan sampai batas minimum, lalu tolak dengan saran regenerasi. Pemotongan teks tidak pernah menjadi hasil akhir |
 

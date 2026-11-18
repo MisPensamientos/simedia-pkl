@@ -2,6 +2,7 @@ import { AutoGrowTextarea } from '@/components/simedia/wizard/AutoGrowTextarea'
 import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
 import { Slider } from '@/components/ui/slider'
+import { ScrollArea } from '@/components/ui/scroll-area'
 import { TEXT_STYLE_FIELDS } from '@/lib/text-style'
 import { cn } from '@/lib/utils'
 import type { TextStyleKey } from '@/types/wizard'
@@ -23,6 +24,7 @@ export const TextField = ({
   onChange,
   onPercentChange,
   maxRows = 6,
+  scrollable = false,
   placeholder,
   showSize = true,
   hint,
@@ -45,6 +47,8 @@ export const TextField = ({
   onChange: (value: string) => void
   onPercentChange: (percent: number) => void
   maxRows?: number
+  /** Put the textarea in the shadcn ScrollArea once it reaches its visible height. */
+  scrollable?: boolean
   placeholder?: string
   showSize?: boolean
   /** Small trailing note beside the label, e.g. "(optional)". */
@@ -75,6 +79,28 @@ export const TextField = ({
   const id = slideIndex === undefined ? baseId : `${baseId}-${slideIndex}`
   const sizeId = `${id}-size`
   const field = fieldFor(fieldKey)
+  const textarea = (
+    <AutoGrowTextarea
+      id={id}
+      rows={1}
+      maxRows={scrollable ? 100 : maxRows}
+      value={value}
+      readOnly={readOnly}
+      placeholder={placeholder}
+      onChange={(event) => onChange(event.target.value)}
+      aria-invalid={invalid || undefined}
+      className={cn(
+        readOnly && 'cursor-default opacity-70',
+        // One grey fill for every editor field, matching the plain inputs above the textareas;
+        // the dark variant is repeated because the textarea primitive sets its own dark fill.
+        'bg-muted dark:bg-muted min-h-11 resize-none rounded-lg',
+        // The empty-field outline outranks hover and focus, so a filled-in field is the only
+        // thing that clears it.
+        invalid &&
+          'border-destructive ring-destructive/20 ring-2 hover:border-destructive focus-visible:border-destructive focus-visible:ring-destructive/30'
+      )}
+    />
+  )
 
   return (
     <div className={cn('flex flex-col gap-2', className)}>
@@ -112,26 +138,7 @@ export const TextField = ({
         ) : null}
       </div>
 
-      <AutoGrowTextarea
-        id={id}
-        rows={1}
-        maxRows={maxRows}
-        value={value}
-        readOnly={readOnly}
-        placeholder={placeholder}
-        onChange={(event) => onChange(event.target.value)}
-        aria-invalid={invalid || undefined}
-        className={cn(
-          readOnly && 'cursor-default opacity-70',
-          // One grey fill for every editor field, matching the plain inputs above the textareas;
-          // the dark variant is repeated because the textarea primitive sets its own dark fill.
-          'bg-muted dark:bg-muted min-h-11 resize-none rounded-lg',
-          // The empty-field outline outranks hover and focus, so a filled-in field is the only
-          // thing that clears it.
-          invalid &&
-            'border-destructive ring-destructive/20 ring-2 hover:border-destructive focus-visible:border-destructive focus-visible:ring-destructive/30'
-        )}
-      />
+      {scrollable ? <ScrollArea className='h-[10rem]'>{textarea}</ScrollArea> : textarea}
 
       {showSize && (
       <div className='flex flex-col gap-1.5'>

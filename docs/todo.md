@@ -10,7 +10,7 @@ Terakhir diperbarui: 2026-11-17, pada commit `4d2a99f`.
 
 | Hal | Keadaan |
 | --- | --- |
-| Test | `php artisan test --compact`: **710 lulus**, 3.834 assertion |
+| Test | `php artisan test --compact`: **715 lulus**, 3.848 assertion |
 | Type check, lint, build | `npm run typecheck`, `npx eslint resources/js`, `npm run build` — bersih |
 | Berkas test / berkas frontend | 75 berkas test, 108 berkas `.ts`/`.tsx` |
 | Halaman | Lima: Dashboard, Content, Schedule, Accounts, Analytics; Create adalah modal di halaman mana pun |
@@ -66,7 +66,7 @@ Berlaku untuk semua pekerjaan, termasuk agen.
 | Wizard tiga langkah terkunci | [x] | `CreateWizard`, `WizardStepNav`, `stepComplete` |
 | Kanvas template dengan aksen per template | [x] | `TemplateSlide` menulis `--template-accent`, `--template-tag-bg`, `--template-footer-bg` |
 | Latar sintetis berlabel pada pratinjau | [x] | `syntheticBackdrop`, label `Synthetic backdrop` |
-| Simpan draf lewat API | [x] | `apiRequest`; draft melewati render snapshot slide, lalu `router.reload`/visit ke tab `drafts`; target membawa `media_urls`; sumber berita ikut tersimpan |
+| Simpan draf lewat API | [x] | `apiRequest`; draft melewati render snapshot slide, lalu `router.reload`/visit ke tab `all`; target membawa `media_urls`; sumber berita ikut tersimpan |
 | Publish now dan Schedule dari wizard | [x] | `POST /api/v1/contents/{id}/schedule`; `pages/create.tsx` memanggil publish atau schedule setelah simpan; test `the wizard can schedule a draft for a future time`, `a publish action publishes the saved draft after saving it`, `the create page acts on the action the wizard reported`; galat tanpa akun menunjuk `instagram_account_id` |
 | Edit draf memulihkan seluruh teks | [x] | `draftFromContent` membaca `supporting_text`, `cover_category`, `slide_headlines`, `slide_bodies`, `text_style`; test `editing a saved draft restores its opening, category, slide copy and text sizes` |
 | Batal generasi tidak menimpa wizard | [x] | `run` ref di `use-ai-generation.ts`; retry memakai PATCH draf yang sama |
@@ -88,15 +88,16 @@ Berlaku untuk semua pekerjaan, termasuk agen.
 | AI composition Reels | [x] | `ContentGenerationController` menerima `ContentType::Reels`; test `ContentGenerationTest` |
 | Scrape Reels | [x] | `video_url` disimpan, picker menandai Reels, seed wizard memakai satu video 9:16; test `PostRefresherTest`, `CreateAiFlowTest` |
 | Field statis Editorial Card | [x] | Category dan Opening text read-only; AI mempertahankan nilai sumber lewat `locked_fields`; test `ContentGenerationTest`, `WizardDetailStepTest` |
+| Readiness save seragam | [x] | Semua template memakai `stepComplete`/`missingForStep` yang sama; category dan opening tidak lagi menjadi gerbang save; Editorial Card hanya read-only; test `WizardDetailStepTest`, `RenderedSlideSaveTest` |
+| Render media saat save | [x] | Save draft merender bila fingerprint berubah dan menyimpan `rendered_media_urls`; Schedule/Publish memakai ulang render yang fingerprint-nya cocok; render gagal menghentikan save; test `ContentUpdateTest`, `RenderedSlideSaveTest` |
 | Pratinjau konten seragam | [x] | `ContentPreview` memakai role cta, text style tersimpan, dan handle akun; detail/grid/strip/dashboard/batch mengirim handle; test `ContentPreviewTest` | `ContentPreview` memakai role cta, text style tersimpan, dan handle akun; detail/grid/dashboard mengirim handle; test `ContentPreviewTest` |
-| Kredit foto | [x] | `photo_credit`, `show_source`, `credit_in_caption` tersimpan per versi dan dirender opsional |
+| Kredit sumber | [x] | `show_source` di tab Text slide 1 mengatur baris `Sumber:` di kanan atas kanvas; `credit_in_caption` di bawah caption menambah/menghapus baris source segera; photo credit tidak lagi ditampilkan atau diminta; caption tidak menduplikasi baris |
 | Teks template Indonesia | [x] | Sampel cover/content, fallback body, footer `Baca selengkapnya`/`Geser`, kategori `BERITA`, dan `Latar sintetis` memakai bahasa Indonesia |
 | Desain closing slide | [x] | `ClosingPanel` full-bleed: judul kesimpulan, closing text, tombol `Simpan & Bagikan`; tanpa badge/handle; test `WizardPrimitivesTest`, `WizardDetailStepTest` |
 | Retry teks 503 | [x] | `RiverTextGenerator` mengulang 503/koneksi maksimal 3 kali dengan jeda; test transien 503 |
-| Generasi gambar AI | [x] | `GenerateImageBatchJob` lewat Cloudflare langsung; `flux-2-dev` untuk slide tokoh dan `flux-1-schnell` untuk slide lain; prompt mengikuti konteks cerita |
-| Slide 2 politik | [x] | `PoliticalHumanActivity`; konteks tokoh politik tetap dikirim ke slide 2 saat slide 1 sudah berisi source media; test `ImageGenerationBatchTest` |
-| Provider gambar | [x] | Cloudflare langsung untuk FLUX.2 (slide tokoh) dan FLUX.1 Schnell (slide lain); tidak ada 9Router untuk gambar |
-| Scene tokoh publik | [x] | `FigureScene::PressConference` dan `PoliticalPressConference`; slide gambar pertama yang dibuat memakai figure model + reference; slide 2 memakai `SUBJECT_HUMAN_ACTIVITY`; slide 3+ tanpa wajah; test `ImageGenerationBatchTest`, `ImageSubjectPlannerTest` |
+| Generasi gambar AI | [x] | `GenerateImageBatchJob` lewat Cloudflare langsung; satu model `@cf/black-forest-labs/flux-1-schnell`; satu request JSON per slide; test `ImageGenerationBatchTest` |
+| Wajah anonim slide 2+ | [x] | Slide 1 memakai foto sumber; slide 2+ selalu text-to-image tanpa reference; wajah boleh terlihat tetapi anonim dan berbeda; tidak ada classifier figure atau scene press-conference; test `ImageGenerationBatchTest` |
+| Prompt gambar kontekstual | [x] | `ImagePromptBuilder` memakai judul dan copy slide; `anonymousPeople` memakai `SUBJECT_HUMAN_ACTIVITY`, cover memakai `SUBJECT_NO_REFERENCE`; tidak ada reference; test `ImageGenerationBatchTest` |
 | Prompt gambar kontekstual | [x] | `ImagePromptBuilder` memakai judul dan copy slide; blok `[SUBJECT]` membedakan tokoh publik, orang tak bernama dari belakang/samping atau blur, dan tanpa orang; test `ImageGenerationBatchTest` |
 | Batas tunggu generasi | [x] | `GENERATION_WAIT_MS` 3 menit, pesan menyebut worker antrean |
 | Slide Publication lengkap | [x] | `PublicationStep` memakai `slidesFor(total, draft.slides)`; `SlideTrack` membiarkan parent memotong; tab Slide 2/Closing tampil; test `WizardPublicationStepTest` |
@@ -124,6 +125,7 @@ Berlaku untuk semua pekerjaan, termasuk agen.
 | Gambar lintas host masuk kanvas | [x] | `POST /api/v1/media/proxy` menjawab path `/storage/...` same-origin (bukan URL berhost), karena gambar lintas origin membuat ekspor gagal dengan galat CORS; test `a proxied picture is answered as a path on this origin` |
 | Notifikasi di halaman Create | [x] | Halaman itu dulu menggambar `<main>` sendiri, bukan `AppLayout`, sehingga `Toaster` tidak terpasang dan semua toast bisu; kini `Toaster` terpasang di halaman Create; test `CreateToastsVisibleTest` |
 | Slide hasil template dikirim ke Instagram | [x] | `lib/slide-snapshot.ts` merender tiap slide 1080px di browser saat simpan, unggah lewat `POST /api/v1/media`, simpan ke `content_targets.rendered_media_urls`; `InstagramPublisher` memakai kolom itu; test `RenderedMediaTest`, `RenderedMediaRequiredTest`, `RenderedSlideSaveTest` |
+| Fingerprint render | [x] | `renderFingerprint` mencakup template, media, copy, source, dan text style; target menyimpan `rendered_fingerprint`; render dipakai ulang hanya saat fingerprint sama |
 | Foto dari host lain masuk kanvas | [x] | `POST /api/v1/media/proxy` menyalin gambar publik ke origin ini (CORS), menolak host privat; test `MediaProxyTest` |
 | Draf lama tanpa slide render ditolak saat terbit | [x] | Gerbang `PublicationGuard::assertTargetMedia` menjawab 422 dengan langkah perbaikan, bukan menerbitkan foto mentah; draft lama perlu disimpan ulang dari wizard; test `a draft with no rendered slide fails instead of publishing its photograph` |
 | Hapus draf dan hapus massal | [x] | `DELETE /api/v1/contents/{id}`, `DELETE /api/v1/contents/bulk`; UI memanggil lewat `fetch` lalu `router.reload()` |
@@ -294,7 +296,7 @@ Diurutkan dari yang paling menghalangi.
 | Aset Vite | [x] | Build lulus; dev server dijalankan `npm run dev` |
 | Database | [x] | PostgreSQL 18.6 lewat compose simedia (`simedia-postgres`, 127.0.0.1:5432); SQLite hanya untuk test |
 | Cache | [x] | Redis 8.2.10 lewat compose simedia (`simedia-redis`, 127.0.0.1:6379), `CACHE_STORE=redis`; sesi dan antrean tetap `database` |
-| Test backend | [x] | `php artisan test --compact`: 710 lulus, 3.834 assertion. `phpunit.xml` memaksa SQLite `:memory:` dan `APP_ENV=testing` lewat `<server>`, sehingga `DB_CONNECTION=pgsql` dari shell tidak menyentuh database pengembangan |
+| Test backend | [x] | `php artisan test --compact`: 715 lulus, 3.848 assertion. `phpunit.xml` memaksa SQLite `:memory:` dan `APP_ENV=testing` lewat `<server>`, sehingga `DB_CONNECTION=pgsql` dari shell tidak menyentuh database pengembangan |
 | Worker antrean | [ ] | Tidak ada proses `queue:work`/`queue:listen` |
 | Penjadwal | [ ] | `schedule:run` tidak berjalan. `routes/console.php` hanya menjadwalkan `publications:process-scheduled`. `artisan dev` menyalakan `queue:listen` tetapi **tidak** `schedule:work`, jadi jadwal `Auto Schedule` tidak pernah terkirim tanpa proses terpisah |
 | Gateway AI | [x] | 9router di `http://localhost:20128/v1`, 44 model, generasi ±1 detik |

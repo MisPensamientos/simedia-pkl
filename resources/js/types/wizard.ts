@@ -107,6 +107,11 @@ export type TextStyle = Record<TextStyleKey, number>
 export type WizardDraft = {
   sourceMode: WizardSourceMode
   newsId: string | null
+  /** Source carried by an existing draft even when its article is no longer in the picker. */
+  newsSource: string
+  newsUrl: string
+  renderedMediaUrls: string[]
+  renderedFingerprint: string
   accountName: string
   title: string
   category: string

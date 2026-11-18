@@ -25,7 +25,6 @@ export type SlideSnapshot = {
   role: TemplateRole
   slideIndex?: number
   slideCount?: number
-  photoCredit?: string
   showSource?: boolean
   newsSource?: string | null
 }
@@ -90,13 +89,13 @@ export const snapshotSlide = async (slide: SlideSnapshot): Promise<Blob> => {
         layout: template?.layout,
         slideIndex: slide.slideIndex,
         slideCount: slide.slideCount,
-        photoCredit: slide.photoCredit,
         showSource: slide.showSource,
         newsSource: slide.newsSource,
         accent: template?.accent,
         tagBackground: template?.tagBackground,
         footerBackground: template?.footerBackground,
         imageUrl: slide.imageUrl,
+        imageLoading: 'eager',
         framing: slide.framing,
         category: slide.category,
         headline: slide.headline,
@@ -122,8 +121,7 @@ export const snapshotSlide = async (slide: SlideSnapshot): Promise<Blob> => {
     const blob = await toBlob(node as HTMLElement, {
       width,
       height,
-      pixelRatio: 1,
-      cacheBust: true
+      pixelRatio: 1
     })
 
     if (blob === null) {
@@ -163,13 +161,13 @@ export const snapshotTemplateOverlay = async (slide: SlideOverlaySnapshot): Prom
         layout: template?.layout,
         slideIndex: slide.slideIndex,
         slideCount: slide.slideCount,
-        photoCredit: slide.photoCredit,
         showSource: slide.showSource,
         newsSource: slide.newsSource,
         accent: template?.accent,
         tagBackground: template?.tagBackground,
         footerBackground: template?.footerBackground,
         imageUrl: null,
+        imageLoading: 'eager',
         transparent: true,
         framing: { fit: 'cover', x: 50, y: 50, zoom: 1 },
         category: slide.category,
@@ -192,7 +190,6 @@ export const snapshotTemplateOverlay = async (slide: SlideOverlaySnapshot): Prom
       width,
       height,
       pixelRatio: 1,
-      cacheBust: true,
       backgroundColor: 'transparent'
     })
 

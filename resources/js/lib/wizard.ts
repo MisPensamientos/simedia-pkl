@@ -20,6 +20,7 @@ import type { Content, InstagramPost, NewsItem } from '@/types/narvia-types'
 import { VIDEO_INPUT_MAX_SECONDS, VIDEO_MIN_SECONDS, videoMaxSeconds } from '@/lib/video-limits'
 import { slideUrls } from '@/lib/content-grid'
 import { normalizeTextStyle } from '@/lib/text-style'
+import { appendCreditLines, creditLines } from '@/lib/photo-credit'
 
 export const WIZARD_STEPS = ['Media', 'Detail', 'Publication'] as const
 
@@ -239,17 +240,6 @@ export const stepComplete = (step: WizardStep, draft: WizardDraft): boolean => {
         return false
       }
 
-      const locked = locksStaticFields(draft.templateId)
-
-      if (!locked && !draft.category.trim()) {
-        return false
-      }
-
-      // The cover draws both the opening text and the headline in every format, so both are required.
-      if (!locked && !draft.opening.trim()) {
-        return false
-      }
-
       if (!draft.headline.trim()) {
         return false
       }
@@ -343,6 +333,8 @@ export const draftSeedForReference = (
     return {
       sourceMode: 'news',
       newsId: String(item.id),
+      newsSource: item.source,
+      newsUrl: item.url,
       title: item.title,
       headline: item.title,
       media,
@@ -384,6 +376,8 @@ export const draftSeedForReference = (
     return {
       sourceMode: 'instagram',
       newsId: null,
+      newsSource: '',
+      newsUrl: '',
       accountName: (post.handle ?? '').replace(/^@/, ''),
       title: post.headline,
       headline: post.headline,
@@ -462,6 +456,10 @@ export const draftFromContent = (content: Content, accountHandle: string): Parti
   return {
     sourceMode: content.news_source ? 'news' : 'manual',
     newsId: null,
+    newsSource: content.news_source ?? '',
+    newsUrl: content.news_url ?? '',
+    renderedMediaUrls: content.targets?.[0]?.rendered_media_urls ?? [],
+    renderedFingerprint: content.targets?.[0]?.rendered_fingerprint ?? '',
     accountName: accountHandle,
     title: content.title,
     category: version?.cover_category ?? '',
@@ -489,6 +487,48 @@ export const draftFromContent = (content: Content, accountHandle: string): Parti
 
 export const textStyleForPayload = (style: TextStyle): TextStyle => normalizeTextStyle(style)
 
+/** Stable fingerprint of everything that changes the rendered slide. */
+export const renderFingerprint = (
+  draft: WizardDraft,
+  newsSource: string | null,
+  mediaUrls?: (string | null)[]
+): string => {
+  const input = JSON.stringify({
+    templateId: draft.templateId,
+    aspect: draft.aspect,
+    format: draft.format,
+    accountName: draft.accountName,
+    headline: draft.headline,
+    opening: draft.opening,
+    category: draft.category,
+    caption: draft.caption,
+    hashtags: draft.hashtags,
+    newsSource,
+    showSource: draft.showSource,
+    creditInCaption: draft.creditInCaption,
+    textStyle: draft.textStyle,
+    media: draft.media.map((item, index) => ({
+      url: mediaUrls?.[index] ?? item.url,
+      kind: item.kind ?? 'image',
+      coverUrl: item.coverUrl ?? null,
+      framing: item.framing,
+      clipStart: item.clipStart ?? null,
+      clipEnd: item.clipEnd ?? null,
+      keepAudio: item.keepAudio !== false
+    })),
+    slides: draft.slides.map((slide) => ({ headline: slide.headline, body: slide.body }))
+  })
+
+  let hash = 2166136261
+
+  for (let index = 0; index < input.length; index += 1) {
+    hash ^= input.charCodeAt(index)
+    hash = Math.imul(hash, 16777619)
+  }
+
+  return (hash >>> 0).toString(16).padStart(8, '0')
+}
+
 /**
  * Save payload mirroring `StoreContentRequest`.
  *
@@ -500,36 +540,38 @@ export const buildSavePayload = (
   newsSource: { source: string; url: string } | null
 ): WizardSavePayload => {
   const isCarousel = draft.format === 'Carousel'
-  const creditLines = [
-    draft.showSource && newsSource?.source ? `Sumber: ${newsSource.source}` : null,
-    draft.photoCredit.trim() === '' ? null : draft.photoCredit.trim()
-  ].filter((line): line is string => line !== null)
-  const caption = draft.creditInCaption && creditLines.length > 0 && !creditLines.every((line) => draft.caption.includes(line))
-    ? `${draft.caption.trim()}\n\n${creditLines.join('\n')}`
-    : draft.caption.trim()
+  const text = (value: unknown): string => (typeof value === 'string' ? value : '')
+  const slides = Array.isArray(draft.slides) ? draft.slides : []
+  const lines = creditLines({
+    showSource: draft.showSource,
+    newsSource: newsSource?.source ?? null
+  })
+  const caption = draft.creditInCaption
+    ? appendCreditLines(text(draft.caption), lines)
+    : text(draft.caption)
   const cover = draft.media[0]
   const coverUrl = cover ? (cover.publicUrl ?? cover.url) : null
 
   return {
-    title: draft.title.trim(),
+    title: text(draft.title),
     content_type: draft.format,
     aspect: draft.aspect,
-    headline: draft.headline.trim(),
+    headline: text(draft.headline),
     caption,
-    hashtags: parseHashtags(draft.hashtags),
+    hashtags: parseHashtags(text(draft.hashtags)),
     media_url: coverUrl,
     news_source: draft.sourceMode === 'news' ? (newsSource?.source ?? null) : null,
-    news_url: draft.sourceMode === 'news' ? (newsSource?.url ?? null) : null,
+    news_url: draft.sourceMode === 'news' ? (newsSource?.url || null) : null,
     text_style: textStyleForPayload(draft.textStyle),
     image_style: draft.imageStyle,
-    supporting_text: draft.opening.trim() || null,
-    cover_category: draft.category.trim() || null,
-    cover_handle: accountHandleForPayload(draft.accountName),
-    photo_credit: draft.photoCredit.trim() || null,
+    supporting_text: text(draft.opening) || null,
+    cover_category: text(draft.category) || null,
+    cover_handle: accountHandleForPayload(text(draft.accountName)),
+    photo_credit: null,
     show_source: draft.showSource,
     credit_in_caption: draft.creditInCaption,
-    slide_headlines: isCarousel ? draft.slides.map((slide) => slide.headline.trim()) : [],
-    slide_bodies: isCarousel ? draft.slides.map((slide) => slide.body.trim()) : [],
+    slide_headlines: isCarousel ? slides.map((slide) => text(slide.headline)) : [],
+    slide_bodies: isCarousel ? slides.map((slide) => text(slide.body)) : [],
     slide_media_urls: draft.media.map((media) => media.publicUrl ?? media.url),
     slide_framings: draft.media.map((media) => media.framing),
     slide_media_types: draft.media.map((media) => media.kind ?? 'image'),

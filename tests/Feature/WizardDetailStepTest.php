@@ -25,17 +25,19 @@ test('editorial card locks category and opening from AI and editing', function (
     $detail = file_get_contents(resource_path('js/components/simedia/wizard/DetailStep.tsx'));
     $field = file_get_contents(resource_path('js/components/simedia/wizard/TextField.tsx'));
     $wizard = file_get_contents(resource_path('js/lib/wizard.ts'));
+    $createWizard = file_get_contents(resource_path('js/components/simedia/wizard/CreateWizard.tsx'));
 
     expect($detail)->toContain('lockStaticFields')
         ->and($detail)->toContain('readOnly={lockStaticFields}')
         ->and($detail)->toContain("lockStaticFields ? {} : rewriteActions('opening'")
         ->and($field)->toContain('readOnly?: boolean')
         ->and($wizard)->toContain("STATIC_FIELDS_LOCKED_TEMPLATE_IDS = new Set(['simedia-carousel-instadeck'])")
-        ->and($wizard)->toContain('locksStaticFields(draft.templateId)');
+        ->and($createWizard)->toContain('locksStaticFields(draft.templateId)');
 });
 
 test('the closing slide requires a conclusion title as well as closing text', function () {
     $wizard = file_get_contents(resource_path('js/lib/wizard.ts'));
+    $createWizard = file_get_contents(resource_path('js/components/simedia/wizard/CreateWizard.tsx'));
     $notice = file_get_contents(resource_path('js/components/simedia/wizard/WizardValidationNotice.tsx'));
 
     expect($wizard)->toContain('Boolean(ctaSlide?.headline.trim())')

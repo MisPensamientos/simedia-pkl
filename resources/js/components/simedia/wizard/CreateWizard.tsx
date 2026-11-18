@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 
 import { ArrowLeftIcon, XIcon } from '@phosphor-icons/react'
+import { toast } from 'sonner'
 
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
@@ -22,6 +23,7 @@ import {
   stepComplete
 } from '@/lib/wizard'
 import { DEFAULT_TEXT_STYLE } from '@/lib/text-style'
+import { appendCreditLines, creditLines, removeCreditLines } from '@/lib/photo-credit'
 import { cn } from '@/lib/utils'
 import { captureVideoCover } from '@/lib/video'
 import type { InstagramAccount, NarviaTemplate } from '@/types/narvia-types'
@@ -51,6 +53,10 @@ const STEP_WIDTH: Record<WizardStep, string> = {
 const emptyDraft = (accountName: string, templateId: string | null): WizardDraft => ({
   sourceMode: 'manual',
   newsId: null,
+  newsSource: '',
+  newsUrl: '',
+  renderedMediaUrls: [],
+  renderedFingerprint: '',
   accountName,
   title: '',
   category: '',
@@ -91,7 +97,7 @@ export type CreateWizardProps = {
   /** Forces the opening step; a generated draft starts on Media so its pictures are seen first. */
   startAt?: WizardStep
   templates: NarviaTemplate[]
-  news: { id: number; title: string; source: string; imageUrl: string | null }[]
+  news: { id: number; title: string; source: string; url: string; imageUrl: string | null }[]
   onClose: () => void
 
   /** Leaves the wizard from the Media step, back to the screen that opened it. */
@@ -122,10 +128,16 @@ export type CreateWizardProps = {
 export const CreateWizard = ({ accounts, account, initialDraft, startAt, templates, news, onClose, onBack, onSave, embedded = false, flowLabels, flowOffset = 0 }: CreateWizardProps) => {
   // A seeded draft already has its first step done, so it opens on Detail unless told otherwise.
   const [step, setStep] = useState<WizardStep>(startAt ?? (initialDraft?.media?.length ? 1 : 0))
-  const [draft, setDraft] = useState<WizardDraft>(() => ({
-    ...emptyDraft(account?.handle ?? accounts[0]?.handle ?? '', account?.template_id ?? null),
-    ...initialDraft
-  }))
+  const [draft, setDraft] = useState<WizardDraft>(() => {
+    const base = emptyDraft(account?.handle ?? accounts[0]?.handle ?? '', account?.template_id ?? null)
+    const merged = { ...base, ...initialDraft }
+
+    // A generated seed may carry an explicitly undefined field; dropping those keeps the draft's
+    // required string defaults instead of letting save-time `.trim()` calls fail.
+    return Object.fromEntries(
+      Object.entries(merged).filter(([, value]) => value !== undefined)
+    ) as WizardDraft
+  })
   const [mediaStage, setMediaStage] = useState<'upload' | 'crop'>(initialDraft?.media?.length ? 'crop' : 'upload')
   const [activeSlide, setActiveSlide] = useState(0)
   const [saving, setSaving] = useState(false)
@@ -239,6 +251,8 @@ export const CreateWizard = ({ accounts, account, initialDraft, startAt, templat
       ...current,
       sourceMode: 'news',
       newsId: String(item.id),
+      newsSource: item.source,
+      newsUrl: item.url,
       media,
       format,
       slideCount: media.length,
@@ -382,6 +396,35 @@ export const CreateWizard = ({ accounts, account, initialDraft, startAt, templat
     setDraft((current) => ({ ...current, [field]: value }))
   }
 
+  const setShowSource = (value: boolean) => {
+    setDirty(true)
+    setDraft((current) => {
+      const source = news.find((item) => String(item.id) === current.newsId)?.source ?? current.newsSource ?? null
+      const lines = creditLines({ showSource: true, newsSource: source })
+      const caption = current.creditInCaption
+        ? value
+          ? appendCreditLines(current.caption, lines)
+          : removeCreditLines(current.caption, lines)
+        : current.caption
+
+      return { ...current, showSource: value, caption }
+    })
+  }
+
+  const setCreditInCaption = (value: boolean) => {
+    setDirty(true)
+    setDraft((current) => {
+      const source = news.find((item) => String(item.id) === current.newsId)?.source ?? current.newsSource ?? null
+      const lines = creditLines({ showSource: current.showSource, newsSource: source })
+
+      return {
+        ...current,
+        creditInCaption: value,
+        caption: value ? appendCreditLines(current.caption, lines) : removeCreditLines(current.caption, lines)
+      }
+    })
+  }
+
   const setSlideField = (slideId: string, field: 'headline' | 'body', value: string) => {
     setDirty(true)
     setDraft((current) => ({
@@ -446,6 +489,8 @@ export const CreateWizard = ({ accounts, account, initialDraft, startAt, templat
         scheduledAt: action === 'schedule' ? `${draft.schedule.date}T${draft.schedule.time}` : null
       })
       setDirty(false)
+    } catch (caught) {
+      toast.error(caught instanceof Error ? caught.message : 'The content could not be saved.')
     } finally {
       setSaving(false)
     }
@@ -615,11 +660,10 @@ export const CreateWizard = ({ accounts, account, initialDraft, startAt, templat
             onHashtags={(value) => patch({ hashtags: value })}
             onSlideField={setSlideField}
             onTextStyle={setTextStyle}
-            onPhotoCredit={(value) => patch({ photoCredit: value })}
-            onShowSource={(value) => patch({ showSource: value })}
-            onCreditInCaption={(value) => patch({ creditInCaption: value })}
+            onShowSource={setShowSource}
+            onCreditInCaption={setCreditInCaption}
             lockStaticFields={locksStaticFields(draft.templateId)}
-            newsSource={news.find((item) => String(item.id) === draft.newsId)?.source ?? null}
+            newsSource={news.find((item) => String(item.id) === draft.newsId)?.source ?? draft.newsSource ?? null}
             onMediaChange={(id, patch) => setDraft((current) => ({
               ...current,
               media: current.media.map((item) => (item.id === id ? { ...item, ...patch } : item))

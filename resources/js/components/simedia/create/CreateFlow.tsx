@@ -16,6 +16,7 @@ import {
   flowSetupCount,
   flowSteps,
   formatForMediaCount,
+  renderFingerprint,
   slidesFor
 } from '@/lib/wizard'
 import { snapshotSlide, snapshotTemplateOverlay } from '@/lib/slide-snapshot'
@@ -212,46 +213,48 @@ const renderSlides = async (
     }
   }
 
-  const urls: string[] = []
+  try {
+    const imageUrls = reel
+      ? [reelCover]
+      : await Promise.all(
+          Array.from({ length: total }, (_, index) =>
+            proxied(mediaUrls[index] ?? draft.media[index]?.url ?? null)
+          )
+        )
 
-  for (let index = 0; index < total; index += 1) {
-    const cover = index === 0
-    const closing = draft.format === 'Carousel' && index === total - 1
-    const row = draft.slides[index] ?? null
-    const media = draft.media[index]
+    // Snapshot and upload each slide independently; the previous serial loop made a carousel wait
+    // for every image before starting the next one.
+    return await Promise.all(
+      Array.from({ length: total }, async (_, index) => {
+        const cover = index === 0
+        const closing = draft.format === 'Carousel' && index === total - 1
+        const row = draft.slides[index] ?? null
+        const media = draft.media[index]
+        const blob = await snapshotSlide({
+          aspect: draft.aspect,
+          templateId: draft.templateId,
+          slideIndex: index,
+          slideCount: draft.media.length,
+          showSource: draft.showSource,
+          newsSource,
+          imageUrl: imageUrls[index] ?? null,
+          framing: media?.framing ?? DEFAULT_FRAMING,
+          category: draft.category || 'BERITA',
+          headline: cover || closing ? draft.headline : (row?.headline ?? ''),
+          body: cover ? draft.opening : (row?.body ?? ''),
+          handle,
+          textStyle: draft.textStyle,
+          role: closing ? 'cta' : cover ? (draft.format === 'Carousel' ? 'cover' : 'single') : 'content'
+        })
 
-    try {
-      const blob = await snapshotSlide({
-        aspect: draft.aspect,
-        templateId: draft.templateId,
-        slideIndex: index,
-        slideCount: draft.media.length,
-        photoCredit: draft.photoCredit,
-        showSource: draft.showSource,
-        newsSource,
-        imageUrl: reel ? reelCover : await proxied(mediaUrls[index] ?? media?.url ?? null),
-        framing: media?.framing ?? DEFAULT_FRAMING,
-        category: draft.category || 'BERITA',
-        headline: cover || closing ? draft.headline : (row?.headline ?? ''),
-        body: cover ? draft.opening : (row?.body ?? ''),
-        handle,
-        textStyle: draft.textStyle,
-        role: closing ? 'cta' : cover ? (draft.format === 'Carousel' ? 'cover' : 'single') : 'content'
+        return uploadBlob(blob, `slide-${index + 1}.png`)
       })
-
-      urls.push(await uploadBlob(blob, `slide-${index + 1}.png`))
-    } catch {
-      // All or nothing: a carousel that mixes rendered slides with photographs is worse than one
-      // that falls back entirely, and the publisher reads the photographs when this list is empty.
-      return []
-    }
+    )
+  } catch (caught) {
+    // Publishing cannot fall back to the photographs: the server requires rendered slides or it
+    // refuses the publication. Stop before the save so the draft's existing render is not erased.
+    throw caught instanceof Error ? caught : new Error('The slides could not be drawn.')
   }
-
-  if (urls.length !== total) {
-    toast.warning('The slides could not be drawn, so the photos will be published as they are.')
-  }
-
-  return urls
 }
 
 /**
@@ -281,7 +284,6 @@ const uploadVideoOverlays = async (
         templateId: draft.templateId,
         slideIndex: index,
         slideCount: draft.media.length,
-        photoCredit: draft.photoCredit,
         showSource: draft.showSource,
         newsSource,
         category: draft.category || 'BERITA',
@@ -622,19 +624,34 @@ export const CreateFlow = ({
               // The wizard's own finish: the media it collected (an upload preview, a news photo) is
               // sent to the server first, because the save payload only accepts public https URLs.
               const newsItem = news.find((item) => String(item.id) === draft.newsId) ?? null
-              const payload = buildSavePayload(
-                draft,
-                newsItem ? { source: newsItem.source, url: newsItem.url } : null
-              )
+              const newsSource = newsItem
+                ? { source: newsItem.source, url: newsItem.url }
+                : draft.newsSource
+                  ? { source: draft.newsSource, url: draft.newsUrl }
+                  : null
+              const payload = buildSavePayload(draft, newsSource)
               const media = await uploadMedia(draft)
-              // A draft does not need the expensive template snapshots yet; its cards draw the
-              // source media through the template. Publish and schedule still render every slide.
-              const isDraft = submission.action === 'draft'
-              const rendered = isDraft
-                ? []
-                : await renderSlides(draft, account, media.slide_media_urls as (string | null)[], newsItem?.source ?? null)
-              const overlays = isDraft ? [] : await uploadVideoOverlays(draft, account, newsItem?.source ?? null)
-              const covers = await uploadVideoCovers(draft)
+              const mediaUrls = media.slide_media_urls as (string | null)[]
+              const expectedSlides = draft.format === 'Reels' ? 1 : Math.max(1, draft.media.length)
+              const fingerprint = renderFingerprint(draft, newsSource?.source ?? null, mediaUrls)
+              const existingRendered = Array.isArray(draft.renderedMediaUrls) ? draft.renderedMediaUrls : []
+              const reuseRendered = draft.format !== 'Reels'
+                && draft.renderedFingerprint === fingerprint
+                && existingRendered.length === expectedSlides
+
+              // Every Save draft must end with rendered media, otherwise Schedule/Publish from
+              // Content has nothing to send. Reuse the last render when the inputs are unchanged.
+              const [rendered, overlays, covers] = await Promise.all([
+                reuseRendered
+                  ? existingRendered
+                  : renderSlides(draft, account, mediaUrls, newsSource?.source ?? null),
+                reuseRendered ? [] : uploadVideoOverlays(draft, account, newsSource?.source ?? null),
+                reuseRendered ? [] : uploadVideoCovers(draft)
+              ])
+
+              if (rendered.length !== expectedSlides) {
+                throw new Error('Every slide needs a rendered image before this can be saved.')
+              }
 
               // A generated draft already exists on the server; the wizard fills that row rather than
               // leaving the seed behind as a second, invisible draft. The target carries the same
@@ -650,8 +667,8 @@ export const CreateFlow = ({
                         account_id: Number(account.id),
                         template_id: draft.templateId,
                         media_urls: media.slide_media_urls,
-                        // What a follower sees: the canvas, with the photographs kept beside it.
-                        rendered_media_urls: rendered
+                        rendered_media_urls: rendered,
+                        rendered_fingerprint: fingerprint
                       }
                     ]
                   : []

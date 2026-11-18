@@ -67,6 +67,7 @@ class ContentController extends Controller
                     'template_id' => $target['template_id'] ?? null,
                     'media_urls' => $target['media_urls'] ?? null,
                     'rendered_media_urls' => $target['rendered_media_urls'] ?? null,
+                    'rendered_fingerprint' => $target['rendered_fingerprint'] ?? null,
                 ]);
             }
 
@@ -152,16 +153,25 @@ class ContentController extends Controller
             $version = $content->versions()->create($payload);
 
             foreach ($validated['targets'] ?? [] as $target) {
+                $updates = [
+                    'template_id' => $target['template_id'] ?? null,
+                    'media_urls' => $target['media_urls'] ?? null,
+                ];
+
+                // A draft save omits this key so the previous render survives; only an action that
+                // actually rendered fresh slides may replace it.
+                if (array_key_exists('rendered_media_urls', $target)) {
+                    $updates['rendered_media_urls'] = $target['rendered_media_urls'];
+                    $updates['rendered_fingerprint'] = array_key_exists('rendered_fingerprint', $target)
+                        ? $target['rendered_fingerprint']
+                        : null;
+                    $updates['rendered_video_url'] = null;
+                    $updates['rendered_video_fingerprint'] = null;
+                }
+
                 $content->targets()->updateOrCreate(
                     ['instagram_account_id' => $target['account_id']],
-                    [
-                        'template_id' => $target['template_id'] ?? null,
-                        'media_urls' => $target['media_urls'] ?? null,
-                        'rendered_media_urls' => $target['rendered_media_urls'] ?? null,
-                        // A new edit invalidates the last publish render.
-                        'rendered_video_url' => null,
-                        'rendered_video_fingerprint' => null,
-                    ]
+                    $updates
                 );
             }
 

@@ -96,10 +96,10 @@ const Content = () => {
   const [selectedId, setSelectedId] = useState<number | null>(null)
 
   useEffect(() => {
-    const openDrafts = () => setTab('drafts')
-    window.addEventListener('simedia:open-drafts', openDrafts)
+    const openAll = () => setTab('all')
+    window.addEventListener('simedia:open-all', openAll)
 
-    return () => window.removeEventListener('simedia:open-drafts', openDrafts)
+    return () => window.removeEventListener('simedia:open-all', openAll)
   }, [])
 
   const selected = selectedId === null ? null : findPublicationRow(grid, String(selectedId))

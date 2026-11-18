@@ -80,7 +80,6 @@ export const ContentPreview = ({
       layout={template.layout}
       slideIndex={slideIndex}
       slideCount={sourceSlides.length}
-      photoCredit={version?.photo_credit ?? undefined}
       showSource={version?.show_source ?? false}
       newsSource={content.news_source}
       accent={template.accent}

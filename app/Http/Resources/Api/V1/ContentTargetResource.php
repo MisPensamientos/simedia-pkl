@@ -23,6 +23,7 @@ class ContentTargetResource extends JsonResource
             'template_id' => $this->template_id,
             'media_urls' => array_values((array) ($this->media_urls ?? [])),
             'rendered_media_urls' => array_values((array) ($this->rendered_media_urls ?? [])),
+            'rendered_fingerprint' => $this->rendered_fingerprint,
             'preview_url' => $this->preview_url,
         ];
     }

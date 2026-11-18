@@ -4,6 +4,7 @@ import type { CSSProperties, RefObject } from 'react'
 import { ArrowRightIcon, BellIcon, BookmarkSimpleIcon, PaperPlaneTiltIcon } from '@phosphor-icons/react'
 
 import { framingStyle } from '@/lib/wizard'
+import { creditLines as creditLinesFor } from '@/lib/photo-credit'
 import { normalizeTextStyle, textStyleCqw, textStyleScale } from '@/lib/text-style'
 import { cn } from '@/lib/utils'
 import type { MediaFraming, TextStyle, WizardAspect } from '@/types/wizard'
@@ -25,7 +26,6 @@ export type TemplateSlideProps = {
   layout?: TemplateLayout
   slideIndex?: number
   slideCount?: number
-  photoCredit?: string
   showSource?: boolean
   newsSource?: string | null
   /**
@@ -42,6 +42,8 @@ export type TemplateSlideProps = {
    */
   backdrop?: TemplateBackdrop
   imageUrl: string | null
+  /** Snapshot hosts are offscreen; lazy images never load there, so export uses eager. */
+  imageLoading?: 'eager' | 'lazy'
   /** Draw only the template layers, with no photo or canvas background, for a video overlay. */
   transparent?: boolean
   /** When present, the photo layer plays this video instead of drawing a picture. */
@@ -140,12 +142,14 @@ const Photo = ({
   url,
   framing,
   aspect,
-  backdrop
+  backdrop,
+  loading = 'lazy'
 }: {
   url: string | null
   framing: MediaFraming
   aspect: WizardAspect
   backdrop?: TemplateBackdrop
+  loading?: 'eager' | 'lazy'
 }) => {
   const frameAspect = aspect === '9/16' ? 9 / 16 : aspect === '1/1' ? 1 : aspect === '16/9' ? 16 / 9 : 4 / 5
   // Until the image decodes the frame's own ratio stands in; the first paint then matches what
@@ -189,7 +193,7 @@ const Photo = ({
   return (
     <>
       <img src={url} alt='' aria-hidden='true' className='absolute inset-0 size-full scale-110 object-cover opacity-35 blur-2xl'
-        loading='lazy'
+        loading={loading}
         decoding='async' />
       <div className='absolute inset-0' style={{ transform: photo.wrapper }}>
         <img
@@ -201,7 +205,7 @@ const Photo = ({
             setNaturalAspect(image.naturalWidth / image.naturalHeight)
           }}
           onError={() => setFailed(true)}
-          loading='lazy'
+          loading={loading}
           decoding='async'
           className={cn('absolute top-1/2 left-1/2', photo.imageClass)}
           style={{ transform: `translate(-50%, -50%) ${photo.image}` }}
@@ -279,30 +283,35 @@ const Footer = ({ label, handle, t }: { label: string; handle: string; t: Tokens
   </div>
 )
 
+const CreditLines = ({ lines, className }: { lines: string[]; className?: string }) => {
+  if (lines.length === 0) {
+    return null
+  }
+
+  return (
+    <div
+      className={cn('flex w-fit max-w-full flex-col gap-[0.5cqw] rounded-[0.6cqw] px-[1.8cqw] py-[1cqw] text-white', className)}
+      style={{ background: 'rgba(0,0,0,0.55)', fontSize: '1.7cqw', lineHeight: 1.25 }}
+    >
+      {lines.map((line) => <span key={line}>{line}</span>)}
+    </div>
+  )
+}
+
 const InstaDeckCard = ({
   role,
   title,
   body,
   handle,
-  photoCredit,
-  showSource,
-  newsSource,
   t
 }: {
   role: TemplateRole
   title: string
   body: string
   handle: string
-  photoCredit?: string
-  showSource?: boolean
-  newsSource?: string | null
   t: Tokens
 }) => {
   const brand = handle.replace(/^@/, '').toUpperCase()
-  const creditLines = [
-    showSource && newsSource ? `Sumber: ${newsSource}` : null,
-    photoCredit?.trim() ?? null
-  ].filter((line): line is string => Boolean(line))
   const isCover = role === 'cover' || role === 'single'
   const isClosing = role === 'cta'
   const cardStyle: CSSProperties = isCover
@@ -362,14 +371,6 @@ const InstaDeckCard = ({
         ) : null}
       </div>
 
-      {creditLines.length > 0 ? (
-        <div
-          className='absolute bottom-[2.2%] left-[4%] flex max-w-[70%] flex-col gap-[0.5cqw] rounded-[0.6cqw] px-[1.8cqw] py-[1cqw] text-white'
-          style={{ background: 'rgba(0,0,0,0.55)', fontSize: '1.7cqw', lineHeight: 1.25 }}
-        >
-          {creditLines.map((line) => <span key={line}>{line}</span>)}
-        </div>
-      ) : null}
     </div>
   )
 }
@@ -525,7 +526,6 @@ const VideoLayer = ({
 export const TemplateSlide = ({
   aspect,
   layout = 'narvia-default',
-  photoCredit,
   showSource = false,
   newsSource,
   accent,
@@ -533,6 +533,7 @@ export const TemplateSlide = ({
   footerBackground,
   backdrop,
   imageUrl,
+  imageLoading = 'lazy',
   transparent = false,
   videoUrl,
   videoPoster,
@@ -556,6 +557,7 @@ export const TemplateSlide = ({
   const resolvedRole: TemplateRole = role ?? (isSlide ? 'content' : 'single')
   const isContent = resolvedRole === 'content'
   const isCta = resolvedRole === 'cta'
+  const creditLines = isCta ? [] : creditLinesFor({ showSource, newsSource })
   const style = normalizeTextStyle(textStyle)
   const t = tokens(aspect, style)
   const title = isCta ? (headline ?? '') : headline || (isContent ? 'JUDUL POIN' : 'JUDUL UTAMA')
@@ -654,7 +656,7 @@ export const TemplateSlide = ({
           onPlayingChange={onVideoPlayingChange}
         />
       ) : (
-        <Photo url={imageUrl} framing={framing} aspect={aspect} backdrop={backdrop} />
+        <Photo url={imageUrl} framing={framing} aspect={aspect} backdrop={backdrop} loading={imageLoading} />
       )}
 
       {transparent && (
@@ -667,9 +669,6 @@ export const TemplateSlide = ({
           title={title}
           body={isContent ? (opening ?? '') : (isCta ? (opening ?? '') : '')}
           handle={handle}
-          photoCredit={photoCredit}
-          showSource={showSource}
-          newsSource={newsSource}
           t={t}
         />
       ) : isCta ? (
@@ -740,6 +739,11 @@ export const TemplateSlide = ({
           />
         </div>
       )}
+
+      <CreditLines
+        lines={creditLines}
+        className='absolute top-[2.2%] right-[4%] z-20 max-w-[70%] items-end text-right'
+      />
     </div>
   )
 }

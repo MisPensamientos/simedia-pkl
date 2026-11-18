@@ -11,27 +11,31 @@ test('the create page renders every slide and uploads the PNGs before saving', f
         ->and($snapshot)->toContain("from '@/components/simedia/wizard/TemplateSlide'")
         // Fonts and the canvas' own copy measurement must settle before the export.
         ->and($snapshot)->toContain('document.fonts')
-        ->and($snapshot)->toContain('waitForImages(node');
+        ->and($snapshot)->toContain('waitForImages(node')
+        ->and($snapshot)->toContain("imageLoading: 'eager'");
 
     expect($page)->toContain("from '@/lib/slide-snapshot'")
         ->and($page)->toContain('snapshotSlide(')
-        // The rendered URLs travel as `rendered_media_urls` on the target.
-        ->and($page)->toContain('rendered_media_urls');
+        // Every save carries the rendered URLs and the fingerprint they were rendered from.
+        ->and($page)->toContain('rendered_media_urls')
+        ->and($page)->toContain('rendered_fingerprint')
+        ->and($page)->toContain('renderFingerprint')
+        ->and($page)->toContain('reuseRendered');
 });
 
-test('saving a draft skips slide rendering and lands on drafts in place', function () {
+test('saving a draft renders when needed and lands on all in place', function () {
     $flow = file_get_contents(resource_path('js/components/simedia/create/CreateFlow.tsx'));
     $provider = file_get_contents(resource_path('js/components/simedia/create/CreateProvider.tsx'));
     $content = file_get_contents(resource_path('js/pages/content.tsx'));
 
-    expect($flow)->toContain("const isDraft = submission.action === 'draft'")
-        ->and($flow)->toMatch('/isDraft\s*\? \[\]/')
+    expect($flow)->toContain('reuseRendered')
+        ->and($flow)->toContain('renderSlides(draft, account, mediaUrls')
         ->and($flow)->toContain('uploadVideoCovers(draft)')
-        ->and($provider)->toContain("params.set('tab', 'drafts')")
-        ->and($provider)->toContain("window.dispatchEvent(new Event('simedia:open-drafts'))")
+        ->and($provider)->toContain("params.set('tab', 'all')")
+        ->and($provider)->toContain("window.dispatchEvent(new Event('simedia:open-all'))")
         ->and($provider)->toContain('router.reload({')
         ->and($content)->toContain("get('tab') === 'drafts'")
-        ->and($content)->toContain("addEventListener('simedia:open-drafts'");
+        ->and($content)->toContain("addEventListener('simedia:open-all'");
 });
 
 test('an external photo is proxied before it enters the export canvas', function () {

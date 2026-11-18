@@ -67,7 +67,7 @@ app/
   Support/                katalog provinsi
 ```
 
-Aturan lapisan: pengendali hanya memvalidasi lalu memanggil layanan. Logika domain berada di `Services`. Penyedia gambar adalah antarmuka di `Contracts/ImageGeneration`, sehingga layanan tidak memanggil SDK penyedia secara langsung.
+Aturan lapisan: pengendali hanya memvalidasi lalu memanggil layanan. Logika domain berada di `Services`. Penyedia gambar adalah `CloudflareImageGenerator` konkret; tidak ada antarmuka atau penyedia kedua.
 
 Struktur yang masih berupa rencana dan belum ada: `Services/Cache` dan `Services/Media`. Daftar itu dicatat di sini agar tidak dibaca sebagai kode yang sudah jalan.
 
@@ -79,7 +79,7 @@ Struktur yang masih berupa rencana dan belum ada: `Services/Cache` dan `Services
 | contents | Konten | Milik pengguna; punya versi, target, jadwal, batch gambar |
 | content_versions | Versi teks | Milik konten; sumber pengguna atau AI; menyimpan `photo_credit`, `show_source`, dan `credit_in_caption` |
 | instagram_posts | Cache post referensi per provinsi; menyimpan `video_url` untuk Reels |
-| content_targets | Foto sumber (`media_urls`), slide hasil render (`rendered_media_urls`), dan template per akun. Setelah image batch, daftar slide yang lebih panjang ada di `content_versions.slide_media_urls` | Milik konten dan akun |
+| content_targets | Foto sumber (`media_urls`), slide hasil render (`rendered_media_urls`), fingerprint input render (`rendered_fingerprint`), dan template per akun. Setelah image batch, daftar slide yang lebih panjang ada di `content_versions.slide_media_urls` | Milik konten dan akun |
 | content_generations | Permintaan teks AI | Milik konten dan pengguna |
 | image_generation_batches | Batch gambar | Milik konten dan versi |
 | image_generations | Satu hasil gambar | Milik batch |
@@ -210,8 +210,9 @@ Perintah `publications:backfill-urls`, `media:backfill-thumbnails`, `accounts:re
 | Layanan | Dipakai untuk | Tool atau endpoint |
 | --- | --- | --- |
 | Composio | Akun Instagram dan penerbitan | INSTAGRAM_GET_USER_INFO, INSTAGRAM_POST_IG_USER_MEDIA (termasuk `media_type: REELS`), INSTAGRAM_CREATE_CAROUSEL_CONTAINER, INSTAGRAM_POST_IG_USER_MEDIA_PUBLISH, INSTAGRAM_GET_IG_MEDIA |
-| River langsung | Teks AI | `https://api.river.ai/v1`, model `deepseek-ai/DeepSeek-V4.1-Flash-1017`; tanpa pool/fallback 9Router |
-| Cloudflare Workers AI | Satu-satunya penyedia gambar | Slide tokoh/reference memakai `flux-2-dev`; slide non-tokoh memakai `flux-1-schnell`; keduanya langsung ke Cloudflare |
+| Google AI Studio | Copy wizard dan rewrite field | `https://generativelanguage.googleapis.com/v1beta`, model dari `GOOGLE_AI_MODEL`, JSON mode |
+| River langsung | Klasifikasi dan batch teks lain | `https://api.river.ai/v1`, model `deepseek-ai/DeepSeek-V4.1-Flash-1017` |
+| Cloudflare Workers AI | Penyedia gambar | `@cf/black-forest-labs/flux-1-schnell`; satu request JSON per slide; tanpa reference |
 | Apify `apify/instagram-scraper` | Post referensi Pick a post; hashtag provinsi dari `config/regions.php` | `run-sync-get-dataset-items`, `resultsType: posts`, pencarian hashtag saja; satu pencarian per provinsi, dan baris segar 6 jam tidak memanggil ulang kecuali `force` |
 | Penerbit berita | Artikel dan URL gambar berita (edisi lokal hanya 3 hari terakhir) | RSS Antara, CNN Indonesia, CNBC Indonesia; indeks HTML Kompas; sitemap Detik, Kumparan, Narasi TV. Edisi lokal memakai `ProvinceNewsCollector` lintas sumber, dengan desk Antara sebagai basis. Hanya artikel 3 hari terakhir yang dipertahankan; refresh menggabungkan baris lama yang masih muda dengan kandidat baru, lalu memilih 10 terbaru secara seimbang |
 
@@ -352,8 +353,9 @@ Satu pekerja antrean saja yang boleh berjalan untuk publikasi, agar tidak ada te
 | Berita | NEWS_FETCH_TIMEOUT, NEWS_FETCH_MAX_BYTES |
 | Composio | COMPOSIO_API_KEY, COMPOSIO_BASE_URL, COMPOSIO_AUTH_CONFIG_ID, COMPOSIO_TOOL_VERSION, COMPOSIO_TIMEOUT |
 | Apify | APIFY_TOKEN, APIFY_BASE_URL, APIFY_INSTAGRAM_ACTOR, APIFY_TIMEOUT, APIFY_POSTS_NEWER_THAN |
-| Teks AI | RIVER_API_KEY, RIVER_BASE_URL=https://api.river.ai/v1, RIVER_MODEL, RIVER_CONNECT_TIMEOUT, RIVER_TIMEOUT, RIVER_RETRY_ATTEMPTS, RIVER_RETRY_DELAY_MS |
-| Gambar | IMAGE_GENERATION_ENABLED, IMAGE_GENERATION_RATE_LIMIT, CLOUDFLARE_ACCOUNT_ID, CLOUDFLARE_AI_API_TOKEN, CLOUDFLARE_IMAGE_MODEL, CLOUDFLARE_IMAGE_MODEL_SCHNELL, CLOUDFLARE_IMAGE_STEPS, CLOUDFLARE_IMAGE_TIMEOUT, CLOUDFLARE_IMAGE_CONNECT_TIMEOUT, CLOUDFLARE_IMAGE_MAX_BYTES, CLOUDFLARE_IMAGE_REFERENCE_MAX_BYTES |
+| Copy AI | GOOGLE_AI_API_KEY, GOOGLE_AI_BASE_URL=https://generativelanguage.googleapis.com/v1beta, GOOGLE_AI_MODEL, GOOGLE_AI_TIMEOUT, GOOGLE_AI_CONNECT_TIMEOUT, GOOGLE_AI_RETRY_ATTEMPTS, GOOGLE_AI_RETRY_DELAY_MS |
+| Teks AI lain | RIVER_API_KEY, RIVER_BASE_URL=https://api.river.ai/v1, RIVER_MODEL, RIVER_CONNECT_TIMEOUT, RIVER_TIMEOUT, RIVER_RETRY_ATTEMPTS, RIVER_RETRY_DELAY_MS |
+| Gambar | IMAGE_GENERATION_ENABLED, IMAGE_GENERATION_RATE_LIMIT, CLOUDFLARE_ACCOUNT_ID, CLOUDFLARE_AI_API_TOKEN, CLOUDFLARE_IMAGE_MODEL=@cf/black-forest-labs/flux-1-schnell |
 
 `CACHE_STORE` di pengembangan memakai `redis`; sesi dan antrean tetap `database`. Pembacaan kode tidak menemukan kunci cache baca terpisah: `Cache::` hanya dipakai untuk sesi koneksi sementara dan batas laju gambar.
 

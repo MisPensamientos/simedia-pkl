@@ -3,6 +3,7 @@
 use App\Enums\ContentStatus;
 use App\Enums\VersionSource;
 use App\Models\Content;
+use App\Models\InstagramAccount;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 
@@ -142,4 +143,43 @@ test('an edit can clear the news source on purpose', function () {
 
     expect($content->refresh()->news_source)->toBeNull()
         ->and($content->news_url)->toBeNull();
+});
+
+test('saving a draft preserves the target rendered media when the payload omits it', function () {
+    $user = User::factory()->create();
+    $account = InstagramAccount::factory()->for($user)->create();
+    $content = seedDraft($user);
+
+    $content->targets()->create([
+        'instagram_account_id' => $account->id,
+        'template_id' => 'simedia-carousel-instadeck',
+        'media_urls' => ['https://example.test/cover.jpg'],
+        'rendered_media_urls' => ['https://example.test/rendered.png'],
+        'rendered_fingerprint' => 'fingerprint',
+        'rendered_video_url' => 'https://example.test/rendered.mp4',
+        'rendered_video_fingerprint' => 'fingerprint',
+    ]);
+
+    $this->actingAs($user)
+        ->patchJson("/api/v1/contents/{$content->id}", [
+            'title' => 'Edited title',
+            'content_type' => 'Single Image',
+            'headline' => 'Edited headline',
+            'caption' => 'Edited caption',
+            'hashtags' => ['#edited'],
+            'media_url' => 'https://example.test/cover.jpg',
+            'targets' => [[
+                'account_id' => $account->id,
+                'template_id' => 'simedia-carousel-instadeck',
+                'media_urls' => ['https://example.test/cover.jpg'],
+            ]],
+        ])
+        ->assertOk();
+
+    $target = $content->targets()->firstOrFail()->refresh();
+
+    expect($target->rendered_media_urls)->toBe(['https://example.test/rendered.png'])
+        ->and($target->rendered_fingerprint)->toBe('fingerprint')
+        ->and($target->rendered_video_url)->toBe('https://example.test/rendered.mp4')
+        ->and($target->rendered_video_fingerprint)->toBe('fingerprint');
 });

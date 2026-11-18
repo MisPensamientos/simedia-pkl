@@ -63,7 +63,6 @@ export const DetailStep = ({
   onSlideField,
   onTextStyle,
   onMediaChange,
-  onPhotoCredit,
   onShowSource,
   onCreditInCaption,
   newsSource,
@@ -81,7 +80,6 @@ export const DetailStep = ({
   onSlideField: (slideId: string, field: 'headline' | 'body', value: string) => void
   onTextStyle: (key: TextStyleKey, percent: number) => void
   onMediaChange: (id: string, patch: Partial<WizardMedia>) => void
-  onPhotoCredit: (value: string) => void
   onShowSource: (value: boolean) => void
   onCreditInCaption: (value: boolean) => void
   newsSource?: string | null
@@ -178,8 +176,7 @@ export const DetailStep = ({
                     layout={template?.layout}
                     slideIndex={safeIndex}
                     slideCount={total}
-                    photoCredit={draft.photoCredit}
-                    showSource={draft.showSource}
+                                  showSource={draft.showSource}
                     newsSource={newsSource}
                     accent={template?.accent}
                     tagBackground={template?.tagBackground}
@@ -223,8 +220,7 @@ export const DetailStep = ({
                 layout={template?.layout}
                 slideIndex={safeIndex}
                 slideCount={total}
-                photoCredit={draft.photoCredit}
-                showSource={draft.showSource}
+                          showSource={draft.showSource}
                 newsSource={newsSource}
                 accent={template?.accent}
                 tagBackground={template?.tagBackground}
@@ -366,6 +362,17 @@ export const DetailStep = ({
                     placeholder='One or two sentences under the headline'
                     invalid={isInvalid('text-field-cover_opening')}
                   />
+
+                  <label className='flex items-center gap-2 text-xs'>
+                    <input
+                      type='checkbox'
+                      checked={draft.showSource}
+                      disabled={!newsSource}
+                      onChange={(event) => onShowSource(event.target.checked)}
+                      className='accent-primary size-4'
+                    />
+                    Show news source {newsSource ? `"Sumber: ${newsSource}"` : '(no source)'}
+                  </label>
                 </>
               ) : (
                 <>
@@ -440,50 +447,24 @@ export const DetailStep = ({
                 percent={draft.textStyle.slide_body}
                 onChange={(value) => onField('caption', value)}
                 onPercentChange={(percent) => onTextStyle('slide_body', percent)}
-                maxRows={4}
+                maxRows={12}
+                scrollable
                 placeholder='Caption posted with the image'
                 showSize={false}
                 idPrefix='text-field-caption'
                 invalid={isInvalid('text-field-caption')}
               />
 
-              <div className='border-border flex flex-col gap-2 rounded-lg border p-3'>
-                <Label htmlFor='photo-credit' className='text-sm font-medium'>
-                  Photo credit <span className='text-muted-foreground text-xs font-normal'>(optional)</span>
-                </Label>
+              <label className='flex items-center gap-2 text-xs'>
                 <input
-                  id='photo-credit'
-                  value={draft.photoCredit}
-                  maxLength={160}
-                  onChange={(event) => onPhotoCredit(event.target.value)}
-                  placeholder='e.g. Photo: @account / Unsplash / ANTARA'
-                  className='h-10 w-full min-w-0 rounded-lg border border-input bg-muted px-3 text-sm placeholder:text-muted-foreground hover:border-ring/60 focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:outline-none'
+                  type='checkbox'
+                  checked={draft.creditInCaption}
+                  disabled={!newsSource || !draft.showSource}
+                  onChange={(event) => onCreditInCaption(event.target.checked)}
+                  className='accent-primary size-4'
                 />
-                <p className='text-muted-foreground text-xs leading-5'>
-                  Small label in the slide corner. Leave empty to hide it.
-                </p>
-
-                <label className='flex items-center gap-2 text-xs'>
-                  <input
-                    type='checkbox'
-                    checked={draft.showSource}
-                    disabled={!newsSource}
-                    onChange={(event) => onShowSource(event.target.checked)}
-                    className='accent-primary size-4'
-                  />
-                  Show news source {newsSource ? `"Sumber: ${newsSource}"` : '(no source)'}
-                </label>
-
-                <label className='flex items-center gap-2 text-xs'>
-                  <input
-                    type='checkbox'
-                    checked={draft.creditInCaption}
-                    onChange={(event) => onCreditInCaption(event.target.checked)}
-                    className='accent-primary size-4'
-                  />
-                  Write it in the caption too
-                </label>
-              </div>
+                Write source in the caption too
+              </label>
 
               <div className='flex flex-col gap-1.5'>
                 <Label htmlFor='content-hashtags' className='text-sm font-medium'>
