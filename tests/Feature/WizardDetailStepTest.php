@@ -192,6 +192,7 @@ test('a chosen cover is recaptured at full resolution for the selected ratio', f
     $video = file_get_contents(resource_path('js/lib/video.ts'));
 
     expect($detail)->toContain('captureVideoFrame(activeMedia.url, coverFrameTime, draft.aspect)')
+        ->and($detail)->toContain('onMediaChange(activeMedia.id, { coverUrl, coverFrameTime, coverSelected: true })')
         ->and($detail)->toContain('coverRequest.current === request')
         ->and($video)->toContain('captureVideoFrame')
         ->and($video)->toContain('targetWidth = Math.min(1080, sourceWidth)')

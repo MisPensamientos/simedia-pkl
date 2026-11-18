@@ -19,6 +19,21 @@ test('the create page renders every slide and uploads the PNGs before saving', f
         ->and($page)->toContain('rendered_media_urls');
 });
 
+test('saving a draft skips slide rendering and lands on drafts in place', function () {
+    $flow = file_get_contents(resource_path('js/components/simedia/create/CreateFlow.tsx'));
+    $provider = file_get_contents(resource_path('js/components/simedia/create/CreateProvider.tsx'));
+    $content = file_get_contents(resource_path('js/pages/content.tsx'));
+
+    expect($flow)->toContain("const isDraft = submission.action === 'draft'")
+        ->and($flow)->toMatch('/isDraft\s*\? \[\]/')
+        ->and($flow)->toContain('uploadVideoCovers(draft)')
+        ->and($provider)->toContain("params.set('tab', 'drafts')")
+        ->and($provider)->toContain("window.dispatchEvent(new Event('simedia:open-drafts'))")
+        ->and($provider)->toContain('router.reload({')
+        ->and($content)->toContain("get('tab') === 'drafts'")
+        ->and($content)->toContain("addEventListener('simedia:open-drafts'");
+});
+
 test('an external photo is proxied before it enters the export canvas', function () {
     $page = file_get_contents(resource_path('js/components/simedia/create/CreateFlow.tsx'));
 

@@ -85,6 +85,11 @@ class GenerateContentTextJob implements ShouldQueue
                     'slide_bodies' => $fields['slide_bodies'],
                     'slide_media_urls' => $source->slide_media_urls,
                     'slide_framings' => $source->slide_framings,
+                    'slide_media_types' => $source->slide_media_types,
+                    'slide_clips' => $source->slide_clips,
+                    'slide_audio' => $source->slide_audio,
+                    'slide_covers' => $source->slide_covers,
+                    'slide_cover_selected' => $source->slide_cover_selected,
                     'user_edited' => false,
                 ]);
 

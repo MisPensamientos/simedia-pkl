@@ -10,7 +10,7 @@ Terakhir diperbarui: 2026-11-17, pada commit `4d2a99f`.
 
 | Hal | Keadaan |
 | --- | --- |
-| Test | `php artisan test --compact`: **666 lulus**, 3.666 assertion |
+| Test | `php artisan test --compact`: **710 lulus**, 3.834 assertion |
 | Type check, lint, build | `npm run typecheck`, `npx eslint resources/js`, `npm run build` — bersih |
 | Berkas test / berkas frontend | 75 berkas test, 108 berkas `.ts`/`.tsx` |
 | Halaman | Lima: Dashboard, Content, Schedule, Accounts, Analytics; Create adalah modal di halaman mana pun |
@@ -66,7 +66,7 @@ Berlaku untuk semua pekerjaan, termasuk agen.
 | Wizard tiga langkah terkunci | [x] | `CreateWizard`, `WizardStepNav`, `stepComplete` |
 | Kanvas template dengan aksen per template | [x] | `TemplateSlide` menulis `--template-accent`, `--template-tag-bg`, `--template-footer-bg` |
 | Latar sintetis berlabel pada pratinjau | [x] | `syntheticBackdrop`, label `Synthetic backdrop` |
-| Simpan draf lewat API | [x] | `apiRequest` lalu `router.visit('/simedia/content')`; target membawa `media_urls`; sumber berita ikut tersimpan |
+| Simpan draf lewat API | [x] | `apiRequest`; draft melewati render snapshot slide, lalu `router.reload`/visit ke tab `drafts`; target membawa `media_urls`; sumber berita ikut tersimpan |
 | Publish now dan Schedule dari wizard | [x] | `POST /api/v1/contents/{id}/schedule`; `pages/create.tsx` memanggil publish atau schedule setelah simpan; test `the wizard can schedule a draft for a future time`, `a publish action publishes the saved draft after saving it`, `the create page acts on the action the wizard reported`; galat tanpa akun menunjuk `instagram_account_id` |
 | Edit draf memulihkan seluruh teks | [x] | `draftFromContent` membaca `supporting_text`, `cover_category`, `slide_headlines`, `slide_bodies`, `text_style`; test `editing a saved draft restores its opening, category, slide copy and text sizes` |
 | Batal generasi tidak menimpa wizard | [x] | `run` ref di `use-ai-generation.ts`; retry memakai PATCH draf yang sama |
@@ -82,6 +82,8 @@ Berlaku untuk semua pekerjaan, termasuk agen.
 | Scrollbar template | [x] | Picker Location dan Template memakai `ScrollArea` shadcn dengan tinggi dialog terkunci; scrollbar terlihat |
 | Template Editorial Card | [x] | Kartu putih auto-height, handle akun kapital, tiga pill closing, tanpa counter; test `TemplateCatalogueTest` |
 | Refresh Kalsel | [x] | Actor hashtag memakai `resultsType: reels`; live refresh Kalsel menyimpan 10 post (1 image, 6 carousel, 3 Reels) |
+| Video Detail | [x] | `draftFromContent` mendeteksi video dari `slide_media_types`/URL; kartu memakai cover atau frame video; pilihan cover langsung tersimpan sebelum capture resolusi penuh |
+| Reels carousel AI | [x] | Reels + slide >1 menjadi Carousel: slide 1 video, slide 2+ gambar AI; test `CreateAiFlowTest` |
 | Reels cover dan trim | [x] | Handle memakai akun target; durasi video memicu trim; frame fallback ke cover; test `CreateAiFlowTest`, `WizardDetailStepTest` |
 | AI composition Reels | [x] | `ContentGenerationController` menerima `ContentType::Reels`; test `ContentGenerationTest` |
 | Scrape Reels | [x] | `video_url` disimpan, picker menandai Reels, seed wizard memakai satu video 9:16; test `PostRefresherTest`, `CreateAiFlowTest` |
@@ -90,7 +92,12 @@ Berlaku untuk semua pekerjaan, termasuk agen.
 | Kredit foto | [x] | `photo_credit`, `show_source`, `credit_in_caption` tersimpan per versi dan dirender opsional |
 | Teks template Indonesia | [x] | Sampel cover/content, fallback body, footer `Baca selengkapnya`/`Geser`, kategori `BERITA`, dan `Latar sintetis` memakai bahasa Indonesia |
 | Desain closing slide | [x] | `ClosingPanel` full-bleed: judul kesimpulan, closing text, tombol `Simpan & Bagikan`; tanpa badge/handle; test `WizardPrimitivesTest`, `WizardDetailStepTest` |
-| Generasi gambar AI | [x] | `GenerateImageBatchJob`, Cloudflare `flux-1-schnell` |
+| Retry teks 503 | [x] | `RiverTextGenerator` mengulang 503/koneksi maksimal 3 kali dengan jeda; test transien 503 |
+| Generasi gambar AI | [x] | `GenerateImageBatchJob` lewat Cloudflare langsung; `flux-2-dev` untuk slide tokoh dan `flux-1-schnell` untuk slide lain; prompt mengikuti konteks cerita |
+| Slide 2 politik | [x] | `PoliticalHumanActivity`; konteks tokoh politik tetap dikirim ke slide 2 saat slide 1 sudah berisi source media; test `ImageGenerationBatchTest` |
+| Provider gambar | [x] | Cloudflare langsung untuk FLUX.2 (slide tokoh) dan FLUX.1 Schnell (slide lain); tidak ada 9Router untuk gambar |
+| Scene tokoh publik | [x] | `FigureScene::PressConference` dan `PoliticalPressConference`; slide gambar pertama yang dibuat memakai figure model + reference; slide 2 memakai `SUBJECT_HUMAN_ACTIVITY`; slide 3+ tanpa wajah; test `ImageGenerationBatchTest`, `ImageSubjectPlannerTest` |
+| Prompt gambar kontekstual | [x] | `ImagePromptBuilder` memakai judul dan copy slide; blok `[SUBJECT]` membedakan tokoh publik, orang tak bernama dari belakang/samping atau blur, dan tanpa orang; test `ImageGenerationBatchTest` |
 | Batas tunggu generasi | [x] | `GENERATION_WAIT_MS` 3 menit, pesan menyebut worker antrean |
 | Slide Publication lengkap | [x] | `PublicationStep` memakai `slidesFor(total, draft.slides)`; `SlideTrack` membiarkan parent memotong; tab Slide 2/Closing tampil; test `WizardPublicationStepTest` |
 | Draft mewarisi template akun | [x] | `emptyDraft(accountName, templateId)` |
@@ -203,7 +210,8 @@ Berlaku untuk semua pekerjaan, termasuk agen.
 | Post referensi Instagram | [x] | `PostRefresher`, `ApifyInstagramClient`, `PostClassifier`, `PostImageStore`; `instagram-posts:refresh` dan `POST /api/v1/instagram-posts/refresh`; jendela segar 6 jam dan `--force` |
 | Jadwal | [x] | `POST /contents/{id}/schedule` dan `PATCH /publications/{id}/schedule` (hanya `PENDING`); `reschedule()` menolak waktu lampau; test `a pending publication can be moved to another time`, `a changed hour goes through the reschedule endpoint` |
 | AI teks | [x] | `RiverTextGenerator` lewat gateway OpenAI-compatible |
-| AI gambar | [x] | `CloudflareImageGenerator`, `ImageDraftWriter`, `ImageBatchRateLimiter` |
+| Rate limit gambar | [x] | Bucket Cloudflare; kuota harian habis langsung menggagalkan batch; test `ImageBatchRateLimiterTest`, `ImageGenerationBatchTest` |
+| AI gambar | [x] | `CloudflareImageGenerator`, `ImageReferenceFetcher`, `ImageDraftWriter`, `ImageBatchRateLimiter` |
 | Publikasi | [!] | `InstagramPublisher` lewat Composio, termasuk container `REELS` dengan `video_url`, `cover_url`, dan `share_to_feed`; diuji dengan `Http::fake` (`PublicationTest`); terbit ke Instagram nyata belum dibuktikan dan menunggu terowongan media publik |
 | Metrik | [x] | `post_metrics` diisi manual dari `INSTAGRAM_GET_IG_MEDIA_INSIGHTS` lewat tombol Analytics; tanpa scheduler |
 | Sentiment | [x] | `sentiment_posts`, `KeywordGate`, `SentimentClassifier`, `SentimentContentSeeder`, `SentimentSearcher`, dua endpoint API, aktor Apify keyword; test `SentimentSearchTest`, `SentimentContentTest` |
@@ -286,11 +294,11 @@ Diurutkan dari yang paling menghalangi.
 | Aset Vite | [x] | Build lulus; dev server dijalankan `npm run dev` |
 | Database | [x] | PostgreSQL 18.6 lewat compose simedia (`simedia-postgres`, 127.0.0.1:5432); SQLite hanya untuk test |
 | Cache | [x] | Redis 8.2.10 lewat compose simedia (`simedia-redis`, 127.0.0.1:6379), `CACHE_STORE=redis`; sesi dan antrean tetap `database` |
-| Test backend | [x] | `php artisan test --compact`: 666 lulus, 3.666 assertion. `phpunit.xml` memaksa SQLite `:memory:` dan `APP_ENV=testing` lewat `<server>`, sehingga `DB_CONNECTION=pgsql` dari shell tidak menyentuh database pengembangan |
+| Test backend | [x] | `php artisan test --compact`: 710 lulus, 3.834 assertion. `phpunit.xml` memaksa SQLite `:memory:` dan `APP_ENV=testing` lewat `<server>`, sehingga `DB_CONNECTION=pgsql` dari shell tidak menyentuh database pengembangan |
 | Worker antrean | [ ] | Tidak ada proses `queue:work`/`queue:listen` |
 | Penjadwal | [ ] | `schedule:run` tidak berjalan. `routes/console.php` hanya menjadwalkan `publications:process-scheduled`. `artisan dev` menyalakan `queue:listen` tetapi **tidak** `schedule:work`, jadi jadwal `Auto Schedule` tidak pernah terkirim tanpa proses terpisah |
 | Gateway AI | [x] | 9router di `http://localhost:20128/v1`, 44 model, generasi ±1 detik |
-| Image provider | [x] | Cloudflare `flux-1-schnell`, ±4 detik, keluaran 1024×1024 (persegi; template yang memotong) |
+| Image provider | [x] | Cloudflare `flux-2-dev`, keluaran 1024×1024 (persegi; template yang memotong), reference image multipart maksimal 10 MB |
 | Terowongan media publik | [ ] | Instagram menarik media dari URL publik |
 | Batas unggah video | [!] | `upload_max_filesize=12M` dan `post_max_size=16M`; Reels 300 MB butuh minimal 320M di runtime PHP dan batas body web server |
 

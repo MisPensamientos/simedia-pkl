@@ -481,9 +481,12 @@ export const CreateFlow = ({
 
       // Drawn slides win; a provider outage leaves the reference's own picture in place, so the
       // wizard still opens with something to look at.
-      const drawn = mediaFromGenerated(ai.mediaUrls ?? [])
-      const isReel = seed.format === 'Reels'
-      const media = isReel ? (seed.media ?? []) : drawn.length > 0 ? drawn : (seed.media ?? [])
+      const isReel = seed.format === 'Reels' && (ai.mediaUrls?.length ?? 0) <= 1
+      const seedVideo = seed.media?.[0]?.kind === 'video' ? seed.media[0] : null
+      const drawn = seedVideo
+        ? mediaFromGenerated((ai.mediaUrls ?? []).slice(1))
+        : mediaFromGenerated(ai.mediaUrls ?? [])
+      const media = isReel ? (seed.media ?? []) : seedVideo ? [seedVideo, ...drawn] : drawn.length > 0 ? drawn : (seed.media ?? [])
       const format = isReel ? 'Reels' : formatForMediaCount(media.length)
       const slides = slidesFor(media.length, [], carouselSlideCount({ format, slideCount: media.length, media }))
 
@@ -495,7 +498,7 @@ export const CreateFlow = ({
         templateId: account?.template_id ?? null,
         media,
         format,
-        aspect: isReel ? '9/16' : seed.aspect,
+        aspect: isReel ? '9/16' : '4/5',
         slideCount: Math.max(1, media.length),
         slides: slidesFromSeed({ slides }, ai.slideHeadlines ?? [], ai.slideBodies),
         headline: ai.headline ?? seed.headline,
@@ -624,9 +627,13 @@ export const CreateFlow = ({
                 newsItem ? { source: newsItem.source, url: newsItem.url } : null
               )
               const media = await uploadMedia(draft)
-              // Rendered from the uploaded copies: a `blob:` preview exists only in this tab.
-              const rendered = await renderSlides(draft, account, media.slide_media_urls as (string | null)[], newsItem?.source ?? null)
-              const overlays = await uploadVideoOverlays(draft, account, newsItem?.source ?? null)
+              // A draft does not need the expensive template snapshots yet; its cards draw the
+              // source media through the template. Publish and schedule still render every slide.
+              const isDraft = submission.action === 'draft'
+              const rendered = isDraft
+                ? []
+                : await renderSlides(draft, account, media.slide_media_urls as (string | null)[], newsItem?.source ?? null)
+              const overlays = isDraft ? [] : await uploadVideoOverlays(draft, account, newsItem?.source ?? null)
               const covers = await uploadVideoCovers(draft)
 
               // A generated draft already exists on the server; the wizard fills that row rather than

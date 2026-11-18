@@ -39,7 +39,9 @@ return [
         'cloudflare' => [
             'account_id' => env('CLOUDFLARE_ACCOUNT_ID'),
             'api_token' => env('CLOUDFLARE_AI_API_TOKEN'),
-            'model' => env('CLOUDFLARE_IMAGE_MODEL', '@cf/black-forest-labs/flux-1-schnell'),
+            'model' => env('CLOUDFLARE_IMAGE_MODEL', '@cf/black-forest-labs/flux-2-dev'),
+            'schnell_model' => env('CLOUDFLARE_IMAGE_MODEL_SCHNELL', '@cf/black-forest-labs/flux-1-schnell'),
+            'reference_max_bytes' => (int) env('CLOUDFLARE_IMAGE_REFERENCE_MAX_BYTES', 10 * 1024 * 1024),
             'steps' => (int) env('CLOUDFLARE_IMAGE_STEPS', 4),
             'timeout' => (int) env('CLOUDFLARE_IMAGE_TIMEOUT', 60),
             'connect_timeout' => (int) env('CLOUDFLARE_IMAGE_CONNECT_TIMEOUT', 10),
@@ -57,6 +59,8 @@ return [
         // A gateway may fan out to a slow upstream before it answers, so this is the gateway's
         // budget, not a single provider's.
         'timeout' => (int) env('RIVER_TIMEOUT', 120),
+        'retry_attempts' => (int) env('RIVER_RETRY_ATTEMPTS', 3),
+        'retry_delay_ms' => (int) env('RIVER_RETRY_DELAY_MS', 500),
     ],
 
     'apify' => [

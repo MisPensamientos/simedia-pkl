@@ -41,14 +41,13 @@ export const ContentPreview = ({
   const isReel = content.content_type === 'Reels'
   // The rendered cover already carries the template, so using it here would draw the design twice.
   const rawCover = version?.slide_covers?.[slideIndex]?.trim() || null
-  const coverSelected = version?.slide_cover_selected?.[slideIndex] === true
   const sourceSlides = slideUrls(content)
   const isVideoSlide = isReel || version?.slide_media_types?.[slideIndex] === 'video'
   const videoSource = isReel ? content.media_url : sourceSlides[slideIndex]
-  const staticCover = isVideoSlide && !playable ? (coverSelected ? rawCover : null) : null
-  const imageUrl = isVideoSlide ? staticCover : (sourceSlides[slideIndex] ?? content.media_url)
-  const videoUrl = playable && isVideoSlide ? videoSource : null
   const renderedCover = content.targets?.[0]?.rendered_media_urls?.[slideIndex] ?? null
+  const staticCover = isVideoSlide && !playable ? rawCover : null
+  const imageUrl = isVideoSlide ? staticCover : (sourceSlides[slideIndex] ?? content.media_url)
+  const videoUrl = isVideoSlide ? videoSource : null
   const clip = isVideoSlide ? (version?.slide_clips?.[slideIndex] ?? null) : null
   const videoRef = useRef<HTMLVideoElement>(null)
   const [playing, setPlaying] = useState(false)
@@ -89,7 +88,7 @@ export const ContentPreview = ({
       footerBackground={template.footerBackground}
       imageUrl={imageUrl}
       videoUrl={videoUrl ?? undefined}
-      videoPoster={playable && coverSelected ? rawCover : null}
+      videoPoster={videoUrl ? (rawCover ?? imageUrl) : null}
       videoKeepAudio={false}
       videoClipStart={clip?.start}
       videoClipEnd={clip?.end}

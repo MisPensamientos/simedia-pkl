@@ -186,7 +186,7 @@ export const DetailStep = ({
                     footerBackground={template?.footerBackground}
                     imageUrl={media.coverUrl ?? null}
                     videoUrl={media.url}
-                    videoPoster={media.coverSelected ? (media.coverUrl ?? null) : null}
+                    videoPoster={media.coverUrl ?? null}
                     videoKeepAudio={media.keepAudio !== false}
                     videoClipStart={media.clipStart}
                     videoClipEnd={media.clipEnd}
@@ -536,6 +536,8 @@ export const DetailStep = ({
 
                     const request = coverRequest.current + 1
                     coverRequest.current = request
+                    // The thumbnail is a cover immediately; the full-resolution capture is an upgrade.
+                    onMediaChange(activeMedia.id, { coverUrl, coverFrameTime, coverSelected: true })
 
                     void captureVideoFrame(activeMedia.url, coverFrameTime, draft.aspect)
                       .then((fullCover) => {
@@ -549,11 +551,6 @@ export const DetailStep = ({
                       })
                       .catch(() => {
                         if (coverRequest.current === request) {
-                          onMediaChange(activeMedia.id, {
-                            coverUrl,
-                            coverFrameTime,
-                            coverSelected: true
-                          })
                           toast.info('Using the preview frame as the cover.')
                         }
                       })

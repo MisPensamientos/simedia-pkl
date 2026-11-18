@@ -5,6 +5,7 @@ namespace App\Services\ImageGeneration;
 use App\Contracts\ImageGeneration\GeneratedImage;
 use App\Contracts\ImageGeneration\ImageGenerationInput;
 use App\Enums\ImageStyle;
+use App\Exceptions\ImageProviderQuotaExhaustedException;
 use App\Exceptions\ImageProviderRateLimitedException;
 use App\Exceptions\ImageProviderUnavailableException;
 use Illuminate\Http\Client\ConnectionException;
@@ -14,18 +15,19 @@ use Illuminate\Support\Str;
 use RuntimeException;
 
 /**
- * Cloudflare Workers AI, FLUX.1 schnell.
+ * Cloudflare Workers AI, FLUX.2 [dev].
  *
- * This is the only image provider. The model takes a prompt and a step count and nothing else — no
- * width, height, or aspect — so every image comes back square and the template crops it. The prompt
- * is therefore built here rather than forwarded: provider directives are stripped, the style block is
- * replaced with an English profile Flux understands, and the scene is restated with text-free and
- * square-composition rules.
+ * This is the only image provider. FLUX.2 accepts a prompt, optional reference images, and a step
+ * count; output is square so the template crops it. The prompt is built here rather than forwarded:
+ * provider directives are stripped, the style block is replaced with an English profile Flux
+ * understands, and the scene is restated with text-free and square-composition rules.
  *
  * Credentials are read from config only and never appear in an exception, a log line, or a response.
  */
 final class CloudflareImageGenerator
 {
+    public function __construct(private readonly ImageReferenceFetcher $references) {}
+
     private const BASE_URL = 'https://api.cloudflare.com/client/v4';
 
     private const MAX_PROMPT_LENGTH = 2048;
@@ -52,30 +54,50 @@ final class CloudflareImageGenerator
         }
 
         $config = $this->config();
-        $model = trim((string) $config['model']);
+        $model = trim($input->model ?? (string) $config['model']);
         $payload = [
             'prompt' => $this->promptFor($input),
             'steps' => $this->steps($config),
+            'width' => 1024,
+            'height' => 1024,
         ];
+        $reference = $this->references->bytes($input->referenceImageUrl);
+        $url = self::BASE_URL
+            .'/accounts/'.rawurlencode(trim((string) $config['account_id']))
+            .'/ai/run/'.ltrim($model, '/');
 
         try {
-            $response = Http::withToken(trim((string) $config['api_token']))
+            $request = Http::withToken(trim((string) $config['api_token']))
                 ->withHeaders(['User-Agent' => 'simedia/1.0'])
                 ->acceptJson()
-                ->asJson()
                 ->connectTimeout($this->intConfig($config, 'connect_timeout', 10))
-                ->timeout($this->intConfig($config, 'timeout', 60))
-                ->post(
-                    self::BASE_URL
-                    .'/accounts/'.rawurlencode(trim((string) $config['account_id']))
-                    .'/ai/run/'.ltrim($model, '/'),
-                    $payload
-                );
+                ->timeout($this->intConfig($config, 'timeout', 60));
+
+            if (str_contains($model, 'flux-1-schnell')) {
+                $response = $request->asJson()->post($url, [
+                    'prompt' => $payload['prompt'],
+                    'steps' => $payload['steps'],
+                ]);
+            } else {
+                $request->asMultipart();
+
+                if ($reference !== null) {
+                    $request->attach('input_image_0', $reference, 'reference.jpg');
+                }
+
+                $response = $request->post($url, $payload);
+            }
         } catch (ConnectionException) {
             throw new ImageProviderUnavailableException('The image provider could not be reached.');
         }
 
         if ($response->status() === 429) {
+            $body = strtolower($response->body());
+
+            if (str_contains($body, 'daily free allocation') || str_contains($body, 'used up your daily')) {
+                throw new ImageProviderQuotaExhaustedException('Cloudflare Workers AI daily free allocation is exhausted; upgrade the plan or use another account.');
+            }
+
             throw new ImageProviderRateLimitedException(
                 'The image provider rate limit was reached.',
                 $this->retryAfterSeconds($response),
@@ -145,17 +167,33 @@ final class CloudflareImageGenerator
             throw new RuntimeException('The image prompt is empty.');
         }
 
-        $prompt = implode("\n\n", [
+        $subject = $this->subjectFrom($input->prompt);
+        $sections = [
             '[TEXT-FREE] '.ImagePromptRules::TEXT_FREE,
             '[SCENE] '.Str::limit($scene, 650, '…'),
-            '[STYLE] '.$this->styleProfile($input->style),
-            '[COMPOSITION] '.ImagePromptRules::SQUARE_COMPOSITION,
-            '[NEGATIVE] '.ImagePromptRules::NEGATIVE_EN,
-        ]);
+        ];
+
+        if ($subject !== '') {
+            $sections[] = '[SUBJECT] '.$subject;
+        }
+
+        $sections[] = '[STYLE] '.$this->styleProfile($input->style);
+        $sections[] = '[COMPOSITION] '.ImagePromptRules::SQUARE_COMPOSITION;
+        $sections[] = '[NEGATIVE] '.ImagePromptRules::NEGATIVE_EN;
+        $prompt = implode("\n\n", $sections);
 
         $maxCoreLength = self::MAX_PROMPT_LENGTH - strlen(ImagePromptRules::FINAL_REMINDER) - 1;
 
         return Str::limit($prompt, $maxCoreLength, '')."\n".ImagePromptRules::FINAL_REMINDER;
+    }
+
+    private function subjectFrom(string $prompt): string
+    {
+        if (preg_match('/\[SUBJECT\]\s*(.*?)(?=\n\[[A-Z][A-Z -]*\]|\z)/is', $prompt, $matches) === 1) {
+            return trim($matches[1]);
+        }
+
+        return '';
     }
 
     private function sceneFrom(string $prompt): string

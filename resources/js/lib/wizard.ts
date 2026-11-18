@@ -430,20 +430,29 @@ export const draftFromContent = (content: Content, accountHandle: string): Parti
           ...(reelClip ? { clipStart: reelClip.start, clipEnd: reelClip.end, duration: reelClip.end } : {})
         }]
       : []
-    : slideUrls(content).flatMap((url, index) =>
-        typeof url === 'string' && url !== ''
-          ? [{
-              id: `content-${content.id}-media-${index}`,
-              name: `slide-${index + 1}`,
-              size: 0,
-              mime: 'image/svg+xml',
-              url,
-              source: content.news_source ? ('news' as const) : ('upload' as const),
-              framing: DEFAULT_FRAMING,
-              kind: 'image' as const
-            }]
-          : []
-      )
+    : slideUrls(content).flatMap((url, index) => {
+        if (typeof url !== 'string' || url === '') {
+          return []
+        }
+
+        const video = version?.slide_media_types?.[index] === 'video' || /\.(mp4|mov|webm)(?:[?#]|$)/i.test(url)
+        const cover = version?.slide_covers?.[index]?.trim() || undefined
+        const clip = version?.slide_clips?.[index] ?? null
+
+        return [{
+          id: `content-${content.id}-media-${index}`,
+          name: video ? `slide-${index + 1}.mp4` : `slide-${index + 1}`,
+          size: 0,
+          mime: video ? 'video/mp4' : 'image/svg+xml',
+          url,
+          source: content.news_source ? ('news' as const) : ('upload' as const),
+          framing: DEFAULT_FRAMING,
+          kind: video ? ('video' as const) : ('image' as const),
+          ...(cover ? { coverUrl: cover } : {}),
+          coverSelected: version?.slide_cover_selected?.[index] === true,
+          ...(clip ? { clipStart: clip.start, clipEnd: clip.end, duration: clip.end } : {})
+        }]
+      })
   const total = isReel ? 1 : Math.max(1, media.length)
   const format = isReel ? 'Reels' : content.content_type === 'Carousel' ? 'Carousel' : 'Single Image'
   // The saved copy lives on the selected version; a slide keeps its own words so editing never
@@ -529,7 +538,9 @@ export const buildSavePayload = (
     ),
     slide_audio: draft.media.map((media) => (media.kind === 'video' ? media.keepAudio !== false : null)),
     slide_covers: draft.media.map((media) =>
-      media.kind === 'video' && media.coverUrl?.startsWith('https://') ? media.coverUrl : null
+      media.kind === 'video' && media.coverUrl && (media.coverUrl.startsWith('https://') || media.coverUrl.startsWith('/storage/'))
+        ? media.coverUrl
+        : null
     ),
     slide_cover_selected: draft.media.map((media) =>
       media.kind === 'video' ? media.coverSelected === true : null

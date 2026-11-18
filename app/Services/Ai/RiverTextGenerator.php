@@ -43,15 +43,34 @@ class RiverTextGenerator
             'max_tokens' => 3000,
         ];
 
-        try {
-            $response = Http::withToken(trim($apiKey))
-                ->acceptJson()
-                ->asJson()
-                ->connectTimeout((int) config('services.river.connect_timeout', 15))
-                ->timeout((int) config('services.river.timeout', 30))
-                ->post(rtrim($baseUrl, '/').'/chat/completions', $payload);
-        } catch (ConnectionException) {
-            throw new RuntimeException('The AI provider could not be reached.');
+        $attempts = max(1, (int) config('services.river.retry_attempts', 3));
+        $delayMs = max(0, (int) config('services.river.retry_delay_ms', 500));
+
+        for ($attempt = 1; $attempt <= $attempts; $attempt++) {
+            try {
+                $response = Http::withToken(trim($apiKey))
+                    ->acceptJson()
+                    ->asJson()
+                    ->connectTimeout((int) config('services.river.connect_timeout', 15))
+                    ->timeout((int) config('services.river.timeout', 30))
+                    ->post(rtrim($baseUrl, '/').'/chat/completions', $payload);
+            } catch (ConnectionException) {
+                if ($attempt === $attempts) {
+                    throw new RuntimeException('The AI provider could not be reached.');
+                }
+
+                usleep($delayMs * 1000 * $attempt);
+
+                continue;
+            }
+
+            if ($response->status() === 503 && $attempt < $attempts) {
+                usleep($delayMs * 1000 * $attempt);
+
+                continue;
+            }
+
+            break;
         }
 
         if (! $response->successful()) {

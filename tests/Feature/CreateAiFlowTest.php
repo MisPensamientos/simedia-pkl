@@ -46,9 +46,22 @@ test('an Instagram Reels reference seeds a one-video draft and skips image gener
         ->and($wizard)->toContain("kind: 'video'")
         ->and($wizard)->toContain("video ? 'Reels' : formatForMediaCount(media.length)")
         ->and($hook)->toContain("post?.type === 'Reels'")
-        ->and($hook)->toContain("content_type: isReel ? 'Reels'")
-        ->and($hook)->toContain("aspect: isReel ? '9/16'")
+        ->and($hook)->toContain("content_type: isReel && !reelCarousel ? 'Reels'")
+        ->and($hook)->toContain("aspect: isReel && !reelCarousel ? '9/16'")
         ->and($picker)->toContain("post.type === 'Reels' ? 'Reels · '");
+});
+
+test('a Reels reference with more than one slide keeps the video as slide one and draws the rest', function () {
+    $hook = file_get_contents(resource_path('js/lib/use-ai-generation.ts'));
+    $flow = file_get_contents(resource_path('js/components/simedia/create/CreateFlow.tsx'));
+
+    expect($hook)->toContain('reelCarousel')
+        ->and($hook)->toContain('slide_media_urls: isCarousel')
+        ->and($hook)->toContain('slide_covers: isReel && cover !== null')
+        ->and($hook)->toContain("isReel && !reelCarousel ? 'Reels' : isCarousel ? 'Carousel'")
+        ->and($flow)->toContain("seed.media?.[0]?.kind === 'video'")
+        ->and($flow)->toContain('mediaFromGenerated((ai.mediaUrls ?? []).slice(1))')
+        ->and($flow)->toContain('formatForMediaCount(media.length)');
 });
 
 test('a carousel seed carries one slide per requested slide, so the draft is valid', function () {

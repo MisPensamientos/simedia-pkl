@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 
 import { router, usePage } from '@inertiajs/react'
 import { FileTextIcon, TrashIcon } from '@phosphor-icons/react'
@@ -90,9 +90,17 @@ const Content = () => {
   // that reads it, so this is where it is kept fresh.
   usePublicationWatch(grid.published.map((row) => row.publication), ['contents', 'publications'])
 
-  const [tab, setTab] = useState<ContentTab>('all')
+  const initialTab: ContentTab = new URLSearchParams(window.location.search).get('tab') === 'drafts' ? 'drafts' : 'all'
+  const [tab, setTab] = useState<ContentTab>(initialTab)
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE)
   const [selectedId, setSelectedId] = useState<number | null>(null)
+
+  useEffect(() => {
+    const openDrafts = () => setTab('drafts')
+    window.addEventListener('simedia:open-drafts', openDrafts)
+
+    return () => window.removeEventListener('simedia:open-drafts', openDrafts)
+  }, [])
 
   const selected = selectedId === null ? null : findPublicationRow(grid, String(selectedId))
   // A draft has no publication, so its account comes from the content's target; without the

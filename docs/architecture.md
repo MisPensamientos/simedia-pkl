@@ -210,8 +210,8 @@ Perintah `publications:backfill-urls`, `media:backfill-thumbnails`, `accounts:re
 | Layanan | Dipakai untuk | Tool atau endpoint |
 | --- | --- | --- |
 | Composio | Akun Instagram dan penerbitan | INSTAGRAM_GET_USER_INFO, INSTAGRAM_POST_IG_USER_MEDIA (termasuk `media_type: REELS`), INSTAGRAM_CREATE_CAROUSEL_CONTAINER, INSTAGRAM_POST_IG_USER_MEDIA_PUBLISH, INSTAGRAM_GET_IG_MEDIA |
-| River lewat gateway 9router | Teks AI | Endpoint gaya OpenAI, `<base>/chat/completions` |
-| Cloudflare Workers AI | Satu-satunya penyedia gambar | Model flux-1-schnell |
+| River langsung | Teks AI | `https://api.river.ai/v1`, model `deepseek-ai/DeepSeek-V4.1-Flash-1017`; tanpa pool/fallback 9Router |
+| Cloudflare Workers AI | Satu-satunya penyedia gambar | Slide tokoh/reference memakai `flux-2-dev`; slide non-tokoh memakai `flux-1-schnell`; keduanya langsung ke Cloudflare |
 | Apify `apify/instagram-scraper` | Post referensi Pick a post; hashtag provinsi dari `config/regions.php` | `run-sync-get-dataset-items`, `resultsType: posts`, pencarian hashtag saja; satu pencarian per provinsi, dan baris segar 6 jam tidak memanggil ulang kecuali `force` |
 | Penerbit berita | Artikel dan URL gambar berita (edisi lokal hanya 3 hari terakhir) | RSS Antara, CNN Indonesia, CNBC Indonesia; indeks HTML Kompas; sitemap Detik, Kumparan, Narasi TV. Edisi lokal memakai `ProvinceNewsCollector` lintas sumber, dengan desk Antara sebagai basis. Hanya artikel 3 hari terakhir yang dipertahankan; refresh menggabungkan baris lama yang masih muda dengan kandidat baru, lalu memilih 10 terbaru secara seimbang |
 
@@ -352,8 +352,8 @@ Satu pekerja antrean saja yang boleh berjalan untuk publikasi, agar tidak ada te
 | Berita | NEWS_FETCH_TIMEOUT, NEWS_FETCH_MAX_BYTES |
 | Composio | COMPOSIO_API_KEY, COMPOSIO_BASE_URL, COMPOSIO_AUTH_CONFIG_ID, COMPOSIO_TOOL_VERSION, COMPOSIO_TIMEOUT |
 | Apify | APIFY_TOKEN, APIFY_BASE_URL, APIFY_INSTAGRAM_ACTOR, APIFY_TIMEOUT, APIFY_POSTS_NEWER_THAN |
-| Teks AI | RIVER_API_KEY, RIVER_BASE_URL, RIVER_MODEL, RIVER_CONNECT_TIMEOUT, RIVER_TIMEOUT |
-| Gambar | IMAGE_GENERATION_ENABLED, IMAGE_GENERATION_RATE_LIMIT, CLOUDFLARE_ACCOUNT_ID, CLOUDFLARE_AI_API_TOKEN, CLOUDFLARE_IMAGE_MODEL, CLOUDFLARE_IMAGE_STEPS, CLOUDFLARE_IMAGE_TIMEOUT, CLOUDFLARE_IMAGE_CONNECT_TIMEOUT, CLOUDFLARE_IMAGE_MAX_BYTES |
+| Teks AI | RIVER_API_KEY, RIVER_BASE_URL=https://api.river.ai/v1, RIVER_MODEL, RIVER_CONNECT_TIMEOUT, RIVER_TIMEOUT, RIVER_RETRY_ATTEMPTS, RIVER_RETRY_DELAY_MS |
+| Gambar | IMAGE_GENERATION_ENABLED, IMAGE_GENERATION_RATE_LIMIT, CLOUDFLARE_ACCOUNT_ID, CLOUDFLARE_AI_API_TOKEN, CLOUDFLARE_IMAGE_MODEL, CLOUDFLARE_IMAGE_MODEL_SCHNELL, CLOUDFLARE_IMAGE_STEPS, CLOUDFLARE_IMAGE_TIMEOUT, CLOUDFLARE_IMAGE_CONNECT_TIMEOUT, CLOUDFLARE_IMAGE_MAX_BYTES, CLOUDFLARE_IMAGE_REFERENCE_MAX_BYTES |
 
 `CACHE_STORE` di pengembangan memakai `redis`; sesi dan antrean tetap `database`. Pembacaan kode tidak menemukan kunci cache baca terpisah: `Cache::` hanya dipakai untuk sesi koneksi sementara dan batas laju gambar.
 

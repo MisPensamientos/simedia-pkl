@@ -106,6 +106,69 @@ test('a generation stores a pending row and returns 202 with its id', function (
     Queue::assertPushed(GenerateContentTextJob::class, fn (GenerateContentTextJob $job): bool => $job->generationId === $generation->id);
 });
 
+test('an ai version keeps the source reference fields', function () {
+    Http::fake([
+        'river.test/*' => Http::response(aiReply([
+            'headline' => 'New headline',
+            'supporting_text' => 'New opening',
+            'cover_category' => 'MARKET',
+            'caption' => 'New caption',
+            'hashtags' => ['#harbour'],
+            'slide_headlines' => ['Cover title', 'Middle title', 'Closing conclusion'],
+            'slide_bodies' => ['Cover body', 'Middle body', 'Keputusan ini menutup polemik yang panjang.'],
+        ])),
+    ]);
+
+    $user = User::factory()->create();
+    $content = carouselDraft($user, 3);
+    $source = $content->versions()->find($content->selected_version_id);
+    $source->forceFill([
+        'slide_media_types' => ['image', 'image', 'image'],
+        'slide_media_urls' => ['https://8.8.8.8/cover.jpg', '', ''],
+        'slide_framings' => [['zoom' => 1], ['zoom' => 1], ['zoom' => 1]],
+        'slide_covers' => ['https://8.8.8.8/cover.jpg', '', ''],
+        'slide_cover_selected' => [false, false, false],
+        'slide_clips' => [null, null, null],
+    ])->save();
+
+    $generation = ContentGeneration::factory()->for($content)->create([
+        'status' => AiGenerationStatus::Pending,
+        'scope' => 'all',
+        'input' => ['version_id' => $source->id, 'scope' => 'all'],
+    ]);
+
+    (new GenerateContentTextJob($generation->id))->handle(app(RiverTextGenerator::class));
+
+    $aiVersion = $content->versions()->where('source', VersionSource::Ai)->first();
+
+    expect($aiVersion->slide_media_types)->toBe(['image', 'image', 'image'])
+        ->and($aiVersion->slide_media_urls)->toBe(['https://8.8.8.8/cover.jpg', '', ''])
+        ->and($aiVersion->slide_framings)->toBe([['zoom' => 1], ['zoom' => 1], ['zoom' => 1]])
+        ->and($aiVersion->slide_covers)->toBe(['https://8.8.8.8/cover.jpg', '', ''])
+        ->and($aiVersion->slide_cover_selected)->toBe([false, false, false])
+        ->and($aiVersion->slide_clips)->toBe([null, null, null]);
+});
+
+test('a transient 503 from the text gateway is retried', function () {
+    config([
+        'services.river.api_key' => 'test-key',
+        'services.river.base_url' => 'https://river.test/v1',
+        'services.river.model' => 'river-test-model',
+        'services.river.retry_delay_ms' => 0,
+    ]);
+
+    Http::fake([
+        'river.test/*' => Http::sequence()
+            ->pushStatus(503)
+            ->push(aiReply(['headline' => 'Recovered', 'caption' => 'Recovered caption', 'hashtags' => ['#ok']])),
+    ]);
+
+    $result = app(RiverTextGenerator::class)->generate([]);
+
+    expect($result['headline'])->toBe('Recovered');
+    Http::assertSentCount(2);
+});
+
 test('the job writes an ai version without selecting it', function () {
     Http::fake([
         'river.test/*' => Http::response(aiReply([

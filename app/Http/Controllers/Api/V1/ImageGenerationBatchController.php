@@ -96,8 +96,10 @@ class ImageGenerationBatchController extends Controller
 
         $prompts = [];
 
+        $reference = $promptBuilder->referenceImage($version);
+
         foreach ($indexes as $index) {
-            $prompt = $promptBuilder->build($content, $version, $index, $style);
+            $prompt = $promptBuilder->build($content, $version, $index, $style, hasReference: $reference !== null);
             $promptGuard->assertSafe($prompt);
             $prompts[$index] = $prompt;
         }

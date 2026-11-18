@@ -60,7 +60,8 @@ export const useAiGeneration = ({
     const post = chosen?.kind === 'instagram' ? posts.find((entry) => String(entry.id) === chosen.id) ?? null : null
     const title = article?.title ?? post?.headline ?? 'Untitled draft'
     const isReel = post?.type === 'Reels' && typeof post.video_url === 'string' && post.video_url.startsWith('https://')
-    const isCarousel = !isReel && slideCount > 1
+    const reelCarousel = isReel && slideCount > 1
+    const isCarousel = slideCount > 1
     const slides = isCarousel ? Math.max(2, slideCount) : 1
     const cover = article?.imageUrl ?? post?.image_urls[0] ?? null
     const seedMedia = isReel ? [post.video_url as string] : cover !== null && cover.startsWith('https://') ? [cover] : []
@@ -68,8 +69,8 @@ export const useAiGeneration = ({
     try {
       const seed = {
         title,
-        content_type: isReel ? 'Reels' : isCarousel ? 'Carousel' : 'Single Image',
-        aspect: isReel ? '9/16' : '4/5',
+        content_type: isReel && !reelCarousel ? 'Reels' : isCarousel ? 'Carousel' : 'Single Image',
+        aspect: isReel && !reelCarousel ? '9/16' : '4/5',
         headline: title,
         caption: article?.summary || post?.caption || title,
         hashtags: post?.hashtags ?? [],
@@ -81,6 +82,7 @@ export const useAiGeneration = ({
         slide_headlines: isCarousel ? Array.from({ length: slides }, () => '') : [],
         slide_bodies: isCarousel ? Array.from({ length: slides }, () => '') : [],
         slide_media_urls: isCarousel ? Array.from({ length: slides }, (_, index) => seedMedia[index] ?? '') : [],
+        slide_covers: isReel && cover !== null ? [cover, ...Array.from({ length: Math.max(0, slides - 1) }, () => '')] : [],
         targets:
           accountId === null
             ? []

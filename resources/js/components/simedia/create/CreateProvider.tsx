@@ -165,7 +165,21 @@ export const CreateProvider = ({ children }: { children: ReactNode }) => {
     setOpen(false)
     setData(null)
     setError(null)
-    router.visit('/simedia/content')
+
+    if (window.location.pathname === '/simedia/content') {
+      const params = new URLSearchParams(window.location.search)
+      params.set('tab', 'drafts')
+      window.history.replaceState({}, '', `${window.location.pathname}?${params.toString()}`)
+      // Refresh only the rows; the page itself stays mounted and the draft becomes visible.
+      router.reload({
+        only: ['contents', 'publications'],
+        onSuccess: () => window.dispatchEvent(new Event('simedia:open-drafts'))
+      })
+
+      return
+    }
+
+    router.visit('/simedia/content?tab=drafts', { preserveScroll: true })
   }
 
   const value = { openCreate, closeCreate, isOpen: open }
