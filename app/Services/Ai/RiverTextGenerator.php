@@ -2,7 +2,7 @@
 
 namespace App\Services\Ai;
 
-use App\Services\Content\CtaCopy;
+use App\Services\Content\ContentCopyPrompt;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Http;
 use RuntimeException;
@@ -109,33 +109,6 @@ class RiverTextGenerator
 
     protected function systemPrompt(): string
     {
-        $cta = CtaCopy::PROMPT_RULES;
-
-        return <<<PROMPT
-You write social media copy in Indonesian for simedia.
-Write short, factual copy that a human will review.
-
-Return ONLY a valid JSON object, with no markdown and no extra explanation.
-Use these keys when the requested scope includes them:
-- headline: string
-- supporting_text: string
-- cover_category: string, at most 24 characters
-- slide_headlines: array of strings, one per slide
-- slide_bodies: array of strings, one per slide; the cover may be an empty string
-- caption: string
-- hashtags: array of strings, each starting with #
-
-Rules:
-- Fill every text field the scope asks for. Never leave headline, supporting_text, caption, or hashtags empty.
-- Do not invent facts, quotes, numbers, or source names.
-- Do not write a `Sumber:` or `(Sumber: ...)` line into the caption; the system adds attribution itself.
-- Use `news.title` and `news.summary` as the primary source; add no fact beyond that context.
-- Keep the slide count and slide roles: cover, content, then closing.
-- Every content slide needs a non-empty headline and body.
-- The closing slide needs a non-empty conclusion title and closing text.
-- When `locked_fields` lists a field, do not rewrite it; preserve the value in `current`.
-- Never write a caption longer than 2200 characters.
-{$cta}
-PROMPT;
+        return ContentCopyPrompt::system();
     }
 }

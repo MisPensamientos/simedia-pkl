@@ -12,7 +12,5 @@ final readonly class ImageGenerationInput
         public string $prompt,
         public ContentAspect $aspect,
         public ImageStyle $style,
-        public ?string $referenceImageUrl = null,
-        public ?string $model = null,
     ) {}
 }

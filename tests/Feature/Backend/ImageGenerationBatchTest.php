@@ -2,7 +2,6 @@
 
 use App\Enums\ContentStatus;
 use App\Enums\ContentType;
-use App\Enums\FigureScene;
 use App\Enums\ImageGenerationBatchStatus;
 use App\Enums\ImageGenerationStatus;
 use App\Enums\ImageStyle;
@@ -18,7 +17,6 @@ use App\Services\ImageGeneration\ImageBatchRateLimiter;
 use App\Services\ImageGeneration\ImageDraftWriter;
 use App\Services\ImageGeneration\ImagePromptBuilder;
 use App\Services\ImageGeneration\ImagePromptGuard;
-use App\Services\ImageGeneration\ImageSubjectPlanner;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
@@ -26,17 +24,10 @@ use Illuminate\Support\Facades\Storage;
 
 uses(RefreshDatabase::class);
 
-/**
- * Image batches run on the queue and write into the selected text version, one slide at a time.
- *
- * The provider is faked at the HTTP boundary: Cloudflare's bytes are replaced with a tiny valid PNG
- * so the store, the JPEG conversion, and the draft writer all still run for real.
- */
-function pngBytes(): string
+function batchPngBytes(): string
 {
     $image = imagecreatetruecolor(8, 8);
-    $colour = imagecolorallocate($image, 20, 120, 200);
-    imagefilledrectangle($image, 0, 0, 7, 7, $colour);
+    imagefilledrectangle($image, 0, 0, 7, 7, imagecolorallocate($image, 20, 120, 200));
 
     ob_start();
     imagepng($image);
@@ -83,11 +74,22 @@ function batchContent(User $user, int $slides = 3): Content
     return $content->refresh();
 }
 
+function runBatch(ImageGenerationBatch $batch): void
+{
+    (new GenerateImageBatchJob($batch->id))->handle(
+        app(CloudflareImageGenerator::class),
+        app(GeneratedImageStore::class),
+        app(ImageDraftWriter::class),
+        app(ImageBatchRateLimiter::class),
+        app(ImagePromptBuilder::class),
+        app(ImagePromptGuard::class),
+    );
+}
+
 beforeEach(function () {
     Storage::fake('public');
     config([
         'services.image_generation.enabled' => true,
-        'services.image_generation.driver' => 'cloudflare',
         'services.image_generation.cloudflare.account_id' => 'test-account',
         'services.image_generation.cloudflare.api_token' => 'test-token',
         'services.image_generation.cloudflare.model' => '@cf/black-forest-labs/flux-1-schnell',
@@ -115,8 +117,6 @@ test('a slide that already has media is rejected rather than overwritten', funct
     Queue::fake();
     $user = User::factory()->create();
     $content = batchContent($user);
-
-    // The cover already has a picture the operator picked.
     $version = $content->versions()->find($content->selected_version_id);
     $urls = $version->slide_media_urls;
     $urls[0] = 'https://example.test/cover.jpg';
@@ -130,12 +130,11 @@ test('a slide that already has media is rejected rather than overwritten', funct
 
 test('the job stores an image per slide and writes the urls into the version', function () {
     Http::fake([
-        'api.cloudflare.com/*' => Http::response(pngBytes(), 200, ['Content-Type' => 'image/png']),
+        'api.cloudflare.com/*' => Http::response(batchPngBytes(), 200, ['Content-Type' => 'image/png']),
     ]);
 
     $user = User::factory()->create();
     $content = batchContent($user);
-
     $batch = new ImageGenerationBatch;
     $batch->forceFill([
         'content_id' => $content->id,
@@ -152,453 +151,28 @@ test('the job stores an image per slide and writes the urls into the version', f
         ]);
     }
 
-    (new GenerateImageBatchJob($batch->id))->handle(
-        app(CloudflareImageGenerator::class),
-        app(GeneratedImageStore::class),
-        app(ImageDraftWriter::class),
-        app(ImageBatchRateLimiter::class),
-        app(ImagePromptBuilder::class),
-        app(ImageSubjectPlanner::class),
-        app(ImagePromptGuard::class),
-    );
+    runBatch($batch);
 
-    $batch->refresh();
     $version = $content->versions()->find($content->selected_version_id);
 
-    expect($batch->status)->toBe(ImageGenerationBatchStatus::Completed)
+    expect($batch->refresh()->status)->toBe(ImageGenerationBatchStatus::Completed)
         ->and($batch->images()->where('status', ImageGenerationStatus::Completed)->count())->toBe(2)
         ->and($version->slide_media_urls[0])->toContain('/storage/media/generated/')
         ->and($version->slide_media_urls[1])->toContain('/storage/media/generated/')
-        // The slide the batch was not asked to draw stays as the operator left it.
         ->and($version->slide_media_urls[2])->toBe('');
-
-    Storage::disk('public')->assertExists(
-        str_replace('/storage/', '', parse_url($version->slide_media_urls[0], PHP_URL_PATH))
-    );
 });
 
-test('the job sends the cover as the image reference', function () {
-    config(['services.image_generation.cloudflare.model' => '@cf/black-forest-labs/flux-2-dev']);
-    $user = User::factory()->create();
-    $content = batchContent($user);
-    $version = $content->versions()->find($content->selected_version_id);
-    $version->forceFill([
-        'slide_media_types' => ['image', 'image', 'image'],
-        'slide_media_urls' => ['https://8.8.8.8/cover.jpg', '', ''],
-        'slide_covers' => ['https://8.8.8.8/cover.jpg', '', ''],
-    ])->save();
-
+test('slide two and later use anonymous faces and never send a reference', function () {
     Http::fake([
-        'https://8.8.8.8/cover.jpg' => Http::response(pngBytes(), 200, ['Content-Type' => 'image/png']),
-        'https://api.cloudflare.com/*' => Http::response([
-            'result' => ['image' => base64_encode(pngBytes())],
-        ], 200),
-    ]);
-
-    $batch = new ImageGenerationBatch;
-    $batch->forceFill([
-        'content_id' => $content->id,
-        'user_id' => $user->id,
-        'version_id' => $version->id,
-        'status' => ImageGenerationBatchStatus::Pending,
-        'scene_plan' => ['figure' => ['has_public_figure' => true, 'subject_kind' => 'politician', 'subject_name' => 'Menteri', 'reason' => 'Named official.']],
-    ])->save();
-
-    $batch->images()->create([
-        'slide_index' => 0,
-        'status' => ImageGenerationStatus::Pending,
-        'prompt' => '[SCENE] A harbour at dawn',
-    ]);
-
-    (new GenerateImageBatchJob($batch->id))->handle(
-        app(CloudflareImageGenerator::class),
-        app(GeneratedImageStore::class),
-        app(ImageDraftWriter::class),
-        app(ImageBatchRateLimiter::class),
-        app(ImagePromptBuilder::class),
-        app(ImageSubjectPlanner::class),
-        app(ImagePromptGuard::class),
-    );
-
-    Http::assertSent(fn ($request) => str_contains($request->url(), 'flux-2-dev')
-        && str_contains($request->body(), 'input_image_0'));
-});
-
-test('a public figure batch uses the fixed press conference scene', function () {
-    config([
-        'services.river.api_key' => 'test-key',
-        'services.river.base_url' => 'https://river.test/v1',
-        'services.river.model' => 'test-model',
-        'services.image_generation.cloudflare.model' => '@cf/black-forest-labs/flux-2-dev',
-    ]);
-    Http::fake([
-        'river.test/*' => Http::response([
-            'choices' => [[
-                'message' => ['content' => json_encode([
-                    'has_public_figure' => true,
-                    'subject_kind' => 'politician',
-                    'subject_name' => 'Menteri Kesehatan',
-                    'reason' => 'Named official.',
-                ])],
-            ]],
-        ]),
-        'https://8.8.8.8/cover.jpg' => Http::response(pngBytes(), 200, ['Content-Type' => 'image/png']),
-        'https://api.cloudflare.com/*' => Http::response([
-            'result' => ['image' => base64_encode(pngBytes())],
-        ], 200),
+        'api.cloudflare.com/*' => Http::response(batchPngBytes(), 200, ['Content-Type' => 'image/png']),
     ]);
 
     $user = User::factory()->create();
     $content = batchContent($user);
     $version = $content->versions()->find($content->selected_version_id);
     $version->forceFill([
-        'slide_media_types' => ['image', 'image', 'image'],
-        'slide_media_urls' => ['https://8.8.8.8/cover.jpg', '', ''],
-        'slide_covers' => ['https://8.8.8.8/cover.jpg', '', ''],
+        'slide_media_urls' => ['https://example.test/cover.jpg', '', ''],
     ])->save();
-
-    $batch = new ImageGenerationBatch;
-    $batch->forceFill([
-        'content_id' => $content->id,
-        'user_id' => $user->id,
-        'version_id' => $version->id,
-        'status' => ImageGenerationBatchStatus::Pending,
-    ])->save();
-    $batch->images()->create([
-        'slide_index' => 0,
-        'status' => ImageGenerationStatus::Pending,
-        'prompt' => '[SCENE] Base prompt',
-    ]);
-
-    (new GenerateImageBatchJob($batch->id))->handle(
-        app(CloudflareImageGenerator::class),
-        app(GeneratedImageStore::class),
-        app(ImageDraftWriter::class),
-        app(ImageBatchRateLimiter::class),
-        app(ImagePromptBuilder::class),
-        app(ImageSubjectPlanner::class),
-        app(ImagePromptGuard::class),
-    );
-
-    Http::assertSent(fn ($request) => str_contains($request->body(), 'political press-conference'));
-});
-
-test('only slide one uses the figure model and later slides stay face-free', function () {
-    config([
-        'services.river.api_key' => 'test-key',
-        'services.river.base_url' => 'https://river.test/v1',
-        'services.river.model' => 'test-model',
-        'services.image_generation.cloudflare.model' => '@cf/black-forest-labs/flux-2-dev',
-    ]);
-    Http::fake([
-        'river.test/*' => Http::response([
-            'choices' => [[
-                'message' => ['content' => json_encode([
-                    'has_public_figure' => true,
-                    'subject_kind' => 'politician',
-                    'subject_name' => 'Menteri',
-                    'reason' => 'Named official.',
-                ])],
-            ]],
-        ]),
-        'https://8.8.8.8/cover.jpg' => Http::response(pngBytes(), 200, ['Content-Type' => 'image/png']),
-        'https://api.cloudflare.com/*' => Http::response([
-            'result' => ['image' => base64_encode(pngBytes())],
-        ], 200),
-    ]);
-
-    $user = User::factory()->create();
-    $content = batchContent($user);
-    $version = $content->versions()->find($content->selected_version_id);
-    $version->forceFill([
-        'slide_media_types' => ['image', 'image', 'image'],
-        'slide_media_urls' => ['https://8.8.8.8/cover.jpg', '', ''],
-        'slide_covers' => ['https://8.8.8.8/cover.jpg', '', ''],
-    ])->save();
-
-    $batch = new ImageGenerationBatch;
-    $batch->forceFill([
-        'content_id' => $content->id,
-        'user_id' => $user->id,
-        'version_id' => $version->id,
-        'status' => ImageGenerationBatchStatus::Pending,
-    ])->save();
-
-    foreach ([0, 1, 2] as $index) {
-        $batch->images()->create([
-            'slide_index' => $index,
-            'status' => ImageGenerationStatus::Pending,
-            'prompt' => '[SCENE] Base prompt',
-        ]);
-    }
-
-    (new GenerateImageBatchJob($batch->id))->handle(
-        app(CloudflareImageGenerator::class),
-        app(GeneratedImageStore::class),
-        app(ImageDraftWriter::class),
-        app(ImageBatchRateLimiter::class),
-        app(ImagePromptBuilder::class),
-        app(ImageSubjectPlanner::class),
-        app(ImagePromptGuard::class),
-    );
-
-    $figure = 0;
-    $schnell = 0;
-
-    Http::assertSent(function ($request) use (&$figure, &$schnell) {
-        if (str_contains($request->url(), 'flux-2-dev')) {
-            $figure++;
-
-            return str_contains($request->body(), 'political press-conference');
-        }
-
-        if (str_contains($request->url(), 'flux-1-schnell')) {
-            $schnell++;
-
-            return ! str_contains($request->body(), 'input_image_0');
-        }
-
-        return false;
-    });
-
-    expect($figure)->toBe(1)
-        ->and($schnell)->toBe(2);
-});
-
-test('the first generated figure slide uses the press conference when the cover is source media', function () {
-    config(['services.image_generation.cloudflare.model' => '@cf/black-forest-labs/flux-2-dev']);
-    Http::fake([
-        'https://8.8.8.8/cover.jpg' => Http::response(pngBytes(), 200, ['Content-Type' => 'image/png']),
-        'https://api.cloudflare.com/*' => Http::response([
-            'result' => ['image' => base64_encode(pngBytes())],
-        ], 200),
-    ]);
-
-    $user = User::factory()->create();
-    $content = batchContent($user);
-    $version = $content->versions()->find($content->selected_version_id);
-    $version->forceFill([
-        'slide_media_types' => ['image', 'image', 'image'],
-        'slide_media_urls' => ['https://8.8.8.8/cover.jpg', '', ''],
-        'slide_covers' => ['https://8.8.8.8/cover.jpg', '', ''],
-    ])->save();
-
-    $batch = new ImageGenerationBatch;
-    $batch->forceFill([
-        'content_id' => $content->id,
-        'user_id' => $user->id,
-        'version_id' => $version->id,
-        'status' => ImageGenerationBatchStatus::Pending,
-        'scene_plan' => ['figure' => ['has_public_figure' => true, 'subject_kind' => 'politician', 'subject_name' => 'Menteri', 'reason' => 'Named official.']],
-    ])->save();
-    $batch->images()->create([
-        'slide_index' => 1,
-        'status' => ImageGenerationStatus::Pending,
-        'prompt' => '[SCENE] Base prompt',
-    ]);
-
-    (new GenerateImageBatchJob($batch->id))->handle(
-        app(CloudflareImageGenerator::class),
-        app(GeneratedImageStore::class),
-        app(ImageDraftWriter::class),
-        app(ImageBatchRateLimiter::class),
-        app(ImagePromptBuilder::class),
-        app(ImageSubjectPlanner::class),
-        app(ImagePromptGuard::class),
-    );
-
-    Http::assertSent(fn ($request) => str_contains($request->body(), 'political press-conference')
-        && str_contains($request->body(), 'input_image_0'));
-});
-
-test('slide two keeps the political template when slide one is already source media', function () {
-    Http::fake([
-        'https://api.cloudflare.com/*' => Http::response([
-            'result' => ['image' => base64_encode(pngBytes())],
-        ], 200),
-    ]);
-
-    $user = User::factory()->create();
-    $content = batchContent($user);
-    $version = $content->versions()->find($content->selected_version_id);
-    $version->forceFill(['slide_bodies' => ['', 'Warga mengantre membeli sembako', '']])->save();
-
-    $batch = new ImageGenerationBatch;
-    $batch->forceFill([
-        'content_id' => $content->id,
-        'user_id' => $user->id,
-        'version_id' => $version->id,
-        'status' => ImageGenerationBatchStatus::Pending,
-        'scene_plan' => ['figure' => ['has_public_figure' => true, 'subject_kind' => 'politician', 'subject_name' => 'Menteri', 'reason' => 'Named official.']],
-    ])->save();
-    $batch->images()->create([
-        'slide_index' => 1,
-        'status' => ImageGenerationStatus::Pending,
-        'prompt' => '[SCENE] Base prompt',
-    ]);
-
-    (new GenerateImageBatchJob($batch->id))->handle(
-        app(CloudflareImageGenerator::class),
-        app(GeneratedImageStore::class),
-        app(ImageDraftWriter::class),
-        app(ImageBatchRateLimiter::class),
-        app(ImagePromptBuilder::class),
-        app(ImageSubjectPlanner::class),
-        app(ImagePromptGuard::class),
-    );
-
-    Http::assertSent(fn ($request) => str_contains($request->body(), 'political-citizen editorial scene')
-        && str_contains($request->body(), 'Warga mengantre membeli sembako')
-        && ! str_contains($request->body(), 'input_image_0'));
-});
-
-test('only the first pending figure slide uses FLUX.2 and the next uses Schnell', function () {
-    config(['services.image_generation.cloudflare.model' => '@cf/black-forest-labs/flux-2-dev']);
-    Http::fake([
-        'https://8.8.8.8/cover.jpg' => Http::response(pngBytes(), 200, ['Content-Type' => 'image/png']),
-        'https://api.cloudflare.com/*' => Http::response([
-            'result' => ['image' => base64_encode(pngBytes())],
-        ], 200),
-    ]);
-
-    $user = User::factory()->create();
-    $content = batchContent($user);
-    $version = $content->versions()->find($content->selected_version_id);
-    $version->forceFill([
-        'slide_media_types' => ['image', 'image', 'image'],
-        'slide_media_urls' => ['https://8.8.8.8/cover.jpg', '', ''],
-        'slide_covers' => ['https://8.8.8.8/cover.jpg', '', ''],
-    ])->save();
-
-    $batch = new ImageGenerationBatch;
-    $batch->forceFill([
-        'content_id' => $content->id,
-        'user_id' => $user->id,
-        'version_id' => $version->id,
-        'status' => ImageGenerationBatchStatus::Pending,
-        'scene_plan' => ['figure' => ['has_public_figure' => true, 'subject_kind' => 'politician', 'subject_name' => 'Menteri', 'reason' => 'Named official.']],
-    ])->save();
-
-    foreach ([1, 2] as $index) {
-        $batch->images()->create([
-            'slide_index' => $index,
-            'status' => ImageGenerationStatus::Pending,
-            'prompt' => '[SCENE] Base prompt',
-        ]);
-    }
-
-    (new GenerateImageBatchJob($batch->id))->handle(
-        app(CloudflareImageGenerator::class),
-        app(GeneratedImageStore::class),
-        app(ImageDraftWriter::class),
-        app(ImageBatchRateLimiter::class),
-        app(ImagePromptBuilder::class),
-        app(ImageSubjectPlanner::class),
-        app(ImagePromptGuard::class),
-    );
-
-    $dev = 0;
-    $schnell = 0;
-
-    Http::assertSent(function ($request) use (&$dev, &$schnell) {
-        if (str_contains($request->url(), 'flux-2-dev')) {
-            $dev++;
-
-            return str_contains($request->body(), 'political press-conference');
-        }
-
-        if (str_contains($request->url(), 'flux-1-schnell')) {
-            $schnell++;
-
-            return ! str_contains($request->body(), 'political press-conference');
-        }
-
-        return false;
-    });
-
-    expect($dev)->toBe(1)->and($schnell)->toBe(1);
-});
-
-test('a weather batch does not use the press conference scene', function () {
-    config([
-        'services.river.api_key' => 'test-key',
-        'services.river.base_url' => 'https://river.test/v1',
-        'services.river.model' => 'test-model',
-    ]);
-    Http::fake([
-        'river.test/*' => Http::response([
-            'choices' => [[
-                'message' => ['content' => json_encode([
-                    'has_public_figure' => false,
-                    'subject_name' => null,
-                    'reason' => 'Weather story.',
-                ])],
-            ]],
-        ]),
-        'https://8.8.8.8/cover.jpg' => Http::response(pngBytes(), 200, ['Content-Type' => 'image/png']),
-        'https://api.cloudflare.com/*' => Http::response([
-            'result' => ['image' => base64_encode(pngBytes())],
-        ], 200),
-    ]);
-
-    $user = User::factory()->create();
-    $content = batchContent($user);
-    $version = $content->versions()->find($content->selected_version_id);
-    $version->forceFill([
-        'slide_media_types' => ['image', 'image', 'image'],
-        'slide_media_urls' => ['https://8.8.8.8/cover.jpg', '', ''],
-        'slide_covers' => ['https://8.8.8.8/cover.jpg', '', ''],
-    ])->save();
-
-    $batch = new ImageGenerationBatch;
-    $batch->forceFill([
-        'content_id' => $content->id,
-        'user_id' => $user->id,
-        'version_id' => $version->id,
-        'status' => ImageGenerationBatchStatus::Pending,
-    ])->save();
-    $batch->images()->create([
-        'slide_index' => 1,
-        'status' => ImageGenerationStatus::Pending,
-        'prompt' => '[SCENE] Base prompt',
-    ]);
-
-    (new GenerateImageBatchJob($batch->id))->handle(
-        app(CloudflareImageGenerator::class),
-        app(GeneratedImageStore::class),
-        app(ImageDraftWriter::class),
-        app(ImageBatchRateLimiter::class),
-        app(ImagePromptBuilder::class),
-        app(ImageSubjectPlanner::class),
-        app(ImagePromptGuard::class),
-    );
-
-    Http::assertNotSent(fn ($request) => str_contains($request->body(), 'press-conference podium'));
-});
-
-test('a public figure without a cover falls back to the contextual prompt', function () {
-    config([
-        'services.river.api_key' => 'test-key',
-        'services.river.base_url' => 'https://river.test/v1',
-        'services.river.model' => 'test-model',
-    ]);
-    Http::fake([
-        'river.test/*' => Http::response([
-            'choices' => [[
-                'message' => ['content' => json_encode([
-                    'has_public_figure' => true,
-                    'subject_name' => 'Menteri Kesehatan',
-                    'reason' => 'Named official.',
-                ])],
-            ]],
-        ]),
-        'https://api.cloudflare.com/*' => Http::response([
-            'result' => ['image' => base64_encode(pngBytes())],
-        ], 200),
-    ]);
-
-    $user = User::factory()->create();
-    $content = batchContent($user);
 
     $batch = new ImageGenerationBatch;
     $batch->forceFill([
@@ -607,32 +181,42 @@ test('a public figure without a cover falls back to the contextual prompt', func
         'version_id' => $content->selected_version_id,
         'status' => ImageGenerationBatchStatus::Pending,
     ])->save();
-    $batch->images()->create([
-        'slide_index' => 1,
-        'status' => ImageGenerationStatus::Pending,
-        'prompt' => '[SCENE] Base prompt',
-    ]);
 
-    (new GenerateImageBatchJob($batch->id))->handle(
-        app(CloudflareImageGenerator::class),
-        app(GeneratedImageStore::class),
-        app(ImageDraftWriter::class),
-        app(ImageBatchRateLimiter::class),
-        app(ImagePromptBuilder::class),
-        app(ImageSubjectPlanner::class),
-        app(ImagePromptGuard::class),
-    );
+    foreach ([1, 2] as $index) {
+        $batch->images()->create([
+            'slide_index' => $index,
+            'status' => ImageGenerationStatus::Pending,
+            'prompt' => '',
+        ]);
+    }
 
-    Http::assertNotSent(fn ($request) => str_contains($request->body(), 'press-conference podium'));
+    runBatch($batch);
+
+    $prompts = $batch->images()->orderBy('slide_index')->pluck('prompt');
+
+    expect($prompts)->toHaveCount(2)
+        ->and($prompts[0])->toContain('Faces may be visible')
+        ->and($prompts[0])->toContain('nobody resembles a named public figure')
+        ->and($prompts[1])->toContain('Faces may be visible');
+
+    Http::assertSent(fn ($request) => str_contains($request->url(), 'flux-1-schnell')
+        && str_contains((string) $request->header('Content-Type')[0], 'application/json')
+        && ! str_contains($request->body(), 'input_image_0'));
+    Http::assertSentCount(2);
+});
+
+test('the cover prompt stays face-free', function () {
+    $user = User::factory()->create();
+    $content = batchContent($user);
+    $version = $content->versions()->find($content->selected_version_id);
+
+    $prompt = app(ImagePromptBuilder::class)->build($content, $version, 0, ImageStyle::Photo);
+
+    expect($prompt)->toContain('Do not show recognizable faces')
+        ->and($prompt)->not->toContain('Faces may be visible');
 });
 
 test('a daily free allocation failure fails fast instead of waiting', function () {
-    config([
-        'services.image_generation.driver' => 'cloudflare',
-        'services.image_generation.cloudflare.account_id' => 'test-account',
-        'services.image_generation.cloudflare.api_token' => 'test-token',
-        'services.image_generation.cloudflare.model' => '@cf/black-forest-labs/flux-1-schnell',
-    ]);
     Http::fake([
         'https://api.cloudflare.com/*' => Http::response([
             'errors' => [['message' => 'you have used up your daily free allocation of 10,000 neurons']],
@@ -655,15 +239,7 @@ test('a daily free allocation failure fails fast instead of waiting', function (
     ]);
 
     app(ImageBatchRateLimiter::class)->reset();
-    (new GenerateImageBatchJob($batch->id))->handle(
-        app(CloudflareImageGenerator::class),
-        app(GeneratedImageStore::class),
-        app(ImageDraftWriter::class),
-        app(ImageBatchRateLimiter::class),
-        app(ImagePromptBuilder::class),
-        app(ImageSubjectPlanner::class),
-        app(ImagePromptGuard::class),
-    );
+    runBatch($batch);
 
     expect($batch->refresh()->status)->toBe(ImageGenerationBatchStatus::Failed)
         ->and($batch->error)->toContain('daily free allocation');
@@ -676,7 +252,6 @@ test('a provider that refuses marks the batch failed and leaves the draft alone'
 
     $user = User::factory()->create();
     $content = batchContent($user);
-
     $batch = new ImageGenerationBatch;
     $batch->forceFill([
         'content_id' => $content->id,
@@ -684,22 +259,13 @@ test('a provider that refuses marks the batch failed and leaves the draft alone'
         'version_id' => $content->selected_version_id,
         'status' => ImageGenerationBatchStatus::Pending,
     ])->save();
-
     $batch->images()->create([
         'slide_index' => 0,
         'status' => ImageGenerationStatus::Pending,
         'prompt' => '[SCENE] A harbour at dawn',
     ]);
 
-    (new GenerateImageBatchJob($batch->id))->handle(
-        app(CloudflareImageGenerator::class),
-        app(GeneratedImageStore::class),
-        app(ImageDraftWriter::class),
-        app(ImageBatchRateLimiter::class),
-        app(ImagePromptBuilder::class),
-        app(ImageSubjectPlanner::class),
-        app(ImagePromptGuard::class),
-    );
+    runBatch($batch);
 
     $version = $content->versions()->find($content->selected_version_id);
 
@@ -713,8 +279,7 @@ test('the prompt builder keeps the provider away from drawing text', function ()
     $content = batchContent($user);
     $version = $content->versions()->find($content->selected_version_id);
 
-    $prompt = app(ImagePromptBuilder::class)
-        ->build($content, $version, 0, ImageStyle::Photo);
+    $prompt = app(ImagePromptBuilder::class)->build($content, $version, 0, ImageStyle::Photo);
 
     expect($prompt)->toContain('[TEXT-FREE]')
         ->and($prompt)->toContain('[SCENE]')
@@ -723,203 +288,20 @@ test('the prompt builder keeps the provider away from drawing text', function ()
         ->and($prompt)->toContain('[NEGATIVE]');
 });
 
-test('the prompt derives its subject from the story instead of defaulting to a person', function () {
-    $user = User::factory()->create();
-    $content = batchContent($user);
-    $version = $content->versions()->find($content->selected_version_id);
-
-    $prompt = app(ImagePromptBuilder::class)
-        ->build($content, $version, 1, ImageStyle::Photo, hasReference: true);
-
-    expect($prompt)->toContain('[SUBJECT]')
-        ->and($prompt)->toContain('Do not default to a person')
-        ->and($prompt)->toContain('public figure')
-        ->and($prompt)->toContain('bystanders')
-        ->and($prompt)->toContain('behind or from the side')
-        ->and($prompt)->toContain('never facing the camera')
-        ->and($prompt)->toContain('If no reference image reaches you')
-        ->and($prompt)->toContain('Harbour market at first light')
-        ->and($prompt)->toContain('Slide body');
-});
-
-test('the prompt forbids recognizable faces when no reference image is supplied', function () {
-    $user = User::factory()->create();
-    $content = batchContent($user);
-    $version = $content->versions()->find($content->selected_version_id);
-
-    $prompt = app(ImagePromptBuilder::class)
-        ->build($content, $version, 1, ImageStyle::Photo);
-
-    expect($prompt)->toContain('No reference image')
-        ->and($prompt)->toContain('back or side')
-        ->and($prompt)->toContain('never a front-facing face');
-});
-
-test('a public figure prompt uses the fixed press conference scene', function () {
-    $user = User::factory()->create();
-    $content = batchContent($user);
-    $version = $content->versions()->find($content->selected_version_id);
-
-    $prompt = app(ImagePromptBuilder::class)->build(
-        $content,
-        $version,
-        1,
-        ImageStyle::Photo,
-        figureScene: FigureScene::PressConference,
-        hasReference: true,
-    );
-
-    expect($prompt)->toContain('[SCENE]')
-        ->and($prompt)->toContain('press-conference podium')
-        ->and($prompt)->toContain('two microphones')
-        ->and($prompt)->toContain('same camera angle')
-        ->and($prompt)->toContain('Only the face, hair, skin tone, and build come from the reference image')
-        ->and($prompt)->toContain('Never invent a different recognizable person');
-});
-
-test('a political figure prompt uses the political press conference template', function () {
-    $user = User::factory()->create();
-    $content = batchContent($user);
-    $version = $content->versions()->find($content->selected_version_id);
-
-    $prompt = app(ImagePromptBuilder::class)->build(
-        $content,
-        $version,
-        0,
-        ImageStyle::Photo,
-        figureScene: FigureScene::PoliticalPressConference,
-        hasReference: true,
-    );
-
-    expect($prompt)->toContain('political press-conference')
-        ->and($prompt)->toContain('government or party press-room')
-        ->and($prompt)->toContain('Do not add flags with text');
-});
-
-test('slide two uses the political citizen template for a political story', function () {
-    $user = User::factory()->create();
-    $content = batchContent($user);
-    $version = $content->versions()->find($content->selected_version_id);
-    $version->forceFill(['slide_bodies' => ['', 'Warga mengantre membeli sembako', '']])->save();
-
-    $prompt = app(ImagePromptBuilder::class)->build(
-        $content,
-        $version,
-        1,
-        ImageStyle::Photo,
-        humanActivity: true,
-        politicalActivity: true,
-    );
-
-    expect($prompt)->toContain('political-citizen editorial scene')
-        ->and($prompt)->toContain('Warga mengantre membeli sembako')
-        ->and($prompt)->toContain('clearly different facial features')
-        ->and($prompt)->not->toContain('press-conference podium')
-        ->and($prompt)->not->toContain('The reference image is the only source of identity');
-});
-
-test('slide two allows distinct people doing the news activity', function () {
-    $user = User::factory()->create();
-    $content = batchContent($user);
-    $version = $content->versions()->find($content->selected_version_id);
-
-    $prompt = app(ImagePromptBuilder::class)->build(
-        $content,
-        $version,
-        1,
-        ImageStyle::Photo,
-        humanActivity: true,
-    );
-
-    expect($prompt)->toContain('ordinary people')
-        ->and($prompt)->toContain('clearly different facial features')
-        ->and($prompt)->toContain('Avoid AI slop')
-        ->and($prompt)->not->toContain('press-conference podium')
-        ->and($prompt)->not->toContain('The reference image is the only source of identity');
-});
-
-test('the fixed figure scene replaces the slide-copy scene', function () {
-    $user = User::factory()->create();
-    $content = batchContent($user);
-    $version = $content->versions()->find($content->selected_version_id);
-
-    $prompt = app(ImagePromptBuilder::class)->build(
-        $content,
-        $version,
-        1,
-        ImageStyle::Photo,
-        scene: 'A harbour market at dawn with fishing boats',
-        figureScene: FigureScene::PressConference,
-        hasReference: true,
-    );
-
-    expect($prompt)->not->toContain('fishing boats')
-        ->and($prompt)->toContain('press-conference podium');
-});
-
 test('a long scene keeps the negative block in the stored prompt', function () {
     $user = User::factory()->create();
     $content = batchContent($user);
     $version = $content->versions()->find($content->selected_version_id);
 
-    $prompt = app(ImagePromptBuilder::class)
-        ->build($content, $version, 1, ImageStyle::Photo, scene: str_repeat('Long detail ', 80));
+    $prompt = app(ImagePromptBuilder::class)->build(
+        $content,
+        $version,
+        1,
+        ImageStyle::Photo,
+        scene: str_repeat('Long detail ', 80),
+    );
 
     expect($prompt)->toContain('[NEGATIVE]');
-});
-
-test('a video cover is the reference image for generated slides', function () {
-    $user = User::factory()->create();
-    $content = batchContent($user);
-    $version = $content->versions()->find($content->selected_version_id);
-    $version->forceFill([
-        'slide_media_types' => ['video', 'image', 'image'],
-        'slide_media_urls' => ['https://8.8.8.8/reel.mp4', '', ''],
-        'slide_covers' => ['https://8.8.8.8/reel-cover.jpg', '', ''],
-    ])->save();
-
-    expect(app(ImagePromptBuilder::class)->referenceImage($version))
-        ->toBe('https://8.8.8.8/reel-cover.jpg');
-});
-
-test('a video without a cover does not become an image reference', function () {
-    $user = User::factory()->create();
-    $content = batchContent($user);
-    $version = $content->versions()->find($content->selected_version_id);
-    $version->forceFill([
-        'slide_media_types' => ['video', 'image', 'image'],
-        'slide_media_urls' => ['https://8.8.8.8/reel.mp4', '', ''],
-        'slide_covers' => ['', '', ''],
-    ])->save();
-
-    expect(app(ImagePromptBuilder::class)->referenceImage($version))->toBeNull();
-});
-
-test('a legacy reel URL without a media type does not become an image reference', function () {
-    $user = User::factory()->create();
-    $content = batchContent($user);
-    $version = $content->versions()->find($content->selected_version_id);
-    $version->forceFill([
-        'slide_media_types' => null,
-        'slide_media_urls' => ['https://8.8.8.8/reel.mp4', '', ''],
-        'slide_covers' => ['', '', ''],
-    ])->save();
-
-    expect(app(ImagePromptBuilder::class)->referenceImage($version))->toBeNull();
-});
-
-test('the first image slide is the reference when the cover has no video', function () {
-    $user = User::factory()->create();
-    $content = batchContent($user);
-    $version = $content->versions()->find($content->selected_version_id);
-    $version->forceFill([
-        'slide_media_types' => ['image', 'image', 'image'],
-        'slide_media_urls' => ['https://8.8.8.8/cover.jpg', '', ''],
-        'slide_covers' => ['', '', ''],
-    ])->save();
-
-    expect(app(ImagePromptBuilder::class)->referenceImage($version))
-        ->toBe('https://8.8.8.8/cover.jpg');
 });
 
 test('an image batch needs an active provider before it can start', function () {

@@ -19,15 +19,14 @@ function generatorPngBytes(): string
     return $bytes;
 }
 
-test('a reference image is sent to flux 2 as multipart', function () {
+test('schnell receives one json request', function () {
     config([
         'services.image_generation.cloudflare.account_id' => 'test-account',
         'services.image_generation.cloudflare.api_token' => 'test-token',
-        'services.image_generation.cloudflare.model' => '@cf/black-forest-labs/flux-2-dev',
+        'services.image_generation.cloudflare.model' => '@cf/black-forest-labs/flux-1-schnell',
     ]);
 
     Http::fake([
-        'https://8.8.8.8/cover.jpg' => Http::response(generatorPngBytes(), 200, ['Content-Type' => 'image/png']),
         'https://api.cloudflare.com/*' => Http::response([
             'result' => ['image' => base64_encode(generatorPngBytes())],
         ], 200),
@@ -37,64 +36,27 @@ test('a reference image is sent to flux 2 as multipart', function () {
         prompt: '[SCENE] A harbour at dawn',
         aspect: ContentAspect::Portrait,
         style: ImageStyle::Photo,
-        referenceImageUrl: 'https://8.8.8.8/cover.jpg',
     ));
 
     expect($image->contents)->not->toBeEmpty();
 
     Http::assertSent(function ($request) {
-        return str_contains($request->url(), 'flux-2-dev')
-            && str_contains((string) $request->header('Content-Type')[0], 'multipart/form-data')
-            && str_contains($request->body(), 'input_image_0');
+        return str_contains($request->url(), 'flux-1-schnell')
+            && str_contains((string) $request->header('Content-Type')[0], 'application/json')
+            && str_contains($request->data()['prompt'], '[SCENE] A harbour at dawn')
+            && isset($request->data()['steps']);
     });
 });
 
-test('a text-only prompt still uses multipart and keeps the subject block', function () {
+test('the generator refuses to run without credentials', function () {
     config([
-        'services.image_generation.cloudflare.account_id' => 'test-account',
-        'services.image_generation.cloudflare.api_token' => 'test-token',
-        'services.image_generation.cloudflare.model' => '@cf/black-forest-labs/flux-2-dev',
-    ]);
-
-    Http::fake([
-        'https://api.cloudflare.com/*' => Http::response([
-            'result' => ['image' => base64_encode(generatorPngBytes())],
-        ], 200),
+        'services.image_generation.cloudflare.account_id' => '',
+        'services.image_generation.cloudflare.api_token' => '',
     ]);
 
     app(CloudflareImageGenerator::class)->generate(new ImageGenerationInput(
-        prompt: "[SCENE] A harbour at dawn\n[SUBJECT]\nSUBJECT-MARKER never a front-facing face",
-        aspect: ContentAspect::Portrait,
+        prompt: 'A harbour',
+        aspect: ContentAspect::Square,
         style: ImageStyle::Photo,
     ));
-
-    Http::assertSent(function ($request) {
-        return str_contains((string) $request->header('Content-Type')[0], 'multipart/form-data')
-            && str_contains($request->body(), 'SUBJECT-MARKER');
-    });
-});
-
-test('a missing reference falls back to a text-only multipart request', function () {
-    config([
-        'services.image_generation.cloudflare.account_id' => 'test-account',
-        'services.image_generation.cloudflare.api_token' => 'test-token',
-        'services.image_generation.cloudflare.model' => '@cf/black-forest-labs/flux-2-dev',
-    ]);
-
-    Http::fake([
-        'https://8.8.8.8/gone.jpg' => Http::response('', 404),
-        'https://api.cloudflare.com/*' => Http::response([
-            'result' => ['image' => base64_encode(generatorPngBytes())],
-        ], 200),
-    ]);
-
-    app(CloudflareImageGenerator::class)->generate(new ImageGenerationInput(
-        prompt: '[SCENE] A harbour at dawn',
-        aspect: ContentAspect::Portrait,
-        style: ImageStyle::Photo,
-        referenceImageUrl: 'https://8.8.8.8/gone.jpg',
-    ));
-
-    Http::assertSent(fn ($request) => str_contains($request->url(), 'flux-2-dev')
-        && ! str_contains($request->body(), 'input_image_0'));
-});
+})->throws(RuntimeException::class, 'not configured');

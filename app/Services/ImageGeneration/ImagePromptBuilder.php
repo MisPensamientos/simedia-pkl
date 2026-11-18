@@ -3,7 +3,6 @@
 namespace App\Services\ImageGeneration;
 
 use App\Enums\ContentType;
-use App\Enums\FigureScene;
 use App\Enums\ImageStyle;
 use App\Models\Content;
 use App\Models\ContentVersion;
@@ -25,7 +24,7 @@ final class ImagePromptBuilder
 
     public function __construct(private readonly ImageStyleProfile $profiles) {}
 
-    public function build(Content $content, ContentVersion $version, int $slideIndex, ImageStyle $style, ?string $scene = null, ?FigureScene $figureScene = null, bool $hasReference = false, bool $humanActivity = false, bool $politicalActivity = false): string
+    public function build(Content $content, ContentVersion $version, int $slideIndex, ImageStyle $style, ?string $scene = null, bool $anonymousPeople = false): string
     {
         $profile = $this->profiles->for($style);
         $role = $this->role($content->content_type, $version, $slideIndex);
@@ -42,26 +41,18 @@ final class ImagePromptBuilder
             default => "A supporting visual for {$title}. {$body}",
         };
 
-        $scene = $politicalActivity
-            ? str_replace('{activity}', $body, ImagePromptRules::POLITICAL_HUMAN_ACTIVITY_SCENE)
-            : ($figureScene !== null
-                ? ($figureScene === FigureScene::PoliticalPressConference
-                    ? ImagePromptRules::FIGURE_POLITICAL_PRESS_CONFERENCE
-                    : ImagePromptRules::FIGURE_PRESS_CONFERENCE)
-                : ($scene !== null && trim($scene) !== ''
-                ? $this->sanitizeScene($scene)
-                : $this->sanitizeScene($fallbackScene)));
+        $scene = $scene !== null && trim($scene) !== ''
+            ? $this->sanitizeScene($scene)
+            : $this->sanitizeScene($fallbackScene);
 
         $prompt = implode("\n", [
             '[TEXT-FREE]',
             ImagePromptRules::TEXT_FREE,
             '[SCENE]',
-            Str::limit($scene, $figureScene !== null || $politicalActivity ? 900 : 430, '…'),
+            Str::limit($scene, 430, '…'),
             '[SUBJECT]',
-            $humanActivity
-                ? ImagePromptRules::SUBJECT_HUMAN_ACTIVITY
-                : ($hasReference ? ImagePromptRules::SUBJECT_WITH_REFERENCE : ImagePromptRules::SUBJECT_NO_REFERENCE),
-            ...($humanActivity ? [] : [ImagePromptRules::NEVER_DEFAULT_PERSON]),
+            $anonymousPeople ? ImagePromptRules::SUBJECT_HUMAN_ACTIVITY : ImagePromptRules::SUBJECT_NO_REFERENCE,
+            ...($anonymousPeople ? [] : [ImagePromptRules::NEVER_DEFAULT_PERSON]),
             '[STYLE]',
             "Visual style: {$profile['style']}.",
             "Palette: {$profile['palette']}. Light: {$profile['lighting']}. Texture: {$profile['texture']}.",
@@ -74,28 +65,6 @@ final class ImagePromptBuilder
         $maxCoreLength = self::MAX_PROMPT_LENGTH - strlen(ImagePromptRules::FINAL_REMINDER) - 1;
 
         return Str::limit($prompt, $maxCoreLength, '')."\n".ImagePromptRules::FINAL_REMINDER;
-    }
-
-    /** The source image used to keep a person or subject consistent across generated slides. */
-    public function referenceImage(ContentVersion $version): ?string
-    {
-        $cover = $version->slide_covers[0] ?? null;
-
-        if (is_string($cover) && trim($cover) !== '') {
-            return $cover;
-        }
-
-        if (($version->slide_media_types[0] ?? null) === 'video') {
-            return null;
-        }
-
-        $media = $version->slide_media_urls[0] ?? null;
-
-        if (! is_string($media) || trim($media) === '' || preg_match('/\.(?:mp4|mov|webm)(?:[?#]|$)/i', $media) === 1) {
-            return null;
-        }
-
-        return $media;
     }
 
     /**

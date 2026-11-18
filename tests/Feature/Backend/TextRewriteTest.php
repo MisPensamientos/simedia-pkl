@@ -6,21 +6,24 @@ use Illuminate\Support\Facades\Http;
 
 uses(RefreshDatabase::class);
 
+function rewriteReply(array $payload): array
+{
+    return ['candidates' => [['content' => ['parts' => [['text' => json_encode($payload)]]]]]];
+}
+
 beforeEach(function () {
     config([
-        'services.river.api_key' => 'test-key',
-        'services.river.base_url' => 'https://river.test/v1',
-        'services.river.model' => 'river-test-model',
+        'services.google_ai.api_key' => 'test-key',
+        'services.google_ai.base_url' => 'https://google.test/v1beta',
+        'services.google_ai.model' => 'gemini-test',
     ]);
 });
 
 test('one field can be rewritten as a hook', function () {
     Http::fake([
-        'river.test/*' => Http::response([
-            'choices' => [[
-                'message' => ['content' => json_encode(['text' => 'Panen padi ini menyisakan satu pertanyaan.'])],
-            ]],
-        ]),
+        'google.test/*' => Http::response(rewriteReply([
+            'text' => 'Panen padi ini menyisakan satu pertanyaan.',
+        ])),
     ]);
 
     $this->actingAs(User::factory()->create())
@@ -48,9 +51,7 @@ test('the rewrite endpoint validates its scope', function () {
 
 test('an empty model answer is refused', function () {
     Http::fake([
-        'river.test/*' => Http::response([
-            'choices' => [['message' => ['content' => json_encode(['text' => '  '])]]],
-        ]),
+        'google.test/*' => Http::response(rewriteReply(['text' => '  '])),
     ]);
 
     $this->actingAs(User::factory()->create())
@@ -66,13 +67,9 @@ test('an empty model answer is refused', function () {
 
 test('a rewrite longer than the field limit is cut at a word', function () {
     Http::fake([
-        'river.test/*' => Http::response([
-            'choices' => [[
-                'message' => ['content' => json_encode([
-                    'text' => str_repeat('kata ', 30),
-                ])],
-            ]],
-        ]),
+        'google.test/*' => Http::response(rewriteReply([
+            'text' => str_repeat('kata ', 30),
+        ])),
     ]);
 
     $response = $this->actingAs(User::factory()->create())

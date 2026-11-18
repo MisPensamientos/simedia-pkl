@@ -15,10 +15,10 @@ use Illuminate\Support\Str;
 use RuntimeException;
 
 /**
- * Cloudflare Workers AI, FLUX.2 [dev].
+ * Cloudflare Workers AI, FLUX.1 [schnell].
  *
- * This is the only image provider. FLUX.2 accepts a prompt, optional reference images, and a step
- * count; output is square so the template crops it. The prompt is built here rather than forwarded:
+ * This is the only image provider. Schnell accepts a text prompt and a step count; output is square
+ * so the template crops it. The prompt is built here rather than forwarded:
  * provider directives are stripped, the style block is replaced with an English profile Flux
  * understands, and the scene is restated with text-free and square-composition rules.
  *
@@ -26,8 +26,6 @@ use RuntimeException;
  */
 final class CloudflareImageGenerator
 {
-    public function __construct(private readonly ImageReferenceFetcher $references) {}
-
     private const BASE_URL = 'https://api.cloudflare.com/client/v4';
 
     private const MAX_PROMPT_LENGTH = 2048;
@@ -54,14 +52,11 @@ final class CloudflareImageGenerator
         }
 
         $config = $this->config();
-        $model = trim($input->model ?? (string) $config['model']);
+        $model = trim((string) $config['model']);
         $payload = [
             'prompt' => $this->promptFor($input),
             'steps' => $this->steps($config),
-            'width' => 1024,
-            'height' => 1024,
         ];
-        $reference = $this->references->bytes($input->referenceImageUrl);
         $url = self::BASE_URL
             .'/accounts/'.rawurlencode(trim((string) $config['account_id']))
             .'/ai/run/'.ltrim($model, '/');
@@ -73,20 +68,7 @@ final class CloudflareImageGenerator
                 ->connectTimeout($this->intConfig($config, 'connect_timeout', 10))
                 ->timeout($this->intConfig($config, 'timeout', 60));
 
-            if (str_contains($model, 'flux-1-schnell')) {
-                $response = $request->asJson()->post($url, [
-                    'prompt' => $payload['prompt'],
-                    'steps' => $payload['steps'],
-                ]);
-            } else {
-                $request->asMultipart();
-
-                if ($reference !== null) {
-                    $request->attach('input_image_0', $reference, 'reference.jpg');
-                }
-
-                $response = $request->post($url, $payload);
-            }
+            $response = $request->asJson()->post($url, $payload);
         } catch (ConnectionException) {
             throw new ImageProviderUnavailableException('The image provider could not be reached.');
         }

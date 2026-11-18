@@ -3,7 +3,7 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
-use App\Services\Ai\RiverTextGenerator;
+use App\Services\Ai\GoogleAiTextGenerator;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
@@ -27,7 +27,7 @@ class TextRewriteController extends Controller
         'explanation' => ['hook' => 120, 'shorten' => 100],
     ];
 
-    public function rewrite(Request $request, RiverTextGenerator $generator): JsonResponse
+    public function rewrite(Request $request, GoogleAiTextGenerator $generator): JsonResponse
     {
         $validated = $request->validate([
             'action' => ['required', 'in:hook,shorten'],

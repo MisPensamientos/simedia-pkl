@@ -39,14 +39,22 @@ return [
         'cloudflare' => [
             'account_id' => env('CLOUDFLARE_ACCOUNT_ID'),
             'api_token' => env('CLOUDFLARE_AI_API_TOKEN'),
-            'model' => env('CLOUDFLARE_IMAGE_MODEL', '@cf/black-forest-labs/flux-2-dev'),
-            'schnell_model' => env('CLOUDFLARE_IMAGE_MODEL_SCHNELL', '@cf/black-forest-labs/flux-1-schnell'),
-            'reference_max_bytes' => (int) env('CLOUDFLARE_IMAGE_REFERENCE_MAX_BYTES', 10 * 1024 * 1024),
+            'model' => env('CLOUDFLARE_IMAGE_MODEL', '@cf/black-forest-labs/flux-1-schnell'),
             'steps' => (int) env('CLOUDFLARE_IMAGE_STEPS', 4),
             'timeout' => (int) env('CLOUDFLARE_IMAGE_TIMEOUT', 60),
             'connect_timeout' => (int) env('CLOUDFLARE_IMAGE_CONNECT_TIMEOUT', 10),
             'max_bytes' => (int) env('CLOUDFLARE_IMAGE_MAX_BYTES', 12_582_912),
         ],
+    ],
+
+    'google_ai' => [
+        'api_key' => env('GOOGLE_AI_API_KEY'),
+        'base_url' => env('GOOGLE_AI_BASE_URL', 'https://generativelanguage.googleapis.com/v1beta'),
+        'model' => env('GOOGLE_AI_MODEL', 'gemini-3.5-flash'),
+        'connect_timeout' => (int) env('GOOGLE_AI_CONNECT_TIMEOUT', 15),
+        'timeout' => (int) env('GOOGLE_AI_TIMEOUT', 120),
+        'retry_attempts' => (int) env('GOOGLE_AI_RETRY_ATTEMPTS', 2),
+        'retry_delay_ms' => (int) env('GOOGLE_AI_RETRY_DELAY_MS', 500),
     ],
 
     'river' => [

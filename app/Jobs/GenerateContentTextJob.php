@@ -8,8 +8,9 @@ use App\Enums\VersionSource;
 use App\Models\Content;
 use App\Models\ContentGeneration;
 use App\Models\ContentVersion;
-use App\Services\Ai\RiverTextGenerator;
+use App\Services\Ai\GoogleAiTextGenerator;
 use App\Services\Content\CtaCopy;
+use App\Services\Content\TextUniqueness;
 use App\Services\Sentiment\StancePrompt;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
@@ -35,7 +36,7 @@ class GenerateContentTextJob implements ShouldQueue
 
     public function __construct(public readonly int $generationId) {}
 
-    public function handle(RiverTextGenerator $generator): void
+    public function handle(GoogleAiTextGenerator $generator): void
     {
         $generation = ContentGeneration::query()
             ->with(['content'])
@@ -64,6 +65,26 @@ class GenerateContentTextJob implements ShouldQueue
                 $stance === null ? null : StancePrompt::system($stance),
             );
             $fields = $this->normalizeOutput($generation, $source, $output);
+            $violations = $this->uniquenessViolations($generation, $source, $fields);
+
+            if ($violations !== []) {
+                // One corrective pass: the model gets the offending fields and the rule it broke.
+                $repairContext = $this->context($generation, $source);
+                $repairContext['repair'] = [
+                    'violations' => $violations,
+                    'previous' => $fields,
+                ];
+                $output = $generator->generate(
+                    $repairContext,
+                    $stance === null ? null : StancePrompt::system($stance),
+                );
+                $fields = $this->normalizeOutput($generation, $source, $output);
+                $violations = $this->uniquenessViolations($generation, $source, $fields);
+            }
+
+            if ($violations !== []) {
+                throw new RuntimeException('The AI repeated copy: '.implode(' ', $violations));
+            }
 
             DB::transaction(function () use ($generation, $source, $fields): void {
                 $content = $generation->content;
@@ -155,6 +176,13 @@ class GenerateContentTextJob implements ShouldQueue
                 'source' => $content->news_source,
                 'url' => $content->news_url,
             ],
+            'story' => [
+                'title' => $content->title,
+                'summary' => $source->supporting_text,
+                'source' => $content->news_source,
+                'url' => $content->news_url,
+            ],
+            'slide_contexts' => $this->slideContexts($content->content_type, $slideCount),
             'slide_roles' => $this->slideRoles($content->content_type, $slideCount),
             'locked_fields' => $this->locksStaticFields($content) ? ['cover_category', 'supporting_text'] : [],
             'cta' => CtaCopy::CONTEXT,
@@ -168,6 +196,63 @@ class GenerateContentTextJob implements ShouldQueue
                 'slide_bodies' => $source->slide_bodies,
             ],
         ];
+    }
+
+    /**
+     * @param  array<string, mixed>  $fields
+     * @return list<string>
+     */
+    private function uniquenessViolations(ContentGeneration $generation, ContentVersion $source, array $fields): array
+    {
+        if ($generation->content->content_type !== ContentType::Carousel) {
+            return [];
+        }
+
+        if ($generation->scope === 'caption') {
+            return (new TextUniqueness)->captionViolations(
+                (string) ($fields['caption'] ?? ''),
+                array_map('strval', [...($source->slide_headlines ?? []), ...($source->slide_bodies ?? [])]),
+            );
+        }
+
+        if (! in_array($generation->scope, ['all', 'slides'], true)) {
+            return [];
+        }
+
+        return (new TextUniqueness)->violations(
+            array_values(array_map('strval', $fields['slide_headlines'] ?? [])),
+            array_values(array_map('strval', $fields['slide_bodies'] ?? [])),
+            (string) ($fields['caption'] ?? ''),
+            array_values(array_map('strval', $fields['hashtags'] ?? [])),
+        );
+    }
+
+    /**
+     * @return array<int, array{index: int, role: string, focus: string}>
+     */
+    private function slideContexts(ContentType $type, int $count): array
+    {
+        if ($type === ContentType::SingleImage) {
+            return [['index' => 0, 'role' => 'single', 'focus' => 'the main development']];
+        }
+
+        if ($type !== ContentType::Carousel) {
+            return [];
+        }
+
+        $contexts = [];
+        $focuses = ['the main development', 'a different supporting fact', 'another distinct consequence'];
+
+        for ($index = 0; $index < $count; $index++) {
+            $role = $index === 0 ? 'cover' : ($index === $count - 1 ? 'cta' : 'content');
+            $focus = $role === 'cover'
+                ? $focuses[0]
+                : ($role === 'cta' ? 'the closing consequence' : ($focuses[1 + (($index - 1) % 2)] ?? 'another distinct fact'));
+
+            $contexts[] = ['index' => $index, 'role' => $role, 'focus' => $focus];
+        }
+
+        return $contexts;
     }
 
     /**
@@ -341,7 +426,7 @@ class GenerateContentTextJob implements ShouldQueue
 
     protected function sanitize(string $message): string
     {
-        $apiKey = config('services.river.api_key');
+        $apiKey = config('services.google_ai.api_key');
 
         if (is_string($apiKey) && $apiKey !== '') {
             $message = str_replace($apiKey, '[REDACTED]', $message);

@@ -10,7 +10,7 @@ use App\Models\ContentGeneration;
 use App\Models\InstagramAccount;
 use App\Models\Schedule;
 use App\Models\User;
-use App\Services\Ai\RiverTextGenerator;
+use App\Services\Ai\GoogleAiTextGenerator;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
@@ -25,9 +25,9 @@ uses(RefreshDatabase::class);
 function aiReply(array $payload): array
 {
     return [
-        'choices' => [
-            ['message' => ['content' => json_encode($payload)]],
-        ],
+        'candidates' => [[
+            'content' => ['parts' => [['text' => json_encode($payload)]]],
+        ]],
     ];
 }
 
@@ -63,9 +63,9 @@ function carouselDraft(User $user, int $slides = 3): Content
 
 beforeEach(function () {
     config([
-        'services.river.api_key' => 'test-key',
-        'services.river.base_url' => 'https://river.test/v1',
-        'services.river.model' => 'river-test-model',
+        'services.google_ai.api_key' => 'test-key',
+        'services.google_ai.base_url' => 'https://google.test/v1beta',
+        'services.google_ai.model' => 'gemini-test',
     ]);
 });
 
@@ -108,7 +108,7 @@ test('a generation stores a pending row and returns 202 with its id', function (
 
 test('an ai version keeps the source reference fields', function () {
     Http::fake([
-        'river.test/*' => Http::response(aiReply([
+        'google.test/*' => Http::response(aiReply([
             'headline' => 'New headline',
             'supporting_text' => 'New opening',
             'cover_category' => 'MARKET',
@@ -137,7 +137,7 @@ test('an ai version keeps the source reference fields', function () {
         'input' => ['version_id' => $source->id, 'scope' => 'all'],
     ]);
 
-    (new GenerateContentTextJob($generation->id))->handle(app(RiverTextGenerator::class));
+    (new GenerateContentTextJob($generation->id))->handle(app(GoogleAiTextGenerator::class));
 
     $aiVersion = $content->versions()->where('source', VersionSource::Ai)->first();
 
@@ -151,27 +151,67 @@ test('an ai version keeps the source reference fields', function () {
 
 test('a transient 503 from the text gateway is retried', function () {
     config([
-        'services.river.api_key' => 'test-key',
-        'services.river.base_url' => 'https://river.test/v1',
-        'services.river.model' => 'river-test-model',
-        'services.river.retry_delay_ms' => 0,
+        'services.google_ai.api_key' => 'test-key',
+        'services.google_ai.base_url' => 'https://google.test/v1beta',
+        'services.google_ai.model' => 'gemini-test',
+        'services.google_ai.retry_delay_ms' => 0,
     ]);
 
     Http::fake([
-        'river.test/*' => Http::sequence()
+        'google.test/*' => Http::sequence()
             ->pushStatus(503)
             ->push(aiReply(['headline' => 'Recovered', 'caption' => 'Recovered caption', 'hashtags' => ['#ok']])),
     ]);
 
-    $result = app(RiverTextGenerator::class)->generate([]);
+    $result = app(GoogleAiTextGenerator::class)->generate([]);
 
     expect($result['headline'])->toBe('Recovered');
     Http::assertSentCount(2);
 });
 
+test('it repairs repeated slide copy once', function () {
+    Http::fake([
+        'google.test/*' => Http::sequence()
+            ->push(aiReply([
+                'headline' => 'New headline',
+                'supporting_text' => 'New opening',
+                'cover_category' => 'MARKET',
+                'caption' => 'Fresh caption.',
+                'hashtags' => ['#one'],
+                'slide_headlines' => ['Cover title', 'Middle title', 'Closing conclusion'],
+                'slide_bodies' => ['Same body', 'Same body', 'Closing text.'],
+            ]))
+            ->push(aiReply([
+                'headline' => 'New headline',
+                'supporting_text' => 'New opening',
+                'cover_category' => 'MARKET',
+                'caption' => 'Fresh caption.',
+                'hashtags' => ['#one'],
+                'slide_headlines' => ['Cover title', 'Middle title', 'Closing conclusion'],
+                'slide_bodies' => ['Opening body', 'Different body', 'Closing text.'],
+            ])),
+    ]);
+
+    $user = User::factory()->create();
+    $content = carouselDraft($user, 3);
+    $generation = ContentGeneration::factory()->for($content)->create([
+        'status' => AiGenerationStatus::Pending,
+        'scope' => 'all',
+        'input' => ['version_id' => $content->selected_version_id, 'scope' => 'all'],
+    ]);
+
+    (new GenerateContentTextJob($generation->id))->handle(app(GoogleAiTextGenerator::class));
+
+    $aiVersion = $content->versions()->where('source', VersionSource::Ai)->first();
+
+    expect($generation->refresh()->status)->toBe(AiGenerationStatus::Completed)
+        ->and($aiVersion->slide_bodies)->toBe(['Opening body', 'Different body', 'Closing text.']);
+    Http::assertSentCount(2);
+});
+
 test('the job writes an ai version without selecting it', function () {
     Http::fake([
-        'river.test/*' => Http::response(aiReply([
+        'google.test/*' => Http::response(aiReply([
             'headline' => 'New headline',
             'supporting_text' => 'New opening',
             'cover_category' => 'MARKET',
@@ -192,7 +232,7 @@ test('the job writes an ai version without selecting it', function () {
         'input' => ['version_id' => $originalSelected, 'scope' => 'all'],
     ]);
 
-    (new GenerateContentTextJob($generation->id))->handle(app(RiverTextGenerator::class));
+    (new GenerateContentTextJob($generation->id))->handle(app(GoogleAiTextGenerator::class));
 
     $generation->refresh();
     $content->refresh();
@@ -212,7 +252,7 @@ test('the job writes an ai version without selecting it', function () {
 
 test('an editorial template keeps its category and opening out of the AI rewrite', function () {
     Http::fake([
-        'river.test/*' => Http::response(aiReply([
+        'google.test/*' => Http::response(aiReply([
             'headline' => 'New headline',
             'supporting_text' => 'AI opening that must not be used.',
             'cover_category' => 'AI CATEGORY',
@@ -237,7 +277,7 @@ test('an editorial template keeps its category and opening out of the AI rewrite
         'input' => ['version_id' => $content->selected_version_id, 'scope' => 'all'],
     ]);
 
-    (new GenerateContentTextJob($generation->id))->handle(app(RiverTextGenerator::class));
+    (new GenerateContentTextJob($generation->id))->handle(app(GoogleAiTextGenerator::class));
 
     $aiVersion = $content->versions()->where('source', VersionSource::Ai)->first();
 
@@ -248,7 +288,7 @@ test('an editorial template keeps its category and opening out of the AI rewrite
 
 test('a caption scope leaves every other field alone', function () {
     Http::fake([
-        'river.test/*' => Http::response(aiReply([
+        'google.test/*' => Http::response(aiReply([
             'caption' => 'Only the caption changed',
             'hashtags' => ['#new'],
         ])),
@@ -263,7 +303,7 @@ test('a caption scope leaves every other field alone', function () {
         'input' => ['version_id' => $content->selected_version_id, 'scope' => 'caption'],
     ]);
 
-    (new GenerateContentTextJob($generation->id))->handle(app(RiverTextGenerator::class));
+    (new GenerateContentTextJob($generation->id))->handle(app(GoogleAiTextGenerator::class));
 
     $aiVersion = $content->versions()->where('source', VersionSource::Ai)->first();
 
@@ -275,7 +315,7 @@ test('a caption scope leaves every other field alone', function () {
 
 test('a CTA that points away from the account fails the generation', function () {
     Http::fake([
-        'river.test/*' => Http::response(aiReply([
+        'google.test/*' => Http::response(aiReply([
             'headline' => 'New headline',
             'supporting_text' => 'New opening',
             'caption' => 'New caption',
@@ -294,7 +334,7 @@ test('a CTA that points away from the account fails the generation', function ()
         'input' => ['version_id' => $content->selected_version_id, 'scope' => 'slides'],
     ]);
 
-    (new GenerateContentTextJob($generation->id))->handle(app(RiverTextGenerator::class));
+    (new GenerateContentTextJob($generation->id))->handle(app(GoogleAiTextGenerator::class));
 
     expect($generation->refresh()->status)->toBe(AiGenerationStatus::Failed)
         ->and($generation->error)->toContain('closing')
@@ -303,7 +343,7 @@ test('a CTA that points away from the account fails the generation', function ()
 
 test('a slide count that does not match fails the generation honestly', function () {
     Http::fake([
-        'river.test/*' => Http::response(aiReply([
+        'google.test/*' => Http::response(aiReply([
             'headline' => 'New headline',
             'supporting_text' => 'New opening',
             'caption' => 'New caption',
@@ -322,7 +362,7 @@ test('a slide count that does not match fails the generation honestly', function
         'input' => ['version_id' => $content->selected_version_id, 'scope' => 'slides'],
     ]);
 
-    (new GenerateContentTextJob($generation->id))->handle(app(RiverTextGenerator::class));
+    (new GenerateContentTextJob($generation->id))->handle(app(GoogleAiTextGenerator::class));
 
     expect($generation->refresh()->status)->toBe(AiGenerationStatus::Failed)
         ->and($generation->error)->not->toBeNull()
@@ -373,7 +413,7 @@ test('a content that already has a schedule cannot generate text', function () {
 });
 
 test('a missing provider key fails the generation instead of inventing a result', function () {
-    config(['services.river.api_key' => null]);
+    config(['services.google_ai.api_key' => null]);
     Http::fake();
 
     $user = User::factory()->create();
@@ -385,7 +425,7 @@ test('a missing provider key fails the generation instead of inventing a result'
         'input' => ['version_id' => $content->selected_version_id, 'scope' => 'all'],
     ]);
 
-    (new GenerateContentTextJob($generation->id))->handle(app(RiverTextGenerator::class));
+    (new GenerateContentTextJob($generation->id))->handle(app(GoogleAiTextGenerator::class));
 
     expect($generation->refresh()->status)->toBe(AiGenerationStatus::Failed)
         ->and($content->versions()->count())->toBe(1);
@@ -412,7 +452,7 @@ test('a sentiment stance is stored and selects its own system prompt', function 
 test('contra and pro use different system prompts', function () {
     $seen = [];
     Http::fake(function ($request) use (&$seen) {
-        $seen[] = $request->data()['messages'][0]['content'];
+        $seen[] = $request->data()['systemInstruction']['parts'][0]['text'];
 
         return Http::response(aiReply([
             'headline' => 'H',
@@ -439,7 +479,7 @@ test('contra and pro use different system prompts', function () {
             ],
         ]);
 
-        (new GenerateContentTextJob($generation->id))->handle(app(RiverTextGenerator::class));
+        (new GenerateContentTextJob($generation->id))->handle(app(GoogleAiTextGenerator::class));
     }
 
     expect($seen[0])->toContain('counter-position')

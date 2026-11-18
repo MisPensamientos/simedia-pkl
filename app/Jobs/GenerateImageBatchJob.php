@@ -5,7 +5,6 @@ namespace App\Jobs;
 use App\Contracts\ImageGeneration\GeneratedImage;
 use App\Contracts\ImageGeneration\ImageGenerationInput;
 use App\Enums\ContentStatus;
-use App\Enums\FigureScene;
 use App\Enums\ImageGenerationBatchStatus;
 use App\Enums\ImageGenerationStatus;
 use App\Enums\ImageStyle;
@@ -21,7 +20,6 @@ use App\Services\ImageGeneration\ImageBatchRateLimiter;
 use App\Services\ImageGeneration\ImageDraftWriter;
 use App\Services\ImageGeneration\ImagePromptBuilder;
 use App\Services\ImageGeneration\ImagePromptGuard;
-use App\Services\ImageGeneration\ImageSubjectPlanner;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Queue\Middleware\WithoutOverlapping;
@@ -66,7 +64,6 @@ class GenerateImageBatchJob implements ShouldQueue
         ImageDraftWriter $writer,
         ImageBatchRateLimiter $limiter,
         ImagePromptBuilder $promptBuilder,
-        ImageSubjectPlanner $planner,
         ImagePromptGuard $guard,
     ): void {
         /** @var ImageGenerationBatch|null $batch */
@@ -99,37 +96,7 @@ class GenerateImageBatchJob implements ShouldQueue
             return;
         }
 
-        $reference = $promptBuilder->referenceImage($batch->version);
-        $figure = is_array($batch->scene_plan['figure'] ?? null) ? $batch->scene_plan['figure'] : null;
-
-        if ($figure === null) {
-            $plan = $planner->plan($batch->content, $batch->version);
-            $figure = [
-                'has_public_figure' => $plan->hasPublicFigure,
-                'subject_kind' => $plan->subjectKind,
-                'subject_name' => $plan->subjectName,
-                'reason' => $plan->reason,
-            ];
-
-            $batch->forceFill([
-                'scene_plan' => array_merge(
-                    is_array($batch->scene_plan) ? $batch->scene_plan : [],
-                    ['figure' => $figure],
-                ),
-            ])->save();
-        }
-
-        $figureSlide = ($figure['has_public_figure'] ?? false) === true
-            && $reference !== null
-            && $pending->isNotEmpty()
-            ? (int) $pending->min('slide_index')
-            : null;
-        $humanActivitySlide = $figureSlide !== null ? $figureSlide + 1 : 1;
-        $figureModel = (string) config('services.image_generation.cloudflare.model', '@cf/black-forest-labs/flux-2-dev');
-        $schnellModel = (string) config('services.image_generation.cloudflare.schnell_model', '@cf/black-forest-labs/flux-1-schnell');
-
         foreach ($pending as $generation) {
-            $isFigure = $figureSlide !== null && $generation->slide_index === $figureSlide;
             $wait = $limiter->reserve();
 
             if ($wait > 0) {
@@ -138,20 +105,12 @@ class GenerateImageBatchJob implements ShouldQueue
                 return;
             }
 
-            $figureScene = $isFigure
-                ? (($figure['subject_kind'] ?? 'public_figure') === 'politician'
-                    ? FigureScene::PoliticalPressConference
-                    : FigureScene::PressConference)
-                : null;
             $prompt = $promptBuilder->build(
                 $batch->content,
                 $batch->version,
                 $generation->slide_index,
                 $this->styleFor($batch),
-                figureScene: $figureScene,
-                hasReference: $isFigure,
-                humanActivity: ! $isFigure && $generation->slide_index === $humanActivitySlide,
-                politicalActivity: ! $isFigure && $generation->slide_index === $humanActivitySlide && ($figure['subject_kind'] ?? '') === 'politician',
+                anonymousPeople: $generation->slide_index >= 1,
             );
             $guard->assertSafe($prompt);
             $generation->forceFill([
@@ -165,8 +124,6 @@ class GenerateImageBatchJob implements ShouldQueue
                     prompt: $prompt,
                     aspect: $batch->content->aspect,
                     style: $this->styleFor($batch),
-                    referenceImageUrl: $isFigure ? $reference : null,
-                    model: $isFigure ? $figureModel : $schnellModel,
                 ));
             } catch (ImageProviderQuotaExhaustedException $exception) {
                 $this->failGeneration($batch, $generation, $exception, $startedAt);
