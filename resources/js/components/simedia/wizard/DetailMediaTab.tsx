@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, type FormEvent } from 'react'
 
 import {
   GlobeIcon,
@@ -7,7 +7,6 @@ import {
   VideoCameraIcon,
   WarningCircleIcon
 } from '@phosphor-icons/react'
-import { toast } from 'sonner'
 
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -43,7 +42,7 @@ export const DetailMediaTab = ({ onImported }: { onImported: (media: ImportedMed
   const [failedPreviews, setFailedPreviews] = useState<string[]>([])
   const media = useMediaScrape()
 
-  const submit = (event: React.FormEvent<HTMLFormElement>) => {
+  const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
 
     const value = url.trim()
@@ -64,7 +63,6 @@ export const DetailMediaTab = ({ onImported }: { onImported: (media: ImportedMed
     try {
       const imported = await media.importItem(item)
       onImported(imported)
-      toast.success('Slide media updated.')
     } catch {
       // The hook exposes the server's message above the grid; the picker stays open for another try.
     }
