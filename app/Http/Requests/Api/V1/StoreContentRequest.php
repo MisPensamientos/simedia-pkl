@@ -107,6 +107,10 @@ class StoreContentRequest extends FormRequest
             'targets.*.rendered_media_urls' => ['sometimes', 'nullable', 'array', 'max:10'],
             'targets.*.rendered_media_urls.*' => ['string', 'starts_with:https://', 'url', 'max:2048'],
             'targets.*.rendered_fingerprint' => ['sometimes', 'nullable', 'string', 'max:64'],
+            'targets.*.rendered_video_urls' => ['sometimes', 'nullable', 'array', 'max:10'],
+            'targets.*.rendered_video_urls.*' => ['nullable', 'string', 'starts_with:https://', 'url', 'max:2048'],
+            'targets.*.rendered_video_fingerprints' => ['sometimes', 'nullable', 'array', 'max:10'],
+            'targets.*.rendered_video_fingerprints.*' => ['nullable', 'string', 'max:64'],
             'draft_ready' => ['sometimes', 'boolean'],
             // Server-owned keys are rejected, not ignored: a client that sends one should learn it
             // did not take effect rather than believe it set it.

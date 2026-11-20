@@ -41,6 +41,7 @@ class PostRefresher
         private readonly PostNormalizer $normalizer,
         private readonly PostClassifier $classifier,
         private readonly PostImageStore $images,
+        private readonly PostVideoStore $videos,
     ) {}
 
     /**
@@ -148,9 +149,28 @@ class PostRefresher
             $selected,
         ));
 
-        $rows = [];
+        $videoUrls = [];
 
         foreach ($selected as $index => $post) {
+            if ($post['type'] === 'Video' && is_string($post['video_url'] ?? null)) {
+                $videoUrls[$index] = $post['video_url'];
+            }
+        }
+
+        $videos = $this->videos->downloadMany($videoUrls);
+        $rows = [];
+        $droppedVideos = 0;
+
+        foreach ($selected as $index => $post) {
+            $videoUrl = $post['type'] === 'Video' ? ($videos[$index] ?? null) : null;
+
+            // A Reels row without a local video is a dead player after the CDN URL expires.
+            if ($post['type'] === 'Video' && $videoUrl === null) {
+                $droppedVideos++;
+
+                continue;
+            }
+
             $rows[] = [
                 'short_code' => $post['short_code'],
                 'owner_username' => $post['owner_username'],
@@ -161,7 +181,7 @@ class PostRefresher
                 'type' => $post['type'] === 'Video' ? 'Reels' : $post['type'],
                 'slide_count' => $post['slide_count'],
                 'image_urls' => $images[$index] ?? [],
-                'video_url' => $post['video_url'] ?? null,
+                'video_url' => $videoUrl,
                 'usable' => isset($accepted[$post['short_code']]),
                 'published_at' => $post['published_at'],
                 'synced_at' => now(),
@@ -177,6 +197,11 @@ class PostRefresher
         });
 
         $warning = null;
+
+        if ($droppedVideos > 0) {
+            $notice = "{$droppedVideos} Reels ".($droppedVideos === 1 ? 'video' : 'videos').' could not be rehosted and were skipped';
+            $warnings[] = $notice;
+        }
 
         if (count($rows) < self::KEEP) {
             $warning = "{$province}: only ".count($rows).' posts were found in '.$rounds.' '.($rounds === 1 ? 'round' : 'rounds').'.';

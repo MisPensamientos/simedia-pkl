@@ -84,9 +84,10 @@ Berlaku untuk semua pekerjaan, termasuk agen.
 | Refresh Kalsel | [x] | Actor hashtag memakai `resultsType: posts` agar `videoUrl`/cover ikut; live refresh Kalsel menyimpan 10 post (1 image, 6 carousel, 3 Reels) |
 | Video Detail | [x] | `draftFromContent` mendeteksi video dari `slide_media_types`/URL; kartu memakai cover atau frame video; pilihan cover langsung tersimpan sebelum capture resolusi penuh |
 | Reels carousel AI | [x] | Reels + slide >1 menjadi Carousel: slide 1 video, slide 2+ gambar AI; test `CreateAiFlowTest` |
+| Carousel video campuran | [x] | `InstagramPublisher` membuat child container berurutan untuk gambar dan video; video dirender dengan overlay dan disimpan per slide; test `PublicationTest` |
 | Reels cover dan trim | [x] | Handle memakai akun target; durasi video memicu trim; frame fallback ke cover; test `CreateAiFlowTest`, `WizardDetailStepTest` |
 | AI composition Reels | [x] | `ContentGenerationController` menerima `ContentType::Reels`; test `ContentGenerationTest` |
-| Scrape Reels | [x] | `video_url` disimpan, picker menandai Reels, seed wizard memakai satu video 9:16; test `PostRefresherTest`, `CreateAiFlowTest` |
+| Scrape Reels | [x] | `PostVideoStore` mengunduh video ke `/storage`; `video_url` menyimpan salinan lokal, picker menandai Reels, seed wizard memakai video 9:16; test `PostVideoStoreTest`, `PostRefresherTest`, `CreateAiFlowTest` |
 | Field statis Editorial Card | [x] | Category dan Opening text read-only; AI mempertahankan nilai sumber lewat `locked_fields`; test `ContentGenerationTest`, `WizardDetailStepTest` |
 | Readiness save seragam | [x] | Semua template memakai `stepComplete`/`missingForStep` yang sama; category dan opening tidak lagi menjadi gerbang save; Editorial Card hanya read-only; test `WizardDetailStepTest`, `RenderedSlideSaveTest` |
 | Render media saat save | [x] | Save draft merender bila fingerprint berubah dan menyimpan `rendered_media_urls`; Schedule/Publish memakai ulang render yang fingerprint-nya cocok; render gagal menghentikan save; test `ContentUpdateTest`, `RenderedSlideSaveTest` |

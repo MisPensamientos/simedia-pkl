@@ -54,6 +54,8 @@ export type ContentTarget = {
   media_urls: string[]
   rendered_media_urls: string[]
   rendered_fingerprint: string | null
+  rendered_video_urls: (string | null)[]
+  rendered_video_fingerprints: (string | null)[]
   preview_url: string | null
 }
 

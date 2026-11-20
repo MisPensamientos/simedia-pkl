@@ -6,6 +6,7 @@ use App\Services\Instagram\PostClassifier;
 use App\Services\Instagram\PostImageStore;
 use App\Services\Instagram\PostNormalizer;
 use App\Services\Instagram\PostRefresher;
+use App\Services\Instagram\PostVideoStore;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 
 uses(RefreshDatabase::class);
@@ -69,13 +70,14 @@ test('a video post is stored as a Reels reference with its video URL', function 
     $this->mock(ApifyInstagramClient::class, fn ($mock) => $mock->shouldReceive('fetchPosts')->andReturn($video));
     $this->mock(PostClassifier::class, fn ($mock) => $mock->shouldReceive('keep')->andReturn(['REEL-1']));
     $this->mock(PostImageStore::class, fn ($mock) => $mock->shouldReceive('downloadMany')->andReturn([['https://cdn.test/reel-cover.jpg']]));
+    $this->mock(PostVideoStore::class, fn ($mock) => $mock->shouldReceive('downloadMany')->andReturn([0 => 'https://app.test/storage/media/instagram/reels/reel.mp4']));
 
     app(PostRefresher::class)->refresh('Aceh', force: true);
 
     $post = InstagramPost::where('short_code', 'REEL-1')->firstOrFail();
 
     expect($post->type)->toBe('Reels')
-        ->and($post->video_url)->toBe('https://cdn.test/reel.mp4')
+        ->and($post->video_url)->toBe('https://app.test/storage/media/instagram/reels/reel.mp4')
         ->and($post->image_urls)->toBe(['https://cdn.test/reel-cover.jpg']);
 });
 

@@ -78,8 +78,8 @@ Struktur yang masih berupa rencana dan belum ada: `Services/Cache` dan `Services
 | users | Pemilik data | Punya konten, akun, jadwal |
 | contents | Konten | Milik pengguna; punya versi, target, jadwal, batch gambar |
 | content_versions | Versi teks | Milik konten; sumber pengguna atau AI; menyimpan `photo_credit`, `show_source`, dan `credit_in_caption` |
-| instagram_posts | Cache post referensi per provinsi; menyimpan `video_url` untuk Reels |
-| content_targets | Foto sumber (`media_urls`), slide hasil render (`rendered_media_urls`), fingerprint input render (`rendered_fingerprint`), dan template per akun. Setelah image batch, daftar slide yang lebih panjang ada di `content_versions.slide_media_urls` | Milik konten dan akun |
+| instagram_posts | Cache post referensi per provinsi; `video_url` Reels disimpan sebagai salinan `/storage`, bukan URL CDN yang kedaluwarsa |
+| content_targets | Foto sumber (`media_urls`), slide hasil render (`rendered_media_urls`), fingerprint input render (`rendered_fingerprint`, `rendered_video_urls`, `rendered_video_fingerprints`), dan template per akun. Setelah image batch, daftar slide yang lebih panjang ada di `content_versions.slide_media_urls` | Milik konten dan akun |
 | content_generations | Permintaan teks AI | Milik konten dan pengguna |
 | image_generation_batches | Batch gambar | Milik konten dan versi |
 | image_generations | Satu hasil gambar | Milik batch |

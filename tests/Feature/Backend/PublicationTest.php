@@ -656,3 +656,77 @@ test('scheduling the same draft twice keeps one row and explains the second', fu
 
     expect(Schedule::query()->where('content_id', $content->id)->count())->toBe(1);
 });
+
+test('a mixed image and video carousel publishes ordered children', function () {
+    Queue::fake();
+
+    $user = User::factory()->create();
+    $content = publishableContent($user);
+    $content->forceFill(['content_type' => ContentType::Carousel, 'aspect' => '4/5'])->save();
+    $version = $content->selectedVersion;
+    $version->forceFill([
+        'slide_headlines' => ['', ''],
+        'slide_bodies' => ['', 'A video point'],
+        'slide_media_types' => ['image', 'video'],
+        'slide_media_urls' => ['https://example.test/one.jpg', 'https://example.test/two.mp4'],
+        'slide_template_overlays' => [null, 'https://example.test/overlay-2.png'],
+        'slide_clips' => [null, ['start' => 2.0, 'end' => 10.0]],
+        'slide_audio' => [null, true],
+    ])->save();
+    $content->targets()->first()->forceFill([
+        'media_urls' => ['https://example.test/one.jpg', 'https://example.test/two.mp4'],
+        'rendered_media_urls' => ['https://example.test/one.png', 'https://example.test/two-cover.png'],
+        'rendered_video_urls' => [],
+        'rendered_video_fingerprints' => [],
+    ])->save();
+
+    $renderer = Mockery::mock(VideoRenderer::class);
+    $renderer->shouldReceive('render')
+        ->once()
+        ->with('https://example.test/two.mp4', 'https://example.test/overlay-2.png', ['start' => 2.0, 'end' => 10.0], true, '4/5')
+        ->andReturn('https://example.test/rendered-two.mp4');
+    app()->instance(VideoRenderer::class, $renderer);
+    app()->forgetInstance(InstagramPublisher::class);
+
+    $child = 0;
+    Http::fake(function ($request) use (&$child) {
+        if (str_contains($request->url(), 'INSTAGRAM_GET_POST_STATUS')) {
+            return Http::response(['successful' => true, 'data' => ['status_code' => 'FINISHED']]);
+        }
+
+        if (str_contains($request->url(), 'INSTAGRAM_POST_IG_USER_MEDIA_PUBLISH')) {
+            return Http::response(['successful' => true, 'data' => ['id' => 'post-mixed']]);
+        }
+
+        if (str_contains($request->url(), 'INSTAGRAM_POST_IG_USER_MEDIA')) {
+            $child++;
+
+            return Http::response(['successful' => true, 'data' => ['id' => 'child-'.$child]]);
+        }
+
+        if (str_contains($request->url(), 'INSTAGRAM_CREATE_CAROUSEL_CONTAINER')) {
+            return Http::response(['successful' => true, 'data' => ['id' => 'carousel-mixed']]);
+        }
+
+        return Http::response(['successful' => true, 'data' => ['id' => 'post-mixed', 'permalink' => 'https://www.instagram.com/p/MIXED/']]);
+    });
+
+    $this->actingAs($user)->postJson('/api/v1/contents/publish', ['ids' => [$content->id]])->assertOk();
+    $schedule = Schedule::query()->where('content_id', $content->id)->firstOrFail();
+
+    (new PublishPublicationJob($schedule->id))->handle(app(InstagramPublisher::class));
+
+    Http::assertSent(function ($request) {
+        if (! str_contains($request->url(), 'INSTAGRAM_CREATE_CAROUSEL_CONTAINER')) {
+            return false;
+        }
+
+        return $request['arguments']['children'] === ['child-1', 'child-2'];
+    });
+
+    Http::assertSent(fn ($request) => str_contains($request->url(), 'INSTAGRAM_POST_IG_USER_MEDIA')
+        && ($request['arguments']['video_url'] ?? null) === 'https://example.test/rendered-two.mp4');
+
+    expect($content->targets()->first()->refresh()->rendered_video_urls)
+        ->toBe([null, 'https://example.test/rendered-two.mp4']);
+});

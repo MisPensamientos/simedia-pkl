@@ -136,6 +136,19 @@ class ComposioClient
     }
 
     /**
+     * @return array<string, mixed>
+     */
+    public function getPostStatus(string $creationId, string $connectedAccountId, string $userId): array
+    {
+        return $this->executeTool(
+            'INSTAGRAM_GET_POST_STATUS',
+            ['creation_id' => $creationId],
+            $connectedAccountId,
+            $userId,
+        );
+    }
+
+    /**
      * @param  array<string, mixed>  $mediaParams
      * @return array<string, mixed>
      */

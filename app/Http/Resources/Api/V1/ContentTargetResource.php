@@ -24,6 +24,8 @@ class ContentTargetResource extends JsonResource
             'media_urls' => array_values((array) ($this->media_urls ?? [])),
             'rendered_media_urls' => array_values((array) ($this->rendered_media_urls ?? [])),
             'rendered_fingerprint' => $this->rendered_fingerprint,
+            'rendered_video_urls' => array_values((array) ($this->rendered_video_urls ?? [])),
+            'rendered_video_fingerprints' => array_values((array) ($this->rendered_video_fingerprints ?? [])),
             'preview_url' => $this->preview_url,
         ];
     }

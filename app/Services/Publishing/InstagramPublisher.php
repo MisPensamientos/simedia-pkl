@@ -5,6 +5,7 @@ namespace App\Services\Publishing;
 use App\Enums\ContentType;
 use App\Exceptions\Publishing\ComposioException;
 use App\Models\Content;
+use App\Models\ContentTarget;
 use App\Models\Schedule;
 use App\Services\Composio\ComposioClient;
 use App\Services\Composio\ComposioUserIdResolver;
@@ -61,7 +62,9 @@ class InstagramPublisher
             if ($isReel) {
                 $containerId = $this->createReelContainer($connectedAccountId, $userId, $reelUrls[0], $reelUrls[1], $caption);
             } elseif ($content->content_type === ContentType::Carousel) {
-                $containerId = $this->createCarouselContainer($connectedAccountId, $userId, $mediaUrls, $caption);
+                $containerId = $this->hasVideoSlide($schedule)
+                    ? $this->createMixedCarouselContainer($connectedAccountId, $userId, $schedule, $caption)
+                    : $this->createCarouselContainer($connectedAccountId, $userId, $mediaUrls, $caption);
             } else {
                 $containerId = $this->createContainer($connectedAccountId, $userId, $mediaUrls[0], $caption, $content);
             }
@@ -261,6 +264,167 @@ class InstagramPublisher
         }
 
         return $id;
+    }
+
+    /** A carousel with any video slide needs ordered child containers, not child_image_urls. */
+    private function hasVideoSlide(Schedule $schedule): bool
+    {
+        $version = $schedule->content->selectedVersion;
+        $types = is_array($version?->slide_media_types) ? $version->slide_media_types : [];
+
+        foreach ($types as $type) {
+            if ($type === 'video') {
+                return true;
+            }
+        }
+
+        $target = $schedule->content->targets->firstWhere('instagram_account_id', $schedule->instagram_account_id);
+        $urls = is_array($target?->media_urls) ? $target->media_urls : [];
+
+        foreach ($urls as $url) {
+            if (is_string($url) && preg_match('/\.(?:mp4|mov|webm)(?:[?#]|$)/i', $url) === 1) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private function createMixedCarouselContainer(
+        string $connectedAccountId,
+        string $userId,
+        Schedule $schedule,
+        string $caption,
+    ): string {
+        $target = $schedule->content->targets->firstWhere('instagram_account_id', $schedule->instagram_account_id);
+        $version = $schedule->content->selectedVersion;
+
+        if (! $target instanceof ContentTarget || $version === null) {
+            throw new ComposioException('The mixed carousel has no target or text version.');
+        }
+
+        $media = is_array($target->media_urls) ? array_values($target->media_urls) : [];
+        $rendered = is_array($target->rendered_media_urls) ? array_values($target->rendered_media_urls) : [];
+        $types = is_array($version->slide_media_types) ? array_values($version->slide_media_types) : [];
+        $overlays = is_array($version->slide_template_overlays) ? array_values($version->slide_template_overlays) : [];
+        $clips = is_array($version->slide_clips) ? array_values($version->slide_clips) : [];
+        $audio = is_array($version->slide_audio) ? array_values($version->slide_audio) : [];
+        $count = max(count($media), count($rendered));
+
+        if ($count < 2 || $count > 10) {
+            throw new ComposioException('A carousel needs between two and ten slides.');
+        }
+
+        $videoUrls = array_pad(is_array($target->rendered_video_urls) ? array_values($target->rendered_video_urls) : [], $count, null);
+        $videoFingerprints = array_pad(is_array($target->rendered_video_fingerprints) ? array_values($target->rendered_video_fingerprints) : [], $count, null);
+        $children = [];
+
+        foreach (range(0, $count - 1) as $index) {
+            $type = ($types[$index] ?? null) === 'video'
+                || (is_string($media[$index] ?? null) && preg_match('/\.(?:mp4|mov|webm)(?:[?#]|$)/i', $media[$index]) === 1)
+                ? 'video'
+                : 'image';
+
+            if ($type === 'video') {
+                $source = $media[$index] ?? null;
+                $overlay = $overlays[$index] ?? null;
+                $clip = is_array($clips[$index] ?? null) ? $clips[$index] : null;
+                $keepAudio = (bool) ($audio[$index] ?? true);
+
+                if (! is_string($source) || ! str_starts_with($source, 'https://')
+                    || ! is_string($overlay) || ! str_starts_with($overlay, 'https://')) {
+                    throw new ComposioException("Slide {$index} needs a video and template overlay.");
+                }
+
+                $fingerprint = hash('sha256', (string) json_encode([
+                    $source, $overlay, $clip, $keepAudio, $schedule->content->aspect->value,
+                ]));
+                $renderedVideo = $videoUrls[$index] ?? null;
+
+                if (! is_string($renderedVideo)
+                    || ! str_starts_with($renderedVideo, 'https://')
+                    || ! is_string($videoFingerprints[$index] ?? null)
+                    || ! hash_equals($videoFingerprints[$index], $fingerprint)) {
+                    $renderedVideo = $this->renderer->render(
+                        $source,
+                        $overlay,
+                        $clip,
+                        $keepAudio,
+                        $schedule->content->aspect->value,
+                    );
+                }
+
+                if (! is_string($renderedVideo) || ! str_starts_with($renderedVideo, 'https://')) {
+                    throw new ComposioException('A rendered carousel video is not a public HTTPS URL.');
+                }
+
+                $videoUrls[$index] = $renderedVideo;
+                $videoFingerprints[$index] = $fingerprint;
+
+                $child = $this->client->postIgUserMedia('me', [
+                    'content_type' => 'carousel_item',
+                    'video_url' => $renderedVideo,
+                    ...(is_string($rendered[$index] ?? null) ? ['cover_url' => $rendered[$index]] : []),
+                ], $connectedAccountId, $userId);
+            } else {
+                $image = $rendered[$index] ?? null;
+
+                if (! is_string($image) || ! str_starts_with($image, 'https://')) {
+                    throw new ComposioException("Slide {$index} has no rendered image.");
+                }
+
+                $child = $this->client->postIgUserMedia('me', [
+                    'content_type' => 'carousel_item',
+                    'image_url' => $image,
+                ], $connectedAccountId, $userId);
+            }
+
+            $childId = (string) ($child['data']['id'] ?? '');
+
+            if ($childId === '') {
+                throw new ComposioException("Composio returned no child container for slide {$index}.");
+            }
+
+            $this->waitForChild($childId, $connectedAccountId, $userId);
+            $children[] = $childId;
+        }
+
+        $target->forceFill([
+            'rendered_video_urls' => $videoUrls,
+            'rendered_video_fingerprints' => $videoFingerprints,
+        ])->save();
+
+        $response = $this->client->postIgUserCarousel('me', [
+            'children' => $children,
+            'caption' => $caption,
+        ], $connectedAccountId, $userId);
+        $id = (string) ($response['data']['id'] ?? '');
+
+        if ($id === '') {
+            throw new ComposioException('Composio returned no carousel container id.');
+        }
+
+        return $id;
+    }
+
+    private function waitForChild(string $childId, string $connectedAccountId, string $userId): void
+    {
+        for ($attempt = 0; $attempt < 30; $attempt++) {
+            $status = $this->client->getPostStatus($childId, $connectedAccountId, $userId);
+            $code = strtoupper((string) (data_get($status, 'data.status_code') ?? data_get($status, 'status_code') ?? ''));
+
+            if ($code === 'FINISHED') {
+                return;
+            }
+
+            if ($code === 'ERROR' || $code === 'FAILED') {
+                throw new ComposioException("Instagram could not process child container {$childId}.");
+            }
+
+            sleep(3);
+        }
+
+        throw new ComposioException("Child container {$childId} did not finish processing.");
     }
 
     /**

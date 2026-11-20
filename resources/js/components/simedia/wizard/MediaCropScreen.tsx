@@ -17,6 +17,7 @@ import { Slider } from '@/components/ui/slider'
 import { DEFAULT_FRAMING, framingStyle, framingTravelPixels, normalizeFraming, ratiosFor } from '@/lib/wizard'
 import { VIDEO_INPUT_MAX_SECONDS, probeVideoDuration } from '@/lib/video-limits'
 import { cn } from '@/lib/utils'
+import { displayMediaUrl } from '@/lib/media-preview'
 import type { MediaFraming, WizardAspect, WizardFormat, WizardMedia } from '@/types/wizard'
 
 /** Rule-of-thirds guides: two 1px lines per axis, in the canvas ink token. */
@@ -122,7 +123,7 @@ export const MediaCropScreen = ({
 
     let cancelled = false
     const id = active.id
-    const url = active.url
+    const url = displayMediaUrl(active.url) ?? active.url
 
     setBlocked(null)
 
@@ -361,7 +362,7 @@ export const MediaCropScreen = ({
                 videoReady ? (
                 <video
                   ref={videoRef}
-                  src={active.url}
+                  src={displayMediaUrl(active.url) ?? active.url}
                   muted={active.keepAudio === false}
                   playsInline
                   preload='metadata'
@@ -382,7 +383,7 @@ export const MediaCropScreen = ({
                 )
               ) : (
                 <img
-                  src={active.url}
+                  src={displayMediaUrl(active.url) ?? active.url}
                   alt=''
                   aria-hidden='true'
                   draggable={false}
@@ -595,7 +596,7 @@ export const MediaCropScreen = ({
                     index === safeIndex ? 'border-background' : 'border-transparent'
                   )}
                 >
-                  <img src={item.kind === 'video' ? (item.coverUrl ?? item.url) : item.url} alt='' className='size-full object-cover' />
+                  <img src={displayMediaUrl(item.kind === 'video' ? (item.coverUrl ?? item.url) : item.url) ?? ''} alt='' className='size-full object-cover' />
                   {item.kind === 'video' ? (
                     <span className='bg-background/90 text-foreground pointer-events-none absolute bottom-1 left-1 flex size-5 items-center justify-center rounded-full shadow-sm'>
                       <PlayIcon aria-hidden='true' className='size-3' weight='fill' />
