@@ -1,0 +1,261 @@
+<?php
+
+namespace App\Services\Media;
+
+use DOMDocument;
+use DOMElement;
+use DOMXPath;
+use GuzzleHttp\Psr7\Uri;
+use GuzzleHttp\Psr7\UriResolver;
+use Illuminate\Validation\ValidationException;
+
+/**
+ * Pulls media candidates from an ordinary web page.
+ *
+ * Metadata is preferred over body images because it usually names the page's own hero or video.
+ * Every URL is made absolute before it leaves this class; SVGs and data URIs are rejected.
+ */
+final class HtmlMediaExtractor
+{
+    private const MAX_BODY_BYTES = 5 * 1024 * 1024;
+
+    private const MAX_ITEMS = 24;
+
+    private const MIN_IMAGE_EDGE = 200;
+
+    public function __construct(private readonly UrlSafetyGuard $guard) {}
+
+    /**
+     * @return list<ScrapedMediaItem>
+     */
+    public function extract(string $url): array
+    {
+        $response = $this->guard->getFollowingSafeRedirects($url, 15, 5, [
+            'User-Agent' => 'Mozilla/5.0 (compatible; SimediaMediaScraper/1.0)',
+            'Accept' => 'text/html,application/xhtml+xml',
+        ]);
+
+        if (! $response->successful()) {
+            throw ValidationException::withMessages([
+                'url' => 'The page could not be read.',
+            ]);
+        }
+
+        $body = $response->body();
+
+        if (strlen($body) > self::MAX_BODY_BYTES) {
+            throw ValidationException::withMessages([
+                'url' => 'The page is too large to inspect.',
+            ]);
+        }
+
+        $document = new DOMDocument;
+        $previous = libxml_use_internal_errors(true);
+        $document->loadHTML($body, LIBXML_NOWARNING | LIBXML_NOERROR);
+        libxml_clear_errors();
+        libxml_use_internal_errors($previous);
+
+        $xpath = new DOMXPath($document);
+        $candidates = [];
+        $seen = [];
+
+        $add = function (string $rawUrl, string $kind, ?int $width = null, ?int $height = null) use ($url, &$candidates, &$seen): void {
+            $absolute = $this->absolute($url, $rawUrl);
+
+            if ($absolute === null || isset($seen[$absolute])) {
+                return;
+            }
+
+            $seen[$absolute] = true;
+            $candidates[] = new ScrapedMediaItem(
+                kind: $kind,
+                url: $absolute,
+                import_mode: 'http',
+                preview_url: $absolute,
+                width: $width,
+                height: $height,
+            );
+        };
+
+        foreach ($xpath->query('//meta') ?: [] as $meta) {
+            if (! $meta instanceof DOMElement) {
+                continue;
+            }
+
+            $key = strtolower($meta->getAttribute('property') ?: $meta->getAttribute('name'));
+            $content = trim($meta->getAttribute('content'));
+
+            if ($content === '') {
+                continue;
+            }
+
+            if (in_array($key, ['og:image', 'og:image:url', 'twitter:image', 'twitter:image:src'], true)) {
+                $add($content, 'image');
+            }
+
+            if (in_array($key, ['og:video', 'og:video:url', 'twitter:player:stream'], true)) {
+                $add($content, 'video');
+            }
+        }
+
+        foreach ($xpath->query('//script[@type="application/ld+json"]') ?: [] as $script) {
+            $decoded = json_decode(trim($script->textContent), true);
+
+            if (! is_array($decoded)) {
+                continue;
+            }
+
+            foreach ($this->jsonLdImages($decoded) as $image) {
+                $add($image, 'image');
+            }
+        }
+
+        foreach ($xpath->query('//video[@src]') ?: [] as $video) {
+            if ($video instanceof DOMElement) {
+                $add($video->getAttribute('src'), 'video');
+            }
+        }
+
+        foreach ($xpath->query('//video/source[@src]') ?: [] as $source) {
+            if ($source instanceof DOMElement) {
+                $add($source->getAttribute('src'), 'video');
+            }
+        }
+
+        foreach ($xpath->query('//img') ?: [] as $image) {
+            if (! $image instanceof DOMElement) {
+                continue;
+            }
+
+            $width = ctype_digit($image->getAttribute('width')) ? (int) $image->getAttribute('width') : null;
+            $height = ctype_digit($image->getAttribute('height')) ? (int) $image->getAttribute('height') : null;
+
+            if (($width !== null && $width < self::MIN_IMAGE_EDGE)
+                || ($height !== null && $height < self::MIN_IMAGE_EDGE)) {
+                continue;
+            }
+
+            $largest = $this->largestSrcset($image->getAttribute('srcset'));
+
+            if ($largest !== null) {
+                $add($largest, 'image', $width, $height);
+            }
+
+            $src = trim($image->getAttribute('src'));
+
+            if ($src !== '') {
+                $add($src, 'image', $width, $height);
+            }
+        }
+
+        return array_slice($candidates, 0, self::MAX_ITEMS);
+    }
+
+    private function absolute(string $base, string $raw): ?string
+    {
+        $raw = trim($raw);
+
+        if ($raw === '' || str_starts_with(strtolower($raw), 'data:')) {
+            return null;
+        }
+
+        if (str_contains(strtolower((string) parse_url($raw, PHP_URL_PATH)), '.svg')) {
+            return null;
+        }
+
+        try {
+            $uri = UriResolver::resolve(new Uri($base), new Uri($raw));
+        } catch (\Throwable) {
+            return null;
+        }
+
+        $scheme = strtolower($uri->getScheme());
+
+        if (! in_array($scheme, ['http', 'https'], true) || $uri->getHost() === '') {
+            return null;
+        }
+
+        return (string) $uri;
+    }
+
+    /**
+     * @param  array<mixed>  $value
+     * @return list<string>
+     */
+    private function jsonLdImages(array $value): array
+    {
+        $images = [];
+
+        foreach ($value as $key => $entry) {
+            if ($key === 'image') {
+                foreach ($this->flattenJsonLd($entry) as $image) {
+                    $images[] = $image;
+                }
+
+                continue;
+            }
+
+            if (is_array($entry)) {
+                foreach ($this->jsonLdImages($entry) as $image) {
+                    $images[] = $image;
+                }
+            }
+        }
+
+        return array_values(array_unique($images));
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function flattenJsonLd(mixed $value): array
+    {
+        if (is_string($value)) {
+            return [$value];
+        }
+
+        if (! is_array($value)) {
+            return [];
+        }
+
+        $images = [];
+
+        foreach ($value as $entry) {
+            foreach ($this->flattenJsonLd($entry) as $image) {
+                $images[] = $image;
+            }
+        }
+
+        return $images;
+    }
+
+    private function largestSrcset(string $srcset): ?string
+    {
+        $best = null;
+        $bestWeight = -1;
+
+        foreach (explode(',', $srcset) as $candidate) {
+            $parts = preg_split('/\s+/', trim($candidate));
+
+            if (! is_array($parts) || $parts === [] || $parts[0] === '') {
+                continue;
+            }
+
+            $weight = 1;
+            $descriptor = $parts[1] ?? '';
+
+            if (preg_match('/^(\d+)w$/', $descriptor, $matches)) {
+                $weight = (int) $matches[1];
+            } elseif (preg_match('/^([\d.]+)x$/', $descriptor, $matches)) {
+                $weight = (int) round((float) $matches[1] * 1000);
+            }
+
+            if ($weight > $bestWeight) {
+                $best = $parts[0];
+                $bestWeight = $weight;
+            }
+        }
+
+        return $best;
+    }
+}
