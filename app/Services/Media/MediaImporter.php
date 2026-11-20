@@ -7,6 +7,7 @@ use GuzzleHttp\Psr7\UriResolver;
 use Illuminate\Http\Client\Response;
 use Illuminate\Http\File;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Process;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -45,14 +46,20 @@ final class MediaImporter
             $this->guard->assertPublic($sourceUrl);
         }
 
-        $base = sys_get_temp_dir().DIRECTORY_SEPARATOR.'simedia-import-'.Str::ulid();
+        $directory = storage_path('app/private/media-imports');
+
+        if (! is_dir($directory)) {
+            @mkdir($directory, 0755, true);
+        }
+
+        $base = $directory.DIRECTORY_SEPARATOR.'simedia-import-'.Str::ulid();
         $temp = $importMode === 'yt-dlp' ? $base.'.mp4' : $base;
 
         try {
             if ($importMode === 'yt-dlp') {
                 $this->downloadWithYtDlp($url, $temp);
             } else {
-                $this->downloadWithHttp($url, $temp, $kind);
+                $this->downloadWithHttp($url, $temp, $kind, $sourceUrl);
             }
 
             [$mime, $extension] = $this->validate($temp, $kind);
@@ -78,10 +85,18 @@ final class MediaImporter
         }
     }
 
-    private function downloadWithHttp(string $url, string $temp, string $kind): void
+    private function downloadWithHttp(string $url, string $temp, string $kind, string $sourceUrl): void
     {
         $limit = $kind === 'image' ? self::IMAGE_MAX_BYTES : self::VIDEO_MAX_BYTES;
         $this->guard->assertPublic($url);
+        $headers = [
+            'User-Agent' => 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
+            'Accept' => 'image/avif,image/webp,image/apng,image/*,video/*,*/*;q=0.8',
+        ];
+
+        if ($sourceUrl !== '') {
+            $headers['Referer'] = $sourceUrl;
+        }
 
         for ($hop = 0; $hop <= 5; $hop++) {
             try {
@@ -100,13 +115,17 @@ final class MediaImporter
                             throw new \RuntimeException('The media is too large.');
                         }
                     },
-                ])->withHeaders([
-                    'User-Agent' => 'Mozilla/5.0 (compatible; SimediaMediaScraper/1.0)',
-                ])->timeout(120)->get($url);
+                ])->withHeaders($headers)->timeout(120)->get($url);
             } catch (Throwable $exception) {
                 if ($exception instanceof ValidationException) {
                     throw $exception;
                 }
+
+                Log::warning('Media import HTTP download failed.', [
+                    'url' => $url,
+                    'exception' => $exception::class,
+                    'message' => $exception->getMessage(),
+                ]);
 
                 throw ValidationException::withMessages([
                     'url' => str_contains(strtolower($exception->getMessage()), 'too large')
@@ -122,6 +141,9 @@ final class MediaImporter
                     throw ValidationException::withMessages(['url' => 'The media redirected without a destination.']);
                 }
 
+                $response->toPsrResponse()->getBody()->close();
+                unset($response);
+                @unlink($temp);
                 $url = (string) UriResolver::resolve(new Uri($url), new Uri(trim($location)));
                 $this->guard->assertPublic($url);
 
@@ -129,6 +151,11 @@ final class MediaImporter
             }
 
             if (! $response->successful()) {
+                Log::warning('Media import HTTP download failed.', [
+                    'url' => $url,
+                    'status' => $response->status(),
+                ]);
+
                 throw ValidationException::withMessages(['url' => 'The media could not be downloaded.']);
             }
 
@@ -160,11 +187,22 @@ final class MediaImporter
 
         try {
             $result = Process::timeout((int) config('services.yt_dlp.download_timeout', 120))->run($command);
-        } catch (Throwable) {
+        } catch (Throwable $exception) {
+            Log::warning('Media import yt-dlp download failed.', [
+                'url' => $url,
+                'exception' => $exception::class,
+                'message' => $exception->getMessage(),
+            ]);
+
             throw ValidationException::withMessages(['url' => 'The video could not be downloaded.']);
         }
 
         if (! $result->successful() || ! is_file($temp) || filesize($temp) === 0) {
+            Log::warning('Media import yt-dlp download failed.', [
+                'url' => $url,
+                'exit_code' => $result->exitCode(),
+            ]);
+
             throw ValidationException::withMessages(['url' => 'The video could not be downloaded.']);
         }
     }

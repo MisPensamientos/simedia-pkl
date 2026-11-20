@@ -3,7 +3,9 @@
 use App\Models\User;
 use App\Services\Media\UrlSafetyGuard;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Process;
 use Illuminate\Support\Facades\Storage;
 
@@ -153,4 +155,88 @@ test('a downloaded video longer than 20 minutes is rejected', function () {
         ->assertStatus(422);
 
     expect(Storage::disk('public')->allFiles())->toBe([]);
+});
+
+test('HTTP import sends browser headers and the original source as Referer', function () {
+    importGuard();
+    Storage::fake('public');
+    Http::fake([
+        'https://example.com/photo.png' => Http::response(tinyPng(), 200, ['Content-Type' => 'image/png']),
+    ]);
+
+    $this->actingAs(User::factory()->create())
+        ->postJson('/api/v1/media/import', [
+            'url' => 'https://example.com/photo.png',
+            'source_url' => 'https://example.com/story',
+            'kind' => 'image',
+            'import_mode' => 'http',
+        ])
+        ->assertCreated();
+
+    Http::assertSent(fn ($request) => $request->url() === 'https://example.com/photo.png'
+        && $request->header('Referer')[0] === 'https://example.com/story'
+        && str_contains($request->header('User-Agent')[0], 'Mozilla/5.0')
+        && ! str_contains($request->header('User-Agent')[0], 'SimediaMediaScraper')
+        && str_contains($request->header('Accept')[0], 'image/'));
+});
+
+test('a 403 logs the URL and status while the API keeps a clean error', function () {
+    importGuard();
+    Storage::fake('public');
+    Log::spy();
+    Http::fake([
+        'https://example.com/blocked.jpg' => Http::response('', 403, ['Content-Type' => 'image/jpeg']),
+    ]);
+
+    $this->actingAs(User::factory()->create())
+        ->postJson('/api/v1/media/import', importRequest('https://example.com/blocked.jpg'))
+        ->assertStatus(422)
+        ->assertJsonPath('message', 'The media could not be downloaded.');
+
+    Log::shouldHaveReceived('warning')->withArgs(
+        fn (string $message, array $context): bool => $message === 'Media import HTTP download failed.'
+            && $context['url'] === 'https://example.com/blocked.jpg'
+            && $context['status'] === 403
+    );
+});
+
+test('a connection failure is logged without leaking it to the user', function () {
+    importGuard();
+    Storage::fake('public');
+    Log::spy();
+    Http::fake(fn () => throw new ConnectionException('connection timed out'));
+
+    $this->actingAs(User::factory()->create())
+        ->postJson('/api/v1/media/import', importRequest('https://example.com/timeout.jpg'))
+        ->assertStatus(422)
+        ->assertJsonPath('message', 'The media could not be downloaded.');
+
+    Log::shouldHaveReceived('warning')->withArgs(
+        fn (string $message, array $context): bool => $message === 'Media import HTTP download failed.'
+            && $context['url'] === 'https://example.com/timeout.jpg'
+            && $context['message'] === 'connection timed out'
+    );
+});
+
+test('a redirected image import leaves no files in the app temp directory', function () {
+    importGuard();
+    Storage::fake('public');
+    $directory = storage_path('app/private/media-imports');
+
+    if (is_dir($directory)) {
+        foreach (glob($directory.'/*') ?: [] as $file) {
+            @unlink($file);
+        }
+    }
+
+    Http::fake([
+        'https://example.com/redirect.jpg' => Http::response('', 302, ['Location' => 'https://cdn.example.com/final.png']),
+        'https://cdn.example.com/final.png' => Http::response(tinyPng(), 200, ['Content-Type' => 'image/png']),
+    ]);
+
+    $this->actingAs(User::factory()->create())
+        ->postJson('/api/v1/media/import', importRequest('https://example.com/redirect.jpg'))
+        ->assertCreated();
+
+    expect(glob($directory.'/*') ?: [])->toBe([]);
 });
