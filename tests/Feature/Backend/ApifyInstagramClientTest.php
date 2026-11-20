@@ -14,7 +14,7 @@ test('the client sends hashtag urls and returns the dataset items', function () 
     Http::assertSent(fn ($request) => str_contains($request->url(), 'apify~instagram-scraper')
         && str_contains($request->url(), 'run-sync-get-dataset-items')
         && $request['directUrls'] === ['https://www.instagram.com/explore/tags/aceh/']
-        && $request['resultsType'] === 'reels'
+        && $request['resultsType'] === 'posts'
         // Ten per hashtag: a round spends less credit and the rounds top up only when needed.
         && $request['resultsLimit'] === 10);
 });
@@ -143,4 +143,35 @@ test('the keyword token never appears in the failure', function () {
     } catch (RuntimeException $exception) {
         expect($exception->getMessage())->not->toContain('super-secret-keyword-token');
     }
+});
+
+test('the normalizer accepts a Reels alias and snake-case video field', function () {
+    $items = [[
+        'shortCode' => 'REEL-ALIAS',
+        'type' => 'Reels',
+        'caption' => 'Warga Banda Aceh menyusuri pantai.',
+        'timestamp' => '2026-11-18T00:00:00Z',
+        'video_url' => 'https://cdn.test/reel.mp4',
+        'images' => ['https://cdn.test/reel-cover.jpg'],
+        'ownerUsername' => 'aceh.newsroom',
+    ]];
+
+    $post = app(PostNormalizer::class)->normalize($items, includeVideo: true)[0];
+
+    expect($post['type'])->toBe('Video')
+        ->and($post['video_url'])->toBe('https://cdn.test/reel.mp4')
+        ->and($post['image_urls'])->toBe(['https://cdn.test/reel-cover.jpg']);
+});
+
+test('the normalizer drops a Reel without a video URL', function () {
+    $items = [[
+        'shortCode' => 'REEL-NO-VIDEO',
+        'type' => 'Video',
+        'caption' => 'Warga Banda Aceh menyusuri pantai.',
+        'timestamp' => '2026-11-18T00:00:00Z',
+        'displayUrl' => 'https://cdn.test/reel-cover.jpg',
+        'videoUrl' => null,
+    ]];
+
+    expect(app(PostNormalizer::class)->normalize($items, includeVideo: true, requireVideo: true))->toBeEmpty();
 });

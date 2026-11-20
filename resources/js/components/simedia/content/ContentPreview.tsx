@@ -6,6 +6,7 @@ import { TEMPLATES } from '@/configs/templates'
 import { slideUrls } from '@/lib/content-grid'
 import { normalizeTextStyle } from '@/lib/text-style'
 import { DEFAULT_FRAMING, displayAccountHandle } from '@/lib/wizard'
+import { displayMediaUrl, displayMediaUrls } from '@/lib/media-preview'
 import { cn } from '@/lib/utils'
 import type { Content } from '@/types/narvia-types'
 import type { WizardAspect } from '@/types/wizard'
@@ -40,14 +41,18 @@ export const ContentPreview = ({
     content.versions?.find((entry) => entry.id === content.selected_version_id) ?? content.versions?.[0]
   const isReel = content.content_type === 'Reels'
   // The rendered cover already carries the template, so using it here would draw the design twice.
-  const rawCover = version?.slide_covers?.[slideIndex]?.trim() || null
-  const sourceSlides = slideUrls(content)
-  const isVideoSlide = isReel || version?.slide_media_types?.[slideIndex] === 'video'
-  const videoSource = isReel ? content.media_url : sourceSlides[slideIndex]
-  const renderedCover = content.targets?.[0]?.rendered_media_urls?.[slideIndex] ?? null
+  const rawCover = displayMediaUrl(version?.slide_covers?.[slideIndex]?.trim() || null)
+  const sourceSlides = displayMediaUrls(slideUrls(content))
+  const slideSource = sourceSlides[slideIndex] ?? content.media_url ?? ''
+  const isVideoSlide = isReel
+    || version?.slide_media_types?.[slideIndex] === 'video'
+    || /\.(mp4|mov|webm)(?:[?#]|$)/i.test(slideSource)
+  const videoSource = displayMediaUrl(isReel ? content.media_url : slideSource)
+  const renderedCover = displayMediaUrl(content.targets?.[0]?.rendered_media_urls?.[slideIndex] ?? null)
   const staticCover = isVideoSlide && !playable ? rawCover : null
-  const imageUrl = isVideoSlide ? staticCover : (sourceSlides[slideIndex] ?? content.media_url)
-  const videoUrl = isVideoSlide ? videoSource : null
+  const imageUrl = isVideoSlide ? staticCover : (sourceSlides[slideIndex] ?? displayMediaUrl(content.media_url))
+  // A card is a still: only the playable detail dialog receives the video element.
+  const videoUrl = isVideoSlide && playable ? videoSource : null
   const clip = isVideoSlide ? (version?.slide_clips?.[slideIndex] ?? null) : null
   const videoRef = useRef<HTMLVideoElement>(null)
   const [playing, setPlaying] = useState(false)
@@ -57,17 +62,9 @@ export const ContentPreview = ({
   }
 
   if (template === null) {
-    return isVideoSlide ? (
-      <video
-        src={videoUrl ?? undefined}
-        muted
-        playsInline
-        preload='metadata'
-        className={className}
-      />
-    ) : (
-      <img src={imageUrl ?? content.media_url ?? ''} alt='' decoding='async' className={className} />
-    )
+    const fallback = imageUrl ?? rawCover ?? renderedCover ?? displayMediaUrl(content.media_url) ?? ''
+
+    return <img src={fallback} alt='' decoding='async' className={className} />
   }
 
   const isCover = slideIndex === 0
@@ -87,7 +84,7 @@ export const ContentPreview = ({
       footerBackground={template.footerBackground}
       imageUrl={imageUrl}
       videoUrl={videoUrl ?? undefined}
-      videoPoster={videoUrl ? (rawCover ?? imageUrl) : null}
+      videoPoster={videoUrl ? (rawCover ?? imageUrl) : undefined}
       videoKeepAudio={false}
       videoClipStart={clip?.start}
       videoClipEnd={clip?.end}

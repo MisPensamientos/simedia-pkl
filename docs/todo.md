@@ -81,7 +81,7 @@ Berlaku untuk semua pekerjaan, termasuk agen.
 | Closing dari LLM | [x] | Prompt mengisi `slide_headlines[last]` sebagai judul kesimpulan dan `slide_bodies[last]` sebagai closing text |
 | Scrollbar template | [x] | Picker Location dan Template memakai `ScrollArea` shadcn dengan tinggi dialog terkunci; scrollbar terlihat |
 | Template Editorial Card | [x] | Kartu putih auto-height, handle akun kapital, tiga pill closing, tanpa counter; test `TemplateCatalogueTest` |
-| Refresh Kalsel | [x] | Actor hashtag memakai `resultsType: reels`; live refresh Kalsel menyimpan 10 post (1 image, 6 carousel, 3 Reels) |
+| Refresh Kalsel | [x] | Actor hashtag memakai `resultsType: posts` agar `videoUrl`/cover ikut; live refresh Kalsel menyimpan 10 post (1 image, 6 carousel, 3 Reels) |
 | Video Detail | [x] | `draftFromContent` mendeteksi video dari `slide_media_types`/URL; kartu memakai cover atau frame video; pilihan cover langsung tersimpan sebelum capture resolusi penuh |
 | Reels carousel AI | [x] | Reels + slide >1 menjadi Carousel: slide 1 video, slide 2+ gambar AI; test `CreateAiFlowTest` |
 | Reels cover dan trim | [x] | Handle memakai akun target; durasi video memicu trim; frame fallback ke cover; test `CreateAiFlowTest`, `WizardDetailStepTest` |
@@ -233,8 +233,8 @@ Berlaku untuk semua pekerjaan, termasuk agen.
 | Retry publikasi | [x] | Kartu detail menampilkan `Retry publication` saat publikasi `FAILED` dan konten masih draf; memanggil endpoint publish lalu reload |
 | Rasio detail konten | [x] | Dialog detail menurunkan lebar dari rasio dan tinggi, lalu tinggi dari lebar; canvas 4:5/1:1/9:16 tidak diregangkan dan menyusut dengan rasio tetap |
 | External link referensi | [x] | Kartu artikel dan post punya ikon tautan di kiri atas; membuka tab baru tanpa memilih kartu |
-| Data demo | [x] | 20 akun, 50 published dengan rasio 4:5/1:1/16:9 bergantian, 10 draft, metrik harian tersebar hingga 90 hari |
-| Akun picker dan seed | [x] | Subtitle akun memakai provinsi, bukan username; langkah Account tinggi 540px di desktop dan daftar menggulir; seed demo menjadi 20 akun di 20 provinsi |
+| Data demo | [x] | 1 akun, 50 published dengan rasio 4:5/1:1/16:9 bergantian, 10 draft, metrik harian tersebar hingga 90 hari |
+| Akun picker dan seed | [x] | Subtitle akun memakai provinsi, bukan username; langkah Account tinggi 540px di desktop dan daftar menggulir; seed demo menjadi 1 akun di 1 provinsi |
 | Animasi pita rasio | [x] | Satu highlight bergeser 200ms antar rasio; reduced motion dimatikan |
 | Video trim | [!] | Tab Crop di Detail: cover, timeline dua handle, original audio; encoding/persistensi menunggu FFmpeg |
 | Panah carousel seragam | [x] | `CarouselArrow` dipakai di picker, draft strip, detail konten, template akun, Detail, dan Publication |

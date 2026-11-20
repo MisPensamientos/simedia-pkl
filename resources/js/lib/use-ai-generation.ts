@@ -116,6 +116,15 @@ export const useAiGeneration = ({
         return
       }
 
+      const imageError = (draft as { imageError?: string | null }).imageError ?? null
+
+      if (imageError !== null) {
+        setStatus('failed')
+        setError('The text was saved, but the slide images could not be generated: '.concat(imageError))
+
+        return
+      }
+
       setStatus('completed')
       onGenerated(draft as Partial<Record<string, unknown>>)
     } catch (caught) {

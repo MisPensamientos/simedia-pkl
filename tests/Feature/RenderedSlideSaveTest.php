@@ -3,6 +3,7 @@
 test('the create page renders every slide and uploads the PNGs before saving', function () {
     $page = file_get_contents(resource_path('js/components/simedia/create/CreateFlow.tsx'));
     $snapshot = file_get_contents(resource_path('js/lib/slide-snapshot.ts'));
+    $generation = file_get_contents(resource_path('js/lib/content-generation.ts'));
 
     // The canvas is drawn at the design width, or the PNG Instagram receives is a low-res crop.
     expect($snapshot)->toContain('CANVAS_WIDTH = 1080')
@@ -12,7 +13,12 @@ test('the create page renders every slide and uploads the PNGs before saving', f
         // Fonts and the canvas' own copy measurement must settle before the export.
         ->and($snapshot)->toContain('document.fonts')
         ->and($snapshot)->toContain('waitForImages(node')
-        ->and($snapshot)->toContain("imageLoading: 'eager'");
+        ->and($snapshot)->toContain("imageLoading: 'eager'")
+        ->and($snapshot)->toContain('makeImagesReadable')
+        ->and($snapshot)->toContain('isReadableByCanvas')
+        ->and($page)->toContain("media?.kind === 'video'")
+        ->and($page)->toContain('media.coverUrl')
+        ->and($generation)->toContain('imageError');
 
     expect($page)->toContain("from '@/lib/slide-snapshot'")
         ->and($page)->toContain('snapshotSlide(')

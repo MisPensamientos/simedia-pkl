@@ -140,7 +140,7 @@ const uploadMedia = async (
 const proxied = async (url: string | null): Promise<string | null> => {
   // The caller passes uploaded https URLs; anything else (a blob: preview) is not fetchable by the
   // server and would be refused by the endpoint's own rule.
-  if (url === null || !url.startsWith('https://') || url.startsWith(window.location.origin)) {
+  if (url === null || !/^https?:\/\//i.test(url) || url.startsWith(window.location.origin)) {
     return url
   }
 
@@ -217,9 +217,25 @@ const renderSlides = async (
     const imageUrls = reel
       ? [reelCover]
       : await Promise.all(
-          Array.from({ length: total }, (_, index) =>
-            proxied(mediaUrls[index] ?? draft.media[index]?.url ?? null)
-          )
+          Array.from({ length: total }, async (_, index) => {
+            const media = draft.media[index]
+
+            if (media?.kind === 'video') {
+              // A video cannot enter the image proxy. Prefer its poster. Capturing a frame from a
+              // cross-origin Instagram video would taint the canvas before snapshot; only capture
+              // from a local/blob video that the browser already owns.
+              const localVideo = media.url.startsWith('blob:') || media.url.startsWith(window.location.origin)
+              const cover = media.coverUrl ?? (localVideo ? await captureVideoCover(media.url, draft.aspect) : null)
+
+              if (cover === null) {
+                throw new Error('The video needs a cover image before this slide can be rendered.')
+              }
+
+              return proxied(cover)
+            }
+
+            return proxied(mediaUrls[index] ?? media?.url ?? null)
+          })
         )
 
     // Snapshot and upload each slide independently; the previous serial loop made a carousel wait
@@ -308,7 +324,7 @@ const uploadVideoOverlays = async (
 const uploadVideoCovers = async (draft: WizardDraft): Promise<(string | null)[]> =>
   Promise.all(
     draft.media.map(async (media, index) => {
-      if (media.kind !== 'video' || !media.coverUrl || media.coverSelected !== true) {
+      if (media.kind !== 'video' || !media.coverUrl) {
         return null
       }
 

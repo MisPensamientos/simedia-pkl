@@ -18,6 +18,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { platforms, type Platform } from '@/configs/platforms'
 import { formatCount } from '@/lib/analytics'
 import { cn } from '@/lib/utils'
+import { displayMediaUrl } from '@/lib/media-preview'
 
 /**
  * The picture is the card: no footer, no title line under the frame. The facts live in one chip and
@@ -84,13 +85,14 @@ export const MediaTile = ({
   bare?: boolean
 }) => {
   const [imageLoaded, setImageLoaded] = useState(false)
+  const imageSource = displayMediaUrl(imageUrl)
   const PlatformIcon = platforms.find((entry) => entry.value === platform)?.icon
   const isCarousel = (slideCount ?? 0) > 1
   const hasActions = Boolean(onEdit || onDelete)
 
   useEffect(() => {
     setImageLoaded(false)
-  }, [imageUrl])
+  }, [imageSource])
 
   return (
     // The actions cannot live inside the card: the card is already a button, and a button inside a
@@ -123,11 +125,11 @@ export const MediaTile = ({
       >
       {preview ? (
         preview
-      ) : imageUrl ? (
+      ) : imageSource ? (
         <>
           {!imageLoaded ? <Skeleton className='absolute inset-0 z-0 h-full w-full rounded-none' /> : null}
           <img
-            src={imageUrl}
+            src={imageSource}
             alt=''
             loading='lazy'
             decoding='async'

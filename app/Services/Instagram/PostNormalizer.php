@@ -17,7 +17,7 @@ final class PostNormalizer
      * @param  array<int, array<string, mixed>>  $items
      * @return list<array<string, mixed>>
      */
-    public function normalize(array $items, bool $includeVideo = false): array
+    public function normalize(array $items, bool $includeVideo = false, bool $requireVideo = false): array
     {
         $seen = [];
         $posts = [];
@@ -40,6 +40,13 @@ final class PostNormalizer
 
             $images = $this->images($item);
             $videoUrl = $this->videoUrl($item, $type);
+
+            // The picker can require a playable video; sentiment search keeps its historical
+            // Video rows even when the actor omitted the URL.
+            if ($type === 'Video' && $requireVideo && $videoUrl === null) {
+                continue;
+            }
+
             $posts[] = [
                 'short_code' => $code,
                 'owner_username' => is_string($item['ownerUsername'] ?? null) ? $item['ownerUsername'] : null,
@@ -68,7 +75,7 @@ final class PostNormalizer
         return match ($item['type'] ?? null) {
             'Image' => 'Single Image',
             'Sidecar' => 'Carousel',
-            'Video' => $includeVideo ? 'Video' : null,
+            'Video', 'Reel', 'Reels' => $includeVideo ? 'Video' : null,
             default => null,
         };
     }
@@ -79,7 +86,10 @@ final class PostNormalizer
             return null;
         }
 
-        $url = $item['videoUrl'] ?? null;
+        $url = $item['videoUrl']
+            ?? $item['video_url']
+            ?? $item['video']['url']
+            ?? null;
 
         return is_string($url) && str_starts_with($url, 'https://') ? $url : null;
     }
@@ -108,7 +118,9 @@ final class PostNormalizer
             }
         }
 
-        $cover = $item['displayUrl'] ?? null;
+        $cover = $item['displayUrl']
+            ?? $item['thumbnailUrl']
+            ?? (is_array($item['images'] ?? null) ? ($item['images'][0] ?? null) : null);
 
         return is_string($cover) && str_starts_with($cover, 'https://') ? [$cover] : [];
     }

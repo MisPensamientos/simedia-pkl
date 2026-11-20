@@ -19,6 +19,7 @@ test('the preview draws the template canvas with the content copy', function () 
         ->and($preview)->toContain('template === null')
         ->and($preview)->toContain('slide_covers')
         ->and($preview)->toContain('rawCover')
+        ->and($preview)->toContain('displayMediaUrl')
         ->and($preview)->not->toContain('rendered_media_urls?.[0]')
         ->and($preview)->toContain('aspect={content.aspect')
         ->and($preview)->toContain('normalizeTextStyle(content.text_style)')
@@ -93,6 +94,17 @@ test('the selected cover is used in detail, publication, and the detail card', f
     expect($media)->not->toContain('poster={active.coverUrl')
         ->and($detail)->toContain('videoPoster={media.coverUrl ?? null}')
         ->and($publication)->toContain("videoPoster={media?.kind === 'video' ? (media.coverUrl ?? null) : null}")
-        ->and($preview)->toContain('videoPoster={videoUrl ? (rawCover ?? imageUrl) : null}')
+        ->and($preview)->toContain('videoPoster={videoUrl ? (rawCover ?? imageUrl) : undefined}')
+        ->and($preview)->toContain('const videoUrl = isVideoSlide && playable ? videoSource : null')
         ->and($preview)->toContain('isVideoSlide && !playable ? rawCover : null');
+});
+
+
+test('stored media is served from the app origin', function () {
+    $helper = file_get_contents(resource_path('js/lib/media-preview.ts'));
+    $tile = file_get_contents(resource_path('js/components/simedia/content/MediaTile.tsx'));
+
+    expect($helper)->toContain("startsWith('/storage/')")
+        ->and($helper)->toContain('parsed.pathname')
+        ->and($tile)->toContain('displayMediaUrl(imageUrl)');
 });

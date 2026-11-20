@@ -17,6 +17,8 @@ export type GeneratedContent = {
   category: string | null
   /** One URL per slide, by position; `null` where the provider drew nothing. */
   mediaUrls: (string | null)[]
+  /** Text was saved, but the image batch failed; the wizard must not silently drop slides. */
+  imageError: string | null
 }
 
 /** One JSON call, tagged so Laravel's CSRF middleware accepts it. */
@@ -112,6 +114,7 @@ export const generateContent = async ({
   const isCarousel = slides > 1
   const mediaUrls: (string | null)[] = Array.from({ length: slides }, (_, index) => seedMedia[index] ?? null)
   const missing = mediaUrls.map((url, index) => (url === null ? index : -1)).filter((index) => index >= 0)
+  let imageError: string | null = null
 
   if (isCarousel && missing.length > 0) {
     try {
@@ -138,8 +141,13 @@ export const generateContent = async ({
           mediaUrls[item.slide_index] = item.url
         }
       })
-    } catch {
-      // Text is saved; the wizard asks for the missing photos.
+
+      if (batch.status === 'failed' || batch.status === 'partial') {
+        imageError = batch.error ?? 'Some slide images could not be generated.'
+      }
+    } catch (caught) {
+      // The text version is already saved; report the image failure without discarding it.
+      imageError = caught instanceof Error ? caught.message : 'The slide images could not be generated.'
     }
   }
 
@@ -154,6 +162,7 @@ export const generateContent = async ({
     slideHeadlines: output.slide_headlines,
     slideBodies: output.slide_bodies,
     category: output.cover_category,
-    mediaUrls
+    mediaUrls,
+    imageError
   }
 }

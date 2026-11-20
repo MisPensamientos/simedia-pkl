@@ -44,6 +44,64 @@ const slideHeight = (aspect: WizardAspect): number =>
  * Every picture inside must be same-origin or CORS-enabled: a tainted canvas cannot be exported,
  * which is why the caller hands proxied URLs rather than the editor's own host.
  */
+const isReadableByCanvas = (source: string): boolean => {
+  if (source.startsWith('blob:') || source.startsWith('data:')) {
+    return true
+  }
+
+  try {
+    return new URL(source, window.location.href).origin === window.location.origin
+  } catch {
+    return false
+  }
+}
+
+/** Copy any image that escaped the caller's proxy onto this origin before the canvas is read. */
+const makeImagesReadable = async (root: HTMLElement): Promise<void> => {
+  const images = Array.from(root.querySelectorAll('img'))
+
+  await Promise.all(
+    images.map(async (image) => {
+      const source = image.currentSrc || image.src
+
+      if (source === '' || isReadableByCanvas(source)) {
+        return
+      }
+
+      const token = decodeURIComponent(
+        document.cookie.match(/(?:^|;\s*)XSRF-TOKEN=([^;]+)/)?.[1] ?? ''
+      )
+      const response = await fetch('/api/v1/media/proxy', {
+        method: 'POST',
+        headers: {
+          Accept: 'application/json',
+          'Content-Type': 'application/json',
+          'X-Requested-With': 'XMLHttpRequest',
+          'X-XSRF-TOKEN': token
+        },
+        body: JSON.stringify({ url: source })
+      })
+
+      if (!response.ok) {
+        throw new Error('A picture on the slide could not be made readable.')
+      }
+
+      const payload = (await response.json()) as { data?: { url?: string } }
+      const readable = payload.data?.url
+
+      if (!readable || !isReadableByCanvas(readable)) {
+        throw new Error('A picture on the slide could not be made readable.')
+      }
+
+      await new Promise<void>((resolve, reject) => {
+        image.addEventListener('load', () => resolve(), { once: true })
+        image.addEventListener('error', () => reject(new Error('A slide picture could not be loaded.')), { once: true })
+        image.src = readable
+      })
+    })
+  )
+}
+
 const waitForImages = async (root: HTMLElement): Promise<void> => {
   const images = Array.from(root.querySelectorAll('img'))
 
@@ -116,6 +174,7 @@ export const snapshotSlide = async (slide: SlideSnapshot): Promise<Blob> => {
     // final type size.
     await nextFrame()
     await nextFrame()
+    await makeImagesReadable(node as HTMLElement)
     await waitForImages(node as HTMLElement)
 
     const blob = await toBlob(node as HTMLElement, {
@@ -184,6 +243,7 @@ export const snapshotTemplateOverlay = async (slide: SlideOverlaySnapshot): Prom
     await fontsReady()
     await nextFrame()
     await nextFrame()
+    await makeImagesReadable(node as HTMLElement)
     await waitForImages(node as HTMLElement)
 
     const blob = await toBlob(node as HTMLElement, {

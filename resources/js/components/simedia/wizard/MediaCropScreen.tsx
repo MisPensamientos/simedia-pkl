@@ -4,6 +4,7 @@ import {
   CropIcon,
   ImageSquareIcon,
   MagnifyingGlassPlusIcon,
+  PlayIcon,
   WarningCircleIcon,
   PlusIcon,
   XIcon
@@ -408,10 +409,7 @@ export const MediaCropScreen = ({
                     videoRef.current?.pause()
                   }
                 }}
-                className={cn(
-                  'transition-opacity duration-150',
-                  videoPlaying ? 'opacity-100' : 'opacity-0 group-hover:opacity-100 pointer-coarse:opacity-100'
-                )}
+                className='transition-opacity duration-150'
               />
             ) : null}
 
@@ -598,6 +596,11 @@ export const MediaCropScreen = ({
                   )}
                 >
                   <img src={item.kind === 'video' ? (item.coverUrl ?? item.url) : item.url} alt='' className='size-full object-cover' />
+                  {item.kind === 'video' ? (
+                    <span className='bg-background/90 text-foreground pointer-events-none absolute bottom-1 left-1 flex size-5 items-center justify-center rounded-full shadow-sm'>
+                      <PlayIcon aria-hidden='true' className='size-3' weight='fill' />
+                    </span>
+                  ) : null}
                 </button>
                 <Button
                   type='button'

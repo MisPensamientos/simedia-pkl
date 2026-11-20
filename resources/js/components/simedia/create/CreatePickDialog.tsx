@@ -39,6 +39,8 @@ const newsItems = (news: NewsItem[]): PickItem[] =>
 const postItems = (posts: InstagramPost[], location: string | null): PickItem[] =>
   posts
     .filter((post) => location !== null && post.location === location)
+    // A Reels row without a video URL can only seed a cover image; do not offer it as a Reel.
+    .filter((post) => post.type !== 'Reels' || Boolean(post.video_url))
     .map((post) => ({
       id: String(post.id),
       title: post.headline,

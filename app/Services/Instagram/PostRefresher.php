@@ -87,7 +87,7 @@ class PostRefresher
 
             $candidates = [];
 
-            foreach ($this->normalizer->normalize($items, includeVideo: true) as $post) {
+            foreach ($this->normalizer->normalize($items, includeVideo: true, requireVideo: true) as $post) {
                 $code = $post['short_code'];
 
                 // A post can carry several of the province's tags, and a later round can return a

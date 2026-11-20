@@ -57,6 +57,7 @@ test('a Reels reference with more than one slide keeps the video as slide one an
 
     expect($hook)->toContain('reelCarousel')
         ->and($hook)->toContain('slide_media_urls: isCarousel')
+        ->and(file_get_contents(resource_path('js/lib/content-generation.ts')))->toContain('imageError')
         ->and($hook)->toContain('slide_covers: isReel && cover !== null')
         ->and($hook)->toContain("isReel && !reelCarousel ? 'Reels' : isCarousel ? 'Carousel'")
         ->and($flow)->toContain("seed.media?.[0]?.kind === 'video'")

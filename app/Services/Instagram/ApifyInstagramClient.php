@@ -47,9 +47,9 @@ class ApifyInstagramClient
                     .'/run-sync-get-dataset-items',
                     [
                         'directUrls' => $directUrls,
-                        // The current Instagram actor answers a hashtag page with an empty
-                        // `posts` result but returns the tagged feed under `reels`.
-                        'resultsType' => 'reels',
+                        // `reels` returns Reel metadata without media URLs for hashtag pages. The
+                        // `posts` result includes the full item, including `videoUrl` and cover.
+                        'resultsType' => 'posts',
                         'resultsLimit' => max(1, $limitPerTag),
                         'onlyPostsNewerThan' => (string) config('services.apify.newer_than', '30 days'),
                         'addParentData' => false,
