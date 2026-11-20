@@ -1,0 +1,258 @@
+<?php
+
+namespace App\Services\Media;
+
+use GuzzleHttp\Psr7\Uri;
+use GuzzleHttp\Psr7\UriResolver;
+use Illuminate\Http\Client\Response;
+use Illuminate\Http\File;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Process;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
+use Throwable;
+
+/**
+ * Downloads one chosen candidate and stores it under this application's media disk.
+ *
+ * The file is streamed to a temporary path, then the bytes themselves decide the MIME and
+ * dimensions. A server's Content-Type is never trusted, and the temporary file is removed even
+ * when every check fails.
+ */
+final class MediaImporter
+{
+    private const IMAGE_MAX_BYTES = 10 * 1024 * 1024;
+
+    private const VIDEO_MAX_BYTES = 300 * 1024 * 1024;
+
+    private const IMAGE_MAX_PIXELS = 40_000_000;
+
+    public function __construct(private readonly UrlSafetyGuard $guard) {}
+
+    /**
+     * @return array{path: string, url: string, public_url: string, kind: string, mime: string, size: int}
+     */
+    public function import(string $url, string $sourceUrl, string $kind, string $importMode): array
+    {
+        if (! in_array($kind, ['image', 'video'], true) || ! in_array($importMode, ['http', 'yt-dlp'], true)) {
+            throw ValidationException::withMessages(['url' => 'The media type is not supported.']);
+        }
+
+        $this->guard->assertPublic($url);
+
+        if ($sourceUrl !== '') {
+            $this->guard->assertPublic($sourceUrl);
+        }
+
+        $base = sys_get_temp_dir().DIRECTORY_SEPARATOR.'simedia-import-'.Str::ulid();
+        $temp = $importMode === 'yt-dlp' ? $base.'.mp4' : $base;
+
+        try {
+            if ($importMode === 'yt-dlp') {
+                $this->downloadWithYtDlp($url, $temp);
+            } else {
+                $this->downloadWithHttp($url, $temp, $kind);
+            }
+
+            [$mime, $extension] = $this->validate($temp, $kind);
+            $disk = config('filesystems.media_disk', 'public');
+            $disk = is_string($disk) && $disk !== '' ? $disk : 'public';
+            $path = 'media/'.Str::ulid().'.'.$extension;
+            Storage::disk($disk)->putFileAs('media', new File($temp), basename($path));
+
+            return [
+                'path' => $path,
+                'url' => '/storage/'.$path,
+                'public_url' => Storage::disk($disk)->url($path),
+                'kind' => $kind,
+                'mime' => $mime,
+                'size' => (int) filesize($temp),
+            ];
+        } finally {
+            @unlink($temp);
+
+            foreach (glob($base.'*') ?: [] as $leftover) {
+                @unlink($leftover);
+            }
+        }
+    }
+
+    private function downloadWithHttp(string $url, string $temp, string $kind): void
+    {
+        $limit = $kind === 'image' ? self::IMAGE_MAX_BYTES : self::VIDEO_MAX_BYTES;
+        $this->guard->assertPublic($url);
+
+        for ($hop = 0; $hop <= 5; $hop++) {
+            try {
+                $response = Http::withOptions([
+                    'allow_redirects' => false,
+                    'sink' => $temp,
+                    'on_headers' => function ($response) use ($limit): void {
+                        $length = $response->getHeaderLine('Content-Length');
+
+                        if (is_numeric($length) && (int) $length > $limit) {
+                            throw new \RuntimeException('The media is too large.');
+                        }
+                    },
+                    'progress' => function (int $downloadTotal, int $downloaded) use ($limit): void {
+                        if ($downloaded > $limit) {
+                            throw new \RuntimeException('The media is too large.');
+                        }
+                    },
+                ])->withHeaders([
+                    'User-Agent' => 'Mozilla/5.0 (compatible; SimediaMediaScraper/1.0)',
+                ])->timeout(120)->get($url);
+            } catch (Throwable $exception) {
+                if ($exception instanceof ValidationException) {
+                    throw $exception;
+                }
+
+                throw ValidationException::withMessages([
+                    'url' => str_contains(strtolower($exception->getMessage()), 'too large')
+                        ? 'The media is too large.'
+                        : 'The media could not be downloaded.',
+                ]);
+            }
+
+            if (in_array($response->status(), [301, 302, 303, 307, 308], true)) {
+                $location = $response->header('Location');
+
+                if (! is_string($location) || trim($location) === '') {
+                    throw ValidationException::withMessages(['url' => 'The media redirected without a destination.']);
+                }
+
+                $url = (string) UriResolver::resolve(new Uri($url), new Uri(trim($location)));
+                $this->guard->assertPublic($url);
+
+                continue;
+            }
+
+            if (! $response->successful()) {
+                throw ValidationException::withMessages(['url' => 'The media could not be downloaded.']);
+            }
+
+            $this->ensureTempFile($response, $temp);
+
+            return;
+        }
+
+        throw ValidationException::withMessages(['url' => 'The media redirected too many times.']);
+    }
+
+    private function downloadWithYtDlp(string $url, string $temp): void
+    {
+        $ffmpeg = (string) config('services.ffmpeg.path', 'ffmpeg');
+        $command = [
+            (string) config('services.yt_dlp.path', 'yt-dlp'),
+            '--no-playlist',
+            '-f', 'bestvideo[ext=mp4][height<=1080]+bestaudio[ext=m4a]/best[ext=mp4]/best',
+            '--merge-output-format', 'mp4',
+            '--max-filesize', '300M',
+            '-o', $temp,
+        ];
+
+        if (str_contains($ffmpeg, DIRECTORY_SEPARATOR) || str_contains($ffmpeg, '/')) {
+            array_splice($command, 2, 0, ['--ffmpeg-location', dirname($ffmpeg)]);
+        }
+
+        $command[] = $url;
+
+        try {
+            $result = Process::timeout((int) config('services.yt_dlp.download_timeout', 120))->run($command);
+        } catch (Throwable) {
+            throw ValidationException::withMessages(['url' => 'The video could not be downloaded.']);
+        }
+
+        if (! $result->successful() || ! is_file($temp) || filesize($temp) === 0) {
+            throw ValidationException::withMessages(['url' => 'The video could not be downloaded.']);
+        }
+    }
+
+    /**
+     * @return array{0: string, 1: string}
+     */
+    private function validate(string $temp, string $kind): array
+    {
+        $size = filesize($temp);
+
+        if ($size === false || $size === 0) {
+            throw ValidationException::withMessages(['url' => 'The media file is empty.']);
+        }
+
+        $mime = @mime_content_type($temp) ?: '';
+
+        if ($kind === 'image') {
+            if ($size > self::IMAGE_MAX_BYTES) {
+                throw ValidationException::withMessages(['url' => 'The image is larger than 10 MB.']);
+            }
+
+            $image = @getimagesize($temp);
+
+            if ($image === false || ! in_array($mime, ['image/jpeg', 'image/png', 'image/webp'], true)) {
+                throw ValidationException::withMessages(['url' => 'The file must be a JPG, PNG, or WebP image.']);
+            }
+
+            [$width, $height] = $image;
+
+            if ($width < 1 || $height < 1 || ($width * $height) > self::IMAGE_MAX_PIXELS) {
+                throw ValidationException::withMessages(['url' => 'The image dimensions are not supported.']);
+            }
+
+            return [$mime, match ($mime) {
+                'image/png' => 'png',
+                'image/webp' => 'webp',
+                default => 'jpg',
+            }];
+        }
+
+        if ($size > self::VIDEO_MAX_BYTES) {
+            throw ValidationException::withMessages(['url' => 'The video is larger than 300 MB.']);
+        }
+
+        if (! in_array($mime, ['video/mp4', 'video/quicktime'], true)) {
+            throw ValidationException::withMessages(['url' => 'The file must be an MP4 or MOV video.']);
+        }
+
+        $duration = $this->probeDuration($temp);
+
+        if ($duration !== null && $duration > (int) config('services.yt_dlp.max_duration_seconds', 1200)) {
+            throw ValidationException::withMessages(['url' => 'The video is longer than 20 minutes.']);
+        }
+
+        return [$mime, $mime === 'video/quicktime' ? 'mov' : 'mp4'];
+    }
+
+    private function ensureTempFile(Response $response, string $temp): void
+    {
+        // Laravel's HTTP fake does not honour `sink`; the real client does. This keeps the
+        // feature testable without weakening the production path.
+        if (! is_file($temp) || filesize($temp) === 0) {
+            file_put_contents($temp, $response->body());
+        }
+    }
+
+    private function probeDuration(string $temp): ?int
+    {
+        $ffmpeg = (string) config('services.ffmpeg.path', 'ffmpeg');
+        $probe = preg_match('/ffmpeg(\.exe)?$/i', $ffmpeg) === 1
+            ? (string) preg_replace('/ffmpeg(\.exe)?$/i', 'ffprobe$1', $ffmpeg)
+            : 'ffprobe';
+
+        try {
+            $result = Process::timeout(10)->run([
+                $probe,
+                '-v', 'error',
+                '-show_entries', 'format=duration',
+                '-of', 'default=noprint_wrappers=1:nokey=1',
+                $temp,
+            ]);
+        } catch (Throwable) {
+            return null;
+        }
+
+        $duration = trim($result->output());
+
+        return $result->successful() && is_numeric($duration) ? (int) round((float) $duration) : null;
+    }
+}

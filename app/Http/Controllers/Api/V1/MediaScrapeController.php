@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
+use App\Services\Media\MediaImporter;
 use App\Services\Media\MediaScrapeRouter;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -33,5 +34,24 @@ class MediaScrapeController extends Controller
                 ),
             ],
         ]);
+    }
+
+    public function import(Request $request, MediaImporter $importer): JsonResponse
+    {
+        $validated = $request->validate([
+            'url' => ['required', 'string', 'starts_with:http://,https://', 'url', 'max:2048'],
+            'source_url' => ['required', 'string', 'starts_with:http://,https://', 'url', 'max:2048'],
+            'kind' => ['required', 'string', 'in:image,video'],
+            'import_mode' => ['required', 'string', 'in:http,yt-dlp'],
+        ]);
+
+        return response()->json([
+            'data' => $importer->import(
+                (string) $validated['url'],
+                (string) $validated['source_url'],
+                (string) $validated['kind'],
+                (string) $validated['import_mode'],
+            ),
+        ], 201);
     }
 }

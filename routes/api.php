@@ -83,6 +83,9 @@ Route::middleware(['web', 'auth', 'throttle:60,1'])->prefix('v1')->name('api.v1.
     Route::post('/media/scrape', [MediaScrapeController::class, 'scrape'])
         ->middleware('throttle:20,1')
         ->name('media.scrape');
+    Route::post('/media/import', [MediaScrapeController::class, 'import'])
+        ->middleware('throttle:20,1')
+        ->name('media.import');
 
     Route::get('/batches/{batch}', [ContentBatchController::class, 'show'])->name('batches.show');
     Route::post('/batches', [ContentBatchController::class, 'store'])->name('batches.store');
