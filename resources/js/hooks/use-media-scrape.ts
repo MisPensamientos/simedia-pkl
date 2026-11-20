@@ -50,6 +50,7 @@ export const useMediaScrape = () => {
   const [error, setError] = useState<string | null>(null)
   const [importingId, setImportingId] = useState<string | null>(null)
   const controller = useRef<AbortController | null>(null)
+  const sourceUrl = useRef<string | null>(null)
 
   useEffect(
     () => () => {
@@ -65,6 +66,7 @@ export const useMediaScrape = () => {
     setStatus('loading')
     setError(null)
     setItems([])
+    sourceUrl.current = null
 
     try {
       const response = await contentRequest<ScrapeResponse>(
@@ -78,6 +80,7 @@ export const useMediaScrape = () => {
         return
       }
 
+      sourceUrl.current = response.data.source_url
       setItems(response.data.items)
       setStatus(response.data.items.length > 0 ? 'populated' : 'idle')
     } catch (caught) {
@@ -97,7 +100,7 @@ export const useMediaScrape = () => {
     try {
       const response = await contentRequest<ImportResponse>('POST', '/api/v1/media/import', {
         url: item.url,
-        source_url: item.url,
+        source_url: sourceUrl.current ?? item.url,
         kind: item.kind,
         import_mode: item.import_mode
       })
@@ -114,6 +117,7 @@ export const useMediaScrape = () => {
 
   const reset = (): void => {
     controller.current?.abort()
+    sourceUrl.current = null
     setStatus('idle')
     setItems([])
     setError(null)

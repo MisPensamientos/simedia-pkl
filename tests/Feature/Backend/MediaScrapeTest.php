@@ -93,3 +93,34 @@ test('a page without media returns an empty list', function () {
         ->assertOk()
         ->assertJsonPath('data.items', []);
 });
+
+test('a google imgres URL is unwrapped to the original image', function () {
+    bindPublicMediaGuard();
+    Http::preventStrayRequests();
+    Http::fake([
+        'https://cdn.example.com/cover.jpg' => Http::response('', 200, [
+            'Content-Type' => 'image/jpeg',
+            'Content-Length' => '500000',
+        ]),
+    ]);
+
+    $googleUrl = 'https://www.google.com/imgres?q=test&imgurl=https%3A%2F%2Fcdn.example.com%2Fcover.jpg';
+
+    $this->actingAs(User::factory()->create())
+        ->postJson('/api/v1/media/scrape', ['url' => $googleUrl])
+        ->assertOk()
+        ->assertJsonPath('data.source_url', $googleUrl)
+        ->assertJsonPath('data.driver', 'direct')
+        ->assertJsonPath('data.items.0.url', 'https://cdn.example.com/cover.jpg');
+});
+
+test('a google imgres URL pointing at a private host is rejected', function () {
+    bindPublicMediaGuard();
+    Http::preventStrayRequests();
+
+    $this->actingAs(User::factory()->create())
+        ->postJson('/api/v1/media/scrape', [
+            'url' => 'https://www.google.com/imgres?imgurl=http%3A%2F%2F127.0.0.1%2Fsecret.jpg',
+        ])
+        ->assertStatus(422);
+});
