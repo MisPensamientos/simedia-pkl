@@ -26,6 +26,7 @@ import { DEFAULT_TEXT_STYLE } from '@/lib/text-style'
 import { appendCreditLines, creditLines, removeCreditLines } from '@/lib/photo-credit'
 import { cn } from '@/lib/utils'
 import { captureVideoCover } from '@/lib/video'
+import type { ImportedMedia } from '@/hooks/use-media-scrape'
 import type { InstagramAccount, NarviaTemplate } from '@/types/narvia-types'
 import type {
   MediaFraming,
@@ -383,6 +384,57 @@ export const CreateWizard = ({ accounts, account, initialDraft, startAt, templat
     }
   }
 
+  const replaceSlideMediaFromUrl = (slideIndex: number, imported: ImportedMedia) => {
+    const id = `url-${Date.now()}-replace`
+    const entry: WizardMedia = {
+      id,
+      name: imported.path.split('/').pop() ?? 'media',
+      size: imported.size,
+      mime: imported.mime,
+      url: imported.url,
+      publicUrl: imported.public_url,
+      source: 'upload',
+      framing: DEFAULT_FRAMING,
+      kind: imported.kind
+    }
+    const nextMedia = [...draft.media]
+    nextMedia[slideIndex] = entry
+    const nextAspect = defaultAspectForMedia(nextMedia, draft.aspect)
+
+    setDirty(true)
+    setDraft((current) => {
+      const media = [...current.media]
+      media[slideIndex] = entry
+      const format = formatForMedia(media)
+
+      return {
+        ...current,
+        media,
+        format,
+        aspect: defaultAspectForMedia(media, current.aspect),
+        slideCount: Math.max(1, media.length),
+        slides: slidesFor(Math.max(1, media.length), current.slides, carouselSlideCount({
+          format,
+          slideCount: Math.max(1, media.length),
+          media
+        }))
+      }
+    })
+
+    if (imported.kind === 'video') {
+      void captureVideoCover(imported.url, nextAspect)
+        .then((coverUrl) => {
+          setDraft((current) => ({
+            ...current,
+            media: current.media.map((item) => (item.id === id ? { ...item, coverUrl } : item))
+          }))
+        })
+        .catch(() => undefined)
+    }
+
+    toast.success('Slide media updated.')
+  }
+
   const setFraming = (index: number, framing: MediaFraming) => {
     setDirty(true)
     setDraft((current) => ({
@@ -668,6 +720,7 @@ export const CreateWizard = ({ accounts, account, initialDraft, startAt, templat
               ...current,
               media: current.media.map((item) => (item.id === id ? { ...item, ...patch } : item))
             }))}
+            onReplaceSlideMedia={replaceSlideMediaFromUrl}
             tab={detailTab}
             onTabChange={setDetailTab}
             invalidFields={missing.map((field) => field.fieldId)}

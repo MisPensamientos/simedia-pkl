@@ -22,7 +22,7 @@ export type GeneratedContent = {
 }
 
 /** One JSON call, tagged so Laravel's CSRF middleware accepts it. */
-export const contentRequest = async <T,>(method: string, url: string, body?: unknown): Promise<T> => {
+export const contentRequest = async <T,>(method: string, url: string, body?: unknown, signal?: AbortSignal): Promise<T> => {
   const response = await fetch(url, {
     method,
     headers: {
@@ -32,7 +32,8 @@ export const contentRequest = async <T,>(method: string, url: string, body?: unk
       'X-XSRF-TOKEN': decodeURIComponent(document.cookie.match(/(?:^|;\s*)XSRF-TOKEN=([^;]+)/)?.[1] ?? ''),
       ...(body === undefined ? {} : { 'Content-Type': 'application/json' })
     },
-    ...(body === undefined ? {} : { body: JSON.stringify(body) })
+    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    ...(signal === undefined ? {} : { signal })
   })
 
   if (!response.ok) {

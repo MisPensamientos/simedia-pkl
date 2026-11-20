@@ -7,6 +7,7 @@ use App\Http\Controllers\Api\V1\ImageGenerationBatchController;
 use App\Http\Controllers\Api\V1\InstagramAccountController;
 use App\Http\Controllers\Api\V1\InstagramPostController;
 use App\Http\Controllers\Api\V1\MediaController;
+use App\Http\Controllers\Api\V1\MediaScrapeController;
 use App\Http\Controllers\Api\V1\NewsController;
 use App\Http\Controllers\Api\V1\PublicationController;
 use App\Http\Controllers\Api\V1\SentimentController;
@@ -77,6 +78,14 @@ Route::middleware(['web', 'auth', 'throttle:60,1'])->prefix('v1')->name('api.v1.
         ->name('text.rewrite');
     // Same-origin copies of pictures from other hosts, so the export canvas can read them.
     Route::post('/media/proxy', [MediaController::class, 'proxy'])->name('media.proxy');
+
+    // Inspect a pasted URL only when an operator asks; importing is a second, explicit step.
+    Route::post('/media/scrape', [MediaScrapeController::class, 'scrape'])
+        ->middleware('throttle:20,1')
+        ->name('media.scrape');
+    Route::post('/media/import', [MediaScrapeController::class, 'import'])
+        ->middleware('throttle:20,1')
+        ->name('media.import');
 
     Route::get('/batches/{batch}', [ContentBatchController::class, 'show'])->name('batches.show');
     Route::post('/batches', [ContentBatchController::class, 'store'])->name('batches.store');

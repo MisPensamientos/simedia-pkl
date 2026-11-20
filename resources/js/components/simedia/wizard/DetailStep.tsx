@@ -8,6 +8,7 @@ import { VideoPlayToggle } from '@/components/simedia/VideoPlayToggle'
 import TextField from '@/components/simedia/wizard/TextField'
 import SlideDots from '@/components/simedia/SlideDots'
 import VideoCoverPicker from '@/components/simedia/wizard/VideoCoverPicker'
+import DetailMediaTab from '@/components/simedia/wizard/DetailMediaTab'
 import { VideoTimeline, formatClipTime } from '@/components/simedia/wizard/VideoTimeline'
 import { Label } from '@/components/ui/label'
 import { Switch } from '@/components/ui/switch'
@@ -15,6 +16,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { captureVideoFrame } from '@/lib/video'
 import { useVideoFrames } from '@/hooks/use-video-frames'
 import { TEXT_REWRITE_LIMITS, useTextRewrite, type RewriteField } from '@/hooks/use-text-rewrite'
+import type { ImportedMedia } from '@/hooks/use-media-scrape'
 import { useSlideSwipe } from '@/hooks/use-slide-swipe'
 import { toast } from 'sonner'
 import { carouselSlideCount, displayAccountHandle } from '@/lib/wizard'
@@ -26,7 +28,8 @@ import type { TextStyleKey, WizardDraft, WizardMedia } from '@/types/wizard'
 
 const DETAIL_TABS = [
   { id: 'text', label: 'Text' },
-  { id: 'caption', label: 'Caption' }
+  { id: 'caption', label: 'Caption' },
+  { id: 'media', label: 'Media' }
 ] as const
 
 const EmptyState = ({ title, description }: { title: string; description: string }) => (
@@ -63,6 +66,7 @@ export const DetailStep = ({
   onSlideField,
   onTextStyle,
   onMediaChange,
+  onReplaceSlideMedia,
   onShowSource,
   onCreditInCaption,
   newsSource,
@@ -80,6 +84,7 @@ export const DetailStep = ({
   onSlideField: (slideId: string, field: 'headline' | 'body', value: string) => void
   onTextStyle: (key: TextStyleKey, percent: number) => void
   onMediaChange: (id: string, patch: Partial<WizardMedia>) => void
+  onReplaceSlideMedia?: (slideIndex: number, media: ImportedMedia) => void
   onShowSource: (value: boolean) => void
   onCreditInCaption: (value: boolean) => void
   newsSource?: string | null
@@ -436,6 +441,10 @@ export const DetailStep = ({
                 </>
               )}
             </div>
+          </TabsContent>
+
+          <TabsContent value='media'>
+            <DetailMediaTab onImported={(media) => onReplaceSlideMedia?.(safeIndex, media)} />
           </TabsContent>
 
           <TabsContent value='caption'>

@@ -200,3 +200,19 @@ test('a chosen cover is recaptured at full resolution for the selected ratio', f
         ->and($video)->toContain('targetWidth = Math.min(1080, sourceWidth)')
         ->and($video)->toContain('context.drawImage(video, sx, sy, sw, sh, 0, 0, targetWidth, targetHeight)');
 });
+
+test('detail exposes a media URL tab and the wizard connects imported media to the active slide', function () {
+    $detail = file_get_contents(resource_path('js/components/simedia/wizard/DetailStep.tsx'));
+    $wizard = file_get_contents(resource_path('js/components/simedia/wizard/CreateWizard.tsx'));
+    $notice = file_get_contents(resource_path('js/components/simedia/wizard/WizardValidationNotice.tsx'));
+
+    expect($detail)->toContain("label: 'Media'")
+        ->and($detail)->toContain('DetailMediaTab')
+        ->and($detail)->toContain('onReplaceSlideMedia')
+        ->and($detail)->toContain('safeIndex')
+        ->and($wizard)->toContain('replaceSlideMediaFromUrl')
+        ->and($wizard)->toContain('captureVideoCover')
+        ->and($wizard)->toContain('defaultAspectForMedia')
+        ->and($wizard)->toContain("toast.success('Slide media updated.')")
+        ->and($notice)->toContain("DetailTabKey = 'text' | 'caption' | 'media' | 'crop'");
+});
