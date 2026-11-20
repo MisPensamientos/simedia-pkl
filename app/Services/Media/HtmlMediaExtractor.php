@@ -41,6 +41,15 @@ final class HtmlMediaExtractor
             ]);
         }
 
+        $baseUrl = (string) ($response->effectiveUri() ?? $url);
+        $declaredLength = $response->header('Content-Length');
+
+        if (is_numeric($declaredLength) && (int) $declaredLength > self::MAX_BODY_BYTES) {
+            throw ValidationException::withMessages([
+                'url' => 'The page is too large to inspect.',
+            ]);
+        }
+
         $body = $response->body();
 
         if (strlen($body) > self::MAX_BODY_BYTES) {
@@ -59,8 +68,8 @@ final class HtmlMediaExtractor
         $candidates = [];
         $seen = [];
 
-        $add = function (string $rawUrl, string $kind, ?int $width = null, ?int $height = null) use ($url, &$candidates, &$seen): void {
-            $absolute = $this->absolute($url, $rawUrl);
+        $add = function (string $rawUrl, string $kind, ?int $width = null, ?int $height = null) use ($baseUrl, &$candidates, &$seen): void {
+            $absolute = $this->absolute($baseUrl, $rawUrl);
 
             if ($absolute === null || isset($seen[$absolute])) {
                 return;

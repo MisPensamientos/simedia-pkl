@@ -4,6 +4,7 @@ use App\Services\Media\DirectMediaExtractor;
 use App\Services\Media\HtmlMediaExtractor;
 use App\Services\Media\UrlSafetyGuard;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Validation\ValidationException;
 use Tests\TestCase;
 
 uses(TestCase::class);
@@ -129,4 +130,32 @@ test('HTML extraction is capped at 24 candidates', function () {
 
     expect((new HtmlMediaExtractor(mediaGuard()))->extract('https://example.test/gallery'))
         ->toHaveCount(24);
+});
+
+test('relative media URLs resolve against the final redirected page', function () {
+    Http::fake([
+        'https://example.test/old' => Http::response('', 302, ['Location' => 'https://example.test/new/page']),
+        'https://example.test/new/page' => Http::response(
+            '<html><body><img src="hero.jpg" width="640" height="480"></body></html>',
+            200,
+            ['Content-Type' => 'text/html'],
+        ),
+    ]);
+
+    $items = (new HtmlMediaExtractor(mediaGuard()))->extract('https://example.test/old');
+
+    expect(array_map(fn ($item) => $item->url, $items))
+        ->toBe(['https://example.test/new/hero.jpg']);
+});
+
+test('a page that advertises more than five megabytes is rejected before parsing', function () {
+    Http::fake([
+        'https://example.test/huge-page' => Http::response('small', 200, [
+            'Content-Type' => 'text/html',
+            'Content-Length' => (string) (5 * 1024 * 1024 + 1),
+        ]),
+    ]);
+
+    expect(fn () => (new HtmlMediaExtractor(mediaGuard()))->extract('https://example.test/huge-page'))
+        ->toThrow(ValidationException::class);
 });

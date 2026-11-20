@@ -27,6 +27,8 @@ test('private, reserved, loopback, and non-http URLs are rejected', function (st
     'metadata service' => 'http://169.254.169.254/latest',
     'private range' => 'http://10.0.0.1/x',
     'ipv6 loopback' => 'http://[::1]/a',
+    'cgnat' => 'http://100.64.0.1/a.jpg',
+    'mapped ipv6 loopback' => 'http://[::ffff:127.0.0.1]/a',
     'file scheme' => 'file:///etc/passwd',
 ]);
 
