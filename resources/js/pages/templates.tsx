@@ -37,9 +37,11 @@ const TemplateCard = ({
         imageUrl={null}
         framing={DEFAULT_FRAMING}
         category='BERITA'
-        headline='A story headline'
-        opening='A short explanation of the story.'
+        headline='A headline from your story'
+        opening='A short explanation of the point this slide makes.'
         handle='@sample.newsroom'
+        showSource={template.customConfig?.slots.source !== false}
+        newsSource='Sumber: Kompas.com'
         textStyle={DEFAULT_TEXT_STYLE}
         role='cover'
         className='h-full! w-full!'
