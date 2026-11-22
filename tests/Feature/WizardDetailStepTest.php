@@ -3,7 +3,7 @@
 test('detail step splits canvas and a scrolling editor column', function () {
     $file = file_get_contents(resource_path('js/components/simedia/wizard/DetailStep.tsx'));
 
-    expect($file)->toContain('w-[274px]')
+    expect($file)->toContain('w-[24rem]')
         ->and($file)->not->toContain('The copy may be longer than its space')
         ->and($file)->toContain('overflow-y-auto')
         ->and($file)->toContain('TemplateSlide')

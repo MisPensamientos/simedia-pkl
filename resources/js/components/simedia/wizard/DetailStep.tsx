@@ -20,7 +20,7 @@ import { TEXT_REWRITE_LIMITS, useTextRewrite, type RewriteField } from '@/hooks/
 import type { ImportedMedia } from '@/hooks/use-media-scrape'
 import { useSlideSwipe } from '@/hooks/use-slide-swipe'
 import { toast } from 'sonner'
-import { carouselSlideCount, displayAccountHandle, isSlideTemplateEnabled, isTemplateSlotEnabled } from '@/lib/wizard'
+import { canvasContainClass, carouselSlideCount, displayAccountHandle, isSlideTemplateEnabled, isTemplateSlotEnabled } from '@/lib/wizard'
 import { videoMaxSeconds } from '@/lib/video-limits'
 import { cn } from '@/lib/utils'
 import type { NarviaTemplate } from '@/types/narvia-types'
@@ -159,11 +159,11 @@ export const DetailStep = ({
         ref={swipe.viewportRef}
         // A phone gets a thumbnail, not a canvas: 180px leaves room for the fields under it, the way
         // Instagram's own compose screen does. Desktop keeps the full-height canvas.
-        className='bg-background relative flex h-[180px] min-h-0 max-h-[180px] shrink-0 items-center justify-center overflow-hidden md:h-full md:max-h-none md:w-[452px] md:flex-none md:basis-auto md:flex-1'
+        className='bg-background relative flex h-[180px] min-h-0 max-h-[180px] shrink-0 items-center justify-center overflow-hidden md:h-full md:max-h-none md:min-w-0 md:flex-1'
         onTouchStart={swipe.onTouchStart}
         onTouchEnd={swipe.onTouchEnd}
       >
-        <div className='flex h-full w-full items-center justify-center overflow-hidden'>
+        <div className='flex h-full w-full items-center justify-center overflow-hidden [container-type:size]'>
           {Array.from({ length: total }, (_, slideIndex) => {
             if (slideIndex !== safeIndex) {
               return null
@@ -183,9 +183,10 @@ export const DetailStep = ({
 
             if (media?.kind === 'video') {
               return (
-                <div key={media.id} className='relative flex h-full w-full items-center justify-center'>
+                <div key={media.id} className='relative flex h-full w-full items-center justify-center [container-type:size]'>
                   <TemplateSlide
                     aspect={draft.aspect}
+                    className={canvasContainClass(draft.aspect)}
                     layout={template?.layout}
                     customConfig={template?.customConfig ?? null}
                     templateEnabled={slideTemplateEnabled}
@@ -268,6 +269,7 @@ export const DetailStep = ({
                 handle={displayAccountHandle(draft.accountName)}
                 textStyle={draft.textStyle}
                 role={role}
+                className={canvasContainClass(draft.aspect)}
               />
             )
           })}
@@ -309,7 +311,7 @@ export const DetailStep = ({
         value={activeTab}
         // Base UI's value is `string | number | null`; the only values rendered here are ours.
         onValueChange={(next) => setTab(next as DetailTabKey)}
-        className='flex min-h-0 w-full min-w-0 flex-1 flex-col gap-2 overflow-hidden md:flex-none md:w-[22rem]'
+        className='flex min-h-0 w-full min-w-0 flex-1 flex-col gap-2 overflow-hidden md:flex-none md:w-[24rem]'
       >
         <TabsList variant='line' aria-label='Detail sections' className='h-auto min-h-14 w-full shrink-0 p-1'>
           {tabs.map((item) => (

@@ -50,7 +50,7 @@ test('the reference dialog keeps its header and footer fixed across source tabs'
         ->and($pick)->toContain("className='h-full'")
         ->and($setup)->toContain('flex shrink-0 flex-col gap-3')
         ->and($setup)->toContain('flex shrink-0 items-center justify-between border-t')
-        ->and($setup)->toContain('flex! w-[920px]! flex-col! md:h-[40rem]! overflow-hidden!');
+        ->and($setup)->toContain('flex! w-[64rem]! flex-col! md:h-[min(56rem,calc(100dvh-2rem))]! overflow-hidden!');
 });
 
 test('switching to instagram keeps the article scope unchanged', function () {

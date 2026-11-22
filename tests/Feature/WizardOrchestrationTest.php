@@ -3,10 +3,10 @@
 test('create wizard changes width per step', function () {
     $file = file_get_contents(resource_path('js/components/simedia/wizard/CreateWizard.tsx'));
 
-    expect($file)->toContain("0: 'w-[510px]!'")
-        ->and($file)->toContain("1: 'w-[770px]!'")
-        ->and($file)->toContain("2: 'w-[770px]!'")
-        ->and($file)->toContain('h-[min(560px,calc(100dvh-2rem))]');
+    expect($file)->toContain("0: 'w-[680px]!'")
+        ->and($file)->toContain("1: 'w-[64rem]!'")
+        ->and($file)->toContain("2: 'w-[64rem]!'")
+        ->and($file)->toContain('h-[min(56rem,calc(100dvh-2rem))]');
 });
 
 test('create wizard spells prev and next rather than using arrow labels', function () {
@@ -249,7 +249,7 @@ test('the wizard is a full screen on a phone, the setup steps are cards', functi
 
     // Reference is judged from its pictures. Four 208px cards plus gaps and gutters need 908px,
     // so the dialog uses 920px; the other setup steps stay at the setup's own width.
-    expect($setup)->toContain("current === 'reference' ? 'flex! w-[920px]! flex-col! md:h-[40rem]! overflow-hidden!' : 'w-[510px]!'")
+    expect($setup)->toContain("current === 'reference' ? 'flex! w-[64rem]! flex-col! md:h-[min(56rem,calc(100dvh-2rem))]! overflow-hidden!' : 'w-[510px]!'")
         ->and($wizard)->toContain('(flowLabels ?? WIZARD_STEPS)[step + flowOffset]');
 });
 
@@ -375,7 +375,7 @@ test('the reference grid scrolls without growing the dialog', function () {
         ->and($pick)->not->toContain('overflow-x-auto')
         ->and($pick)->not->toContain('scroll-pl-5')
         ->and($pick)->not->toContain('FADE_GATE')
-        ->and($setup)->toContain('md:h-[40rem]!');
+        ->and($setup)->toContain('md:h-[min(56rem,calc(100dvh-2rem))]!');
 });
 
 test('generated draft fills a field on every slide, including the closing one', function () {

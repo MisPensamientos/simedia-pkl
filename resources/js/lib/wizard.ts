@@ -311,6 +311,23 @@ export const parseHashtags = (raw: string): string[] =>
     .map((tag) => (tag.startsWith('#') ? tag : `#${tag}`))
 
 /**
+ * Contain-fit classes for a TemplateSlide inside a `[container-type:size]` stage so every aspect
+ * ratio fills the largest exact rectangle without clipping on any viewport height.
+ */
+export const canvasContainClass = (aspect: WizardAspect): string => {
+  switch (aspect) {
+    case '1/1':
+      return 'h-[min(100cqh,100cqw)]! w-[min(100cqh,100cqw)]!'
+    case '4/5':
+      return 'h-[min(100cqh,calc(100cqw*5/4))]! w-[min(100cqw,calc(100cqh*4/5))]!'
+    case '9/16':
+      return 'h-[min(100cqh,calc(100cqw*16/9))]! w-[min(100cqw,calc(100cqh*9/16))]!'
+    case '16/9':
+      return 'h-[min(100cqh,calc(100cqw*9/16))]! w-[min(100cqw,calc(100cqh*16/9))]!'
+  }
+}
+
+/**
  * The draft values a chosen reference starts the wizard with.
  *
  * Media and slides are built the same way the Media step builds them, so the wizard opens on a

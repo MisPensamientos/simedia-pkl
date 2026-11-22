@@ -175,7 +175,7 @@ export const CreateSetupDialog = ({
           'max-w-[calc(100vw-2rem)]! max-h-[calc(100dvh-2rem)] gap-0 overflow-hidden p-0 max-md:flex! max-md:flex-col!',
           // Reference is judged from its pictures, so on desktop it matches the wizard's Detail
           // step rather than the setup's own width.
-          current === 'reference' ? 'flex! w-[920px]! flex-col! md:h-[40rem]! overflow-hidden!' : 'w-[510px]!',
+          current === 'reference' ? 'flex! w-[64rem]! flex-col! md:h-[min(56rem,calc(100dvh-2rem))]! overflow-hidden!' : 'w-[510px]!',
           // The account list is the only step that grows with data. A stable frame keeps the footer
           // in place; the list scrolls inside it once there are more rows than fit.
           current === 'account' && 'md:h-[540px]!',

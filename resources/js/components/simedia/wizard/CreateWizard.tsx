@@ -47,9 +47,9 @@ import type {
  * the width. Media stays narrow because it holds one image and its controls.
  */
 const STEP_WIDTH: Record<WizardStep, string> = {
-  0: 'w-[510px]!',
-  1: 'w-[770px]!',
-  2: 'w-[770px]!'
+  0: 'w-[680px]!',
+  1: 'w-[64rem]!',
+  2: 'w-[64rem]!'
 }
 
 const emptyDraft = (accountName: string, templateId: string | null): WizardDraft => ({
@@ -751,7 +751,7 @@ export const CreateWizard = ({ accounts, account, initialDraft, startAt, templat
           className={cn(
             // On a phone the wizard is the whole screen, the way Instagram's own create flow is: no
             // floating card, no page showing behind it, nothing to scroll the page for.
-            'flex h-[calc(100dvh-1rem)]! max-h-[calc(100dvh-1rem)] md:h-[min(560px,calc(100dvh-2rem))]! md:max-h-[calc(100dvh-2rem)] max-w-[calc(100vw-2rem)]! flex-col gap-0 overflow-hidden rounded-xl p-0 max-md:flex! max-md:h-dvh! max-md:max-h-dvh! max-md:w-full! max-md:max-w-none! max-md:flex-col! max-md:rounded-none! max-md:p-0!',
+            'flex h-[calc(100dvh-1rem)]! max-h-[calc(100dvh-1rem)] md:h-[min(56rem,calc(100dvh-2rem))]! md:max-h-[calc(100dvh-2rem)] max-w-[calc(100vw-2rem)]! flex-col gap-0 overflow-hidden rounded-xl p-0 max-md:flex! max-md:h-dvh! max-md:max-h-dvh! max-md:w-full! max-md:max-w-none! max-md:flex-col! max-md:rounded-none! max-md:p-0!',
             STEP_WIDTH[step]
           )}
         >
@@ -768,7 +768,7 @@ export const CreateWizard = ({ accounts, account, initialDraft, startAt, templat
             className={cn(
               // Height stays compact so the wizard reads as a working dialog, not a page. Width is
               // capped by the viewport so a small screen never forces sideways scrolling.
-              'flex h-[calc(100dvh-1rem)]! max-h-[calc(100dvh-1rem)] md:h-[min(560px,calc(100dvh-2rem))]! md:max-h-[calc(100dvh-2rem)] max-w-[calc(100vw-2rem)]! flex-col gap-0 overflow-hidden rounded-xl p-0 max-md:flex! max-md:h-dvh! max-md:max-h-dvh! max-md:w-full! max-md:max-w-none! max-md:flex-col! max-md:rounded-none! max-md:p-0!',
+              'flex h-[calc(100dvh-1rem)]! max-h-[calc(100dvh-1rem)] md:h-[min(56rem,calc(100dvh-2rem))]! md:max-h-[calc(100dvh-2rem)] max-w-[calc(100vw-2rem)]! flex-col gap-0 overflow-hidden rounded-xl p-0 max-md:flex! max-md:h-dvh! max-md:max-h-dvh! max-md:w-full! max-md:max-w-none! max-md:flex-col! max-md:rounded-none! max-md:p-0!',
               STEP_WIDTH[step]
             )}
           >

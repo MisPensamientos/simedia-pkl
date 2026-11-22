@@ -13,7 +13,7 @@ import { Label } from '@/components/ui/label'
 import { Separator } from '@/components/ui/separator'
 import { Switch } from '@/components/ui/switch'
 import { useSlideSwipe } from '@/hooks/use-slide-swipe'
-import { carouselSlideCount, displayAccountHandle, isSlideTemplateEnabled, slidesFor, todayIsoDate } from '@/lib/wizard'
+import { canvasContainClass, carouselSlideCount, displayAccountHandle, isSlideTemplateEnabled, slidesFor, todayIsoDate } from '@/lib/wizard'
 import { cn } from '@/lib/utils'
 import type { InstagramAccount, NarviaTemplate } from '@/types/narvia-types'
 import type { WizardDraft, WizardSchedule } from '@/types/wizard'
@@ -125,7 +125,7 @@ export const PublicationStep = ({
         }}
         // A phone gets a thumbnail, not a canvas: 180px leaves room for the facts under it, the way
         // Instagram's own compose screen does. Desktop keeps the full-height canvas.
-        className='bg-background relative flex h-[180px] min-h-0 max-h-[180px] shrink-0 items-center justify-center overflow-hidden md:h-full md:max-h-none md:w-[452px] md:flex-none md:basis-auto md:flex-1'
+        className='bg-background relative flex h-[180px] min-h-0 max-h-[180px] shrink-0 items-center justify-center overflow-hidden md:h-full md:max-h-none md:min-w-0 md:flex-1'
         onTouchStart={swipe.onTouchStart}
         onTouchEnd={swipe.onTouchEnd}
       >
@@ -138,9 +138,10 @@ export const PublicationStep = ({
             const playingSlide = slideIndex === safeIndex
 
             return (
-              <TemplateSlide
-                key={slides[slideIndex]?.id ?? slideIndex}
-                aspect={draft.aspect}
+              <div key={slides[slideIndex]?.id ?? slideIndex} className='flex size-full items-center justify-center [container-type:size]'>
+                <TemplateSlide
+                  aspect={draft.aspect}
+                  className={canvasContainClass(draft.aspect)}
                 layout={template?.layout}
                 customConfig={template?.customConfig ?? null}
                 slideIndex={safeIndex}
@@ -183,6 +184,7 @@ export const PublicationStep = ({
                 role={closing ? 'cta' : cover ? (draft.format === 'Carousel' ? 'cover' : 'single') : 'content'}
                 templateEnabled={isSlideTemplateEnabled(row)}
               />
+              </div>
             )
           })}
         </SlideTrack>
@@ -232,7 +234,7 @@ export const PublicationStep = ({
         )}
       </div>
 
-      <div className='no-scrollbar flex min-h-0 w-full min-w-0 flex-1 flex-col gap-3 overflow-y-auto md:flex-none md:w-[274px]'>
+      <div className='no-scrollbar flex min-h-0 w-full min-w-0 flex-1 flex-col gap-3 overflow-y-auto md:flex-none md:w-[24rem]'>
         <div className='flex items-center gap-2'>
           {connected ? (
             <CheckCircleIcon aria-hidden='true' className='text-primary size-4 shrink-0' weight='fill' />
