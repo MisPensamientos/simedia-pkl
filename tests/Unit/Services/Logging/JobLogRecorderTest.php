@@ -1,0 +1,108 @@
+<?php
+
+use App\Enums\JobLogStatus;
+use App\Jobs\RefreshInstagramPostsJob;
+use App\Models\JobLog;
+use App\Models\User;
+use App\Services\Logging\JobLogRecorder;
+use GuzzleHttp\Psr7\Response as PsrResponse;
+use Illuminate\Contracts\Queue\Job as QueueJob;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Client\Events\ResponseReceived;
+use Illuminate\Http\Client\Request;
+use Illuminate\Http\Client\Response;
+use Illuminate\Queue\Events\JobFailed;
+use Illuminate\Queue\Events\JobProcessed;
+use Illuminate\Queue\Events\JobProcessing;
+use Illuminate\Queue\Events\JobQueued;
+use Tests\TestCase;
+
+uses(TestCase::class, RefreshDatabase::class);
+
+function fakeQueueJob(object $job, string $uuid, int $attempts = 1): QueueJob
+{
+    $queueJob = Mockery::mock(QueueJob::class);
+    $queueJob->shouldReceive('uuid')->andReturn($uuid);
+    $queueJob->shouldReceive('attempts')->andReturn($attempts);
+    $queueJob->shouldReceive('payload')->andReturn([
+        'displayName' => $job::class,
+        'data' => ['command' => serialize($job)],
+    ]);
+    $queueJob->shouldReceive('getQueue')->andReturn('default');
+
+    return $queueJob;
+}
+
+function httpResponse(int $status): Response
+{
+    return new Response(new PsrResponse($status));
+}
+
+test('a successful job records a passed log with its HTTP status and owner', function () {
+    $user = User::factory()->create();
+    $job = new RefreshInstagramPostsJob($user->id, 'Kalteng', false);
+    $queueJob = fakeQueueJob($job, 'job-1');
+    $recorder = new JobLogRecorder;
+
+    $recorder->onQueued(new JobQueued('sync', 'default', 'job-1', $job, json_encode(['displayName' => $job::class]), null));
+    $recorder->onProcessing(new JobProcessing('sync', $queueJob));
+    $recorder->onHttpResponse(new ResponseReceived(Mockery::mock(Request::class), httpResponse(200)));
+    $recorder->onProcessed(new JobProcessed('sync', $queueJob, 12.5));
+
+    $log = JobLog::query()->firstOrFail();
+
+    expect($log->status)->toBe(JobLogStatus::Passed)
+        ->and($log->http_status)->toBe(200)
+        ->and($log->user_id)->toBe($user->id)
+        ->and($log->duration_ms)->toBeGreaterThanOrEqual(0)
+        ->and($log->job_label)->toBe('Refresh Instagram references');
+});
+
+test('a job that saw a 200 then a 404 fails with the failing status', function () {
+    $user = User::factory()->create();
+    $job = new RefreshInstagramPostsJob($user->id, 'Kalteng', false);
+    $queueJob = fakeQueueJob($job, 'job-2');
+    $recorder = new JobLogRecorder;
+
+    $recorder->onQueued(new JobQueued('sync', 'default', 'job-2', $job, json_encode(['displayName' => $job::class]), null));
+    $recorder->onProcessing(new JobProcessing('sync', $queueJob));
+    $recorder->onHttpResponse(new ResponseReceived(Mockery::mock(Request::class), httpResponse(200)));
+    $recorder->onHttpResponse(new ResponseReceived(Mockery::mock(Request::class), httpResponse(404)));
+    $recorder->onFailed(new JobFailed('sync', $queueJob, new RuntimeException('The provider returned no rows.')));
+
+    $log = JobLog::query()->firstOrFail();
+
+    expect($log->status)->toBe(JobLogStatus::Failed)
+        ->and($log->http_status)->toBe(404)
+        ->and($log->error_message)->toContain('no rows');
+});
+
+test('a local failure without HTTP keeps the status null', function () {
+    $user = User::factory()->create();
+    $job = new RefreshInstagramPostsJob($user->id, 'Kalteng', false);
+    $queueJob = fakeQueueJob($job, 'job-3');
+    $recorder = new JobLogRecorder;
+
+    $recorder->onQueued(new JobQueued('sync', 'default', 'job-3', $job, json_encode(['displayName' => $job::class]), null));
+    $recorder->onProcessing(new JobProcessing('sync', $queueJob));
+    $recorder->onFailed(new JobFailed('sync', $queueJob, new RuntimeException('FFmpeg failed.')));
+
+    $log = JobLog::query()->firstOrFail();
+
+    expect($log->status)->toBe(JobLogStatus::Failed)
+        ->and($log->http_status)->toBeNull()
+        ->and($log->error_message)->toBe('FFmpeg failed.');
+});
+
+test('an HTTP status in the exception message is used without a response event', function () {
+    $user = User::factory()->create();
+    $job = new RefreshInstagramPostsJob($user->id, 'Kalteng', false);
+    $queueJob = fakeQueueJob($job, 'job-4');
+    $recorder = new JobLogRecorder;
+
+    $recorder->onQueued(new JobQueued('sync', 'default', 'job-4', $job, json_encode(['displayName' => $job::class]), null));
+    $recorder->onProcessing(new JobProcessing('sync', $queueJob));
+    $recorder->onFailed(new JobFailed('sync', $queueJob, new RuntimeException('Composio failed (HTTP 503)')));
+
+    expect(JobLog::query()->firstOrFail()->http_status)->toBe(503);
+});
