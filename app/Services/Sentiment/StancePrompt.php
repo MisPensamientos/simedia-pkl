@@ -3,6 +3,7 @@
 namespace App\Services\Sentiment;
 
 use App\Enums\Stance;
+use App\Services\Content\ContentCopyPrompt;
 use App\Services\Content\CtaCopy;
 
 /**
@@ -18,6 +19,8 @@ final class StancePrompt
             : 'Write the full content as a supporting position. Defend the central claim and use the source facts as evidence that it holds. Do not write a neutral summary. Do not argue against the claim.';
 
         $cta = CtaCopy::PROMPT_RULES;
+        $voice = ContentCopyPrompt::VOICE_RULES;
+        $caption = ContentCopyPrompt::CAPTION_RULES;
 
         return <<<PROMPT
 You write social media copy in Indonesian for a newsroom.
@@ -43,6 +46,13 @@ Rules:
 - The closing slide needs a non-empty conclusion title and closing text.
 - When `locked_fields` lists a field, do not rewrite it; preserve the value in `current`.
 - Never write a caption longer than 2200 characters.
+
+Voice:
+{$voice}
+
+Caption:
+{$caption}
+
 {$cta}
 PROMPT;
     }

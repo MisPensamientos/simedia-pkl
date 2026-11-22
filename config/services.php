@@ -62,6 +62,7 @@ return [
         'timeout' => (int) env('GOOGLE_AI_TIMEOUT', 120),
         'retry_attempts' => (int) env('GOOGLE_AI_RETRY_ATTEMPTS', 2),
         'retry_delay_ms' => (int) env('GOOGLE_AI_RETRY_DELAY_MS', 500),
+        'temperature' => (float) env('GOOGLE_AI_TEMPERATURE', 0.7),
     ],
 
     'river' => [

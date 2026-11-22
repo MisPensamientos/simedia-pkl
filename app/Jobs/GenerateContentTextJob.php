@@ -66,6 +66,7 @@ class GenerateContentTextJob implements ShouldQueue
             );
             $fields = $this->normalizeOutput($generation, $source, $output);
             $violations = $this->uniquenessViolations($generation, $source, $fields);
+            $this->warnOnThinCaption($generation, $fields);
 
             if ($violations !== []) {
                 // One corrective pass: the model gets the offending fields and the rule it broke.
@@ -390,6 +391,39 @@ class GenerateContentTextJob implements ShouldQueue
         }
 
         return $fields;
+    }
+
+    /**
+     * The caption brief asks for a structured, self-contained text. Nothing fails when the model
+     * ignores it — the draft is still usable — but the log records it so the prompt can be judged
+     * on real output instead of on hope.
+     *
+     * @param  array<string, mixed>  $fields
+     */
+    private function warnOnThinCaption(ContentGeneration $generation, array $fields): void
+    {
+        $caption = $fields['caption'] ?? null;
+
+        if (! is_string($caption) || trim($caption) === '') {
+            return;
+        }
+
+        $caption = trim($caption);
+        $length = mb_strlen($caption);
+        $blocks = count(array_filter(
+            preg_split('/\R{2,}/u', $caption) ?: [],
+            static fn (string $block): bool => trim($block) !== '',
+        ));
+
+        if ($length >= 500 && $blocks >= 3) {
+            return;
+        }
+
+        Log::warning('GenerateContentTextJob: the caption is thinner than the brief asks for.', [
+            'generation_id' => $generation->id,
+            'length' => $length,
+            'blocks' => $blocks,
+        ]);
     }
 
     /**

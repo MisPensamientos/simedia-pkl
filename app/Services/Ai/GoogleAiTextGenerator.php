@@ -35,7 +35,9 @@ final class GoogleAiTextGenerator
                 'parts' => [['text' => json_encode($context, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)]],
             ]],
             'generationConfig' => [
-                'temperature' => 0.4,
+                // 0.4 produced flat, formulaic copy; 0.7 keeps the JSON contract while letting the
+                // sentences vary. The schema is enforced by `responseMimeType`, not by low temperature.
+                'temperature' => (float) config('services.google_ai.temperature', 0.7),
                 'maxOutputTokens' => 3000,
                 'responseMimeType' => 'application/json',
             ],
