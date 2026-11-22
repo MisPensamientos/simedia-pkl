@@ -66,7 +66,7 @@ class GenerateContentTextJob implements ShouldQueue
             );
             $fields = $this->normalizeOutput($generation, $source, $output);
             $violations = $this->uniquenessViolations($generation, $source, $fields);
-            $this->warnOnThinCaption($generation, $fields);
+            $this->warnOnWeakCopy($generation, $fields);
 
             if ($violations !== []) {
                 // One corrective pass: the model gets the offending fields and the rule it broke.
@@ -308,7 +308,7 @@ class GenerateContentTextJob implements ShouldQueue
             $fields['caption'] = $output['caption'];
 
             if (array_key_exists('hashtags', $output)) {
-                $fields['hashtags'] = $this->stringArray($output['hashtags'], 'hashtags');
+                $fields['hashtags'] = $this->normalizeHashtags($this->stringArray($output['hashtags'], 'hashtags'));
             }
         }
 
@@ -331,7 +331,7 @@ class GenerateContentTextJob implements ShouldQueue
                 throw new RuntimeException('The AI returned no hashtags.');
             }
 
-            $fields['hashtags'] = $this->stringArray($output['hashtags'], 'hashtags');
+            $fields['hashtags'] = $this->normalizeHashtags($this->stringArray($output['hashtags'], 'hashtags'));
 
             if ($fields['hashtags'] === []) {
                 throw new RuntimeException('The AI returned no hashtags.');
@@ -394,36 +394,47 @@ class GenerateContentTextJob implements ShouldQueue
     }
 
     /**
-     * The caption brief asks for a structured, self-contained text. Nothing fails when the model
-     * ignores it — the draft is still usable — but the log records it so the prompt can be judged
-     * on real output instead of on hope.
+     * The copy brief asks for a structured caption and complete sentences. Nothing fails when the
+     * model ignores it — the draft is still usable — but the log records it so the prompt can be
+     * judged on real output instead of on hope.
      *
      * @param  array<string, mixed>  $fields
      */
-    private function warnOnThinCaption(ContentGeneration $generation, array $fields): void
+    private function warnOnWeakCopy(ContentGeneration $generation, array $fields): void
     {
         $caption = $fields['caption'] ?? null;
 
-        if (! is_string($caption) || trim($caption) === '') {
-            return;
+        if (is_string($caption) && trim($caption) !== '') {
+            $caption = trim($caption);
+            $length = mb_strlen($caption);
+            $blocks = count(array_filter(
+                preg_split('/\R{2,}/u', $caption) ?: [],
+                static fn (string $block): bool => trim($block) !== '',
+            ));
+
+            if ($length < 500 || $blocks < 3) {
+                Log::warning('GenerateContentTextJob: the caption is thinner than the brief asks for.', [
+                    'generation_id' => $generation->id,
+                    'length' => $length,
+                    'blocks' => $blocks,
+                ]);
+            }
         }
 
-        $caption = trim($caption);
-        $length = mb_strlen($caption);
-        $blocks = count(array_filter(
-            preg_split('/\R{2,}/u', $caption) ?: [],
-            static fn (string $block): bool => trim($block) !== '',
-        ));
+        $dangling = [];
 
-        if ($length >= 500 && $blocks >= 3) {
-            return;
+        foreach ((array) ($fields['slide_bodies'] ?? []) as $index => $body) {
+            if (is_string($body) && preg_match('/\b(yang|untuk|dalam|dengan|pada|dari|terkait|sepanjang|agar|supaya|karena|sehingga|maupun|serta)\s*[.!?]*$/u', mb_strtolower(trim($body))) === 1) {
+                $dangling[] = $index;
+            }
         }
 
-        Log::warning('GenerateContentTextJob: the caption is thinner than the brief asks for.', [
-            'generation_id' => $generation->id,
-            'length' => $length,
-            'blocks' => $blocks,
-        ]);
+        if ($dangling !== []) {
+            Log::warning('GenerateContentTextJob: a slide ends on a hanging clause.', [
+                'generation_id' => $generation->id,
+                'slides' => $dangling,
+            ]);
+        }
     }
 
     /**
@@ -473,6 +484,49 @@ class GenerateContentTextJob implements ShouldQueue
         }
 
         return $result;
+    }
+
+    /**
+     * Hashtags have to leave the job as `#PascalCase`, without spaces, no matter what the model
+     * returns. The model drops the `#` often enough (temperature 0.7) that the format is fixed here
+     * instead of being trusted to the prompt.
+     *
+     * @param  list<string>  $tags
+     * @return list<string>
+     */
+    protected function normalizeHashtags(array $tags): array
+    {
+        $normalized = [];
+
+        foreach ($tags as $tag) {
+            $words = array_values(array_filter(
+                preg_split('/\s+/u', trim((string) preg_replace('/[^\p{L}\p{N}\s]+/u', ' ', $tag))) ?: [],
+                static fn (string $word): bool => $word !== '',
+            ));
+
+            if ($words === []) {
+                continue;
+            }
+
+            // A single word keeps the model's casing (`#harbour` stays lowercase); several words are
+            // joined into one PascalCase tag so a space cannot split a hashtag in half.
+            $clean = count($words) === 1
+                ? $words[0]
+                : implode('', array_map(
+                    static fn (string $word): string => mb_strtoupper(mb_substr($word, 0, 1)).mb_substr($word, 1),
+                    $words,
+                ));
+
+            $key = mb_strtolower($clean);
+
+            if (mb_strlen($clean) < 3 || isset($normalized[$key])) {
+                continue;
+            }
+
+            $normalized[$key] = '#'.$clean;
+        }
+
+        return array_slice(array_values($normalized), 0, 8);
     }
 
     protected function slideCount(ContentVersion $source): int

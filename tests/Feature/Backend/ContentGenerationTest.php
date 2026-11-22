@@ -488,6 +488,35 @@ test('contra and pro use different system prompts', function () {
         ->and($seen[1])->toContain('Do not argue against');
 });
 
+test('hashtags leave the job as prefixed pascal case tags', function () {
+    Http::fake([
+        'google.test/*' => Http::response(aiReply([
+            'headline' => 'New headline',
+            'supporting_text' => 'New opening',
+            'cover_category' => 'MARKET',
+            'caption' => 'New caption',
+            'hashtags' => ['Prabowo Subianto', '#SekretarisKabinet', 'KTTASEAN', 'KTTASEAN', 'APEC'],
+            'slide_headlines' => ['Cover title', 'Middle title', 'Closing conclusion'],
+            'slide_bodies' => ['Cover body', 'Middle body', 'Keputusan ini menutup polemik yang panjang.'],
+        ])),
+    ]);
+
+    $user = User::factory()->create();
+    $content = carouselDraft($user, 3);
+
+    $generation = ContentGeneration::factory()->for($content)->create([
+        'status' => AiGenerationStatus::Pending,
+        'scope' => 'all',
+        'input' => ['version_id' => $content->selected_version_id, 'scope' => 'all'],
+    ]);
+
+    (new GenerateContentTextJob($generation->id))->handle(app(GoogleAiTextGenerator::class));
+
+    $aiVersion = $content->versions()->where('source', VersionSource::Ai)->first();
+
+    expect($aiVersion->hashtags)->toBe(['#PrabowoSubianto', '#SekretarisKabinet', '#KTTASEAN', '#APEC']);
+});
+
 test('the job stores the english visual briefs the model returns', function () {
     $briefs = [
         'Stacked burlap sacks of coffee beans in an export warehouse at dawn.',

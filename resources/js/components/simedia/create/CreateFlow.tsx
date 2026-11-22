@@ -510,7 +510,7 @@ export const CreateFlow = ({
         headline?: string
         opening?: string
         caption?: string
-        hashtags?: string
+        hashtags?: string[]
         slideHeadlines?: string[] | null
         slideBodies?: string[] | null
         category?: string | null
@@ -542,7 +542,8 @@ export const CreateFlow = ({
         headline: ai.headline ?? seed.headline,
         opening: ai.opening ?? seed.opening,
         caption: ai.caption ?? seed.caption,
-        hashtags: ai.hashtags ?? seed.hashtags,
+        // The wizard edits hashtags as one space-separated string; the API answers with an array.
+        hashtags: (ai.hashtags ?? []).join(' ') || seed.hashtags,
         category: ai.category ?? seed.category
       })
     }

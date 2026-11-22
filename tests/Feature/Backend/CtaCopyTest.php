@@ -29,6 +29,22 @@ test('the closing copy rejects links, sources, and engagement asks', function (s
     '   ',
 ]);
 
+test('the closing copy rejects a hanging clause and a subjectless opening', function (string $body) {
+    expect(fn () => CtaCopy::validate($body))->toThrow(RuntimeException::class);
+})->with([
+    'Pemerintah menegaskan dukungan terhadap rencana yang',
+    'Kesepakatan itu baru akan dibahas dalam',
+    'Ini menutup polemik yang panjang.',
+    'Hal tersebut menjadi titik balik bagi desa.',
+]);
+
+test('the closing contract teaches the model how to end the story', function () {
+    expect(CtaCopy::PROMPT_RULES)
+        ->toContain('Never end the closing text on a hanging clause')
+        ->toContain('Correct closing text')
+        ->toContain('Wrong closing text');
+});
+
 test('the closing copy rejects the source publication passed by the content', function () {
     expect(fn () => CtaCopy::validate('Warga menantikan keputusan lanjutan dari Kompas.', 'Kompas'))
         ->toThrow(RuntimeException::class);
