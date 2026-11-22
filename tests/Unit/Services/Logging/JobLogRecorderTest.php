@@ -127,3 +127,36 @@ test('a database queue id is not mistaken for the job uuid', function () {
         ->and($log->job_uuid)->toBe($uuid)
         ->and($log->status)->toBe(JobLogStatus::Passed);
 });
+
+test('a job that ends after an HTTP error is recorded as failed', function () {
+    $user = User::factory()->create();
+    $job = new RefreshInstagramPostsJob($user->id, 'Kalteng', false);
+    $queueJob = fakeQueueJob($job, 'job-http-error');
+    $recorder = new JobLogRecorder;
+
+    $recorder->onQueued(new JobQueued('sync', 'default', 'job-http-error', $job, json_encode(['displayName' => $job::class]), null));
+    $recorder->onProcessing(new JobProcessing('sync', $queueJob));
+    $recorder->onHttpResponse(new ResponseReceived(Mockery::mock(Request::class), httpResponse(400)));
+    $recorder->onProcessed(new JobProcessed('sync', $queueJob, 1.0));
+
+    $log = JobLog::query()->firstOrFail();
+
+    expect($log->status)->toBe(JobLogStatus::Failed)
+        ->and($log->http_status)->toBe(400)
+        ->and($log->error_message)->toContain('HTTP 400');
+});
+
+test('a recovered HTTP error followed by a success still passes', function () {
+    $user = User::factory()->create();
+    $job = new RefreshInstagramPostsJob($user->id, 'Kalteng', false);
+    $queueJob = fakeQueueJob($job, 'job-http-recovered');
+    $recorder = new JobLogRecorder;
+
+    $recorder->onQueued(new JobQueued('sync', 'default', 'job-http-recovered', $job, json_encode(['displayName' => $job::class]), null));
+    $recorder->onProcessing(new JobProcessing('sync', $queueJob));
+    $recorder->onHttpResponse(new ResponseReceived(Mockery::mock(Request::class), httpResponse(503)));
+    $recorder->onHttpResponse(new ResponseReceived(Mockery::mock(Request::class), httpResponse(200)));
+    $recorder->onProcessed(new JobProcessed('sync', $queueJob, 1.0));
+
+    expect(JobLog::query()->firstOrFail()->status)->toBe(JobLogStatus::Passed);
+});

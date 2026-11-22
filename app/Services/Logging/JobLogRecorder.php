@@ -119,9 +119,15 @@ class JobLogRecorder
                 return;
             }
 
+            $httpStatus = $this->lastHttpStatus;
+            $failedAfterHttp = $httpStatus !== null && $httpStatus >= 400;
+
             $log->forceFill([
-                'status' => JobLogStatus::Passed,
-                'http_status' => $this->lastHttpStatus,
+                'status' => $failedAfterHttp ? JobLogStatus::Failed : JobLogStatus::Passed,
+                'http_status' => $httpStatus,
+                'error_message' => $failedAfterHttp
+                    ? ($log->error_message ?? 'The job finished after the provider returned HTTP '.$httpStatus.'.')
+                    : $log->error_message,
                 'duration_ms' => $event->duration === null
                     ? $this->duration($log)
                     : max(0, (int) round((float) $event->duration)),

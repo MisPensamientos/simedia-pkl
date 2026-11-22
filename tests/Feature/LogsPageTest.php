@@ -110,3 +110,25 @@ test('clear deletes only the caller job logs', function () {
 test('clear requires authentication', function () {
     $this->deleteJson('/api/v1/job-logs')->assertUnauthorized();
 });
+
+test('legacy passed rows with an HTTP error are shown and filtered as failed', function () {
+    $user = User::factory()->create();
+    jobLog($user, ['status' => JobLogStatus::Passed, 'http_status' => 200]);
+    jobLog($user, ['status' => JobLogStatus::Passed, 'http_status' => 400, 'error_message' => null]);
+
+    $this->actingAs($user)->get('/simedia/logs')
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('logs.0.http_status', 400)
+            ->where('logs.0.status', 'failed')
+            ->where('logs.0.error_message', 'The job finished after the provider returned HTTP 400.'));
+
+    $this->actingAs($user)->get('/simedia/logs?status=failed')
+        ->assertInertia(fn (Assert $page) => $page
+            ->has('logs', 1)
+            ->where('logs.0.http_status', 400));
+
+    $this->actingAs($user)->get('/simedia/logs?status=passed')
+        ->assertInertia(fn (Assert $page) => $page
+            ->has('logs', 1)
+            ->where('logs.0.http_status', 200));
+});

@@ -23,7 +23,14 @@ class LogController extends Controller
         $base = JobLog::query()->where('user_id', $userId);
 
         $logs = (clone $base)
-            ->when($status !== null, fn ($query) => $query->where('status', $status))
+            ->when($status === 'failed', fn ($query) => $query->where(function ($query): void {
+                $query->where('status', JobLogStatus::Failed)
+                    ->orWhere(fn ($query) => $query->where('status', JobLogStatus::Passed)->where('http_status', '>=', 400));
+            }))
+            ->when($status === 'passed', fn ($query) => $query
+                ->where('status', JobLogStatus::Passed)
+                ->where(fn ($query) => $query->whereNull('http_status')->orWhere('http_status', '<', 400)))
+            ->when($status !== null && ! in_array($status, ['failed', 'passed'], true), fn ($query) => $query->where('status', $status))
             ->when($job !== null, fn ($query) => $query->where('job_label', $job))
             ->orderByDesc('created_at')
             ->orderByDesc('id')
