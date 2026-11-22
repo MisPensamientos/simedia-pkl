@@ -313,7 +313,7 @@ const ListView = ({
       {filled.map((column) => (
         <section key={column.date} className='flex flex-col gap-2'>
           <h2 className='text-sm font-medium'>{dayLabel(column.date)}</h2>
-          <div className='grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-4'>
+          <div className='flex flex-wrap items-start gap-2'>
             {column.items.map((item) => (
               <ScheduleCard
                 key={`${item.kind}-${item.content.id}`}
