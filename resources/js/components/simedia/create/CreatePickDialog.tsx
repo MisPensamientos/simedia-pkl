@@ -1,6 +1,6 @@
 import { useState } from 'react'
 
-import { ArrowsClockwiseIcon, InstagramLogoIcon, MapPinIcon, NewspaperIcon } from '@phosphor-icons/react'
+import { ArrowsClockwiseIcon, FunnelIcon, InstagramLogoIcon, MapPinIcon, NewspaperIcon } from '@phosphor-icons/react'
 import { toast } from 'sonner'
 
 import { ImageStylePopover } from '@/components/simedia/create/ImageStylePicker'
@@ -55,9 +55,12 @@ const postItems = (posts: InstagramPost[], location: string | null): PickItem[] 
       isVideo: post.type === 'Reels'
     }))
 
-const SCOPES: { value: 'national' | 'local'; label: string }[] = [
-  { value: 'national', label: 'Nasional' },
-  { value: 'local', label: 'Lokal' }
+export type ArticleScopeFilter = 'all' | 'national' | 'local'
+
+const SCOPE_FILTERS: { value: ArticleScopeFilter; label: string }[] = [
+  { value: 'all', label: 'All' },
+  { value: 'national', label: 'National' },
+  { value: 'local', label: 'Local' }
 ]
 
 /**
@@ -83,7 +86,7 @@ export const CreatePickDialog = ({
   onRefreshed
 }: {
   kind: ReferenceKind | null
-  scope: 'national' | 'local'
+  scope: ArticleScopeFilter
   location: string | null
   news: NewsItem[]
   posts: InstagramPost[]
@@ -95,26 +98,47 @@ export const CreatePickDialog = ({
   onImageStyleChange: (value: string) => void
   onKindChange: (kind: ReferenceKind) => void
   onSelect: (reference: WizardReference) => void
-  onScopeChange: (scope: 'national' | 'local') => void
+  onScopeChange: (scope: ArticleScopeFilter) => void
   onRefreshed?: () => void
 }) => {
   const [refreshing, setRefreshing] = useState(false)
   const activeKind = kind ?? 'news'
   const localMissing = activeKind === 'news' && scope === 'local' && !location
-  const newsForScope = news.filter((item) => {
-    if (item.scope !== scope) {
-      return false
+  const newsForScope = (() => {
+    const matched = news.filter((item) => {
+      if (scope === 'all') {
+        return item.scope === 'national' || (item.scope === 'local' && Boolean(location) && item.category === location)
+      }
+
+      if (item.scope !== scope) {
+        return false
+      }
+
+      return scope === 'national' || item.category === location
+    })
+
+    if (scope !== 'all') {
+      return matched
     }
 
-    return scope === 'national' || item.category === location
-  })
+    const seen = new Set<string>()
+    return [...matched]
+      .sort((a, b) => Date.parse(b.publishedAt) - Date.parse(a.publishedAt))
+      .filter((item) => {
+        if (seen.has(item.url)) return false
+        seen.add(item.url)
+        return true
+      })
+  })()
   const articles = newsItems(newsForScope)
   const instagram = postItems(posts, location)
   const items = activeKind === 'news' ? articles : instagram
 
-  const emptyTitle = activeKind === 'news' ? `No ${scope} articles yet` : location ? `No posts from ${location} yet` : 'No province set for this account'
+  const emptyTitle = activeKind === 'news'
+    ? (scope === 'all' ? 'No articles yet' : `No ${scope} articles yet`)
+    : location ? `No posts from ${location} yet` : 'No province set for this account'
   const emptyDescription = activeKind === 'news'
-    ? 'Press Refresh or switch the scope.'
+    ? 'Press Refresh or switch the filter.'
     : location
       ? `Press Refresh to search Instagram for posts about ${location}.`
       : 'Finish the account setup first: reference posts follow its province.'
@@ -252,22 +276,25 @@ export const CreatePickDialog = ({
 
       <div className='border-border flex h-11 shrink-0 flex-wrap items-center justify-between gap-2 border-b px-4 md:px-5'>
         {activeKind === 'news' ? (
-          <fieldset className='flex min-w-0 items-center gap-3 text-sm md:gap-4'>
-            <legend className='sr-only'>Scope</legend>
-            {SCOPES.map((option) => (
-              <label key={option.value} className='flex items-center gap-2'>
-                <input
-                  type='radio'
-                  name='reference-scope'
-                  value={option.value}
-                  checked={scope === option.value}
-                  onChange={() => onScopeChange(option.value)}
-                  className='accent-primary size-4'
-                />
-                <span className={scope === option.value ? 'text-foreground' : 'text-muted-foreground'}>{option.label}</span>
-              </label>
+          <div role='group' aria-label='Filter articles' className='flex min-w-0 items-center gap-1.5'>
+            <FunnelIcon aria-hidden='true' className='text-muted-foreground mr-1 size-3.5 shrink-0' />
+            {SCOPE_FILTERS.map((option) => (
+              <button
+                key={option.value}
+                type='button'
+                aria-pressed={scope === option.value}
+                onClick={() => onScopeChange(option.value)}
+                className={cn(
+                  'rounded-full px-2.5 py-1 text-xs font-medium transition-colors',
+                  scope === option.value
+                    ? 'bg-primary text-primary-foreground'
+                    : 'bg-muted text-muted-foreground hover:text-foreground'
+                )}
+              >
+                {option.label}
+              </button>
             ))}
-          </fieldset>
+          </div>
         ) : (
           <span className='text-muted-foreground flex min-w-0 items-center gap-1 text-xs'>
             <MapPinIcon aria-hidden='true' className='size-3.5 shrink-0' />
@@ -277,10 +304,12 @@ export const CreatePickDialog = ({
           </span>
         )}
 
-        {activeKind === 'news' && scope === 'local' ? (
+        {activeKind === 'news' && (scope === 'local' || (scope === 'all' && Boolean(location))) ? (
           <span className='text-muted-foreground flex min-w-0 items-center gap-1 text-xs'>
             <MapPinIcon aria-hidden='true' className='size-3.5 shrink-0' />
-            <span className='truncate'>Local edition · {location ?? 'No province set'}</span>
+            <span className='truncate'>
+              {scope === 'local' ? `Local edition · ${location ?? 'No province set'}` : `Includes local · ${location}`}
+            </span>
           </span>
         ) : null}
       </div>

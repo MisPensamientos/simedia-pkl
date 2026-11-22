@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { toast } from 'sonner'
 
 import AiProcessView from '@/components/simedia/create/AiProcessView'
+import type { ArticleScopeFilter } from '@/components/simedia/create/CreatePickDialog'
 import CreateSetupDialog, { type SetupResult, type SetupStep } from '@/components/simedia/create/CreateSetupDialog'
 import CreateWizard from '@/components/simedia/wizard/CreateWizard'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
@@ -472,7 +473,7 @@ export const CreateFlow = ({
   // Null means "the operator has not chosen here": an edited draft keeps the style it was saved
   // with, and a new draft falls back to the default.
   const [imageStyle, setImageStyle] = useState<string | null>(null)
-  const [scope, setScope] = useState<'national' | 'local'>('national')
+  const [scope, setScope] = useState<ArticleScopeFilter>('all')
   const [generated, setGenerated] = useState<Partial<WizardDraft> | null>(initialDraft)
   // The row being edited. Seeded from `?draft=`, or every save fell through to POST and left a
   // second identical draft behind — the pile on the Content page.
@@ -580,7 +581,7 @@ export const CreateFlow = ({
             onModeChange={(next) => {
               setMode(next)
               setReference(null)
-              setScope('national')
+              setScope('all')
               setGenerated(null)
             }}
             onSourceChange={(selected) => {

@@ -4,7 +4,7 @@ import { ArrowLeftIcon, ArrowRightIcon, XIcon } from '@phosphor-icons/react'
 
 import CreateAccountDialog from '@/components/simedia/create/CreateAccountDialog'
 import CreateModeDialog, { type CreateMode } from '@/components/simedia/create/CreateModeDialog'
-import CreatePickDialog from '@/components/simedia/create/CreatePickDialog'
+import CreatePickDialog, { type ArticleScopeFilter } from '@/components/simedia/create/CreatePickDialog'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
 import { flowSetupCount, flowSteps } from '@/lib/wizard'
@@ -19,7 +19,7 @@ export type SetupResult = {
   mode: CreateMode
   kind: ReferenceKind | null
   slideCount: number
-  scope: 'national' | 'local'
+  scope: ArticleScopeFilter
   reference: WizardReference
   imageStyle: string
 }
@@ -84,7 +84,7 @@ export const CreateSetupDialog = ({
   mode: CreateMode | null
   reference: WizardReference
   kind: ReferenceKind | null
-  scope: 'national' | 'local'
+  scope: ArticleScopeFilter
   slideCount: number
   imageStyle: string
   /** The setup question to reopen when the wizard steps back; defaults to the first. */
@@ -95,7 +95,7 @@ export const CreateSetupDialog = ({
   onSlideCountChange: (count: number) => void
   onImageStyleChange: (value: string) => void
   onReferenceChange: (reference: WizardReference) => void
-  onScopeChange: (scope: 'national' | 'local') => void
+  onScopeChange: (scope: ArticleScopeFilter) => void
   onStart: (result: SetupResult) => void
   onClose: () => void
   onRefreshed?: () => void
