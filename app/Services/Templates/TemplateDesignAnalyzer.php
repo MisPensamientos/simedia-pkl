@@ -33,7 +33,7 @@ class TemplateDesignAnalyzer
             'scrimOpacity' => 80,
         ],
         'layout' => ['verticalAlign' => 'bottom', 'textAlign' => 'left', 'paddingX' => 8, 'paddingY' => 12],
-        'slots' => ['category' => true, 'headline' => true, 'opening' => true, 'handle' => true, 'source' => false],
+        'slots' => ['category' => true, 'headline' => true, 'opening' => true, 'handle' => true, 'source' => true],
     ];
 
     /**

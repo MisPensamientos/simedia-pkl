@@ -21,7 +21,7 @@ const REELS_BOTTOM_SAFE = '22%'
 const FONT_FAMILY = 'var(--font-template), ui-sans-serif, system-ui, sans-serif'
 const DEFAULT_CONTENT_BODY = 'Penjelasan singkat agar poin ini mudah diikuti.'
 const SLOT_KEYS = ['category', 'headline', 'opening', 'handle', 'source'] as const
-const SLOT_CSS = SLOT_KEYS.map((key) => `.simedia-tpl-overlay [data-slot="${key}"] { translate: var(--slot-${key}-x, 0cqw) var(--slot-${key}-y, 0cqw); }`).join('\n') + '\n.simedia-tpl-overlay span[data-slot] { display: inline-block; }'
+const SLOT_CSS = SLOT_KEYS.map((key) => `.simedia-tpl-overlay [data-slot="${key}"] { translate: var(--slot-${key}-x, 0cqw) var(--slot-${key}-y, 0cqw) !important; }`).join('\n') + '\n.simedia-tpl-overlay span[data-slot] { display: inline-block; }\n.simedia-tpl-overlay [data-slot-hidden="true"] { visibility: hidden; pointer-events: none; }'
 
 export type TemplateRole = 'cover' | 'content' | 'cta' | 'single'
 
@@ -660,11 +660,14 @@ export const TemplateSlide = ({
 
     return renderCustomTemplateHtml(customConfig.html, {
       category: customConfig.slots.category === false ? '' : category,
-      headline: customConfig.slots.headline === false ? '' : title,
-      opening: customConfig.slots.opening === false ? '' : (body ?? ''),
+      headline: title,
+      opening: body ?? '',
       handle: customConfig.slots.handle === false ? '' : handle,
       source: customConfig.slots.source === false || !showSource ? '' : (newsSource ?? '')
-    })
+    }, [
+      ...(customConfig.slots.headline === false ? ['headline' as const] : []),
+      ...(customConfig.slots.opening === false ? ['opening' as const] : [])
+    ])
   }, [customConfig?.html, customConfig?.slots.category, customConfig?.slots.headline, customConfig?.slots.opening, customConfig?.slots.handle, customConfig?.slots.source, category, title, body, handle, showSource, newsSource])
 
   return (
@@ -729,10 +732,9 @@ export const TemplateSlide = ({
                 onPointerMove={(event) => {
                   const drag = slotDrag.current
                   if (drag === null || onSlotOffsetChange === undefined) return
-                  const clamp = (value: number) => Math.max(-100, Math.min(100, Math.round(value * 10) / 10))
                   onSlotOffsetChange(drag.slot, {
-                    x: clamp(drag.originX + ((event.clientX - drag.startX) / drag.width) * 100),
-                    y: clamp(drag.originY + ((event.clientY - drag.startY) / drag.width) * 100)
+                    x: Math.max(-150, Math.min(150, Math.round((drag.originX + ((event.clientX - drag.startX) / drag.width) * 100) * 10) / 10)),
+                    y: Math.max(-200, Math.min(200, Math.round((drag.originY + ((event.clientY - drag.startY) / drag.width) * 100) * 10) / 10))
                   })
                   event.preventDefault()
                 }}

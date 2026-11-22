@@ -108,19 +108,19 @@ test('a template used by a connected account cannot be deleted', function () {
 test('slot offsets are persisted and clamped by validation', function () {
     $user = User::factory()->create();
     $config = templateConfig();
-    $config['slotOffsets'] = ['category' => ['x' => 12.5, 'y' => -8], 'headline' => ['x' => 0, 'y' => 5]];
+    $config['slotOffsets'] = ['category' => ['x' => 12.5, 'y' => -170], 'headline' => ['x' => 0, 'y' => 5]];
 
     $created = $this->actingAs($user)->postJson('/api/v1/templates', [
         'name' => 'Positioned template',
         'config' => $config,
     ])->assertCreated()->json('data');
 
-    expect($created['customConfig']['slotOffsets']['category'])->toBe(['x' => 12.5, 'y' => -8]);
+    expect($created['customConfig']['slotOffsets']['category'])->toBe(['x' => 12.5, 'y' => -170]);
 
-    $config['slotOffsets']['category']['x'] = 101;
+    $config['slotOffsets']['category']['y'] = -201;
 
     $this->actingAs($user)->postJson('/api/v1/templates', [
         'name' => 'Outside',
         'config' => $config,
-    ])->assertUnprocessable()->assertJsonValidationErrors('config.slotOffsets.category.x');
+    ])->assertUnprocessable()->assertJsonValidationErrors('config.slotOffsets.category.y');
 });

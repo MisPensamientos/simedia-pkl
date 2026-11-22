@@ -196,10 +196,13 @@ export const TemplateBuilderDialog = ({
               handle='@sample.newsroom'
               textStyle={DEFAULT_TEXT_STYLE}
               role={role}
+              templateEnabled={Boolean(config.html?.trim()) || template !== null}
+              showSource={config.slots.source !== false}
+              newsSource='Sumber: Kompas.com'
               onSlotOffsetChange={(slot, offset) => patchConfig((current) => ({ ...current, slotOffsets: { ...current.slotOffsets, [slot]: offset } }))}
               className='max-h-[calc(100%-4rem)] w-auto shadow-lg'
             />
-            <p className='text-muted-foreground text-xs'>Drag any text or badge on the preview to adjust its position.</p>
+            <p className='text-muted-foreground text-xs'>{config.html?.trim() ? 'Drag any text or badge on the preview to adjust its position.' : 'Upload a reference image and click Generate template.'}</p>
             <div className='flex items-center gap-3 text-xs'>
               <Button type='button' size='sm' variant='ghost' onClick={() => setSamplePhoto((current) => !current)}>
                 {samplePhoto ? 'Synthetic backdrop' : 'Sample photo'}
