@@ -676,6 +676,15 @@ export const TemplateSlide = ({
 
   const elementCss = Object.entries(customConfig?.slotStyles ?? {}).flatMap(([key, style]) => {
     const declarations = []
+    if (typeof style?.fontSize === 'number' && style.fontSize >= 8 && style.fontSize <= 120) {
+      const cqw = Number(((style.fontSize * 4) / 3 / 10.8).toFixed(3))
+      const scaled = key === 'headline'
+        ? `calc(${cqw}cqw * var(--simedia-headline-scale, 1))`
+        : key === 'opening'
+          ? `calc(${cqw}cqw * var(--simedia-body-scale, 1))`
+          : `${cqw}cqw`
+      declarations.push(`font-size: ${scaled} !important;`)
+    }
     if (typeof style?.color === 'string' && style.color !== '') {
       declarations.push(`color: ${style.color} !important;`)
       if (key === 'ornament') declarations.push(`fill: ${style.color} !important;`)

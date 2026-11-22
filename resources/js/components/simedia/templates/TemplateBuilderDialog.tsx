@@ -287,7 +287,7 @@ export const TemplateBuilderDialog = ({
                     const style = config.slotStyles?.[selectedTarget] ?? {}
                     const color = style.color && /^#[0-9a-f]{6}$/i.test(style.color) ? style.color : '#ffffff'
                     const background = style.background && /^#[0-9a-f]{6}$/i.test(style.background) ? style.background : '#000000'
-                    const update = (patch: { color?: string | null; background?: string | null }) =>
+                    const update = (patch: { color?: string | null; background?: string | null; fontSize?: number | null }) =>
                       patchConfig((current) => ({
                         ...current,
                         slotStyles: { ...current.slotStyles, [selectedTarget]: { ...current.slotStyles?.[selectedTarget], ...patch } }
@@ -318,6 +318,32 @@ export const TemplateBuilderDialog = ({
                           <Button type='button' size='sm' variant='outline' onClick={() => update({ background: 'transparent' })}>Transparent</Button>
                           <Button type='button' size='sm' variant='outline' onClick={() => update({ background: null })}>Default</Button>
                         </div>
+                        {['category', 'headline', 'opening', 'handle', 'source'].includes(selectedTarget) ? (
+                          <label className='flex flex-col gap-1 text-xs'>
+                            <span className='flex items-center justify-between gap-2'>
+                              Font size (pt)
+                              <Input
+                                type='number'
+                                min={8}
+                                max={120}
+                                className='h-8 w-20'
+                                value={style.fontSize ?? 48}
+                                onChange={(event) => {
+                                  const value = Number(event.target.value)
+                                  if (Number.isFinite(value)) update({ fontSize: Math.max(8, Math.min(120, value)) })
+                                }}
+                              />
+                            </span>
+                            <input
+                              type='range'
+                              min={8}
+                              max={120}
+                              value={style.fontSize ?? 48}
+                              onChange={(event) => update({ fontSize: Number(event.target.value) })}
+                              className='accent-primary w-full'
+                            />
+                          </label>
+                        ) : null}
                       </>
                     )
                   })()}

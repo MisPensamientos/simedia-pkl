@@ -12,7 +12,7 @@ export type StyleTargetKey =
   | 'card'
   | 'ornament'
 
-export type ElementColorStyle = { color?: string | null; background?: string | null }
+export type ElementColorStyle = { color?: string | null; background?: string | null; fontSize?: number | null }
 
 export type CustomTemplateFrameKey = 'cover' | 'content' | 'cta'
 

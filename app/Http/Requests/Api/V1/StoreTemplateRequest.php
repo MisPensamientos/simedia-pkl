@@ -44,6 +44,7 @@ class StoreTemplateRequest extends FormRequest
             'config.slotStyles.*' => ['sometimes', 'array'],
             'config.slotStyles.*.color' => ['sometimes', 'nullable', 'string', 'regex:/^(?:#[0-9a-fA-F]{3}|#[0-9a-fA-F]{6}|#[0-9a-fA-F]{8}|transparent)$/'],
             'config.slotStyles.*.background' => ['sometimes', 'nullable', 'string', 'regex:/^(?:#[0-9a-fA-F]{3}|#[0-9a-fA-F]{6}|#[0-9a-fA-F]{8}|transparent)$/'],
+            'config.slotStyles.*.fontSize' => ['sometimes', 'nullable', 'numeric', 'between:8,120'],
             'config.slotOffsets' => ['sometimes', 'nullable', 'array'],
             'config.slotOffsets.*' => ['sometimes', 'array'],
             'config.slotOffsets.*.x' => ['required', 'numeric', 'between:-150,150'],

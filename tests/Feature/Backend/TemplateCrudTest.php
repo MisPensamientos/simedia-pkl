@@ -131,7 +131,7 @@ test('slot style colors are validated and stored', function () {
     $config['slotStyles'] = [
         'headline' => ['color' => '#FACC15'],
         'card' => ['background' => '#1D3A8A'],
-        'category' => ['color' => '#111111', 'background' => '#FACC15'],
+        'category' => ['color' => '#111111', 'background' => '#FACC15', 'fontSize' => 48],
     ];
 
     $created = $this->actingAs($user)->postJson('/api/v1/templates', [
@@ -139,12 +139,15 @@ test('slot style colors are validated and stored', function () {
         'config' => $config,
     ])->assertCreated()->json('data');
 
-    expect($created['customConfig']['slotStyles']['card']['background'])->toBe('#1D3A8A');
+    expect($created['customConfig']['slotStyles']['card']['background'])->toBe('#1D3A8A')
+        ->and($created['customConfig']['slotStyles']['category']['fontSize'])->toBe(48);
 
     $config['slotStyles']['headline']['color'] = 'red; background:url(https://evil.test)';
+    $config['slotStyles']['category']['fontSize'] = 121;
 
     $this->actingAs($user)->postJson('/api/v1/templates', [
         'name' => 'Unsafe colors',
         'config' => $config,
-    ])->assertUnprocessable()->assertJsonValidationErrors('config.slotStyles.headline.color');
+    ])->assertUnprocessable()
+        ->assertJsonValidationErrors(['config.slotStyles.headline.color', 'config.slotStyles.category.fontSize']);
 });
