@@ -25,9 +25,13 @@ const ROLES: { id: TemplateRole; label: string }[] = [
   { id: 'cta', label: 'Closing' }
 ]
 
-const upload = async (url: string, file: File): Promise<Record<string, unknown>> => {
+const upload = async (url: string, file: File, fields: Record<string, string> = {}): Promise<Record<string, unknown>> => {
   const body = new FormData()
   body.append('file', file)
+
+  for (const [key, value] of Object.entries(fields)) {
+    body.append(key, value)
+  }
   const response = await fetch(url, {
     method: 'POST',
     headers: {
@@ -66,17 +70,25 @@ export const TemplateBuilderDialog = ({
   const [refining, setRefining] = useState(false)
   const [samplePhoto, setSamplePhoto] = useState(true)
   const referenceInput = useRef<HTMLInputElement>(null)
+  const [referenceFile, setReferenceFile] = useState<File | null>(null)
+  const [referencePreview, setReferencePreview] = useState<string | null>(null)
 
   const patchConfig = (patch: (current: CustomTemplateConfig) => CustomTemplateConfig) => {
     setConfig((current) => patch(current))
   }
 
-  const analyze = async (file: File) => {
+  const analyze = async () => {
+    if (referenceFile === null) {
+      setError('Choose a reference image first.')
+
+      return
+    }
+
     setBusy(true)
     setError(null)
 
     try {
-      const data = await upload('/api/v1/templates/analyze', file)
+      const data = await upload('/api/v1/templates/analyze', referenceFile, { slots: JSON.stringify(config.slots) })
       const suggested = typeof data.suggested_name === 'string' ? data.suggested_name : name
       const next = data.config as CustomTemplateConfig | undefined
 
@@ -107,7 +119,7 @@ export const TemplateBuilderDialog = ({
       const response = await contentRequest<{ data: { html: string; css: string; slots: CustomTemplateConfig['slots'] } }>(
         'POST',
         '/api/v1/templates/refine',
-        { html: config.html, css: config.css, instruction: instruction.trim() }
+        { html: config.html, css: config.css, instruction: instruction.trim(), slots: config.slots }
       )
       setConfig((current) => ({ ...current, ...response.data }))
       setInstruction('')
@@ -150,9 +162,9 @@ export const TemplateBuilderDialog = ({
         <div className='border-border flex shrink-0 items-start justify-between border-b p-5 pr-12'>
           <div className='flex flex-col gap-1'>
             <DialogTitle className='text-xl'>{template?.id.startsWith('custom-') ? 'Edit template' : 'Create template'}</DialogTitle>
-            <DialogDescription>Upload a transparent PNG frame and/or a reference design; the AI can propose the layout.</DialogDescription>
+            <DialogDescription>Upload a reference image, choose the input slots, then generate the overlay with AI Vision.</DialogDescription>
           </div>
-          <Button type='button' size='sm' onClick={() => void save()} disabled={busy || name.trim() === ''}>
+          <Button type='button' size='sm' onClick={() => void save()} disabled={busy || name.trim() === '' || (template === null && !config.html?.trim())}>
             {busy ? <SpinnerGapIcon aria-hidden='true' className='animate-spin' /> : null}
             Save template
           </Button>
@@ -208,13 +220,37 @@ export const TemplateBuilderDialog = ({
               <div className='border-border flex flex-col gap-2 border-t pt-4'>
                 <p className='text-sm font-medium'>Auto-fill from reference</p>
                 <p className='text-muted-foreground text-xs'>PNG, JPG, or WebP screenshot of a design.</p>
-                <input ref={referenceInput} type='file' accept='image/png,image/jpeg,image/webp' hidden onChange={(event) => { const file = event.target.files?.[0]; if (file) void analyze(file) }} />
+                <input
+                  ref={referenceInput}
+                  type='file'
+                  accept='image/png,image/jpeg,image/webp'
+                  hidden
+                  onChange={(event) => {
+                    const file = event.target.files?.[0] ?? null
+                    setReferenceFile(file)
+                    setReferencePreview(file === null ? null : URL.createObjectURL(file))
+                  }}
+                />
                 <Button type='button' size='sm' variant='outline' disabled={busy} onClick={() => referenceInput.current?.click()}>
                   <MagicWandIcon aria-hidden='true' />
-                  Analyze reference
+                  Choose reference image
+                </Button>
+                {referencePreview !== null ? <img src={referencePreview} alt='Reference design' className='border-border mt-1 max-h-32 w-full rounded-md border object-contain' /> : null}
+                <Button type='button' size='sm' disabled={busy || referenceFile === null} onClick={() => void analyze()}>
+                  {busy ? <SpinnerGapIcon aria-hidden='true' className='animate-spin' /> : <MagicWandIcon aria-hidden='true' />}
+                  Generate template
                 </Button>
               </div>
 
+              <div className='border-border flex flex-col gap-2 border-t pt-4'>
+                <p className='text-sm font-medium'>Active slots</p>
+                {(Object.keys(config.slots) as (keyof CustomTemplateConfig['slots'])[]).map((key) => (
+                  <label key={key} className='flex items-center justify-between gap-2 text-xs capitalize'>
+                    {key}
+                    <Switch checked={config.slots[key]} onCheckedChange={(checked) => patchConfig((current) => ({ ...current, slots: { ...current.slots, [key]: checked } }))} />
+                  </label>
+                ))}
+              </div>
               <div className='border-border flex flex-col gap-2 border-t pt-4'>
                 <p className='text-sm font-medium'>Refine with AI</p>
                 <Textarea value={instruction} onChange={(event) => setInstruction(event.target.value)} rows={2} placeholder='e.g. Make the blue card taller and move the badge up' maxLength={500} />
@@ -266,15 +302,6 @@ export const TemplateBuilderDialog = ({
                 </label>
               </div>
 
-              <div className='border-border flex flex-col gap-2 border-t pt-4'>
-                <p className='text-sm font-medium'>Active slots</p>
-                {(Object.keys(config.slots) as (keyof CustomTemplateConfig['slots'])[]).map((key) => (
-                  <label key={key} className='flex items-center justify-between gap-2 text-xs capitalize'>
-                    {key}
-                    <Switch checked={config.slots[key]} onCheckedChange={(checked) => patchConfig((current) => ({ ...current, slots: { ...current.slots, [key]: checked } }))} />
-                  </label>
-                ))}
-              </div>
             </div>
           </div>
         </div>

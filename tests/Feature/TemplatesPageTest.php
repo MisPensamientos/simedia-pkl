@@ -43,11 +43,16 @@ test('the templates UI carries the builder and navigation', function () {
     expect($page)->toContain('TemplateBuilderDialog')
         ->and($page)->toContain('No custom templates yet')
         ->and($page)->toContain('Built-in templates')
+        ->and($page)->not->toContain('Duplicate')
+        ->and($page)->toContain('Preview available templates or create a new one')
         ->and($builder)->toContain('/api/v1/templates/analyze')
         ->and($builder)->toContain('/api/v1/templates/refine')
         ->and($builder)->toContain('Refine with AI')
         ->and($builder)->toContain('Advanced: Edit HTML / CSS')
         ->and($builder)->toContain('Active slots')
+        ->and($builder)->toContain('Generate template')
+        ->and($builder)->toContain('Save template')
+        ->and($builder)->toContain('config.html?.trim()')
         ->and($nav)->toContain("label: 'Templates'")
         ->and($nav)->toContain('/simedia/templates');
 });

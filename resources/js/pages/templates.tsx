@@ -1,6 +1,6 @@
 import { useState } from 'react'
 
-import { CopyIcon, PencilSimpleIcon, PlusIcon, SwatchesIcon, TrashIcon } from '@phosphor-icons/react'
+import { PencilSimpleIcon, PlusIcon, SwatchesIcon, TrashIcon } from '@phosphor-icons/react'
 import { router, usePage } from '@inertiajs/react'
 
 import { TemplateBuilderDialog } from '@/components/simedia/templates/TemplateBuilderDialog'
@@ -22,12 +22,10 @@ type TemplatesPageProps = {
 const TemplateCard = ({
   template,
   onEdit,
-  onDuplicate,
   onDelete
 }: {
   template: NarviaTemplate
   onEdit?: () => void
-  onDuplicate?: () => void
   onDelete?: () => void
 }) => (
   <article className='border-border bg-card flex flex-col overflow-hidden rounded-xl border'>
@@ -59,11 +57,6 @@ const TemplateCard = ({
         {onEdit ? (
           <Button type='button' size='sm' variant='outline' onClick={onEdit}>
             <PencilSimpleIcon aria-hidden='true' /> Edit
-          </Button>
-        ) : null}
-        {onDuplicate ? (
-          <Button type='button' size='sm' variant='outline' onClick={onDuplicate}>
-            <CopyIcon aria-hidden='true' /> Duplicate
           </Button>
         ) : null}
         {onDelete ? (
@@ -108,7 +101,7 @@ const Templates = () => {
         <div className='flex flex-wrap items-start justify-between gap-4'>
           <SimediaPageHeader
             title='Templates'
-            description='Build a custom overlay from a transparent PNG frame and a reference design, then use it across Accounts and Create.'
+            description='Preview available templates or create a new one from a reference image with AI Vision.'
           />
           <Button type='button' onClick={() => setCreating(true)}>
             <PlusIcon aria-hidden='true' /> Create template
@@ -131,7 +124,7 @@ const Templates = () => {
             <SimediaEmptyState
               icon={<SwatchesIcon aria-hidden='true' className='size-5' />}
               title='No custom templates yet'
-              description='Create one from a transparent PNG frame, or duplicate a built-in design to start.'
+              description='Create one from a reference image; AI Vision will build the overlay for you.'
             />
           ) : (
             <div className='grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4'>
@@ -140,7 +133,6 @@ const Templates = () => {
                   key={template.id}
                   template={template}
                   onEdit={() => setEditing(template)}
-                  onDuplicate={() => setEditing({ ...template, id: 'new', name: `${template.name} copy` })}
                   onDelete={() => void remove(template)}
                 />
               ))}
@@ -151,14 +143,13 @@ const Templates = () => {
         <section className='flex flex-col gap-4'>
           <div>
             <h2 className='font-heading text-lg font-medium'>Built-in templates</h2>
-            <p className='text-muted-foreground text-xs'>Ready-made designs. Duplicate one to customize it.</p>
+            <p className='text-muted-foreground text-xs'>Ready-made designs. Create a custom template to modify the look.</p>
           </div>
           <div className='grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4'>
             {PICKABLE_TEMPLATES.map((template) => (
               <TemplateCard
                 key={template.id}
                 template={template}
-                onDuplicate={() => setEditing({ ...template, id: 'new', name: `${template.name} custom` })}
               />
             ))}
           </div>

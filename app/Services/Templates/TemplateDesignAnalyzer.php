@@ -39,7 +39,7 @@ class TemplateDesignAnalyzer
     /**
      * @return array{name: string, config: array<string, mixed>}
      */
-    public function analyze(UploadedFile $image): array
+    public function analyze(UploadedFile $image, ?array $requestedSlots = null): array
     {
         $apiKey = config('services.google_ai.api_key');
         $model = config('services.google_ai.model');
@@ -62,7 +62,7 @@ class TemplateDesignAnalyzer
             'contents' => [[
                 'role' => 'user',
                 'parts' => [
-                    ['text' => $this->prompt()],
+                    ['text' => $this->prompt($requestedSlots)],
                     ['inlineData' => ['mimeType' => $mime, 'data' => base64_encode((string) file_get_contents($image->getRealPath()))]],
                 ],
             ]],
@@ -112,7 +112,7 @@ class TemplateDesignAnalyzer
             'name' => is_string($decoded['name'] ?? null) && trim($decoded['name']) !== ''
                 ? mb_substr(trim($decoded['name']), 0, 80)
                 : 'Custom template',
-            'config' => $this->normalize($decoded),
+            'config' => $this->normalize($decoded, $requestedSlots),
         ];
     }
 
@@ -120,7 +120,7 @@ class TemplateDesignAnalyzer
      * @param  array<string, mixed>  $answer
      * @return array<string, mixed>
      */
-    public function refine(string $html, string $css, string $instruction): array
+    public function refine(string $html, string $css, string $instruction, ?array $requestedSlots = null): array
     {
         $apiKey = config('services.google_ai.api_key');
         $model = config('services.google_ai.model');
@@ -135,7 +135,7 @@ class TemplateDesignAnalyzer
         $payload = [
             'contents' => [[
                 'role' => 'user',
-                'parts' => [['text' => $this->refinePrompt($html, $css, $instruction)]],
+                'parts' => [['text' => $this->refinePrompt($html, $css, $instruction, $requestedSlots)]],
             ]],
             'generationConfig' => ['temperature' => 0.2, 'maxOutputTokens' => 4096, 'responseMimeType' => 'application/json'],
         ];
@@ -172,14 +172,14 @@ class TemplateDesignAnalyzer
             throw new RuntimeException('The vision provider returned invalid JSON.');
         }
 
-        return $this->htmlConfig($decoded);
+        return $this->htmlConfig($decoded, $requestedSlots);
     }
 
     /**
      * @param  array<string, mixed>  $answer
      * @return array<string, mixed>
      */
-    public function normalize(array $answer): array
+    public function normalize(array $answer, ?array $requestedSlots = null): array
     {
         $colors = is_array($answer['colors'] ?? null) ? $answer['colors'] : [];
         $layout = is_array($answer['layout'] ?? null) ? $answer['layout'] : [];
@@ -239,7 +239,7 @@ class TemplateDesignAnalyzer
         ];
 
         if (is_string($answer['html'] ?? null) && is_string($answer['css'] ?? null)) {
-            return array_merge($normalized, $this->htmlConfig($answer));
+            return array_merge($normalized, $this->htmlConfig($answer, $requestedSlots));
         }
 
         return $normalized;
@@ -249,15 +249,22 @@ class TemplateDesignAnalyzer
      * @param  array<string, mixed>  $answer
      * @return array{html: string, css: string, slots: array<string, bool>}
      */
-    private function htmlConfig(array $answer): array
+    private function htmlConfig(array $answer, ?array $requestedSlots = null): array
     {
         $html = $this->sanitizer->sanitizeHtml(is_string($answer['html'] ?? null) ? $answer['html'] : '');
         $css = $this->sanitizer->sanitizeAndScopeCss(is_string($answer['css'] ?? null) ? $answer['css'] : '');
 
+        $detected = $this->sanitizer->detectSlots($html);
+        $slots = [];
+
+        foreach ($detected as $key => $found) {
+            $slots[$key] = ($requestedSlots[$key] ?? true) && $found;
+        }
+
         return [
             'html' => $html,
             'css' => $css,
-            'slots' => $this->sanitizer->detectSlots($html),
+            'slots' => $slots,
         ];
     }
 
@@ -274,17 +281,35 @@ class TemplateDesignAnalyzer
         return is_numeric($value) ? max($min, min($max, (int) $value)) : $min;
     }
 
-    private function prompt(): string
+    private function prompt(?array $requestedSlots = null): string
     {
-        return <<<'PROMPT'
+        $placeholders = $this->placeholderInstruction($requestedSlots);
+
+        return <<<PROMPT
 Analyze this social-media template reference image. Return ONLY JSON:
 {"name":"short template name","html":"a safe HTML overlay using only div/span/p/h1-h3/header/footer/section/svg/path/rect/circle/polygon/line","css":"CSS scoped inside .simedia-tpl-overlay"}
-Reconstruct the card colors, borders, stacked badges, quote marks (inline SVG), and text positions as closely as possible. The photo area must stay transparent; do not paint a solid background over the whole canvas. Use cqw and % units. Multiply headline text with var(--simedia-headline-scale, 1) and body text with var(--simedia-body-scale, 1). Use {{category}}, {{headline}}, {{opening}}, {{handle}}, {{source}} placeholders and data-hide-if-empty on optional elements. Never use script, external images, external fonts, @import, or url(http...).
+Reconstruct the card colors, borders, stacked badges, quote marks (inline SVG), and text positions as closely as possible. The photo area must stay transparent; do not paint a solid background over the whole canvas. Use cqw and % units. Multiply headline text with var(--simedia-headline-scale, 1) and body text with var(--simedia-body-scale, 1). {$placeholders} Put data-hide-if-empty on optional elements. Never use script, external images, external fonts, @import, or url(http...).
 PROMPT;
     }
 
-    private function refinePrompt(string $html, string $css, string $instruction): string
+    private function refinePrompt(string $html, string $css, string $instruction, ?array $requestedSlots = null): string
     {
-        return 'Refine this social-media template while preserving safe HTML/CSS, transparent photo area, cqw/% units, scale variables, placeholders {{category}}, {{headline}}, {{opening}}, {{handle}}, {{source}}, and data-hide-if-empty. Return ONLY JSON {"html":"...","css":"..."}. User instruction: '.trim($instruction)."\n\nHTML:\n".$html."\n\nCSS:\n".$css;
+        $placeholders = $this->placeholderInstruction($requestedSlots);
+
+        return 'Refine this social-media template while preserving safe HTML/CSS, transparent photo area, cqw/% units, scale variables, and data-hide-if-empty. '.$placeholders.' Return ONLY JSON {"html":"...","css":"..."}. User instruction: '.trim($instruction)."\n\nHTML:\n".$html."\n\nCSS:\n".$css;
+    }
+
+    private function placeholderInstruction(?array $requestedSlots): string
+    {
+        $all = ['category', 'headline', 'opening', 'handle', 'source'];
+        $enabled = array_values(array_filter($all, static fn (string $slot): bool => ($requestedSlots[$slot] ?? true) !== false));
+        $disabled = array_values(array_diff($all, $enabled));
+        $line = 'Use only these placeholders: '.implode(', ', array_map(static fn (string $slot): string => '{{'.$slot.'}}', $enabled)).'.';
+
+        if ($disabled !== []) {
+            $line .= ' Never include '.implode(', ', array_map(static fn (string $slot): string => '{{'.$slot.'}}', $disabled)).'.';
+        }
+
+        return $line;
     }
 }

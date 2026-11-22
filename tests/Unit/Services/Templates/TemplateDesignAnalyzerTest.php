@@ -89,3 +89,29 @@ test('refine sends the current overlay and returns sanitized html', function () 
     expect($result['html'])->not->toContain('<script')
         ->and($result['css'])->toContain('.simedia-tpl-overlay h1');
 });
+
+test('the analysis prompt only allows the requested slots', function () {
+    Http::fake(['vision.test/*' => Http::response(visionResponse([
+        'name' => 'Blue card',
+        'html' => '<h1>{{headline}}</h1><p>{{opening}}</p><span>{{handle}}</span>',
+        'css' => 'h1 { color: white; }',
+    ]))]);
+
+    (new TemplateDesignAnalyzer)->analyze(UploadedFile::fake()->image('reference.png'), [
+        'category' => false,
+        'headline' => true,
+        'opening' => true,
+        'handle' => true,
+        'source' => false,
+    ]);
+
+    Http::assertSent(function ($request) {
+        $text = (string) data_get($request->data(), 'contents.0.parts.0.text', '');
+
+        return str_contains($text, 'Use only these placeholders')
+            && str_contains($text, '{{headline}}')
+            && str_contains($text, 'Never include')
+            && str_contains($text, '{{category}}')
+            && str_contains($text, '{{source}}');
+    });
+});

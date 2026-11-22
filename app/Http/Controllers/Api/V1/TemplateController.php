@@ -83,10 +83,11 @@ class TemplateController extends Controller
     {
         $request->validate([
             'file' => ['required', 'file', 'image', 'mimes:png,jpg,jpeg,webp', 'max:10240'],
+            'slots' => ['sometimes', 'nullable'],
         ]);
 
         try {
-            $result = $analyzer->analyze($request->file('file'));
+            $result = $analyzer->analyze($request->file('file'), $this->slots($request));
         } catch (\RuntimeException $exception) {
             return response()->json(['message' => $exception->getMessage()], 503);
         }
@@ -105,15 +106,50 @@ class TemplateController extends Controller
             'html' => ['required', 'string', 'max:24000'],
             'css' => ['required', 'string', 'max:12000'],
             'instruction' => ['required', 'string', 'max:500'],
+            'slots' => ['sometimes', 'nullable'],
         ]);
 
         try {
-            $result = $analyzer->refine($validated['html'], $validated['css'], $validated['instruction']);
+            $result = $analyzer->refine($validated['html'], $validated['css'], $validated['instruction'], $this->slots($request));
         } catch (\RuntimeException $exception) {
             return response()->json(['message' => $exception->getMessage()], 503);
         }
 
         return response()->json(['data' => $result]);
+    }
+
+    /**
+     * @return array<string, bool>|null
+     */
+    private function slots(Request $request): ?array
+    {
+        $slots = $request->input('slots');
+
+        if (is_string($slots)) {
+            $slots = json_decode($slots, true);
+        }
+
+        if ($slots === null || $slots === '') {
+            return null;
+        }
+
+        if (! is_array($slots)) {
+            throw ValidationException::withMessages(['slots' => 'The slots must be an object of booleans.']);
+        }
+
+        $result = [];
+
+        foreach (['category', 'headline', 'opening', 'handle', 'source'] as $key) {
+            if (array_key_exists($key, $slots)) {
+                if (! is_bool($slots[$key]) && ! in_array($slots[$key], [0, 1, '0', '1'], true)) {
+                    throw ValidationException::withMessages(['slots.'.$key => 'Each slot must be a boolean.']);
+                }
+
+                $result[$key] = (bool) $slots[$key];
+            }
+        }
+
+        return $result;
     }
 
     public function uploadFrame(Request $request): JsonResponse
