@@ -23,6 +23,7 @@ type PickItem = {
   imageUrl: string | null
   url: string | null
   quality: 'good' | 'poor' | null
+  isVideo: boolean
 }
 
 const newsItems = (news: NewsItem[]): PickItem[] =>
@@ -33,7 +34,8 @@ const newsItems = (news: NewsItem[]): PickItem[] =>
     ago: relativeTime(item.publishedAt),
     imageUrl: item.imageUrl,
     url: item.url,
-    quality: null
+    quality: null,
+    isVideo: false
   }))
 
 const postItems = (posts: InstagramPost[], location: string | null): PickItem[] =>
@@ -48,7 +50,8 @@ const postItems = (posts: InstagramPost[], location: string | null): PickItem[] 
       ago: post.published_at === null ? '' : relativeTime(post.published_at),
       imageUrl: post.preview_urls[0] ?? post.image_urls[0] ?? null,
       url: post.short_code ? `https://www.instagram.com/p/${post.short_code}/` : null,
-      quality: post.usable === true ? 'good' : post.usable === false ? 'poor' : null
+      quality: post.usable === true ? 'good' : post.usable === false ? 'poor' : null,
+      isVideo: post.type === 'Reels'
     }))
 
 const SCOPES: { value: 'national' | 'local'; label: string }[] = [
@@ -149,7 +152,7 @@ export const CreatePickDialog = ({
 
       if (isPost && response.status === 202) {
         const queued = (await response.json()) as { data: { status_url: string } }
-        const deadline = Date.now() + 60_000
+        const deadline = Date.now() + 120_000
 
         while (Date.now() < deadline) {
           await new Promise((resolve) => window.setTimeout(resolve, 1_500))
@@ -296,6 +299,7 @@ export const CreatePickDialog = ({
                       quality={item.quality}
                       active={item.id === selectedId}
                       kind={activeKind}
+                      isVideo={item.isVideo}
                       onSelect={() => onSelect({ kind: activeKind, id: item.id })}
                     />
                   </li>

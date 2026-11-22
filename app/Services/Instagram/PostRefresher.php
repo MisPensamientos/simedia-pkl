@@ -25,7 +25,7 @@ use Throwable;
 class PostRefresher
 {
     /** How many references the picker offers per province. */
-    public const KEEP = 10;
+    public const KEEP = 20;
 
     /** How many searches one province may spend per refresh. */
     public const ROUNDS = 2;

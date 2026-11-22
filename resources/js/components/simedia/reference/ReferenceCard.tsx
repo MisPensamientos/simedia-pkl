@@ -1,4 +1,4 @@
-import { ArrowSquareOutIcon, CheckCircleIcon, CheckIcon, WarningCircleIcon } from '@phosphor-icons/react'
+import { ArrowSquareOutIcon, CheckCircleIcon, CheckIcon, VideoCameraIcon, WarningCircleIcon } from '@phosphor-icons/react'
 
 import { cn } from '@/lib/utils'
 
@@ -22,6 +22,7 @@ export const ReferenceCard = ({
   quality,
   active,
   kind,
+  isVideo = false,
   onSelect
 }: {
   title: string
@@ -32,6 +33,7 @@ export const ReferenceCard = ({
   quality: ReferenceQuality
   active: boolean
   kind: ReferenceKind
+  isVideo?: boolean
   onSelect: () => void
 }) => {
   const meta = [source, ago].filter(Boolean).join(' · ')
@@ -64,6 +66,16 @@ export const ReferenceCard = ({
           {active ? (
             <span className='bg-primary text-primary-foreground absolute top-2 right-2 flex size-6 items-center justify-center rounded-full'>
               <CheckIcon aria-hidden='true' className='size-3.5' weight='bold' />
+            </span>
+          ) : null}
+
+          {isVideo ? (
+            <span
+              aria-label='Reels video'
+              className='bg-foreground/80 text-background absolute right-2 bottom-2 inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[10px] font-semibold backdrop-blur-xs'
+            >
+              <VideoCameraIcon aria-hidden='true' className='size-3' weight='fill' />
+              Reels
             </span>
           ) : null}
         </span>

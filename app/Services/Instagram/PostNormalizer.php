@@ -55,7 +55,7 @@ final class PostNormalizer
                 'likes' => max(0, (int) ($item['likesCount'] ?? 0)),
                 'comments' => max(0, (int) ($item['commentsCount'] ?? 0)),
                 'type' => $type,
-                'slide_count' => max(1, count($images)),
+                'slide_count' => $type === 'Carousel' ? max(1, count($images)) : 1,
                 'image_urls' => $images,
                 'video_url' => $videoUrl,
                 'published_at' => $this->timestamp($item),
@@ -118,11 +118,20 @@ final class PostNormalizer
             }
         }
 
-        $cover = $item['displayUrl']
-            ?? $item['thumbnailUrl']
-            ?? (is_array($item['images'] ?? null) ? ($item['images'][0] ?? null) : null);
+        $candidates = [
+            $item['displayUrl'] ?? null,
+            $item['thumbnailUrl'] ?? null,
+            ...(is_array($item['images'] ?? null) ? array_values($item['images']) : []),
+        ];
 
-        return is_string($cover) && str_starts_with($cover, 'https://') ? [$cover] : [];
+        $urls = [];
+        foreach ($candidates as $candidate) {
+            if (is_string($candidate) && str_starts_with($candidate, 'https://') && ! in_array($candidate, $urls, true)) {
+                $urls[] = $candidate;
+            }
+        }
+
+        return array_slice($urls, 0, 5);
     }
 
     /**

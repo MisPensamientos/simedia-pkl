@@ -67,3 +67,20 @@ test('several posts are downloaded together and keep their own pictures', functi
         ->and($stored[9])->toHaveCount(1)
         ->and(array_keys($stored))->toBe([7, 9]);
 });
+
+test('a failed primary cover falls back to the next https candidate', function () {
+    $jpeg = file_get_contents(base_path('tests/Fixtures/pixel.jpg'));
+
+    Http::fake([
+        'cdn.test/broken.jpg' => Http::response('', 403),
+        'cdn.test/fallback.jpg' => Http::response($jpeg, 200, ['Content-Type' => 'image/jpeg']),
+    ]);
+
+    $urls = app(PostImageStore::class)->download([
+        'https://cdn.test/broken.jpg',
+        'https://cdn.test/fallback.jpg',
+    ]);
+
+    expect($urls)->toHaveCount(1)
+        ->and($urls[0])->toContain('/storage/media/instagram/');
+});
