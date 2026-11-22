@@ -1,6 +1,6 @@
-import { useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 
-import { MagicWandIcon, SpinnerGapIcon } from '@phosphor-icons/react'
+import { ArrowClockwiseIcon, ArrowCounterClockwiseIcon, MagicWandIcon, SpinnerGapIcon } from '@phosphor-icons/react'
 import { router } from '@inertiajs/react'
 
 import CarouselArrow from '@/components/simedia/CarouselArrow'
@@ -64,7 +64,17 @@ export const TemplateBuilderDialog = ({
 }) => {
   const [name, setName] = useState(template?.name ?? 'Custom template')
   const [description, setDescription] = useState(template?.description ?? '')
-  const [config, setConfig] = useState<CustomTemplateConfig>(template?.customConfig ?? DEFAULT_CUSTOM_TEMPLATE_CONFIG)
+  const [history, setHistory] = useState<{
+    present: CustomTemplateConfig
+    past: CustomTemplateConfig[]
+    future: CustomTemplateConfig[]
+  }>({
+    present: template?.customConfig ?? DEFAULT_CUSTOM_TEMPLATE_CONFIG,
+    past: [],
+    future: []
+  })
+  const config = history.present
+  const lastHistoryPush = useRef<number>(0)
   const [role, setRole] = useState<TemplateRole>('cover')
   const [aspect, setAspect] = useState<WizardAspect>('4/5')
   const [busy, setBusy] = useState(false)
@@ -90,8 +100,73 @@ export const TemplateBuilderDialog = ({
     ? (['cover', 'content', 'cta'] as const).some((item) => hasRoleDesign(config, item))
     : Boolean(config.html?.trim())
 
-  const patchActive = (updater: (current: RoleTemplateDesign) => RoleTemplateDesign) => {
-    setConfig((current) => patchRoleTemplateConfig(current, activeRoleKey, updater))
+  const commitConfig = useCallback((updater: (current: CustomTemplateConfig) => CustomTemplateConfig, coalesce = false) => {
+    const now = Date.now()
+    const shouldPush = !coalesce || now - lastHistoryPush.current > 400
+    lastHistoryPush.current = now
+
+    setHistory((prev) => {
+      const next = updater(prev.present)
+      if (next === prev.present) return prev
+
+      return {
+        present: next,
+        past: shouldPush ? [...prev.past.slice(-49), prev.present] : prev.past,
+        future: []
+      }
+    })
+  }, [])
+
+  const undo = useCallback(() => {
+    setHistory((prev) => {
+      if (prev.past.length === 0) return prev
+      const previous = prev.past[prev.past.length - 1]
+
+      return {
+        present: previous,
+        past: prev.past.slice(0, -1),
+        future: [prev.present, ...prev.future.slice(0, 49)]
+      }
+    })
+  }, [])
+
+  const redo = useCallback(() => {
+    setHistory((prev) => {
+      if (prev.future.length === 0) return prev
+      const [next, ...rest] = prev.future
+
+      return {
+        present: next,
+        past: [...prev.past.slice(-49), prev.present],
+        future: rest
+      }
+    })
+  }, [])
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      const target = event.target as HTMLElement | null
+      if (target !== null && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)) {
+        return
+      }
+      if (!(event.ctrlKey || event.metaKey)) return
+      const key = event.key.toLowerCase()
+      if (key === 'z' && !event.shiftKey) {
+        event.preventDefault()
+        undo()
+      } else if (key === 'y' || (key === 'z' && event.shiftKey)) {
+        event.preventDefault()
+        redo()
+      }
+    }
+
+    window.addEventListener('keydown', onKeyDown)
+
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [undo, redo])
+
+  const patchActive = (updater: (current: RoleTemplateDesign) => RoleTemplateDesign, coalesce = false) => {
+    commitConfig((current) => patchRoleTemplateConfig(current, activeRoleKey, updater), coalesce)
   }
 
   const selectRole = (next: TemplateRole) => {
@@ -100,7 +175,7 @@ export const TemplateBuilderDialog = ({
   }
 
   const setDesignMode = (designMode: 'shared' | 'per-role') => {
-    setConfig((current) => {
+    commitConfig((current) => {
       if (designMode === 'shared' || current.designMode === 'per-role' || !current.html?.trim()) {
         return { ...current, designMode }
       }
@@ -173,7 +248,7 @@ export const TemplateBuilderDialog = ({
           slotStyles: next.slotStyles ?? {}
         }))
       } else {
-        setConfig({ ...DEFAULT_CUSTOM_TEMPLATE_CONFIG, ...next })
+        commitConfig(() => ({ ...DEFAULT_CUSTOM_TEMPLATE_CONFIG, ...next }))
       }
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'The reference could not be analyzed.')
@@ -249,15 +324,17 @@ export const TemplateBuilderDialog = ({
             <DialogTitle className='text-xl'>{template !== null ? 'Edit template' : 'Create template'}</DialogTitle>
             <DialogDescription>Upload a reference image, choose the input slots, then generate the overlay with AI Vision.</DialogDescription>
           </div>
-          <Button type='button' size='sm' onClick={() => void save()} disabled={busy || name.trim() === '' || (template === null && !hasAnyDesign)}>
-            {busy ? <SpinnerGapIcon aria-hidden='true' className='animate-spin' /> : null}
-            Save template
-          </Button>
+          <div className='flex items-center gap-1.5'>
+            <Button type='button' size='sm' onClick={() => void save()} disabled={busy || name.trim() === '' || (template === null && !hasAnyDesign)}>
+              {busy ? <SpinnerGapIcon aria-hidden='true' className='animate-spin' /> : null}
+              Save template
+            </Button>
+          </div>
         </div>
 
         <div className='grid min-h-0 flex-1 gap-0 overflow-hidden md:grid-cols-[minmax(0,1fr)_22rem]'>
           <div className='bg-muted/40 flex min-h-[320px] flex-col items-center justify-center gap-4 overflow-auto p-5'>
-            <div className='flex w-full justify-start'>
+            <div className='flex w-full items-center justify-between gap-3'>
               <div role='group' aria-label='Canvas ratio' className='bg-muted inline-flex items-center gap-1 rounded-full p-1'>
                 {RATIOS.map((item) => (
                   <button
@@ -272,6 +349,14 @@ export const TemplateBuilderDialog = ({
                     {item}
                   </button>
                 ))}
+              </div>
+              <div className='flex items-center gap-1.5'>
+                <Button type='button' size='icon-sm' variant='outline' onClick={undo} disabled={history.past.length === 0} aria-label='Undo' title='Undo (Ctrl+Z)'>
+                  <ArrowCounterClockwiseIcon aria-hidden='true' />
+                </Button>
+                <Button type='button' size='icon-sm' variant='outline' onClick={redo} disabled={history.future.length === 0} aria-label='Redo' title='Redo (Ctrl+Y)'>
+                  <ArrowClockwiseIcon aria-hidden='true' />
+                </Button>
               </div>
             </div>
             <div className='relative flex min-h-0 w-full flex-1 items-center justify-center'>
@@ -292,8 +377,8 @@ export const TemplateBuilderDialog = ({
                 templateEnabled={Boolean(activeConfig.html.trim()) || template !== null}
                 showSource={activeConfig.slots.source !== false}
                 newsSource='Sumber: Kompas.com'
-                onSlotOffsetChange={(target, offset) => patchActive((current) => ({ ...current, slotOffsets: { ...current.slotOffsets, [target]: offset } }))}
-                onElementStyleChange={(target, patch) => patchActive((current) => ({ ...current, slotStyles: { ...current.slotStyles, [target]: { ...current.slotStyles?.[target], ...patch } } }))}
+                onSlotOffsetChange={(target, offset) => patchActive((current) => ({ ...current, slotOffsets: { ...current.slotOffsets, [target]: offset } }), true)}
+                onElementStyleChange={(target, patch) => patchActive((current) => ({ ...current, slotStyles: { ...current.slotStyles, [target]: { ...current.slotStyles?.[target], ...patch } } }), true)}
                 selectedTarget={selectedTarget}
                 onSelectTarget={setSelectedTarget}
                 className='max-h-full w-auto shadow-lg'
