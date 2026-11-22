@@ -291,10 +291,7 @@ const Accounts = () => {
                     <td className='min-w-0 px-3 py-2 sm:px-4'>
                       <div className='flex min-w-0 items-center gap-2'>
                         <AccountAvatar src={row.profilePictureUrl} className='size-8' />
-                        <div className='flex min-w-0 flex-col'>
-                          <span className='truncate font-medium'>{row.handle}</span>
-                          <span className='text-muted-foreground truncate text-xs'>{row.username}</span>
-                        </div>
+                        <span className='truncate font-medium'>{row.handle}</span>
                       </div>
                     </td>
 
