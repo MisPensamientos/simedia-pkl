@@ -6,6 +6,7 @@ import { toast } from 'sonner'
 
 import ScheduleAddDialog from '@/components/simedia/schedule/ScheduleAddDialog'
 import ScheduleCalendar from '@/components/simedia/schedule/ScheduleCalendar'
+import ScheduleDaySheet from '@/components/simedia/schedule/ScheduleDaySheet'
 import { SimediaEmptyState, SimediaPageHeader } from '@/components/simedia/SimediaUi'
 import { Button } from '@/components/ui/button'
 import AppLayout from '@/layouts/AppLayout'
@@ -86,24 +87,50 @@ const Schedule = () => {
   const [selectedDate, setSelectedDate] = useState(lastDay)
   const [view, setView] = useState<'week' | 'month' | 'list'>('week')
   const [addingDate, setAddingDate] = useState<string | null>(null)
+  const [inspectingDate, setInspectingDate] = useState<string | null>(null)
+  const [accountFilter, setAccountFilter] = useState<string>('all')
+  const [hidePublished, setHidePublished] = useState(false)
 
   // A reload after a write brings the server's own rows, with their real ids; the local rows it
   // replaces were stand-ins with negative ids that no later move or cancel could act on.
   useEffect(() => setPublications(propPublications), [propPublications])
 
+  const visiblePublications = useMemo(
+    () =>
+      publications.filter((publication) => {
+        if (hidePublished && publication.state === 'PUBLISHED') {
+          return false
+        }
+
+        if (accountFilter !== 'all' && String(publication.account_id) !== accountFilter) {
+          return false
+        }
+
+        return true
+      }),
+    [publications, hidePublished, accountFilter]
+  )
+
   const days = weekDays(anchor)
   const shownSelected = days.includes(selectedDate) ? selectedDate : days[0]
 
   const columns = useMemo(
-    () => groupsFor(days, publications, contents),
-    [days, publications, contents]
+    () => groupsFor(days, visiblePublications, contents),
+    [days, visiblePublications, contents]
   )
   // The month grid and the list both read the whole month, so a post shows even when its week is
   // not the one on screen.
   const monthColumns = useMemo(
-    () => groupsFor(monthCells(anchor), publications, contents),
-    [anchor, publications, contents]
+    () => groupsFor(monthCells(anchor), visiblePublications, contents),
+    [anchor, visiblePublications, contents]
   )
+  const inspectingItems = useMemo(() => {
+    if (inspectingDate === null) {
+      return []
+    }
+
+    return groupsFor([inspectingDate], visiblePublications, contents)[0]?.items ?? []
+  }, [inspectingDate, visiblePublications, contents])
   const waiting = waitingContents(publications, contents)
 
   // The server rows, never the local stand-ins: a stand-in id does not exist server-side.
@@ -216,15 +243,18 @@ const Schedule = () => {
     }
   }
 
-  /** Add several drafts to one date, from `start`, `spacing` apart, replacing the old queue. */
-  const placeMany = async (date: string, contentIds: number[], start: string, spacing: number) => {
+  /** Add several drafts using the exact moments previewed in the dialog. */
+  const placeMany = async (
+    date: string,
+    contentIds: number[],
+    moments: { date: string; time: string }[]
+  ) => {
     if (date < lastDay) {
       toast.error('That day has passed. Pick today or later.')
 
       return
     }
 
-    const moments = queueMoments(date, contentIds.length, start, spacing)
     const rows: Publication[] = []
 
     for (const [index, contentId] of contentIds.entries()) {
@@ -275,7 +305,7 @@ const Schedule = () => {
     router.reload()
   }
 
-  /** Move one placed publication to another hour on the same day. */
+  /** Move one placed publication to another hour or day. */
   const moveTime = async (publicationId: number, date: string, time: string) => {
     if (!/^\d{2}:\d{2}$/.test(time)) {
       return
@@ -298,6 +328,29 @@ const Schedule = () => {
       toast.error(caught instanceof Error ? caught.message : 'The time could not be changed.')
       router.reload()
     }
+  }
+
+  /** Drag-and-drop reschedule a pending publication to another day, keeping its hour. */
+  const moveDate = async (publicationId: number, targetDate: string) => {
+    if (targetDate < lastDay) {
+      toast.error('That day has passed. Pick today or later.')
+
+      return
+    }
+
+    const publication = publications.find((entry) => entry.id === publicationId)
+
+    if (!publication || publication.state !== 'PENDING' || !publication.scheduled_at_utc) {
+      return
+    }
+
+    if (dateKey(publication.scheduled_at_utc) === targetDate) {
+      return
+    }
+
+    const time = isoTime(publication.scheduled_at_utc)
+
+    await moveTime(publicationId, targetDate, time)
   }
 
   const cancel = async (publicationId: number) => {
@@ -354,6 +407,10 @@ const Schedule = () => {
             <ScheduleCalendar
               view={view}
               accounts={accounts}
+              accountFilter={accountFilter}
+              onAccountFilterChange={setAccountFilter}
+              hidePublished={hidePublished}
+              onHidePublishedChange={setHidePublished}
               onViewChange={setView}
               columns={columns}
               month={anchor}
@@ -372,7 +429,32 @@ const Schedule = () => {
                   void place(date, content)
                 }
               }}
+              onMovePublication={(publicationId, date) => void moveDate(publicationId, date)}
               onOpenDay={(date) => setAddingDate(date)}
+              onInspectDay={(date) => setInspectingDate(date)}
+              onOpenItem={() => router.visit('/simedia/content')}
+              onCancel={(publicationId) => void cancel(publicationId)}
+              onTimeChange={(publicationId, time) => {
+                const publication = publications.find((candidate) => candidate.id === publicationId)
+
+                if (publication?.scheduled_at_utc) {
+                  void moveTime(publicationId, dateKey(publication.scheduled_at_utc), time)
+                }
+              }}
+            />
+
+            <ScheduleDaySheet
+              open={inspectingDate !== null}
+              date={inspectingDate ?? shownSelected}
+              items={inspectingItems}
+              accounts={accounts}
+              today={lastDay}
+              onOpenChange={(open) => {
+                if (!open) {
+                  setInspectingDate(null)
+                }
+              }}
+              onAddDrafts={(date) => setAddingDate(date)}
               onOpenItem={() => router.visit('/simedia/content')}
               onCancel={(publicationId) => void cancel(publicationId)}
               onTimeChange={(publicationId, time) => {
@@ -387,6 +469,7 @@ const Schedule = () => {
             <ScheduleAddDialog
               open={addingDate !== null}
               date={addingDate ?? shownSelected}
+              today={lastDay}
               contents={waiting}
               accounts={accounts}
               taken={taken}
@@ -396,8 +479,8 @@ const Schedule = () => {
                   setAddingDate(null)
                 }
               }}
-              onSubmit={(contentIds, start, spacing) => {
-                void placeMany(addingDate ?? shownSelected, contentIds, start, spacing)
+              onSubmit={(targetDate, contentIds, moments) => {
+                void placeMany(targetDate, contentIds, moments)
               }}
             />
           </div>

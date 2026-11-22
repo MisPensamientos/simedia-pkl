@@ -132,6 +132,15 @@ export const groupsFor = (
     }
   }
 
+  for (const column of columns) {
+    column.items.sort((left, right) => {
+      const a = left.kind === 'publication' && left.publication.scheduled_at_utc ? new Date(left.publication.scheduled_at_utc).getTime() : 0
+      const b = right.kind === 'publication' && right.publication.scheduled_at_utc ? new Date(right.publication.scheduled_at_utc).getTime() : 0
+
+      return a - b
+    })
+  }
+
   return columns
 }
 
@@ -229,5 +238,40 @@ export const dropMoment = (
   }
 
   return { date, time: date === today ? nextSlot(now) : '09:00' }
+}
+
+/**
+ * Spread `count` items across consecutive days, placing `perDay` items on each day starting at
+ * `time` and spaced `minutes` apart.
+ */
+export const spreadMoments = (
+  date: string,
+  count: number,
+  time: string,
+  perDay: number,
+  minutes: number
+): { date: string; time: string }[] => {
+  if (date === '' || !/^\d{2}:\d{2}$/.test(time) || count <= 0) {
+    return []
+  }
+
+  const daily = Math.max(1, Math.floor(perDay))
+
+  return Array.from({ length: count }, (_, index) => {
+    const dayOffset = Math.floor(index / daily)
+    const slotInDay = index % daily
+    const dayDate = shiftDays(date, dayOffset)
+    const base = new Date(`${dayDate}T${time}:00`)
+    const moment = new Date(base.getTime() + slotInDay * minutes * 60_000)
+
+    return { date: isoDate(moment), time: `${pad(moment.getHours())}:${pad(moment.getMinutes())}` }
+  })
+}
+
+/** Compact date label like `Thu 19` for multi-day schedule previews. */
+export const shortDayLabel = (date: string): string => {
+  const day = new Date(`${date}T00:00:00`)
+
+  return format(day, { weekday: 'short', day: 'numeric' })
 }
 

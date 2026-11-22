@@ -131,16 +131,16 @@ test('the add dialog picks drafts and sets the hour in one panel', function () {
         ->and($dialog)->toContain('taken.get(content.id)');
 });
 
-test('the add dialog shows no list of computed times', function () {
+test('the add dialog previews each selected draft slot and supports multi-day spread', function () {
     $dialog = file_get_contents(resource_path('js/components/simedia/schedule/ScheduleAddDialog.tsx'));
+    $lib = file_get_contents(resource_path('js/lib/schedule.ts'));
 
-    // The Product Owner asked for the times row to go: the ruler of hours already lives on the
-    // cards after they are placed, and here it only ran off the edge.
-    expect($dialog)->not->toContain('Times')
-        ->and($dialog)->not->toContain('queueMoments')
-        ->and($dialog)->not->toContain('crossesMidnight')
-        // One sentence says what the spacing does instead.
-        ->and($dialog)->toContain('minutes after the one before');
+    expect($dialog)->toContain("type='date'")
+        ->and($dialog)->toContain('queueMoments')
+        ->and($dialog)->toContain('spreadMoments')
+        ->and($dialog)->toContain('Spread across days')
+        ->and($dialog)->toContain('Quick time:')
+        ->and($lib)->toContain('export const spreadMoments');
 });
 
 test('a drop places the draft at once and its hour is set in its own card', function () {
@@ -206,20 +206,22 @@ test('a queue that runs past midnight moves its later items to the next day', fu
         ->and($lib)->toContain('export const dropMoment');
 });
 
-test('a day card shows image, account, and hour without a title', function () {
+test('a day card stays compact inside a full-width week grid with overflow sheet', function () {
     $card = file_get_contents(resource_path('js/components/simedia/schedule/ScheduleCard.tsx'));
+    $calendar = file_get_contents(resource_path('js/components/simedia/schedule/ScheduleCalendar.tsx'));
+    $page = file_get_contents(resource_path('js/pages/schedule.tsx'));
 
     expect($card)->toContain('handle')
-        ->and($card)->toContain('line-clamp-2')
-        ->and($card)->toContain('break-all')
-        ->and($card)->toContain('h-[45px] w-9')
         ->and($card)->toContain('object-cover')
-        ->and($card)->toContain('type=\'time\'')
+        ->and($card)->toContain("type='time'")
         ->and($card)->toContain('compact')
+        ->and($card)->toContain('draggable={canCancel}')
         ->and($card)->not->toContain('ContentPreview')
-        ->and(file_get_contents(resource_path('js/components/simedia/schedule/ScheduleCalendar.tsx')))
-        ->toContain('w-[9.5rem]')
-        ->toContain("<ScrollArea orientation='horizontal'");
+        ->and($calendar)->toContain('grid-cols-7')
+        ->and($calendar)->toContain('MAX_WEEK_CARDS')
+        ->and($calendar)->toContain('Hide published')
+        ->and($page)->toContain('ScheduleDaySheet')
+        ->and($page)->toContain('moveDate');
 });
 
 test('the week label names the range and the month view names the month', function () {

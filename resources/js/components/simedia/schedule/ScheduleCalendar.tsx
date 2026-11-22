@@ -5,6 +5,7 @@ import {
   CalendarDotsIcon,
   CaretLeftIcon,
   CaretRightIcon,
+  EyeSlashIcon,
   ListBulletsIcon,
   PlusIcon,
   SquaresFourIcon
@@ -12,7 +13,13 @@ import {
 
 import ScheduleCard from '@/components/simedia/schedule/ScheduleCard'
 import { Button } from '@/components/ui/button'
-import { ScrollArea } from '@/components/ui/scroll-area'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue
+} from '@/components/ui/select'
 import { Skeleton } from '@/components/ui/skeleton'
 import { dayLabel, monthCells } from '@/lib/schedule'
 import { cn } from '@/lib/utils'
@@ -21,6 +28,7 @@ import type { InstagramAccount } from '@/types/narvia-types'
 
 const DAY_LABEL = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
 const DAY_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
+const MAX_WEEK_CARDS = 4
 const VIEWS = [
   { value: 'week', label: 'Week', icon: SquaresFourIcon },
   { value: 'month', label: 'Month', icon: CalendarDotsIcon },
@@ -33,7 +41,8 @@ type CalendarState = 'ready' | 'loading' | 'error'
 const dropHandlers = (
   date: string,
   setOver: (date: string | null) => void,
-  onDrop: (date: string, contentId: number) => void
+  onDrop: (date: string, contentId: number) => void,
+  onMovePublication?: (publicationId: number, date: string) => void
 ) => ({
   onDragOver: (event: DragEvent) => {
     event.preventDefault()
@@ -44,9 +53,17 @@ const dropHandlers = (
     event.preventDefault()
     setOver(null)
 
+    const movedId = Number(event.dataTransfer.getData('application/x-simedia-publication'))
+
+    if (Number.isFinite(movedId) && movedId > 0 && onMovePublication) {
+      onMovePublication(movedId, date)
+
+      return
+    }
+
     const id = Number(event.dataTransfer.getData('text/plain'))
 
-    if (Number.isFinite(id)) {
+    if (Number.isFinite(id) && id > 0) {
       onDrop(date, id)
     }
   }
@@ -71,8 +88,8 @@ const ItemList = ({
 }) => (
   <div
     className={cn(
-      'no-scrollbar flex min-h-0 flex-1 flex-col gap-1.5 overflow-y-auto',
-      compact && 'grid grid-cols-2 gap-2 sm:grid-cols-3'
+      'flex min-h-0 flex-1 flex-col gap-1.5',
+      compact && 'grid grid-cols-1 gap-2 sm:grid-cols-2'
     )}
   >
     {items.map((item) => (
@@ -95,20 +112,38 @@ const ItemList = ({
   </div>
 )
 
-const EmptyDay = ({ over, onOpen }: { over: boolean; onOpen: () => void }) => (
-  <button
-    type='button'
-    aria-dropeffect='copy'
-    onClick={onOpen}
-    className={cn(
-      'text-muted-foreground flex flex-1 flex-col items-center justify-center gap-1.5 rounded-md border border-dashed py-6 text-xs transition-colors',
-      over && 'border-foreground text-foreground'
-    )}
-  >
-    <PlusIcon aria-hidden='true' className='size-3.5' />
-    Add
-  </button>
-)
+const EmptyDay = ({
+  over,
+  isPast,
+  onOpen
+}: {
+  over: boolean
+  isPast: boolean
+  onOpen: () => void
+}) => {
+  if (isPast) {
+    return (
+      <div className='text-muted-foreground/60 flex flex-1 items-center justify-center rounded-md border border-dashed border-border/50 text-xs'>
+        No posts
+      </div>
+    )
+  }
+
+  return (
+    <button
+      type='button'
+      aria-dropeffect='copy'
+      onClick={onOpen}
+      className={cn(
+        'text-muted-foreground hover:border-foreground/40 hover:text-foreground flex flex-1 cursor-pointer flex-col items-center justify-center gap-1.5 rounded-md border border-dashed py-6 text-xs transition-colors',
+        over && 'border-foreground bg-muted/40 text-foreground'
+      )}
+    >
+      <PlusIcon aria-hidden='true' className='size-3.5' />
+      Add
+    </button>
+  )
+}
 
 const WeekGrid = ({
   columns,
@@ -118,7 +153,9 @@ const WeekGrid = ({
   over,
   setOver,
   onDrop,
+  onMovePublication,
   onOpenDay,
+  onInspectDay,
   onOpenItem,
   onCancel,
   onTimeChange
@@ -130,15 +167,19 @@ const WeekGrid = ({
   over: string | null
   setOver: (date: string | null) => void
   onDrop: (date: string, contentId: number) => void
+  onMovePublication?: (publicationId: number, date: string) => void
   onOpenDay: (date: string) => void
+  onInspectDay: (date: string) => void
   onOpenItem: (contentId: number) => void
   onCancel?: (publicationId: number) => void
   onTimeChange?: (publicationId: number, time: string) => void
 }) => (
-  <ScrollArea orientation='horizontal' className='hidden lg:block'>
-  <div className='flex gap-2 pb-3'>
+  <div className='hidden grid-cols-7 gap-2.5 lg:grid'>
     {columns.map((column, index) => {
       const isToday = column.date === today
+      const isPast = column.date < today
+      const visibleItems = column.items.slice(0, MAX_WEEK_CARDS)
+      const hiddenCount = Math.max(0, column.items.length - visibleItems.length)
 
       return (
         <section
@@ -146,29 +187,44 @@ const WeekGrid = ({
           data-date={column.date}
           aria-label={`${DAY_LABEL[index % 7]} ${column.date}`}
           className={cn(
-            'border-border flex h-[28rem] w-[9.5rem] shrink-0 flex-col gap-2 overflow-hidden rounded-lg border p-2',
-            isToday && 'border-foreground'
+            'border-border flex h-[28rem] min-w-0 flex-col gap-2 overflow-hidden rounded-xl border p-2.5 transition-colors',
+            isToday && 'border-foreground',
+            isPast && 'bg-muted/20 opacity-70',
+            over === column.date && !isPast && 'border-foreground bg-muted/40'
           )}
-          {...dropHandlers(column.date, setOver, onDrop)}
+          {...dropHandlers(column.date, setOver, onDrop, onMovePublication)}
         >
           <div className='flex items-start justify-between gap-1'>
-            <div className='flex flex-col'>
-              <span className='text-muted-foreground text-xs'>{DAY_LABEL[index % 7]}</span>
-              {/* Today is marked by the column's border; the number keeps the normal ink. */}
-              <span className='text-lg font-semibold tabular-nums'>
-                {Number(column.date.slice(-2))}
-              </span>
+            <div className='flex min-w-0 flex-col'>
+              <span className='text-muted-foreground truncate text-xs'>{DAY_LABEL[index % 7]}</span>
+              <div className='flex items-center gap-1.5'>
+                <span className='text-lg font-semibold tabular-nums'>
+                  {Number(column.date.slice(-2))}
+                </span>
+                {column.items.length > 0 ? (
+                  <button
+                    type='button'
+                    onClick={() => onInspectDay(column.date)}
+                    aria-label={`View all ${column.items.length} posts on ${dayLabel(column.date)}`}
+                    className='bg-muted hover:bg-muted/80 text-muted-foreground hover:text-foreground inline-flex h-5 cursor-pointer items-center rounded-full px-1.5 text-[11px] font-medium tabular-nums transition-colors'
+                  >
+                    {column.items.length}
+                  </button>
+                ) : null}
+              </div>
             </div>
 
-            <Button
-              type='button'
-              variant='ghost'
-              size='icon-xs'
-              aria-label={`Add a post on ${column.date}`}
-              onClick={() => onOpenDay(column.date)}
-            >
-              <PlusIcon aria-hidden='true' className='size-3.5' />
-            </Button>
+            {!isPast ? (
+              <Button
+                type='button'
+                variant='ghost'
+                size='icon-xs'
+                aria-label={`Add a post on ${column.date}`}
+                onClick={() => onOpenDay(column.date)}
+              >
+                <PlusIcon aria-hidden='true' className='size-3.5' />
+              </Button>
+            ) : null}
           </div>
 
           {state === 'loading' ? (
@@ -177,26 +233,41 @@ const WeekGrid = ({
               <Skeleton className='h-12 w-full' />
             </>
           ) : column.items.length === 0 ? (
-            <EmptyDay over={over === column.date} onOpen={() => onOpenDay(column.date)} />
-          ) : (
-            <ItemList
-              items={column.items}
-              accounts={accounts}
-              onOpenItem={onOpenItem}
-              onCancel={onCancel}
-              onTimeChange={onTimeChange}
+            <EmptyDay
+              over={over === column.date}
+              isPast={isPast}
+              onOpen={() => onOpenDay(column.date)}
             />
+          ) : (
+            <>
+              <ItemList
+                items={visibleItems}
+                accounts={accounts}
+                onOpenItem={onOpenItem}
+                onCancel={onCancel}
+                onTimeChange={onTimeChange}
+              />
+
+              {hiddenCount > 0 ? (
+                <button
+                  type='button'
+                  onClick={() => onInspectDay(column.date)}
+                  className='bg-muted/80 hover:bg-muted text-foreground mt-auto w-full shrink-0 cursor-pointer rounded-lg py-1.5 text-center text-xs font-medium tabular-nums transition-colors'
+                >
+                  +{hiddenCount} more
+                </button>
+              ) : null}
+            </>
           )}
         </section>
       )
     })}
   </div>
-  </ScrollArea>
 )
 
 /**
- * The month: six rows of seven days. A day is a target, not a form — clicking it opens the add
- * dialog for that date, which is the only place a time is set.
+ * The month: six rows of seven days. Clicking a day with posts inspects that day; clicking an
+ * empty future day opens the add dialog.
  */
 const MonthGrid = ({
   month,
@@ -206,7 +277,9 @@ const MonthGrid = ({
   over,
   setOver,
   onDrop,
-  onOpenDay
+  onMovePublication,
+  onOpenDay,
+  onInspectDay
 }: {
   month: string
   columns: DayColumn[]
@@ -215,7 +288,9 @@ const MonthGrid = ({
   over: string | null
   setOver: (date: string | null) => void
   onDrop: (date: string, contentId: number) => void
+  onMovePublication?: (publicationId: number, date: string) => void
   onOpenDay: (date: string) => void
+  onInspectDay: (date: string) => void
 }) => {
   const cells = monthCells(month).map((date) => ({
     date,
@@ -247,10 +322,10 @@ const MonthGrid = ({
               aria-label={`${dayLabel(date)}, ${count} ${count === 1 ? 'post' : 'posts'}`}
               aria-current={isToday ? 'date' : undefined}
               aria-pressed={isSelected}
-              onClick={() => onOpenDay(date)}
-              {...dropHandlers(date, setOver, onDrop)}
+              onClick={() => (count > 0 ? onInspectDay(date) : onOpenDay(date))}
+              {...dropHandlers(date, setOver, onDrop, onMovePublication)}
               className={cn(
-                'bg-background flex min-h-24 flex-col items-start gap-1 p-2 text-left transition-colors',
+                'bg-background flex min-h-24 cursor-pointer flex-col items-start gap-1 p-2 text-left transition-colors',
                 outside && 'text-muted-foreground/60',
                 !isSelected && 'hover:bg-muted',
                 isSelected && 'bg-foreground text-background',
@@ -348,6 +423,7 @@ const PhoneDay = ({
   setOver,
   onOpenDay,
   onDrop,
+  onMovePublication,
   onOpenItem,
   onCancel,
   onTimeChange
@@ -358,65 +434,80 @@ const PhoneDay = ({
   setOver: (date: string | null) => void
   onOpenDay: (date: string) => void
   onDrop: (date: string, contentId: number) => void
+  onMovePublication?: (publicationId: number, date: string) => void
   onOpenItem: (contentId: number) => void
   onCancel?: (publicationId: number) => void
   onTimeChange?: (publicationId: number, time: string) => void
-}) => (
-  <section
-    aria-label={dayLabel(column.date)}
-    className='border-border flex flex-col gap-2 rounded-lg border p-3 lg:hidden'
-    {...dropHandlers(column.date, setOver, onDrop)}
-  >
-    <div className='flex items-center justify-between gap-2'>
-      <h2 className='text-sm font-medium'>
-        {dayLabel(column.date)}
-        <span className='text-muted-foreground font-normal'>
-          {' · '}
-          {column.items.length} {column.items.length === 1 ? 'post' : 'posts'}
-        </span>
-      </h2>
+}) => {
+  const isPast = column.date < today
 
-      <Button type='button' variant='ghost' size='sm' onClick={() => onOpenDay(column.date)}>
-        <PlusIcon aria-hidden='true' className='size-4' />
-        Add
-      </Button>
-    </div>
+  return (
+    <section
+      aria-label={dayLabel(column.date)}
+      className='border-border flex flex-col gap-2 rounded-lg border p-3 lg:hidden'
+      {...dropHandlers(column.date, setOver, onDrop, onMovePublication)}
+    >
+      <div className='flex items-center justify-between gap-2'>
+        <h2 className='text-sm font-medium'>
+          {dayLabel(column.date)}
+          <span className='text-muted-foreground font-normal'>
+            {' · '}
+            {column.items.length} {column.items.length === 1 ? 'post' : 'posts'}
+          </span>
+        </h2>
 
-    {column.items.length === 0 ? (
-      <button
-        type='button'
-        aria-dropeffect='copy'
-        onClick={() => onOpenDay(column.date)}
-        className='text-muted-foreground flex min-h-40 flex-col items-center justify-center gap-2 rounded-md border border-dashed text-xs'
-      >
-        <CalendarDotsIcon aria-hidden='true' className='size-5' />
-        Nothing on {column.date === today ? 'today' : 'this day'} yet.
-      </button>
-    ) : (
-      <ItemList
-        items={column.items}
-        accounts={accounts}
-        compact
-        onOpenItem={onOpenItem}
-        onCancel={onCancel}
-        onTimeChange={onTimeChange}
-      />
-    )}
-  </section>
-)
+        {!isPast ? (
+          <Button type='button' variant='ghost' size='sm' onClick={() => onOpenDay(column.date)}>
+            <PlusIcon aria-hidden='true' className='size-4' />
+            Add
+          </Button>
+        ) : null}
+      </div>
+
+      {column.items.length === 0 ? (
+        isPast ? (
+          <p className='text-muted-foreground flex min-h-32 items-center justify-center rounded-md border border-dashed text-xs'>
+            No posts on this day.
+          </p>
+        ) : (
+          <button
+            type='button'
+            aria-dropeffect='copy'
+            onClick={() => onOpenDay(column.date)}
+            className='text-muted-foreground flex min-h-40 flex-col items-center justify-center gap-2 rounded-md border border-dashed text-xs'
+          >
+            <CalendarDotsIcon aria-hidden='true' className='size-5' />
+            Nothing on {column.date === today ? 'today' : 'this day'} yet.
+          </button>
+        )
+      ) : (
+        <ItemList
+          items={column.items}
+          accounts={accounts}
+          compact
+          onOpenItem={onOpenItem}
+          onCancel={onCancel}
+          onTimeChange={onTimeChange}
+        />
+      )}
+    </section>
+  )
+}
 
 /**
  * The Schedule calendar.
  *
- * One toolbar drives all three views: arrows step a week or a month, the label names what is shown,
- * and the tabs change the shape. There is no drawer and no sideways scroll — every date is either
- * on screen or one arrow away.
+ * One toolbar drives all three views, account filtering, and published visibility.
  */
 export const ScheduleCalendar = ({
   view,
   onViewChange,
   month,
   accounts,
+  accountFilter,
+  onAccountFilterChange,
+  hidePublished,
+  onHidePublishedChange,
   title,
   columns,
   monthColumns,
@@ -428,7 +519,9 @@ export const ScheduleCalendar = ({
   onToday,
   onSelectDate,
   onDrop,
+  onMovePublication,
   onOpenDay,
+  onInspectDay,
   onOpenItem,
   onCancel,
   onTimeChange
@@ -436,6 +529,10 @@ export const ScheduleCalendar = ({
   view: CalendarView
   onViewChange: (view: CalendarView) => void
   accounts: InstagramAccount[]
+  accountFilter: string
+  onAccountFilterChange: (accountId: string) => void
+  hidePublished: boolean
+  onHidePublishedChange: (next: boolean) => void
   /** The month the label names, as any date inside it. */
   month: string
   /** `2 – 8 Nov 2026` or `November 2026`, depending on the view. */
@@ -451,7 +548,9 @@ export const ScheduleCalendar = ({
   onToday: () => void
   onSelectDate: (date: string) => void
   onDrop: (date: string, contentId: number) => void
+  onMovePublication?: (publicationId: number, date: string) => void
   onOpenDay: (date: string) => void
+  onInspectDay: (date: string) => void
   onOpenItem: (contentId: number) => void
   onCancel?: (publicationId: number) => void
   onTimeChange?: (publicationId: number, time: string) => void
@@ -459,6 +558,7 @@ export const ScheduleCalendar = ({
   const [over, setOver] = useState<string | null>(null)
   const selected = columns.find((column) => column.date === selectedDate) ?? columns[0]
   const tabs = useRef<HTMLDivElement>(null)
+  const selectedAccount = accounts.find((entry) => String(entry.id) === accountFilter) ?? null
 
   if (state === 'error') {
     return (
@@ -485,7 +585,7 @@ export const ScheduleCalendar = ({
             <CaretLeftIcon aria-hidden='true' className='size-4' />
           </Button>
 
-          <span className='min-w-44 text-sm font-medium tabular-nums'>{title}</span>
+          <span className='min-w-40 text-sm font-medium tabular-nums'>{title}</span>
 
           <Button
             type='button'
@@ -502,29 +602,60 @@ export const ScheduleCalendar = ({
           </Button>
         </div>
 
-        {/* Below `lg` there is no room for a week of columns, so the day panel is the only view and
-            the tabs would switch between three views that all look the same. */}
-        <div
-          ref={tabs}
-          role='tablist'
-          aria-label='Calendar view'
-          className='bg-muted hidden items-center gap-0.5 rounded-md p-0.5 lg:flex'
-        >
-          {VIEWS.map((entry) => (
-            <Button
-              key={entry.value}
-              type='button'
-              role='tab'
-              aria-selected={view === entry.value}
-              variant={view === entry.value ? 'secondary' : 'ghost'}
-              size='sm'
-              onClick={() => onViewChange(entry.value)}
-              className='gap-1.5'
-            >
-              <entry.icon aria-hidden='true' className='size-3.5' />
-              {entry.label}
-            </Button>
-          ))}
+        <div className='flex flex-wrap items-center gap-2'>
+          {accounts.length > 1 ? (
+            <Select value={accountFilter} onValueChange={(value) => onAccountFilterChange(value ?? 'all')}>
+              <SelectTrigger aria-label='Filter by account' className='h-8 w-40 text-xs'>
+                <SelectValue placeholder='All accounts'>
+                  {selectedAccount ? `@${selectedAccount.handle}` : 'All accounts'}
+                </SelectValue>
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value='all'>All accounts</SelectItem>
+                {accounts.map((account) => (
+                  <SelectItem key={account.id} value={String(account.id)}>
+                    @{account.handle}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          ) : null}
+
+          <Button
+            type='button'
+            variant={hidePublished ? 'secondary' : 'outline'}
+            size='sm'
+            aria-pressed={hidePublished}
+            onClick={() => onHidePublishedChange(!hidePublished)}
+            className='gap-1.5 text-xs'
+          >
+            <EyeSlashIcon aria-hidden='true' className='size-3.5' />
+            Hide published
+          </Button>
+
+          {/* Below `lg` there is no room for a week of columns, so the day panel is the only view. */}
+          <div
+            ref={tabs}
+            role='tablist'
+            aria-label='Calendar view'
+            className='bg-muted hidden items-center gap-0.5 rounded-md p-0.5 lg:flex'
+          >
+            {VIEWS.map((entry) => (
+              <Button
+                key={entry.value}
+                type='button'
+                role='tab'
+                aria-selected={view === entry.value}
+                variant={view === entry.value ? 'secondary' : 'ghost'}
+                size='sm'
+                onClick={() => onViewChange(entry.value)}
+                className='gap-1.5'
+              >
+                <entry.icon aria-hidden='true' className='size-3.5' />
+                {entry.label}
+              </Button>
+            ))}
+          </div>
         </div>
       </div>
 
@@ -537,7 +668,9 @@ export const ScheduleCalendar = ({
           over={over}
           setOver={setOver}
           onDrop={onDrop}
+          onMovePublication={onMovePublication}
           onOpenDay={onOpenDay}
+          onInspectDay={onInspectDay}
           onOpenItem={onOpenItem}
           onCancel={onCancel}
           onTimeChange={onTimeChange}
@@ -553,7 +686,9 @@ export const ScheduleCalendar = ({
           over={over}
           setOver={setOver}
           onDrop={onDrop}
+          onMovePublication={onMovePublication}
           onOpenDay={onOpenDay}
+          onInspectDay={onInspectDay}
         />
       ) : null}
 
@@ -582,7 +717,7 @@ export const ScheduleCalendar = ({
                 aria-current={isToday ? 'date' : undefined}
                 aria-label={dayLabel(column.date)}
                 onClick={() => onSelectDate(column.date)}
-                {...dropHandlers(column.date, setOver, onDrop)}
+                {...dropHandlers(column.date, setOver, onDrop, onMovePublication)}
                 className={cn(
                   'flex min-h-11 flex-col items-center justify-center gap-0.5 rounded-md py-1 tabular-nums transition-colors',
                   isSelected ? 'bg-foreground text-background' : 'hover:bg-muted',
@@ -611,6 +746,7 @@ export const ScheduleCalendar = ({
             setOver={setOver}
             onOpenDay={onOpenDay}
             onDrop={onDrop}
+            onMovePublication={onMovePublication}
             onOpenItem={onOpenItem}
             onCancel={onCancel}
             onTimeChange={onTimeChange}
