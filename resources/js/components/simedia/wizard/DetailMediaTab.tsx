@@ -3,16 +3,19 @@ import { useState, type FormEvent } from 'react'
 import {
   GlobeIcon,
   ImageSquareIcon,
+  SparkleIcon,
   SpinnerGapIcon,
   VideoCameraIcon,
   WarningCircleIcon
 } from '@phosphor-icons/react'
 
+import { ImageStylePopover } from '@/components/simedia/create/ImageStylePicker'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { Skeleton } from '@/components/ui/skeleton'
+import { drawSlideImage } from '@/lib/content-generation'
 import { useMediaScrape, type ImportedMedia, type ScrapedMediaItem } from '@/hooks/use-media-scrape'
 import { cn } from '@/lib/utils'
 
@@ -32,15 +35,64 @@ const formatDimensions = (item: ScrapedMediaItem): string => {
 }
 
 /**
- * Paste a media URL, inspect it, then import exactly one candidate.
+ * The media tab: draw a new picture for this slide, or replace it with one from a URL.
  *
- * The two-stage flow is deliberate: inspection is cheap and safe, while import writes a file to this
- * origin. Nothing is imported before the operator picks a card.
+ * Drawing is one slide at a time on purpose — an operator who wants a different look for slide 3
+ * should not pay for slides 1 and 2 again.
  */
-export const DetailMediaTab = ({ onImported }: { onImported: (media: ImportedMedia) => void }) => {
+export const DetailMediaTab = ({
+  onImported,
+  slideIndex = 0,
+  contentId = null,
+  versionId = null,
+  style = 'photo',
+  onStyleChange,
+  onGenerated
+}: {
+  onImported: (media: ImportedMedia) => void
+  slideIndex?: number
+  contentId?: number | null
+  versionId?: string | null
+  style?: string
+  onStyleChange?: (value: string) => void
+  onGenerated?: (url: string) => void
+}) => {
   const [url, setUrl] = useState('')
   const [failedPreviews, setFailedPreviews] = useState<string[]>([])
+  const [drawing, setDrawing] = useState(false)
+  const [drawError, setDrawError] = useState<string | null>(null)
   const media = useMediaScrape()
+  const canDraw = contentId !== null && versionId !== null && onGenerated !== undefined
+
+  const draw = async () => {
+    if (!canDraw || drawing) {
+      return
+    }
+
+    const numericVersion = Number(versionId)
+
+    if (!Number.isFinite(numericVersion)) {
+      return
+    }
+
+    setDrawing(true)
+    setDrawError(null)
+
+    try {
+      const drawn = await drawSlideImage({
+        contentId: contentId as number,
+        versionId: numericVersion,
+        slideIndex,
+        style
+      })
+
+      onGenerated?.(drawn)
+    } catch (caught) {
+      setDrawError(caught instanceof Error ? caught.message : 'The image could not be drawn.')
+    } finally {
+      setDrawing(false)
+    }
+  }
 
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
@@ -70,6 +122,50 @@ export const DetailMediaTab = ({ onImported }: { onImported: (media: ImportedMed
 
   return (
     <div className='flex flex-col gap-3'>
+      <div className='border-border flex flex-col gap-2 rounded-md border p-2.5'>
+        <div className='flex items-start justify-between gap-2'>
+          <div className='flex min-w-0 flex-col gap-0.5'>
+            <span className='text-sm font-medium'>Draw this slide</span>
+            <span className='text-muted-foreground text-[11px] leading-4'>
+              One image, in the chosen style. It replaces the picture on this slide.
+            </span>
+          </div>
+
+          {onStyleChange && <ImageStylePopover value={style} onChange={onStyleChange} align='end' disabled={drawing} />}
+        </div>
+
+        <Button
+          type='button'
+          size='sm'
+          className='h-9 gap-1.5'
+          disabled={!canDraw || drawing}
+          onClick={() => void draw()}
+        >
+          {drawing ? (
+            <SpinnerGapIcon aria-hidden='true' className='size-4 animate-spin motion-reduce:animate-none' />
+          ) : (
+            <SparkleIcon aria-hidden='true' className='size-4' />
+          )}
+          {drawing ? 'Drawing…' : 'Generate'}
+        </Button>
+
+        {!canDraw && (
+          <p className='text-muted-foreground text-[11px] leading-4'>
+            Save the draft first, then this slide can be drawn.
+          </p>
+        )}
+
+        {drawError && (
+          <div
+            role='alert'
+            className='border-destructive/40 bg-destructive/10 text-destructive flex gap-2 rounded-md border p-2 text-xs leading-5'
+          >
+            <WarningCircleIcon aria-hidden='true' className='mt-0.5 size-4 shrink-0' />
+            <span>{drawError}</span>
+          </div>
+        )}
+      </div>
+
       <form onSubmit={submit} className='flex flex-col gap-2'>
         <label htmlFor='detail-media-url' className='text-sm font-medium'>
           Replace with a URL

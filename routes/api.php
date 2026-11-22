@@ -4,6 +4,7 @@ use App\Http\Controllers\Api\V1\ContentBatchController;
 use App\Http\Controllers\Api\V1\ContentController;
 use App\Http\Controllers\Api\V1\ContentGenerationController;
 use App\Http\Controllers\Api\V1\ImageGenerationBatchController;
+use App\Http\Controllers\Api\V1\ImageStyleController;
 use App\Http\Controllers\Api\V1\InstagramAccountController;
 use App\Http\Controllers\Api\V1\InstagramPostController;
 use App\Http\Controllers\Api\V1\JobLogController;
@@ -122,6 +123,8 @@ Route::middleware(['web', 'auth', 'throttle:60,1'])->prefix('v1')->name('api.v1.
         ->name('contents.generations.store');
     Route::get('/contents/{content}/generations/{generation}', [ContentGenerationController::class, 'show'])
         ->name('contents.generations.show');
+
+    Route::get('/image-styles', [ImageStyleController::class, 'index'])->name('image-styles.index');
 
     Route::post('/contents/{content}/image-generations/batches', [ImageGenerationBatchController::class, 'store'])
         ->name('contents.image-generations.batches.store');

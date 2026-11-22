@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { ArrowsClockwiseIcon, InstagramLogoIcon, MapPinIcon, NewspaperIcon } from '@phosphor-icons/react'
 import { toast } from 'sonner'
 
+import { ImageStylePopover } from '@/components/simedia/create/ImageStylePicker'
 import { ReferenceCard } from '@/components/simedia/reference/ReferenceCard'
 import { SimediaEmptyState } from '@/components/simedia/SimediaUi'
 import { Button } from '@/components/ui/button'
@@ -73,7 +74,9 @@ export const CreatePickDialog = ({
   posts,
   selectedId,
   slideCount,
+  imageStyle,
   onSlideCountChange,
+  onImageStyleChange,
   onKindChange,
   onSelect,
   onScopeChange,
@@ -86,7 +89,10 @@ export const CreatePickDialog = ({
   posts: InstagramPost[]
   selectedId: string | null
   slideCount: number
+  /** The style every slide starts from; the media tab can override it per slide later. */
+  imageStyle: string
   onSlideCountChange: (count: number) => void
+  onImageStyleChange: (value: string) => void
   onKindChange: (kind: ReferenceKind) => void
   onSelect: (reference: WizardReference) => void
   onScopeChange: (scope: 'national' | 'local') => void
@@ -220,6 +226,8 @@ export const CreatePickDialog = ({
         </TabsList>
 
         <div className='ml-auto flex items-center gap-2'>
+          <ImageStylePopover value={imageStyle} onChange={onImageStyleChange} align='end' />
+
           <label htmlFor='reference-slides' className='flex items-center gap-2 text-sm'>
             <span className='text-muted-foreground text-xs font-medium'>Slides</span>
             <Input

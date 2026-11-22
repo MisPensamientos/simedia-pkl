@@ -154,8 +154,9 @@ Endpoint JSON berada di bawah `/api/v1`. Halaman memakainya untuk mutasi; tiga e
 | PATCH /contents/{id}/selected-version | Memilih versi teks; job AI tidak pernah memilih sendiri |
 | POST /contents/{id}/generations | Antre job teks AI; menerima `scope`, `instructions`, dan `stance` opsional; menjawab 202 |
 | GET /contents/{id}/generations/{generation} | Status satu generasi teks |
-| POST /contents/{id}/image-generations/batches | Antre batch gambar untuk slide yang belum punya foto; menjawab 202 |
+| POST /contents/{id}/image-generations/batches | Antre batch gambar; menerima `slide_indexes`, `style` opsional, `styles` per slide (`{"2":"anime"}`), dan `replace` untuk menimpa foto yang sudah ada; prompt dibangun per slide dengan gayanya sendiri; menjawab 202 |
 | GET /contents/{id}/image-generations/batches/{batch} | Status satu batch gambar |
+| GET /image-styles | Katalog gaya gambar dari `ImageStyle::options()` (16 gaya, 4 keluarga), di-cache satu jam |
 | GET /publications | Daftar publikasi milik pengguna, terbaru dulu |
 | GET /publications/{id} | Satu publikasi beserta percobaannya |
 | POST /publications/{id}/cancel | Membatalkan publikasi yang belum dikirim |

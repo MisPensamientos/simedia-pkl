@@ -469,6 +469,9 @@ export const CreateFlow = ({
   const [kind, setKind] = useState<ReferenceKind | null>(null)
   const [reference, setReference] = useState<WizardReference>(null)
   const [slideCount, setSlideCount] = useState(1)
+  // Null means "the operator has not chosen here": an edited draft keeps the style it was saved
+  // with, and a new draft falls back to the default.
+  const [imageStyle, setImageStyle] = useState<string | null>(null)
   const [scope, setScope] = useState<'national' | 'local'>('national')
   const [generated, setGenerated] = useState<Partial<WizardDraft> | null>(initialDraft)
   // The row being edited. Seeded from `?draft=`, or every save fell through to POST and left a
@@ -551,7 +554,11 @@ export const CreateFlow = ({
   })
 
   const wizardSeed = generated ?? draftSeedForReference(reference, news, instagramPosts)
-  const wizardDraft = account ? { ...wizardSeed, accountName: account.handle } : wizardSeed
+  // A style picked in the setup wins; an edited draft keeps the style it was saved with.
+  const wizardStyle = imageStyle ?? wizardSeed.imageStyle ?? 'photo'
+  const wizardDraft = account
+    ? { ...wizardSeed, accountName: account.handle, imageStyle: wizardStyle }
+    : { ...wizardSeed, imageStyle: wizardStyle }
 
   return (
     <>
@@ -566,6 +573,8 @@ export const CreateFlow = ({
             kind={kind}
             scope={scope}
             slideCount={slideCount}
+            imageStyle={imageStyle ?? 'photo'}
+            onImageStyleChange={setImageStyle}
             initialStep={setupResume}
             onAccountChange={setAccount}
             onModeChange={(next) => {
@@ -605,7 +614,7 @@ export const CreateFlow = ({
               setStage('ai-process')
               // A retry for the same reference reuses the draft it already saved; only a different
               // pick starts a new seed. Otherwise every retry leaves a second, empty draft behind.
-              void generation.start(result.reference, draftContentId)
+              void generation.start(result.reference, draftContentId, imageStyle)
             }}
             onClose={leave}
             // Reload the page props in place, without leaving the setup: the picker must stay open
@@ -651,6 +660,7 @@ export const CreateFlow = ({
               flowLabels={flowSteps(mode === 'ai')}
               flowOffset={flowSetupCount(mode === 'ai')}
               initialDraft={wizardDraft}
+              contentId={draftContentId}
               // An edited draft already has its pictures, so it opens on Detail and can step back to
               // Media; a fresh draft starts wherever its seed puts it.
               startAt={generated ? (initialDraft ? (initialStep ?? 1) : 0) : undefined}

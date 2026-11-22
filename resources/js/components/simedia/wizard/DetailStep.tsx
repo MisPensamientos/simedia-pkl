@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import { ArrowLeftIcon, ArrowRightIcon, CircleDashedIcon, ImageSquareIcon } from '@phosphor-icons/react'
 
 import CarouselArrow from '@/components/simedia/CarouselArrow'
+import { ImageStylePopover } from '@/components/simedia/create/ImageStylePicker'
 import TemplateSlide, { type TemplateRole } from '@/components/simedia/wizard/TemplateSlide'
 import { VideoPlayToggle } from '@/components/simedia/VideoPlayToggle'
 import TextField from '@/components/simedia/wizard/TextField'
@@ -75,6 +76,10 @@ export const DetailStep = ({
   onCreditInCaption,
   newsSource,
   lockStaticFields = false,
+  contentId = null,
+  imageStyle = 'photo',
+  onImageStyleChange,
+  onSlideImageGenerated,
   tab,
   onTabChange,
   invalidFields = []
@@ -94,6 +99,13 @@ export const DetailStep = ({
   onShowSource: (value: boolean) => void
   onCreditInCaption: (value: boolean) => void
   newsSource?: string | null
+  /** The saved draft's id; a slide can only be drawn once the row exists. */
+  contentId?: number | null
+  /** The style every new image starts from, held by the draft. */
+  imageStyle?: string
+  onImageStyleChange?: (value: string) => void
+  /** A freshly drawn picture replaces the media of that slide. */
+  onSlideImageGenerated?: (slideIndex: number, url: string) => void
   /** Editorial Card owns category and opening; the editor cannot change them. */
   lockStaticFields?: boolean
   tab: DetailTabKey
@@ -328,6 +340,19 @@ export const DetailStep = ({
         <div className='no-scrollbar min-h-0 flex-1 overflow-y-auto'>
           <TabsContent value='text'>
             <div className='flex flex-col gap-4'>
+              <div className='border-border flex items-center justify-between gap-3 border-b pb-3'>
+                <div className='flex min-w-0 flex-col gap-0.5'>
+                  <Label className='text-sm font-medium'>Image style</Label>
+                  <p className='text-muted-foreground text-xs leading-4'>
+                    Applies to the next image you generate. Slides that already have a picture keep it.
+                  </p>
+                </div>
+
+                {onImageStyleChange && (
+                  <ImageStylePopover value={imageStyle} onChange={onImageStyleChange} align='end' />
+                )}
+              </div>
+
               <div className='border-border flex flex-col gap-2 border-b pb-3'>
                 <div className='flex items-center justify-between gap-3'>
                   <Label htmlFor='slide-template-enabled' className='text-sm font-medium'>
@@ -524,7 +549,15 @@ export const DetailStep = ({
           </TabsContent>
 
           <TabsContent value='media'>
-            <DetailMediaTab onImported={(media) => onReplaceSlideMedia?.(safeIndex, media)} />
+            <DetailMediaTab
+              onImported={(media) => onReplaceSlideMedia?.(safeIndex, media)}
+              slideIndex={safeIndex}
+              contentId={contentId}
+              versionId={draft.selectedVersionId}
+              style={imageStyle}
+              onStyleChange={onImageStyleChange}
+              onGenerated={(url) => onSlideImageGenerated?.(safeIndex, url)}
+            />
           </TabsContent>
 
           <TabsContent value='caption'>

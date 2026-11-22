@@ -65,6 +65,9 @@ class ImageGenerationBatchController extends Controller
 
         $slideCount = max(2, min(5, count($version->slide_bodies ?? $version->slide_headlines ?? [])));
         $urls = is_array($version->slide_media_urls) ? $version->slide_media_urls : [];
+        // Replacing a picture the operator already has is an explicit request, never a side effect
+        // of asking for the slide again.
+        $replace = (bool) ($validated['replace'] ?? false);
 
         foreach ($indexes as $index) {
             if ($index >= $slideCount) {
@@ -73,7 +76,7 @@ class ImageGenerationBatchController extends Controller
                 ]);
             }
 
-            if (is_string($urls[$index] ?? null) && $urls[$index] !== '') {
+            if (! $replace && is_string($urls[$index] ?? null) && $urls[$index] !== '') {
                 throw ValidationException::withMessages([
                     'slide_indexes' => "Slide {$index} already has media.",
                 ]);
@@ -93,11 +96,14 @@ class ImageGenerationBatchController extends Controller
         abort_unless($generator->isConfigured(), 503, 'The image provider is not configured.');
 
         $style = $content->image_style ?? ImageStyle::Photo;
+        $styles = (array) ($validated['styles'] ?? []);
 
         $prompts = [];
 
         foreach ($indexes as $index) {
-            $prompt = $promptBuilder->build($content, $version, $index, $style, anonymousPeople: $index >= 1);
+            // A per-slide override wins over the content's style; the whole batch keeps its own.
+            $slideStyle = ImageStyle::tryFrom((string) ($styles[$index] ?? $styles[(string) $index] ?? '')) ?? $style;
+            $prompt = $promptBuilder->build($content, $version, $index, $slideStyle, anonymousPeople: $index >= 1);
             $promptGuard->assertSafe($prompt);
             $prompts[$index] = $prompt;
         }

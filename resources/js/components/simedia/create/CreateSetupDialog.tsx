@@ -21,6 +21,7 @@ export type SetupResult = {
   slideCount: number
   scope: 'national' | 'local'
   reference: WizardReference
+  imageStyle: string
 }
 
 const STEP_ORDER: SetupStep[] = ['account', 'how', 'reference']
@@ -63,11 +64,13 @@ export const CreateSetupDialog = ({
   kind,
   scope,
   slideCount,
+  imageStyle,
   initialStep,
   onAccountChange,
   onModeChange,
   onSourceChange,
   onSlideCountChange,
+  onImageStyleChange,
   onReferenceChange,
   onScopeChange,
   onStart,
@@ -83,12 +86,14 @@ export const CreateSetupDialog = ({
   kind: ReferenceKind | null
   scope: 'national' | 'local'
   slideCount: number
+  imageStyle: string
   /** The setup question to reopen when the wizard steps back; defaults to the first. */
   initialStep?: SetupStep
   onAccountChange: (account: InstagramAccount) => void
   onModeChange: (mode: CreateMode) => void
   onSourceChange: (kind: ReferenceKind) => void
   onSlideCountChange: (count: number) => void
+  onImageStyleChange: (value: string) => void
   onReferenceChange: (reference: WizardReference) => void
   onScopeChange: (scope: 'national' | 'local') => void
   onStart: (result: SetupResult) => void
@@ -157,7 +162,7 @@ export const CreateSetupDialog = ({
       return
     }
 
-    onStart({ account, mode, kind, slideCount, scope, reference })
+    onStart({ account, mode, kind, slideCount, scope, reference, imageStyle })
   }
 
   const copy = STEP_COPY[current]
@@ -293,7 +298,9 @@ export const CreateSetupDialog = ({
                 posts={posts}
                 selectedId={reference?.id ?? null}
                 slideCount={slideCount}
+                imageStyle={imageStyle}
                 onSlideCountChange={onSlideCountChange}
+                onImageStyleChange={onImageStyleChange}
                 onKindChange={onSourceChange}
                 onSelect={onReferenceChange}
                 onScopeChange={onScopeChange}

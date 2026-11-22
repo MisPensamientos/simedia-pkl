@@ -41,7 +41,8 @@ export const useAiGeneration = ({
 
   const start = useCallback(async (
     picked?: { kind: 'news' | 'instagram'; id: string } | null,
-    existingContentId?: number | null
+    existingContentId?: number | null,
+    imageStyle?: string | null
   ) => {
     const chosen = picked ?? reference
 
@@ -75,6 +76,7 @@ export const useAiGeneration = ({
         caption: article?.summary || post?.caption || title,
         hashtags: post?.hashtags ?? [],
         media_url: seedMedia[0] ?? null,
+        image_style: imageStyle ?? 'photo',
         news_source: article?.source ?? null,
         news_url: article?.url ?? null,
         supporting_text: article?.summary ?? post?.opening ?? null,
@@ -110,7 +112,7 @@ export const useAiGeneration = ({
         throw new Error('The draft was saved without a text version.')
       }
 
-      const draft = await generateContent({ contentId, versionId, slides, seedMedia })
+      const draft = await generateContent({ contentId, versionId, slides, seedMedia, style: imageStyle ?? undefined })
 
       if (cancelled()) {
         return

@@ -53,6 +53,60 @@ export const contentRequest = async <T,>(method: string, url: string, body?: unk
 const sleep = (ms: number) => new Promise((resolve) => window.setTimeout(resolve, ms))
 
 /**
+ * Draw exactly one slide, on demand, from the media tab.
+ *
+ * Same endpoint the create flow uses, narrowed to one index and marked `replace` because the
+ * operator is deliberately overwriting the picture that slide already has.
+ */
+export const drawSlideImage = async ({
+  contentId,
+  versionId,
+  slideIndex,
+  style
+}: {
+  contentId: number
+  versionId: number
+  slideIndex: number
+  style?: string
+}): Promise<string> => {
+  const started = await contentRequest<{ data: ImageGenerationBatch }>(
+    'POST',
+    `/api/v1/contents/${contentId}/image-generations/batches`,
+    {
+      version_id: versionId,
+      slide_indexes: [slideIndex],
+      replace: true,
+      ...(style === undefined ? {} : { style })
+    }
+  )
+
+  let batch = started.data
+  const deadline = Date.now() + GENERATION_WAIT_MS
+
+  while (batch.status !== 'completed' && batch.status !== 'partial' && batch.status !== 'failed') {
+    if (Date.now() >= deadline) {
+      throw new Error('This image is taking longer than usual. Check the slide again in a moment.')
+    }
+
+    await sleep(GENERATION_POLL_MS)
+    batch = (
+      await contentRequest<{ data: ImageGenerationBatch }>(
+        'GET',
+        `/api/v1/contents/${contentId}/image-generations/batches/${batch.id}`
+      )
+    ).data
+  }
+
+  const url = batch.items.find((item) => item.slide_index === slideIndex && item.url !== null)?.url ?? null
+
+  if (url === null) {
+    throw new Error(batch.error ?? 'The slide image could not be generated.')
+  }
+
+  return url
+}
+
+/**
  * The expensive half of Create: ask the model for a full version, select it, then draw the slides
  * that have no picture. Shared with Sentiment so both surfaces spend the same calls and obey the
  * same timeout.
@@ -65,6 +119,7 @@ export const generateContent = async ({
   versionId,
   slides,
   seedMedia,
+  style,
   onPhase,
   instructions,
   stance
@@ -73,6 +128,8 @@ export const generateContent = async ({
   versionId: number
   slides: number
   seedMedia: string[]
+  /** The style chosen in the reference step; the server falls back to the content's own. */
+  style?: string
   onPhase?: (phase: 'writing' | 'drawing') => void
   instructions?: string
   stance?: 'contra' | 'pro'
@@ -127,7 +184,7 @@ export const generateContent = async ({
       const startedBatch = await contentRequest<{ data: ImageGenerationBatch }>(
         'POST',
         `/api/v1/contents/${contentId}/image-generations/batches`,
-        { version_id: aiVersionId, slide_indexes: missing }
+        { version_id: aiVersionId, slide_indexes: missing, ...(style === undefined ? {} : { style }) }
       )
 
       let batch = startedBatch.data

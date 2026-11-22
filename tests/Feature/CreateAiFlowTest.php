@@ -16,12 +16,15 @@ test('the ai flow seeds a draft, writes it, selects the version, then draws the 
     $hook = file_get_contents(resource_path('js/lib/use-ai-generation.ts'));
     $pipeline = file_get_contents(resource_path('js/lib/content-generation.ts'));
 
-    $generate = strpos($pipeline, '/generations`');
-    $select = strpos($pipeline, '/selected-version');
-    $batch = strpos($pipeline, '/image-generations/batches');
+    // Scoped to the pipeline function: the media tab draws a slide with the same endpoint, and its
+    // call sits earlier in the file.
+    $body = substr($pipeline, (int) strpos($pipeline, 'export const generateContent'));
+    $generate = strpos($body, '/generations`');
+    $select = strpos($body, '/selected-version');
+    $batch = strpos($body, '/image-generations/batches');
 
     expect($hook)->toContain("'/api/v1/contents'")
-        ->and($hook)->toContain('generateContent({ contentId, versionId, slides, seedMedia })')
+        ->and($hook)->toContain('generateContent({ contentId, versionId, slides, seedMedia, style: imageStyle ?? undefined })')
         ->and($generate)->not->toBeFalse()
         ->and($select)->not->toBeFalse()
         ->and($batch)->not->toBeFalse()
@@ -34,7 +37,7 @@ test('a seeded reference always uses the selected target account name', function
     $flow = file_get_contents(resource_path('js/components/simedia/create/CreateFlow.tsx'));
 
     expect($flow)->toContain('accountName: account?.handle ?? seed.accountName')
-        ->and($flow)->toContain('{ ...wizardSeed, accountName: account.handle }');
+        ->and($flow)->toContain('{ ...wizardSeed, accountName: account.handle, imageStyle: wizardStyle }');
 });
 
 test('an Instagram Reels reference seeds a one-video draft and skips image generation', function () {

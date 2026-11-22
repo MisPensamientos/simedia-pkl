@@ -8,6 +8,7 @@ use App\Enums\ImageStyle;
 use App\Enums\VersionSource;
 use App\Jobs\GenerateImageBatchJob;
 use App\Models\Content;
+use App\Models\ImageGeneration;
 use App\Models\ImageGenerationBatch;
 use App\Models\InstagramAccount;
 use App\Models\User;
@@ -126,6 +127,52 @@ test('a slide that already has media is rejected rather than overwritten', funct
         'version_id' => $content->selected_version_id,
         'slide_indexes' => [0],
     ])->assertStatus(422);
+});
+
+test('a per-slide style override reaches that slide prompt only', function () {
+    Queue::fake();
+    $user = User::factory()->create();
+    $content = batchContent($user);
+
+    $this->actingAs($user)->postJson("/api/v1/contents/{$content->id}/image-generations/batches", [
+        'version_id' => $content->selected_version_id,
+        'slide_indexes' => [0, 2],
+        'styles' => ['2' => 'anime'],
+    ])->assertStatus(202);
+
+    $prompts = ImageGeneration::query()->orderBy('slide_index')->pluck('prompt', 'slide_index');
+
+    expect($prompts[0])->toContain('documentary photograph')
+        ->and($prompts[2])->toContain('anime illustration')
+        ->and($prompts[2])->not->toContain('documentary photograph');
+});
+
+test('a style for a slide outside the batch is rejected', function () {
+    Queue::fake();
+    $user = User::factory()->create();
+    $content = batchContent($user);
+
+    $this->actingAs($user)->postJson("/api/v1/contents/{$content->id}/image-generations/batches", [
+        'version_id' => $content->selected_version_id,
+        'slide_indexes' => [0],
+        'styles' => ['2' => 'anime'],
+    ])->assertStatus(422)->assertJsonValidationErrors('styles');
+});
+
+test('replace lets an operator redraw a slide that already has a picture', function () {
+    Queue::fake();
+    $user = User::factory()->create();
+    $content = batchContent($user);
+    $version = $content->versions()->find($content->selected_version_id);
+    $urls = $version->slide_media_urls;
+    $urls[0] = 'https://example.test/cover.jpg';
+    $version->forceFill(['slide_media_urls' => $urls])->save();
+
+    $this->actingAs($user)->postJson("/api/v1/contents/{$content->id}/image-generations/batches", [
+        'version_id' => $content->selected_version_id,
+        'slide_indexes' => [0],
+        'replace' => true,
+    ])->assertStatus(202);
 });
 
 test('the job stores an image per slide and writes the urls into the version', function () {

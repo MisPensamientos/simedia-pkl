@@ -96,6 +96,9 @@ export type CreateWizardProps = {
   /** Values a chosen reference seeds the draft with; the wizard's screens are unchanged. */
   initialDraft?: Partial<WizardDraft>
 
+  /** The saved row this draft belongs to; a slide can only be drawn once it exists. */
+  contentId?: number | null
+
   /** Forces the opening step; a generated draft starts on Media so its pictures are seen first. */
   startAt?: WizardStep
   templates: NarviaTemplate[]
@@ -127,7 +130,7 @@ export type CreateWizardProps = {
  * Publication are wider because the canvas, the copy column, and each field's slider sit side by side.
  * `Prev` and `Next` are spelled out in the top bar.
  */
-export const CreateWizard = ({ accounts, account, initialDraft, startAt, templates, news, onClose, onBack, onSave, embedded = false, flowLabels, flowOffset = 0 }: CreateWizardProps) => {
+export const CreateWizard = ({ accounts, account, initialDraft, contentId = null, startAt, templates, news, onClose, onBack, onSave, embedded = false, flowLabels, flowOffset = 0 }: CreateWizardProps) => {
   // A seeded draft already has its first step done, so it opens on Detail unless told otherwise.
   const [step, setStep] = useState<WizardStep>(startAt ?? (initialDraft?.media?.length ? 1 : 0))
   const [draft, setDraft] = useState<WizardDraft>(() => {
@@ -365,6 +368,40 @@ export const CreateWizard = ({ accounts, account, initialDraft, startAt, templat
         })
         .catch(() => undefined)
     }
+  }
+
+  const applyGeneratedSlide = (slideIndex: number, url: string) => {
+    const entry: WizardMedia = {
+      id: `ai-${Date.now()}-${slideIndex}`,
+      name: url.split('/').pop() ?? `slide-${slideIndex + 1}.jpg`,
+      size: 0,
+      mime: 'image/jpeg',
+      url,
+      publicUrl: url,
+      source: 'ai',
+      framing: DEFAULT_FRAMING,
+      kind: 'image'
+    }
+
+    setDirty(true)
+    setDraft((current) => {
+      const media = [...current.media]
+      media[slideIndex] = entry
+      const format = formatForMedia(media)
+
+      return {
+        ...current,
+        media,
+        format,
+        aspect: defaultAspectForMedia(media, current.aspect),
+        slideCount: Math.max(1, media.length),
+        slides: slidesFor(
+          Math.max(1, media.length),
+          current.slides,
+          carouselSlideCount({ format, slideCount: Math.max(1, media.length), media })
+        )
+      }
+    })
   }
 
   const replaceSlideMediaFromUrl = (slideIndex: number, imported: ImportedMedia) => {
@@ -704,6 +741,10 @@ export const CreateWizard = ({ accounts, account, initialDraft, startAt, templat
               media: current.media.map((item) => (item.id === id ? { ...item, ...patch } : item))
             }))}
             onReplaceSlideMedia={replaceSlideMediaFromUrl}
+            contentId={contentId}
+            imageStyle={draft.imageStyle ?? 'photo'}
+            onImageStyleChange={(value) => patch({ imageStyle: value })}
+            onSlideImageGenerated={applyGeneratedSlide}
             onToggleSlideTemplate={toggleSlideTemplate}
             onReorderSlide={reorderMedia}
             tab={detailTab}

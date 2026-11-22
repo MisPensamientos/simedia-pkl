@@ -66,6 +66,54 @@ final class ImageStyleProfile
                 'lighting' => 'atmospheric haze, god rays',
                 'texture' => 'painterly detail, soft focus at depth',
             ],
+            ImageStyle::Reportage => [
+                'style' => 'press photograph, wide angle, candid framing',
+                'palette' => 'true colour, mildly desaturated',
+                'lighting' => 'on-camera flash mixed with available light',
+                'texture' => 'visible grain, slightly uneven focus',
+            ],
+            ImageStyle::Editorial => [
+                'style' => 'magazine editorial photograph, composed and clean',
+                'palette' => 'restrained palette with one strong accent',
+                'lighting' => 'soft directional light, controlled shadows',
+                'texture' => 'smooth detail, shallow depth of field',
+            ],
+            ImageStyle::FilmNoir => [
+                'style' => 'film noir still, black and white',
+                'palette' => 'monochrome, silver highlights, black shadow',
+                'lighting' => 'hard key light, venetian blind shadow, deep darkness',
+                'texture' => 'coarse grain, smoke and haze',
+            ],
+            ImageStyle::TealOrange => [
+                'style' => 'blockbuster film still, anamorphic framing',
+                'palette' => 'teal shadows against warm orange highlights',
+                'lighting' => 'backlit rim, glowing practical sources',
+                'texture' => 'subtle lens flare, clean sharp detail',
+            ],
+            ImageStyle::GoldenHour => [
+                'style' => 'photograph at golden hour, backlit silhouette edges',
+                'palette' => 'amber, honey and soft brown',
+                'lighting' => 'low warm sun, long shadows, atmospheric glow',
+                'texture' => 'warm haze, gentle bloom',
+            ],
+            ImageStyle::ComicInk => [
+                'style' => 'comic book illustration, bold ink outlines',
+                'palette' => 'limited primaries with halftone dots',
+                'lighting' => 'flat colour with hard cast shadow',
+                'texture' => 'halftone screen, paper grain',
+            ],
+            ImageStyle::Watercolor => [
+                'style' => 'watercolour painting, loose wet-on-wet edges',
+                'palette' => 'soft translucent washes',
+                'lighting' => 'even paper light, no harsh shadow',
+                'texture' => 'visible paper tooth, pigment bleeding',
+            ],
+            ImageStyle::MinistryPoster => [
+                'style' => 'government information poster, flat vector shapes',
+                'palette' => 'institutional blue, white and one warm accent',
+                'lighting' => 'flat graphic light, no gradient',
+                'texture' => 'clean solid fills, generous empty space for type',
+            ],
         };
     }
 }
