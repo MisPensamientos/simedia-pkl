@@ -73,6 +73,84 @@ class ApifyInstagramClient
     }
 
     /**
+     * Fetch one Instagram post by its permalink.
+     *
+     * Unlike a hashtag search, this is a direct URL lookup for `/p/` photos and carousels that
+     * yt-dlp cannot read. The canonical URL drops tracking parameters before it reaches Apify.
+     *
+     * @return array<string, mixed>|null
+     */
+    public function fetchPostByUrl(string $postUrl): ?array
+    {
+        $token = config('services.apify.token');
+
+        if (! is_string($token) || trim($token) === '') {
+            throw new RuntimeException('Instagram scraping is not configured on this server.');
+        }
+
+        $canonical = $this->canonicalPostUrl($postUrl);
+
+        if ($canonical === null) {
+            return null;
+        }
+
+        try {
+            $response = Http::withToken(trim($token))
+                ->acceptJson()
+                ->asJson()
+                ->timeout((int) config('services.apify.timeout', 120))
+                ->post(
+                    rtrim((string) config('services.apify.base_url', 'https://api.apify.com/v2'), '/')
+                    .'/acts/'.config('services.apify.actor', 'apify~instagram-scraper')
+                    .'/run-sync-get-dataset-items',
+                    [
+                        'directUrls' => [$canonical],
+                        'resultsType' => 'posts',
+                        'resultsLimit' => 1,
+                        'addParentData' => false,
+                    ],
+                );
+        } catch (ConnectionException) {
+            throw new RuntimeException('Instagram scraping could not be reached.');
+        }
+
+        if (! $response->successful()) {
+            throw new RuntimeException('Instagram scraping was refused (HTTP '.$response->status().').');
+        }
+
+        $items = $response->json();
+
+        if (! is_array($items)) {
+            throw new RuntimeException('Instagram scraping returned no list.');
+        }
+
+        $first = $items[0] ?? null;
+
+        return is_array($first) ? $first : null;
+    }
+
+    private function canonicalPostUrl(string $url): ?string
+    {
+        $parts = parse_url($url);
+
+        if (! is_array($parts) || ! is_string($parts['host'] ?? null) || ! is_string($parts['path'] ?? null)) {
+            return null;
+        }
+
+        $host = strtolower($parts['host']);
+
+        if ($host !== 'instagram.com' && ! str_ends_with($host, '.instagram.com')) {
+            return null;
+        }
+
+        if (preg_match('#^/(p|reel|tv)/([A-Za-z0-9_-]+)/?#', $parts['path'], $matches) !== 1) {
+            return null;
+        }
+
+        return 'https://www.instagram.com/'.$matches[1].'/'.$matches[2].'/';
+    }
+
+    /**
      * Keyword search through a second actor, because the hashtag actor above cannot search captions.
      *
      * @return array<int, array<string, mixed>>

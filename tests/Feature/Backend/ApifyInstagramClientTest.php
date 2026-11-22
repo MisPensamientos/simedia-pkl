@@ -175,3 +175,36 @@ test('the normalizer drops a Reel without a video URL', function () {
 
     expect(app(PostNormalizer::class)->normalize($items, includeVideo: true, requireVideo: true))->toBeEmpty();
 });
+
+test('fetchPostByUrl normalizes a single instagram post and returns its first item', function () {
+    Http::fake(['api.apify.com/*' => Http::response([
+        ['shortCode' => 'Df9xLacTj0T', 'ownerUsername' => 'sample.news', 'caption' => 'Full caption'],
+    ])]);
+    config(['services.apify.token' => 'test-token']);
+
+    $item = app(ApifyInstagramClient::class)->fetchPostByUrl(
+        'https://www.instagram.com/p/Df9xLacTj0T/?utm_source=ig_web_copy_link'
+    );
+
+    expect($item)->not->toBeNull()
+        ->and($item['caption'])->toBe('Full caption');
+    Http::assertSent(fn ($request) => $request['directUrls'] === ['https://www.instagram.com/p/Df9xLacTj0T/']
+        && $request['resultsType'] === 'posts'
+        && $request['resultsLimit'] === 1
+        && $request['addParentData'] === false);
+});
+
+test('fetchPostByUrl fails cleanly without a token or on a provider error', function () {
+    Http::fake();
+    config(['services.apify.token' => null]);
+
+    expect(fn () => app(ApifyInstagramClient::class)->fetchPostByUrl('https://www.instagram.com/p/abc/'))
+        ->toThrow(RuntimeException::class);
+    Http::assertNothingSent();
+
+    config(['services.apify.token' => 'test-token']);
+    Http::fake(['api.apify.com/*' => Http::response(['error' => ['type' => 'forbidden']], 403)]);
+
+    expect(fn () => app(ApifyInstagramClient::class)->fetchPostByUrl('https://www.instagram.com/p/abc/'))
+        ->toThrow(RuntimeException::class);
+});
