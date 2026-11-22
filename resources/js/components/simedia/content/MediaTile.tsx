@@ -49,6 +49,7 @@ export const MediaTile = ({
   onDelete,
   selectable = false,
   selected = false,
+  dimmed = false,
   onSelect,
   aspectClass = 'aspect-[4/5]',
   bare = false
@@ -74,10 +75,12 @@ export const MediaTile = ({
   /** Drafts only: opened beside the picture so the card itself still opens the detail. */
   onEdit?: () => void
   onDelete?: () => void
-  /** Bulk selection: a checkbox in the corner, and a ring while this card is chosen. */
+  /** Bulk selection: a circular check in the corner, inset scale, and a ring while chosen. */
   selectable?: boolean
   selected?: boolean
-  onSelect?: () => void
+  /** Softly dims unselected tiles once at least one draft is selected so chosen cards stand out. */
+  dimmed?: boolean
+  onSelect?: (event: MouseEvent<HTMLButtonElement>) => void
   /** Grid ratios vary per post; the default keeps every other surface at 4:5. */
   aspectClass?: string
   /** Masonry tiles have no card chrome: no radius, ring, or gap. */
@@ -98,8 +101,12 @@ export const MediaTile = ({
     // button is invalid. They sit beside it, sharing the hover state through the outer group.
     <div
       className={cn(
-        cn('group relative w-full', aspectClass, !bare && 'rounded-xl'),
-        selected && 'ring-primary ring-2'
+        'group relative w-full transition-[opacity,box-shadow] duration-150',
+        aspectClass,
+        (!bare || selectable) && 'rounded-xl',
+        selectable && 'bg-muted/30',
+        selected && 'ring-primary ring-2 shadow-sm',
+        dimmed && 'opacity-75 hover:opacity-100'
       )}
     >
       <button
@@ -120,7 +127,12 @@ export const MediaTile = ({
           .filter(Boolean)
           .join(', ')}
         onClick={selectable ? onSelect : onOpen}
-        className={cn('bg-card focus-visible:ring-ring relative isolate block h-full w-full overflow-hidden text-left focus-visible:ring-2 focus-visible:outline-none', bare ? 'rounded-none ring-0' : 'ring-foreground/10 rounded-xl ring-1')}
+        className={cn(
+          'bg-card focus-visible:ring-ring relative isolate block h-full w-full overflow-hidden text-left transition-transform duration-150 focus-visible:ring-2 focus-visible:outline-none motion-reduce:transform-none',
+          bare && !selectable ? 'rounded-none ring-0' : 'ring-foreground/10 rounded-xl ring-1',
+          selectable && 'cursor-pointer',
+          selected && 'scale-[0.96] rounded-lg ring-0'
+        )}
       >
       {preview ? (
         preview
@@ -151,6 +163,13 @@ export const MediaTile = ({
         aria-hidden='true'
         className='bg-scrim pointer-events-none absolute inset-0 z-10 opacity-0 transition-opacity duration-150 group-hover:opacity-100 group-focus-visible:opacity-100 motion-reduce:transition-none'
       />
+
+      {selected ? (
+        <span
+          aria-hidden='true'
+          className='bg-primary/12 pointer-events-none absolute inset-0 z-10 transition-opacity duration-150'
+        />
+      ) : null}
 
       {!stats && !selectable && (
         <span className='absolute inset-x-0 top-0 z-20 flex items-start justify-between gap-2 p-2'>
@@ -215,15 +234,13 @@ export const MediaTile = ({
         <span
           aria-hidden='true'
           className={cn(
-            'bg-background/90 text-foreground pointer-events-none absolute top-2 left-2 z-30 flex size-6 items-center justify-center rounded-md shadow-sm',
-            selected && 'bg-primary text-primary-foreground'
+            'pointer-events-none absolute top-2.5 left-2.5 z-30 flex size-6 items-center justify-center rounded-full shadow-sm transition-all duration-150',
+            selected
+              ? 'bg-primary text-primary-foreground scale-100 shadow-md'
+              : 'border-2 border-white/90 bg-black/35 text-transparent backdrop-blur-xs group-hover:scale-110 group-hover:border-white group-hover:bg-black/50'
           )}
         >
-          {selected ? (
-            <CheckIcon className='size-3.5' weight='bold' />
-          ) : (
-            <SquareIcon className='size-3.5' />
-          )}
+          <CheckIcon className={cn('size-3.5 transition-transform duration-150', selected ? 'scale-100' : 'scale-50 opacity-0')} weight='bold' />
         </span>
       ) : null}
 

@@ -1,3 +1,5 @@
+import type { MouseEvent } from 'react'
+
 import { PaperPlaneTiltIcon } from '@phosphor-icons/react'
 
 import MediaTile from '@/components/simedia/content/MediaTile'
@@ -25,6 +27,7 @@ export const ContentGrid = ({
   selectedIds = [],
   onSelect,
   heading = 'Published',
+  hideHeading = false,
   emptyTitle = 'Nothing published yet',
   emptyDescription = 'Publish a draft and it appears here, newest first.'
 }: {
@@ -34,11 +37,12 @@ export const ContentGrid = ({
   /** Drafts only; the Published grid leaves them undefined. */
   onEdit?: (id: number) => void
   onDelete?: (id: number) => void
-  /** Bulk selection is on; every row gets a checkbox. */
+  /** Bulk selection is on; every row gets a circular check indicator and breathing room. */
   selectable?: boolean
   selectedIds?: number[]
-  onSelect?: (id: number) => void
+  onSelect?: (id: number, event: MouseEvent<HTMLButtonElement>) => void
   heading?: string
+  hideHeading?: boolean
   emptyTitle?: string
   emptyDescription?: string
 }) => {
@@ -57,12 +61,14 @@ export const ContentGrid = ({
   const headingId = `content-grid-${heading.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`
 
   return (
-    <section className='flex flex-col gap-3' aria-labelledby={headingId}>
-      <div className='flex items-baseline justify-between gap-3'>
-        <h2 id={headingId} className='font-heading text-lg font-medium'>
-          {heading}
-        </h2>
-      </div>
+    <section className='flex flex-col gap-3' aria-labelledby={hideHeading ? undefined : headingId} aria-label={hideHeading ? heading : undefined}>
+      {!hideHeading ? (
+        <div className='flex items-baseline justify-between gap-3'>
+          <h2 id={headingId} className='font-heading text-lg font-medium'>
+            {heading}
+          </h2>
+        </div>
+      ) : null}
 
       {rows.length === 0 ? (
         <SimediaEmptyState
@@ -71,18 +77,19 @@ export const ContentGrid = ({
           description={emptyDescription}
         />
       ) : (
-        <ul className={cn('gap-0', columns)}>
+        <ul className={cn(selectable ? 'gap-3' : 'gap-0', columns)}>
           {visible.map((row) => {
             const aspect = row.content?.aspect ?? '4/5'
+            const isSelected = selectedIds.includes(row.id)
 
             return (
-            <li key={row.id} className='mb-0 min-w-0 break-inside-avoid'>
+            <li key={row.id} className={cn('min-w-0 break-inside-avoid', selectable ? 'mb-3' : 'mb-0')}>
               <MediaTile
                 title={row.title}
                 imageUrl={row.imageUrl}
                 preview={row.content ? <ContentPreview content={row.content} handle={row.meta === 'Unassigned' ? null : row.meta} className='h-full! w-full!' /> : undefined}
                 aspectClass={aspect === '1/1' ? 'aspect-[1/1]' : aspect === '9/16' ? 'aspect-[9/16]' : 'aspect-[4/5]'}
-                bare
+                bare={!selectable}
                 stateLabel={row.stateLabel}
                 time={row.time}
                 meta={row.meta}
@@ -94,8 +101,9 @@ export const ContentGrid = ({
                 onEdit={selectable ? undefined : onEdit ? () => onEdit(row.id) : undefined}
                 onDelete={selectable ? undefined : onDelete ? () => onDelete(row.id) : undefined}
                 selectable={selectable}
-                selected={selectedIds.includes(row.id)}
-                onSelect={onSelect ? () => onSelect(row.id) : undefined}
+                selected={isSelected}
+                dimmed={selectable && selectedIds.length > 0 && !isSelected}
+                onSelect={onSelect ? (event) => onSelect(row.id, event) : undefined}
               />
             </li>
             )

@@ -103,13 +103,56 @@ test('deleting a draft removes it and its versions', function () {
         ->and(ContentVersion::where('content_id', $content->id)->count())->toBe(0);
 });
 
-test('a published content cannot be deleted', function () {
+test('a published content can be deleted from Simedia', function () {
     $user = User::factory()->create();
     $content = Content::factory()->for($user)->create(['status' => ContentStatus::Published]);
 
     $this->actingAs($user)
         ->deleteJson("/api/v1/contents/{$content->id}")
+        ->assertOk()
+        ->assertJsonPath('data.id', $content->id)
+        ->assertJsonPath('data.published_deleted', 1);
+
+    expect(Content::find($content->id))->toBeNull();
+});
+
+test('a content actively being published cannot be deleted', function () {
+    $user = User::factory()->create();
+    $account = InstagramAccount::factory()->for($user)->create();
+    $content = Content::factory()->for($user)->create(['status' => ContentStatus::Draft]);
+    Schedule::factory()->for($user)->for($content)->for($account)->create([
+        'state' => PublicationState::Submitting,
+        'scheduled_at' => now(),
+    ]);
+
+    $this->actingAs($user)
+        ->deleteJson("/api/v1/contents/{$content->id}")
         ->assertStatus(409);
+
+    expect(Content::find($content->id))->not->toBeNull();
+});
+
+test('bulk delete removes both draft and published content while skipping actively publishing posts', function () {
+    $user = User::factory()->create();
+    $account = InstagramAccount::factory()->for($user)->create();
+    $draft = Content::factory()->for($user)->create(['status' => ContentStatus::Draft]);
+    $published = Content::factory()->for($user)->create(['status' => ContentStatus::Published]);
+    $publishing = Content::factory()->for($user)->create(['status' => ContentStatus::Draft]);
+    Schedule::factory()->for($user)->for($publishing)->for($account)->create([
+        'state' => PublicationState::Submitting,
+        'scheduled_at' => now(),
+    ]);
+
+    $this->actingAs($user)
+        ->deleteJson('/api/v1/contents/bulk', [
+            'ids' => [$draft->id, $published->id, $publishing->id],
+        ])
+        ->assertOk()
+        ->assertJsonPath('data.published_deleted', 1);
+
+    expect(Content::find($draft->id))->toBeNull()
+        ->and(Content::find($published->id))->toBeNull()
+        ->and(Content::find($publishing->id))->not->toBeNull();
 });
 
 test('nested collections reach the page as arrays and not resource objects', function () {

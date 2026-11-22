@@ -247,11 +247,11 @@ class ContentController extends Controller
     }
 
     /**
-     * Delete several drafts in one request.
+     * Delete several drafts or published posts in one request.
      *
-     * A selection is one action for the reader, so it is one call. Ids that are not the caller's,
-     * are not drafts, or are locked by a live publication are skipped rather than failing the whole
-     * batch — the response names what was actually removed.
+     * A selection is one action for the reader, so it is one call. Ids that are not the caller's
+     * or are actively being published by a worker are skipped rather than failing the whole batch —
+     * the response names what was actually removed.
      */
     public function destroyMany(Request $request): JsonResponse
     {
@@ -265,40 +265,56 @@ class ContentController extends Controller
         $deletable = Content::query()
             ->where('user_id', $userId)
             ->whereIn('id', $validated['ids'])
-            ->where('status', ContentStatus::Draft->value)
             ->whereDoesntHave('schedules', function ($query): void {
-                $query->where('state', '!=', PublicationState::Failed->value);
+                $query->where('state', PublicationState::Submitting->value);
             })
-            ->pluck('id')
-            ->all();
+            ->get(['id', 'status']);
 
-        if ($deletable !== []) {
-            Content::query()->whereIn('id', $deletable)->delete();
+        $deletedIds = $deletable->pluck('id')->all();
+        $publishedDeleted = $deletable
+            ->where('status', ContentStatus::Published)
+            ->count();
+
+        if ($deletedIds !== []) {
+            DB::transaction(function () use ($deletedIds): void {
+                Content::query()->whereIn('id', $deletedIds)->delete();
+            });
         }
 
-        return response()->json(['data' => ['deleted' => $deletable]]);
+        return response()->json([
+            'data' => [
+                'deleted' => $deletedIds,
+                'published_deleted' => $publishedDeleted,
+            ],
+        ]);
     }
 
     /**
-     * Delete a draft.
+     * Delete one draft or published post from Simedia.
      *
-     * Published content is history and is never removable from here; a draft that already has a
-     * live publication is locked for the same reason.
+     * Content that is actively being published by a worker stays locked until the attempt settles.
      */
     public function destroy(Request $request, Content $content): JsonResponse
     {
-        abort_unless($content->status === ContentStatus::Draft, 409);
-
-        $locked = $content->schedules()
-            ->where('state', '!=', PublicationState::Failed->value)
+        $publishing = $content->schedules()
+            ->where('state', PublicationState::Submitting->value)
             ->exists();
 
-        abort_if($locked, 409);
+        abort_if($publishing, 409);
 
         $id = $content->id;
-        $content->delete();
+        $wasPublished = $content->status === ContentStatus::Published;
 
-        return response()->json(['data' => ['id' => $id]]);
+        DB::transaction(function () use ($content): void {
+            $content->delete();
+        });
+
+        return response()->json([
+            'data' => [
+                'id' => $id,
+                'published_deleted' => $wasPublished ? 1 : 0,
+            ],
+        ]);
     }
 
     /**

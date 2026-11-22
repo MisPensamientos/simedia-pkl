@@ -38,10 +38,7 @@ test('the all tab shows the draft strip above the published grid', function () {
 test('published and drafts are one grid each, with no strip', function () {
     $page = file_get_contents(resource_path('js/pages/content.tsx'));
 
-    // `activeTab` is the tab in front of the reader: it follows `tab` normally, and is pinned to
-    // `drafts` while bulk selection is on, because only drafts can be selected.
     expect($page)->toContain("activeTab === 'all'")
-        ->and($page)->toContain("selecting ? 'drafts' : tab")
         ->and(substr_count($page, '<ContentGrid'))->toBe(2)
         ->and(substr_count($page, '<DraftStrip'))->toBe(1);
 });
@@ -113,14 +110,14 @@ test('content can be selected in bulk across every tab', function () {
     expect($page)->toContain('selecting')
         ->and($page)->toContain('selectedIds')
         ->and($page)->toContain('Select all')
-        ->and($page)->toContain('Delete selected drafts')
-        // Bulk actions only ever touch drafts: a published post cannot be deleted from here.
-        ->and($page)->toContain('selectedDrafts')
+        ->and($page)->toContain('Delete selected posts')
+        ->and($page)->toContain('sticky top-16')
+        ->and($page)->toContain('selectedItems')
         ->and($tile)->toContain('selectable')
         ->and($tile)->toContain('onSelect')
         ->and($tile)->toContain('aria-pressed')
         ->and($tile)->toContain('CheckIcon')
-        ->and($tile)->toContain('SquareIcon')
+        ->and($tile)->toContain('rounded-full')
         ->and($grid)->toContain('onSelect')
         ->and($strip)->toContain('onSelect');
 });
@@ -134,16 +131,12 @@ test('while selecting, the whole card selects instead of opening the detail', fu
         ->and($tile)->toContain('aria-pressed={selectable ? selected : undefined}');
 });
 
-test('selecting offers only the drafts tab', function () {
+test('selecting stays available across all tabs including published posts', function () {
     $page = file_get_contents(resource_path('js/pages/content.tsx'));
-    $tabs = file_get_contents(resource_path('js/components/simedia/content/ContentTabs.tsx'));
 
-    // A published post can never be deleted or published again, so offering those two tabs while
-    // selecting would only invite a choice that cannot be acted on.
-    expect($tabs)->toContain('draftsOnly')
-        ->and($tabs)->toContain("tab.value === 'drafts'")
-        ->and($page)->toContain('draftsOnly={selecting}')
-        ->and($page)->toContain("selecting ? 'drafts' : tab");
+    expect($page)->not->toContain('draftsOnly={selecting}')
+        ->and($page)->not->toContain("selecting ? 'drafts' : tab")
+        ->and($page)->toContain('selectedPublishedCount');
 });
 
 test('the account filter matches on the handle both collections share', function () {

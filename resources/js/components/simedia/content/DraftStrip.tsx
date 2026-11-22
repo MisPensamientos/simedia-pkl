@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type MouseEvent } from 'react'
 
 import { PaperPlaneTiltIcon } from '@phosphor-icons/react'
 
@@ -59,7 +59,7 @@ export const DraftStrip = ({
   onDelete?: (id: number) => void
   selectable?: boolean
   selectedIds?: number[]
-  onSelect?: (id: number) => void
+  onSelect?: (id: number, event: MouseEvent<HTMLButtonElement>) => void
 }) => {
   const [atStart, setAtStart] = useState(true)
   const [atEnd, setAtEnd] = useState(false)
@@ -140,7 +140,8 @@ export const DraftStrip = ({
                 onDelete={selectable ? undefined : onDelete ? () => onDelete(content.id) : undefined}
                 selectable={selectable}
                 selected={selectedIds.includes(content.id)}
-                onSelect={onSelect ? () => onSelect(content.id) : undefined}
+                dimmed={selectable && selectedIds.length > 0 && !selectedIds.includes(content.id)}
+                onSelect={onSelect ? (event) => onSelect(content.id, event) : undefined}
               />
             </li>
             )
