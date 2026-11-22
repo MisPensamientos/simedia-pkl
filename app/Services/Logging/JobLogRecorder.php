@@ -39,8 +39,12 @@ class JobLogRecorder
     {
         $this->safely(function () use ($event): void {
             $instance = $this->instance($event->job);
-            $uuid = is_string($event->id) || is_int($event->id) ? (string) $event->id : null;
-            $identity = $this->identity($instance, $event->payload());
+            $payload = $event->payload();
+            $payloadUuid = $payload['uuid'] ?? null;
+            $uuid = is_string($payloadUuid) && $payloadUuid !== ''
+                ? $payloadUuid
+                : (is_string($event->id) || is_int($event->id) ? (string) $event->id : null);
+            $identity = $this->identity($instance, $payload);
 
             if ($uuid !== null && JobLog::query()->where('job_uuid', $uuid)->exists()) {
                 return;

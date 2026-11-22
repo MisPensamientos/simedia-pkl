@@ -25,11 +25,7 @@ export type JobLogStats = {
 }
 
 export type JobLogPageProps = {
-  logs: {
-    data: JobLogEntry[]
-    meta: { current_page: number; last_page: number; total: number; per_page: number }
-  }
-  stats: JobLogStats
+  logs: JobLogEntry[]
   filters: { status: JobLogStatus | null; job: string | null }
   jobOptions: string[]
 }

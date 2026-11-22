@@ -6,6 +6,7 @@ use App\Http\Controllers\Api\V1\ContentGenerationController;
 use App\Http\Controllers\Api\V1\ImageGenerationBatchController;
 use App\Http\Controllers\Api\V1\InstagramAccountController;
 use App\Http\Controllers\Api\V1\InstagramPostController;
+use App\Http\Controllers\Api\V1\JobLogController;
 use App\Http\Controllers\Api\V1\MediaController;
 use App\Http\Controllers\Api\V1\MediaScrapeController;
 use App\Http\Controllers\Api\V1\NewsController;
@@ -122,6 +123,7 @@ Route::middleware(['web', 'auth', 'throttle:60,1'])->prefix('v1')->name('api.v1.
     Route::post('/publications/{publication}/reconcile', [PublicationController::class, 'reconcile'])->name('publications.reconcile');
 
     // Sentiment spends provider credit inside the request; the search keeps its own tight budget.
+    Route::delete('/job-logs', [JobLogController::class, 'destroy'])->name('job-logs.destroy');
     Route::post('/sentiment-posts', [SentimentController::class, 'store'])
         ->middleware('throttle:15,1')
         ->name('sentiment-posts.store');

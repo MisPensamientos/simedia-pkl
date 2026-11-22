@@ -106,3 +106,24 @@ test('an HTTP status in the exception message is used without a response event',
 
     expect(JobLog::query()->firstOrFail()->http_status)->toBe(503);
 });
+
+test('a database queue id is not mistaken for the job uuid', function () {
+    $user = User::factory()->create();
+    $job = new RefreshInstagramPostsJob($user->id, 'Kalteng', false);
+    $uuid = '11111111-2222-3333-4444-555555555555';
+    $queueJob = fakeQueueJob($job, $uuid);
+    $recorder = new JobLogRecorder;
+
+    $recorder->onQueued(new JobQueued('database', 'default', 67, $job, json_encode([
+        'uuid' => $uuid,
+        'displayName' => $job::class,
+    ]), null));
+    $recorder->onProcessing(new JobProcessing('database', $queueJob));
+    $recorder->onProcessed(new JobProcessed('database', $queueJob, 1.0));
+
+    $log = JobLog::query()->firstOrFail();
+
+    expect(JobLog::query()->count())->toBe(1)
+        ->and($log->job_uuid)->toBe($uuid)
+        ->and($log->status)->toBe(JobLogStatus::Passed);
+});

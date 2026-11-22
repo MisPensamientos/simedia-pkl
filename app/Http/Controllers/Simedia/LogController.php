@@ -12,8 +12,6 @@ use Inertia\Response;
 
 class LogController extends Controller
 {
-    private const PER_PAGE = 20;
-
     public function index(Request $request): Response
     {
         $userId = (int) $request->user()->id;
@@ -29,15 +27,8 @@ class LogController extends Controller
             ->when($job !== null, fn ($query) => $query->where('job_label', $job))
             ->orderByDesc('created_at')
             ->orderByDesc('id')
-            ->paginate(self::PER_PAGE)
-            ->withQueryString();
-
-        $stats = [
-            'total' => (clone $base)->count(),
-            'passed' => (clone $base)->where('status', JobLogStatus::Passed->value)->count(),
-            'failed' => (clone $base)->where('status', JobLogStatus::Failed->value)->count(),
-            'running' => (clone $base)->where('status', JobLogStatus::Running->value)->count(),
-        ];
+            ->limit(100)
+            ->get();
 
         $jobOptions = (clone $base)
             ->select('job_label')
@@ -47,16 +38,7 @@ class LogController extends Controller
             ->all();
 
         return Inertia::render('logs', [
-            'logs' => [
-                'data' => JobLogResource::collection($logs->getCollection())->resolve(),
-                'meta' => [
-                    'current_page' => $logs->currentPage(),
-                    'last_page' => $logs->lastPage(),
-                    'total' => $logs->total(),
-                    'per_page' => $logs->perPage(),
-                ],
-            ],
-            'stats' => $stats,
+            'logs' => JobLogResource::collection($logs)->resolve(),
             'filters' => ['status' => $status, 'job' => $job],
             'jobOptions' => $jobOptions,
         ]);

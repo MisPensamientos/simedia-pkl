@@ -29,7 +29,7 @@ test('a guest is sent to the login page', function () {
     $this->get('/simedia/logs')->assertRedirect('/login');
 });
 
-test('the page lists only the caller logs and computes their stats', function () {
+test('the page lists only the caller logs', function () {
     $user = User::factory()->create();
     $other = User::factory()->create();
     jobLog($user, ['status' => JobLogStatus::Passed, 'http_status' => 200]);
@@ -40,11 +40,8 @@ test('the page lists only the caller logs and computes their stats', function ()
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
             ->component('logs')
-            ->has('logs.data', 2)
-            ->where('stats.total', 2)
-            ->where('stats.passed', 1)
-            ->where('stats.failed', 1)
-            ->where('stats.running', 0)
+            ->has('logs', 2)
+            ->missing('stats')
             ->has('jobOptions', 1));
 });
 
@@ -56,9 +53,9 @@ test('status and job filters narrow the rows and keep HTTP codes', function () {
 
     $this->actingAs($user)->get('/simedia/logs?status=failed&job=Publish+post')
         ->assertInertia(fn (Assert $page) => $page
-            ->has('logs.data', 1)
-            ->where('logs.data.0.status', 'failed')
-            ->where('logs.data.0.http_status', 404)
+            ->has('logs', 1)
+            ->where('logs.0.status', 'failed')
+            ->where('logs.0.http_status', 404)
             ->where('filters.status', 'failed')
             ->where('filters.job', 'Publish post'));
 });
@@ -68,24 +65,48 @@ test('a null HTTP status stays null in the resource', function () {
     jobLog($user, ['status' => JobLogStatus::Failed, 'http_status' => null]);
 
     $this->actingAs($user)->get('/simedia/logs')
-        ->assertInertia(fn (Assert $page) => $page->where('logs.data.0.http_status', null));
+        ->assertInertia(fn (Assert $page) => $page->where('logs.0.http_status', null));
 });
 
-test('the logs UI carries the four states, table, dialog, and navigation item', function () {
+test('the logs UI is a realtime console with four states and a clear action', function () {
     $page = file_get_contents(resource_path('js/pages/logs.tsx'));
     $dialog = file_get_contents(resource_path('js/components/simedia/logs/JobLogDetailDialog.tsx'));
     $nav = file_get_contents(resource_path('js/configs/navConfig.ts'));
 
-    expect($page)->toContain('SimediaEmptyState')
+    expect($page)->toContain('usePoll(')
+        ->and($page)->toContain('keepAlive: false')
+        ->and($page)->toContain('Waiting for job logs…')
         ->and($page)->toContain('Skeleton')
         ->and($page)->toContain("role='alert'")
-        ->and($page)->toContain('Table')
-        ->and($page)->toContain('Passed')
-        ->and($page)->toContain("entry.http_status ?? '—'")
+        ->and($page)->toContain('Live')
+        ->and($page)->toContain('Clear')
+        ->and($page)->toContain('ScrollArea')
+        ->and($page)->toContain('break-words whitespace-pre-wrap')
         ->and($page)->toContain('JobLogDetailDialog')
-        ->and($dlg = $dialog)->toContain('Job class')
-        ->and($dlg)->toContain('HTTP status')
-        ->and($dlg)->toContain('Context')
+        ->and($page)->not->toContain('Refresh')
+        ->and($page)->not->toContain('TableHeader')
+        ->and($dialog)->toContain('Job class')
+        ->and($dialog)->toContain('HTTP status')
+        ->and($dialog)->toContain('Context')
         ->and($nav)->toContain("label: 'Logs'")
         ->and($nav)->toContain('/simedia/logs');
+});
+
+test('clear deletes only the caller job logs', function () {
+    $user = User::factory()->create();
+    $other = User::factory()->create();
+    jobLog($user);
+    jobLog($user);
+    jobLog($other);
+
+    $this->actingAs($user)->deleteJson('/api/v1/job-logs')
+        ->assertOk()
+        ->assertJsonPath('data.deleted', 2);
+
+    expect(JobLog::query()->where('user_id', $user->id)->count())->toBe(0)
+        ->and(JobLog::query()->where('user_id', $other->id)->count())->toBe(1);
+});
+
+test('clear requires authentication', function () {
+    $this->deleteJson('/api/v1/job-logs')->assertUnauthorized();
 });
