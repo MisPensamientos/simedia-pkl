@@ -42,13 +42,15 @@ test('wizard primitives use tokens rather than raw colors', function () {
     }
 });
 
-test('the size slider replaces the spinbox and stores a percentage', function () {
+test('the size control shows pt with a number input and slider', function () {
     $field = file_get_contents(resource_path('js/components/simedia/wizard/TextField.tsx'));
 
     expect($field)->toContain('<Slider')
-        ->and($field)->toContain('min={field.minPercent}')
-        ->and($field)->toContain('max={field.maxPercent}')
-        ->and($field)->toContain('{percent}%')
+        ->and($field)->toContain('min={range.min}')
+        ->and($field)->toContain('max={range.max}')
+        ->and($field)->toContain("type='number'")
+        ->and($field)->toContain('Font size (pt)')
+        ->and($field)->toContain('ptToTextStylePercent')
         ->and($field)->not->toContain('CaretUp')
         ->and($field)->not->toContain('textStylePx');
 });

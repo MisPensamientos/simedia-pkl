@@ -185,8 +185,20 @@ test('a text size of one percent is accepted', function () {
         ->assertJsonPath('data.text_style.cover_title', 1);
 });
 
-test('a text size above one hundred is refused', function () {
+test('a text size up to two hundred is accepted and two hundred one is refused', function () {
     $user = User::factory()->create();
+
+    $this->actingAs($user)
+        ->postJson('/api/v1/contents', [
+            'title' => 'Large text',
+            'content_type' => 'Single Image',
+            'headline' => 'Cover',
+            'caption' => 'Caption',
+            'hashtags' => [],
+            'text_style' => ['cover_title' => 200],
+        ])
+        ->assertCreated()
+        ->assertJsonPath('data.text_style.cover_title', 200);
 
     $this->actingAs($user)
         ->postJson('/api/v1/contents', [
@@ -195,7 +207,7 @@ test('a text size above one hundred is refused', function () {
             'headline' => 'Cover',
             'caption' => 'Caption',
             'hashtags' => [],
-            'text_style' => ['cover_title' => 101],
+            'text_style' => ['cover_title' => 201],
         ])
         ->assertStatus(422);
 });

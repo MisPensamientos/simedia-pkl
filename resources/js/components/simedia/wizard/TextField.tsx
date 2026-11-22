@@ -1,20 +1,18 @@
 import { AutoGrowTextarea } from '@/components/simedia/wizard/AutoGrowTextarea'
 import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Slider } from '@/components/ui/slider'
 import { ScrollArea } from '@/components/ui/scroll-area'
-import { TEXT_STYLE_FIELDS } from '@/lib/text-style'
+import { ptToTextStylePercent, textStylePt, textStylePtRange } from '@/lib/text-style'
 import { cn } from '@/lib/utils'
 import type { TextStyleKey } from '@/types/wizard'
-
-const fieldFor = (key: TextStyleKey) => TEXT_STYLE_FIELDS.find((field) => field.key === key)!
 
 /**
  * One editor column: label, auto-growing textarea, and a size slider directly beneath it.
  *
- * The size control is a slider the width of the field rather than a spinbox beside it. Five of these
- * columns share one scrolling panel, so a separate control column would cost more height than
- * the copy it controls. The value is a percentage because that is what the draft stores.
+ * The size control shows the template's type size in points, with a compact number input and a
+ * full-width slider. The draft still stores a percentage; the helpers convert at the edge.
  */
 export const TextField = ({
   fieldKey,
@@ -38,7 +36,8 @@ export const TextField = ({
   rewriteBusy = false,
   canHook = false,
   canShorten = false,
-  className
+  className,
+  baseFontSizePt = null
 }: {
   fieldKey: TextStyleKey
   label: string
@@ -72,13 +71,16 @@ export const TextField = ({
   canHook?: boolean
   canShorten?: boolean
   className?: string
+  /** The template role's own font size in pt, when it declares one. */
+  baseFontSizePt?: number | null
 }) => {
   // A stable id, not : the validation notice addresses fields by id across tabs.
   const baseId = idPrefix === "text-field" ? `text-field-${fieldKey}` : idPrefix
   // Slide fields repeat per slide, so the position is part of the id the notice targets.
   const id = slideIndex === undefined ? baseId : `${baseId}-${slideIndex}`
   const sizeId = `${id}-size`
-  const field = fieldFor(fieldKey)
+  const range = textStylePtRange(fieldKey, baseFontSizePt)
+  const fontPt = textStylePt(fieldKey, percent, baseFontSizePt)
   const textarea = (
     <AutoGrowTextarea
       id={id}
@@ -141,31 +143,46 @@ export const TextField = ({
       {scrollable ? <ScrollArea className='h-[10rem]'>{textarea}</ScrollArea> : textarea}
 
       {showSize && (
-      <div className='flex flex-col gap-1.5'>
-        <div className='flex items-center justify-between gap-2'>
-          <Label htmlFor={sizeId} className='text-muted-foreground text-xs font-normal'>
-            Size
-          </Label>
-          <span className='text-muted-foreground shrink-0 font-mono text-xs tabular-nums'>{percent}%</span>
+        <div className='flex flex-col gap-1.5'>
+          <div className='flex items-center justify-between gap-2'>
+            <Label htmlFor={sizeId} className='text-muted-foreground text-xs font-normal'>
+              Font size (pt)
+            </Label>
+            <Input
+              id={sizeId}
+              type='number'
+              min={range.min}
+              max={range.max}
+              value={fontPt}
+              disabled={readOnly}
+              onChange={(event) => {
+                const nextPt = Number(event.target.value)
+
+                if (Number.isFinite(nextPt)) {
+                  onPercentChange(ptToTextStylePercent(fieldKey, nextPt, baseFontSizePt))
+                }
+              }}
+              className='h-8 w-20 font-mono text-xs tabular-nums'
+            />
+          </div>
+
+          <Slider
+            value={[fontPt]}
+            min={range.min}
+            max={range.max}
+            step={1}
+            disabled={readOnly}
+            onValueChange={(next) => {
+              const first = Array.isArray(next) ? next[0] : next
+
+              if (typeof first === 'number') {
+                onPercentChange(ptToTextStylePercent(fieldKey, first, baseFontSizePt))
+              }
+            }}
+            aria-label={`${label} font size in pt`}
+            className='w-full min-w-0'
+          />
         </div>
-
-        <Slider
-          id={sizeId}
-          value={[percent]}
-          min={field.minPercent}
-          max={field.maxPercent}
-          step={1}
-          onValueChange={(next) => {
-            const first = Array.isArray(next) ? next[0] : next
-
-            if (typeof first === 'number') {
-              onPercentChange(first)
-            }
-          }}
-          aria-label={`${label} size in percent`}
-          className='w-full min-w-0'
-        />
-      </div>
       )}
     </div>
   )

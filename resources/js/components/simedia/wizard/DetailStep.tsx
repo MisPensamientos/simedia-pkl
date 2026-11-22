@@ -21,6 +21,7 @@ import type { ImportedMedia } from '@/hooks/use-media-scrape'
 import { useSlideSwipe } from '@/hooks/use-slide-swipe'
 import { toast } from 'sonner'
 import { canvasContainClass, carouselSlideCount, displayAccountHandle, isSlideTemplateEnabled, isTemplateSlotEnabled } from '@/lib/wizard'
+import { resolveRoleTemplateConfig } from '@/lib/template-role-config'
 import { videoMaxSeconds } from '@/lib/video-limits'
 import { cn } from '@/lib/utils'
 import type { NarviaTemplate } from '@/types/narvia-types'
@@ -111,6 +112,9 @@ export const DetailStep = ({
   const isCoverSlide = safeIndex === 0
   const isCtaSlide = draft.format === 'Carousel' && safeIndex === total - 1
   const activeRole = isCtaSlide ? 'cta' : isCoverSlide ? 'cover' : 'content'
+  const roleSlotStyles = template?.customConfig ? resolveRoleTemplateConfig(template.customConfig, activeRole).slotStyles : undefined
+  const headlineFontPt = roleSlotStyles?.headline?.fontSize ?? null
+  const openingFontPt = roleSlotStyles?.opening?.fontSize ?? null
   const slot = (key: 'category' | 'headline' | 'opening' | 'handle' | 'source'): boolean => isTemplateSlotEnabled(template, key, activeRole)
   const isVideo = activeMedia?.kind === 'video'
   const videoFrames = useVideoFrames(isVideo ? activeMedia : null)
@@ -412,6 +416,7 @@ export const DetailStep = ({
                     label='Cover title'
                     value={draft.headline}
                     percent={draft.textStyle.cover_title}
+                    baseFontSizePt={headlineFontPt}
                     onChange={(value) => onField('headline', value)}
                     onPercentChange={(percent) => onTextStyle('cover_title', percent)}
                     placeholder='Headline shown on the cover'
@@ -426,6 +431,7 @@ export const DetailStep = ({
                     label='Opening text'
                     value={draft.opening}
                     percent={draft.textStyle.cover_opening}
+                    baseFontSizePt={openingFontPt}
                     onChange={(value) => onField('opening', value)}
                     onPercentChange={(percent) => onTextStyle('cover_opening', percent)}
                     placeholder='One or two sentences under the headline'
@@ -456,6 +462,7 @@ export const DetailStep = ({
                         className={!slot('headline') ? 'hidden' : undefined}
                         value={slide?.headline ?? ''}
                         percent={draft.textStyle.slide_title}
+                        baseFontSizePt={headlineFontPt}
                         onChange={(value) => slide && onSlideField(slide.id, 'headline', value)}
                         onPercentChange={(percent) => onTextStyle('slide_title', percent)}
                         placeholder='The conclusion this post leaves behind'
@@ -470,6 +477,7 @@ export const DetailStep = ({
                         className={!slot('opening') ? 'hidden' : undefined}
                         value={slide?.body ?? ''}
                         percent={draft.textStyle.cta_text}
+                        baseFontSizePt={openingFontPt}
                         onChange={(value) => slide && onSlideField(slide.id, 'body', value)}
                         onPercentChange={(percent) => onTextStyle('cta_text', percent)}
                         placeholder='One or two sentences that close the story'
@@ -486,6 +494,7 @@ export const DetailStep = ({
                         className={!slot('headline') ? 'hidden' : undefined}
                         value={slide?.headline ?? ''}
                         percent={draft.textStyle.slide_title}
+                        baseFontSizePt={headlineFontPt}
                         onChange={(value) => slide && onSlideField(slide.id, 'headline', value)}
                         onPercentChange={(percent) => onTextStyle('slide_title', percent)}
                         placeholder='Short headline for this slide'
@@ -500,6 +509,7 @@ export const DetailStep = ({
                         className={!slot('opening') ? 'hidden' : undefined}
                         value={slide?.body ?? ''}
                         percent={draft.textStyle.slide_body}
+                        baseFontSizePt={openingFontPt}
                         onChange={(value) => slide && onSlideField(slide.id, 'body', value)}
                         onPercentChange={(percent) => onTextStyle('slide_body', percent)}
                         placeholder='A sentence or two that explains this point'

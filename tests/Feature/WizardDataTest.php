@@ -34,7 +34,7 @@ test('text style fields are labelled in english with a percent range', function 
     }
 
     expect($file)->toContain('minPercent: 1')
-        ->and($file)->toContain('maxPercent: 100');
+        ->and($file)->toContain('maxPercent: 200');
 });
 
 test('reference posts come from the server, not a sample catalogue', function () {

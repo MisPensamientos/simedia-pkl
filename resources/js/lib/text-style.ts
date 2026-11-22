@@ -1,7 +1,7 @@
 /**
  * Canvas text sizing.
  *
- * The stored value is a percentage (1–100, where 100 is the template base size); the canvas renders it against a set of base sizes
+ * The stored value is a percentage (1–200, where 100 is the template base size); the canvas renders it against a set of base sizes
  * measured in container-width units on the 1080px design canvas, scaled by 0.85 for the 1/1 ratio.
  */
 
@@ -16,12 +16,17 @@ export const TEXT_STYLE_FIELDS: readonly {
   minPercent: number
   maxPercent: number
 }[] = [
-  { key: 'cover_title', label: 'Cover title', baseCqw: 8.1, minPercent: 1, maxPercent: 100 },
-  { key: 'cover_opening', label: 'Opening text', baseCqw: 2.75, minPercent: 1, maxPercent: 100 },
-  { key: 'slide_title', label: 'Point title', baseCqw: 7, minPercent: 1, maxPercent: 100 },
-  { key: 'slide_body', label: 'Explanation', baseCqw: 2.75, minPercent: 1, maxPercent: 100 },
-  { key: 'cta_text', label: 'Closing text', baseCqw: 2.75, minPercent: 1, maxPercent: 100 }
+  { key: 'cover_title', label: 'Cover title', baseCqw: 8.1, minPercent: 1, maxPercent: 200 },
+  { key: 'cover_opening', label: 'Opening text', baseCqw: 2.75, minPercent: 1, maxPercent: 200 },
+  { key: 'slide_title', label: 'Point title', baseCqw: 7, minPercent: 1, maxPercent: 200 },
+  { key: 'slide_body', label: 'Explanation', baseCqw: 2.75, minPercent: 1, maxPercent: 200 },
+  { key: 'cta_text', label: 'Closing text', baseCqw: 2.75, minPercent: 1, maxPercent: 200 }
 ]
+
+export const MIN_FONT_PT = 8
+export const MAX_FONT_PT = 120
+/** One container-width unit on the 1080 canvas, converted at 96 DPI. */
+export const CQW_TO_PT = 8.1
 
 export const DEFAULT_TEXT_STYLE: TextStyle = {
   cover_title: 100,
@@ -36,6 +41,40 @@ const fieldFor = (key: TextStyleKey) => TEXT_STYLE_FIELDS.find((field) => field.
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value))
 
 const aspectScale = (aspect: WizardAspect): number => (aspect === '1/1' ? 0.85 : 1)
+
+export const baseFontPt = (key: TextStyleKey, templateFontSizePt?: number | null): number => {
+  if (typeof templateFontSizePt === 'number' && Number.isFinite(templateFontSizePt)
+    && templateFontSizePt >= MIN_FONT_PT && templateFontSizePt <= MAX_FONT_PT) {
+    return Math.round(templateFontSizePt)
+  }
+
+  return Math.round(fieldFor(key).baseCqw * CQW_TO_PT)
+}
+
+export const textStylePtRange = (
+  key: TextStyleKey,
+  templateFontSizePt?: number | null
+): { min: number; max: number } => {
+  const base = baseFontPt(key, templateFontSizePt)
+
+  return { min: MIN_FONT_PT, max: Math.min(MAX_FONT_PT, Math.max(MIN_FONT_PT, Math.round(base * 2))) }
+}
+
+export const textStylePt = (
+  key: TextStyleKey,
+  percent: number,
+  templateFontSizePt?: number | null
+): number => Math.round(clamp((baseFontPt(key, templateFontSizePt) * percent) / 100, MIN_FONT_PT, MAX_FONT_PT))
+
+export const ptToTextStylePercent = (
+  key: TextStyleKey,
+  pt: number,
+  templateFontSizePt?: number | null
+): number => {
+  const base = Math.max(1, baseFontPt(key, templateFontSizePt))
+
+  return Math.round(clamp((pt / base) * 100, fieldFor(key).minPercent, fieldFor(key).maxPercent))
+}
 
 const cqwAtPercent = (key: TextStyleKey, percent: number, aspect: WizardAspect): number =>
   fieldFor(key).baseCqw * aspectScale(aspect) * (percent / 100)
