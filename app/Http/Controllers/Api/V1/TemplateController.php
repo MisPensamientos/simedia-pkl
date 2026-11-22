@@ -8,6 +8,7 @@ use App\Http\Resources\Api\V1\TemplateResource;
 use App\Models\InstagramAccount;
 use App\Models\Template;
 use App\Services\Templates\TemplateDesignAnalyzer;
+use App\Services\Templates\TemplateHtmlSanitizer;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
@@ -98,6 +99,23 @@ class TemplateController extends Controller
         ]);
     }
 
+    public function refine(Request $request, TemplateDesignAnalyzer $analyzer): JsonResponse
+    {
+        $validated = $request->validate([
+            'html' => ['required', 'string', 'max:24000'],
+            'css' => ['required', 'string', 'max:12000'],
+            'instruction' => ['required', 'string', 'max:500'],
+        ]);
+
+        try {
+            $result = $analyzer->refine($validated['html'], $validated['css'], $validated['instruction']);
+        } catch (\RuntimeException $exception) {
+            return response()->json(['message' => $exception->getMessage()], 503);
+        }
+
+        return response()->json(['data' => $result]);
+    }
+
     public function uploadFrame(Request $request): JsonResponse
     {
         $request->validate([
@@ -130,6 +148,16 @@ class TemplateController extends Controller
      */
     private function mergeConfig(array $config): array
     {
+        $sanitizer = app(TemplateHtmlSanitizer::class);
+
+        if (is_string($config['html'] ?? null)) {
+            $config['html'] = $sanitizer->sanitizeHtml($config['html']);
+        }
+
+        if (is_string($config['css'] ?? null)) {
+            $config['css'] = $sanitizer->sanitizeAndScopeCss($config['css']);
+        }
+
         return array_replace_recursive(self::DEFAULT_CONFIG, $config);
     }
 }

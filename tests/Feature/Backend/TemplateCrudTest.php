@@ -43,12 +43,14 @@ test('a user can create, update, and delete a custom template', function () {
         'name' => 'My template',
         'description' => 'A test template',
         'content_type' => 'Carousel',
-        'config' => templateConfig(),
+        'config' => [...templateConfig(), 'html' => '<script>alert(1)</script><h1>{{headline}}</h1>', 'css' => 'body { color: red; }'],
     ])->assertCreated()->json('data');
 
     expect($created['id'])->toStartWith('custom-')
         ->and($created['layout'])->toBe('custom-overlay')
-        ->and($created['customConfig']['colors']['accent'])->toBe('#22aa88');
+        ->and($created['customConfig']['colors']['accent'])->toBe('#22aa88')
+        ->and($created['customConfig']['html'])->not->toContain('<script')
+        ->and($created['customConfig']['css'])->toContain('.simedia-tpl-overlay body');
 
     $this->actingAs($user)->patchJson('/api/v1/templates/'.$created['id'], [
         'name' => 'Renamed template',

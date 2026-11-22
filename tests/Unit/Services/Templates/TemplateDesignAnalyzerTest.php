@@ -61,3 +61,31 @@ test('invalid vision JSON is a clean provider error', function () {
     expect(fn () => (new TemplateDesignAnalyzer)->analyze(UploadedFile::fake()->image('reference.png')))
         ->toThrow(RuntimeException::class);
 });
+
+test('vision html is sanitized and slots follow the placeholders', function () {
+    Http::fake(['vision.test/*' => Http::response(visionResponse([
+        'name' => 'Blue card',
+        'html' => '<script>alert(1)</script><div class="card" onclick="x()"><h1>{{headline}}</h1><p>{{opening}}</p><span>{{category}}</span></div>',
+        'css' => 'body { color: red; } h1 { color: yellow; background: url(https://evil.test/x.png); }',
+    ]))]);
+
+    $result = (new TemplateDesignAnalyzer)->analyze(UploadedFile::fake()->image('reference.png'));
+
+    expect($result['config']['html'])->not->toContain('<script')
+        ->and($result['config']['html'])->not->toContain('onclick')
+        ->and($result['config']['css'])->not->toContain('evil.test')
+        ->and($result['config']['css'])->toContain('.simedia-tpl-overlay body')
+        ->and($result['config']['slots'])->toBe(['category' => true, 'headline' => true, 'opening' => true, 'handle' => false, 'source' => false]);
+});
+
+test('refine sends the current overlay and returns sanitized html', function () {
+    Http::fake(['vision.test/*' => Http::response(visionResponse([
+        'html' => '<div><h1>{{headline}}</h1><script>bad()</script></div>',
+        'css' => 'h1 { font-size: 10cqw; }',
+    ]))]);
+
+    $result = (new TemplateDesignAnalyzer)->refine('<div></div>', '.x{}', 'Make it blue');
+
+    expect($result['html'])->not->toContain('<script')
+        ->and($result['css'])->toContain('.simedia-tpl-overlay h1');
+});

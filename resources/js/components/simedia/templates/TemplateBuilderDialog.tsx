@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react'
 
-import { ImageSquareIcon, MagicWandIcon, SpinnerGapIcon } from '@phosphor-icons/react'
+import { MagicWandIcon, SpinnerGapIcon } from '@phosphor-icons/react'
 import { router } from '@inertiajs/react'
 
 import TemplateSlide, { type TemplateRole } from '@/components/simedia/wizard/TemplateSlide'
@@ -62,7 +62,9 @@ export const TemplateBuilderDialog = ({
   const [aspect, setAspect] = useState<WizardAspect>('4/5')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const frameInputs = useRef<Record<string, HTMLInputElement | null>>({})
+  const [instruction, setInstruction] = useState('')
+  const [refining, setRefining] = useState(false)
+  const [samplePhoto, setSamplePhoto] = useState(true)
   const referenceInput = useRef<HTMLInputElement>(null)
 
   const patchConfig = (patch: (current: CustomTemplateConfig) => CustomTemplateConfig) => {
@@ -91,23 +93,28 @@ export const TemplateBuilderDialog = ({
     }
   }
 
-  const uploadFrame = async (frame: 'cover' | 'content' | 'cta', file: File) => {
-    setBusy(true)
+  const refine = async () => {
+    if (instruction.trim() === '' || !config.html || !config.css) {
+      setError('Enter an instruction and analyze a reference first.')
+
+      return
+    }
+
+    setRefining(true)
     setError(null)
 
     try {
-      const data = await upload('/api/v1/templates/frames', file)
-      const url = typeof data.url === 'string' ? data.url : null
-
-      if (url === null) {
-        throw new Error('The frame upload returned no URL.')
-      }
-
-      patchConfig((current) => ({ ...current, frames: { ...current.frames, [frame]: url } }))
+      const response = await contentRequest<{ data: { html: string; css: string; slots: CustomTemplateConfig['slots'] } }>(
+        'POST',
+        '/api/v1/templates/refine',
+        { html: config.html, css: config.css, instruction: instruction.trim() }
+      )
+      setConfig((current) => ({ ...current, ...response.data }))
+      setInstruction('')
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : 'The frame could not be uploaded.')
+      setError(caught instanceof Error ? caught.message : 'The template could not be refined.')
     } finally {
-      setBusy(false)
+      setRefining(false)
     }
   }
 
@@ -165,11 +172,11 @@ export const TemplateBuilderDialog = ({
             </div>
             <TemplateSlide
               aspect={aspect}
+              imageUrl={samplePhoto ? 'https://images.unsplash.com/photo-1500530855697-b586d89ba3ee?w=1080&q=80' : null}
               layout='custom-overlay'
               customConfig={config}
               slideIndex={role === 'cover' ? 0 : 1}
               slideCount={3}
-              imageUrl={null}
               framing={DEFAULT_FRAMING}
               category='BERITA'
               headline={role === 'cta' ? 'Closing thought' : 'A headline from your story'}
@@ -179,7 +186,12 @@ export const TemplateBuilderDialog = ({
               role={role}
               className='max-h-[calc(100%-4rem)] w-auto shadow-lg'
             />
-            <p className='text-muted-foreground text-xs'>Preview · {role} · {aspect}</p>
+            <div className='flex items-center gap-3 text-xs'>
+              <Button type='button' size='sm' variant='ghost' onClick={() => setSamplePhoto((current) => !current)}>
+                {samplePhoto ? 'Synthetic backdrop' : 'Sample photo'}
+              </Button>
+              <span className='text-muted-foreground'>Preview · {role} · {aspect}</span>
+            </div>
           </div>
 
           <div className='min-h-0 overflow-y-auto border-l p-4'>
@@ -204,18 +216,23 @@ export const TemplateBuilderDialog = ({
               </div>
 
               <div className='border-border flex flex-col gap-2 border-t pt-4'>
-                <p className='text-sm font-medium'>Transparent PNG frames</p>
-                {ROLES.map((item) => (
-                  <div key={item.id} className='flex items-center gap-2'>
-                    <span className='text-muted-foreground w-16 text-xs'>{item.label}</span>
-                    <input ref={(node) => { frameInputs.current[item.id] = node }} type='file' accept='image/png,image/webp' hidden onChange={(event) => { const file = event.target.files?.[0]; if (file) void uploadFrame(item.id as 'cover' | 'content' | 'cta', file) }} />
-                    <Button type='button' size='sm' variant='outline' disabled={busy} onClick={() => frameInputs.current[item.id]?.click()}>
-                      <ImageSquareIcon aria-hidden='true' />
-                      Upload
-                    </Button>
-                  </div>
-                ))}
+                <p className='text-sm font-medium'>Refine with AI</p>
+                <Textarea value={instruction} onChange={(event) => setInstruction(event.target.value)} rows={2} placeholder='e.g. Make the blue card taller and move the badge up' maxLength={500} />
+                <Button type='button' size='sm' variant='outline' disabled={refining || busy} onClick={() => void refine()}>
+                  {refining ? <SpinnerGapIcon aria-hidden='true' className='animate-spin' /> : <MagicWandIcon aria-hidden='true' />}
+                  Refine
+                </Button>
               </div>
+
+              <details className='border-border border-t pt-4'>
+                <summary className='cursor-pointer text-sm font-medium'>Advanced: Edit HTML / CSS</summary>
+                <div className='mt-2 flex flex-col gap-2'>
+                  <label className='text-muted-foreground text-xs'>HTML</label>
+                  <Textarea value={config.html ?? ''} onChange={(event) => patchConfig((current) => ({ ...current, html: event.target.value }))} rows={6} className='font-mono text-xs' />
+                  <label className='text-muted-foreground text-xs'>CSS</label>
+                  <Textarea value={config.css ?? ''} onChange={(event) => patchConfig((current) => ({ ...current, css: event.target.value }))} rows={6} className='font-mono text-xs' />
+                </div>
+              </details>
 
               <div className='border-border flex flex-col gap-2 border-t pt-4'>
                 <p className='text-sm font-medium'>Colors</p>

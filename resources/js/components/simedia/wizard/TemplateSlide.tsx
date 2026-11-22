@@ -3,6 +3,7 @@ import type { CSSProperties, RefObject } from 'react'
 
 import { ArrowRightIcon, BellIcon, BookmarkSimpleIcon, PaperPlaneTiltIcon } from '@phosphor-icons/react'
 
+import { renderCustomTemplateHtml } from '@/lib/custom-template-render'
 import { framingStyle } from '@/lib/wizard'
 import { creditLines as creditLinesFor } from '@/lib/photo-credit'
 import { normalizeTextStyle, textStyleCqw, textStyleScale } from '@/lib/text-style'
@@ -679,6 +680,28 @@ export const TemplateSlide = ({
 
       {custom ? (
         <>
+          {customConfig.html ? (
+            <>
+              {customConfig.css ? <style>{customConfig.css}</style> : null}
+              <div
+                className='simedia-tpl-overlay absolute inset-0'
+                style={{
+                  '--simedia-headline-scale': textStyleScale(style, isContent ? 'slide_title' : 'cover_title'),
+                  '--simedia-body-scale': textStyleScale(style, isContent ? 'slide_body' : 'cover_opening')
+                } as CSSProperties}
+                dangerouslySetInnerHTML={{
+                  __html: renderCustomTemplateHtml(customConfig.html, {
+                    category,
+                    headline: title,
+                    opening: body ?? '',
+                    handle,
+                    source: showSource ? (newsSource ?? '') : ''
+                  })
+                }}
+              />
+            </>
+          ) : (
+        <>
           <div
             aria-hidden='true'
             className='absolute inset-0'
@@ -732,6 +755,8 @@ export const TemplateSlide = ({
               ) : null}
             </div>
           </div>
+        </>
+          )}
         </>
       ) : !showTemplate ? null : layout === 'instadeck-card' ? (
         <InstaDeckCard

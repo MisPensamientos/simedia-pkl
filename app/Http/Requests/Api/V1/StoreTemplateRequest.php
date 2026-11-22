@@ -26,6 +26,8 @@ class StoreTemplateRequest extends FormRequest
             'config.frames.cover' => ['sometimes', 'nullable', 'string', 'starts_with:/storage/media/templates/', 'max:2048'],
             'config.frames.content' => ['sometimes', 'nullable', 'string', 'starts_with:/storage/media/templates/', 'max:2048'],
             'config.frames.cta' => ['sometimes', 'nullable', 'string', 'starts_with:/storage/media/templates/', 'max:2048'],
+            'config.html' => ['sometimes', 'nullable', 'string', 'max:24000'],
+            'config.css' => ['sometimes', 'nullable', 'string', 'max:12000'],
             'config.colors' => ['sometimes', 'array'],
             'config.colors.accent' => ['sometimes', 'string', 'max:80'],
             'config.colors.tag' => ['sometimes', 'string', 'max:80'],

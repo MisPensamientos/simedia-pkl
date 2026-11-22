@@ -1,6 +1,8 @@
 export type CustomTemplateFrameKey = 'cover' | 'content' | 'cta'
 
 export type CustomTemplateConfig = {
+  html?: string
+  css?: string
   frames: Record<CustomTemplateFrameKey, string | null>
   colors: {
     accent: string

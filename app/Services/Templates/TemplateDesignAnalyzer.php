@@ -15,6 +15,13 @@ use Throwable;
  */
 class TemplateDesignAnalyzer
 {
+    private readonly TemplateHtmlSanitizer $sanitizer;
+
+    public function __construct(?TemplateHtmlSanitizer $sanitizer = null)
+    {
+        $this->sanitizer = $sanitizer ?? new TemplateHtmlSanitizer;
+    }
+
     private const DEFAULTS = [
         'frames' => ['cover' => null, 'content' => null, 'cta' => null],
         'colors' => [
@@ -61,7 +68,7 @@ class TemplateDesignAnalyzer
             ]],
             'generationConfig' => [
                 'temperature' => 0.2,
-                'maxOutputTokens' => 1200,
+                'maxOutputTokens' => 4096,
                 'responseMimeType' => 'application/json',
             ],
         ];
@@ -107,6 +114,65 @@ class TemplateDesignAnalyzer
                 : 'Custom template',
             'config' => $this->normalize($decoded),
         ];
+    }
+
+    /**
+     * @param  array<string, mixed>  $answer
+     * @return array<string, mixed>
+     */
+    public function refine(string $html, string $css, string $instruction): array
+    {
+        $apiKey = config('services.google_ai.api_key');
+        $model = config('services.google_ai.model');
+        $baseUrl = config('services.google_ai.base_url');
+
+        if (! is_string($apiKey) || trim($apiKey) === ''
+            || ! is_string($model) || trim($model) === ''
+            || ! is_string($baseUrl) || trim($baseUrl) === '') {
+            throw new RuntimeException('The vision provider is not configured.');
+        }
+
+        $payload = [
+            'contents' => [[
+                'role' => 'user',
+                'parts' => [['text' => $this->refinePrompt($html, $css, $instruction)]],
+            ]],
+            'generationConfig' => ['temperature' => 0.2, 'maxOutputTokens' => 4096, 'responseMimeType' => 'application/json'],
+        ];
+
+        try {
+            $response = Http::withHeaders(['x-goog-api-key' => trim($apiKey)])
+                ->acceptJson()
+                ->asJson()
+                ->connectTimeout((int) config('services.google_ai.connect_timeout', 15))
+                ->timeout((int) config('services.google_ai.timeout', 120))
+                ->post(rtrim($baseUrl, '/').'/models/'.rawurlencode(trim($model)).':generateContent', $payload);
+        } catch (Throwable) {
+            throw new RuntimeException('The vision provider could not be reached.');
+        }
+
+        if (! $response->successful()) {
+            throw new RuntimeException('The vision provider rejected the request (HTTP '.$response->status().').');
+        }
+
+        $parts = data_get($response->json(), 'candidates.0.content.parts', []);
+        $text = is_array($parts)
+            ? implode('', array_map(static fn (mixed $part): string => is_array($part) && is_string($part['text'] ?? null) ? $part['text'] : '', $parts))
+            : '';
+        $text = trim($text);
+
+        if (str_starts_with($text, '```')) {
+            $text = preg_replace('/^```(?:json)?\s*/i', '', $text) ?? $text;
+            $text = preg_replace('/\s*```$/', '', $text) ?? $text;
+        }
+
+        $decoded = json_decode(trim($text), true);
+
+        if (! is_array($decoded)) {
+            throw new RuntimeException('The vision provider returned invalid JSON.');
+        }
+
+        return $this->htmlConfig($decoded);
     }
 
     /**
@@ -165,11 +231,33 @@ class TemplateDesignAnalyzer
             }
         }
 
-        return [
+        $normalized = [
             'frames' => $normalizedFrames,
             'colors' => $normalizedColors,
             'layout' => $normalizedLayout,
             'slots' => $normalizedSlots,
+        ];
+
+        if (is_string($answer['html'] ?? null) && is_string($answer['css'] ?? null)) {
+            return array_merge($normalized, $this->htmlConfig($answer));
+        }
+
+        return $normalized;
+    }
+
+    /**
+     * @param  array<string, mixed>  $answer
+     * @return array{html: string, css: string, slots: array<string, bool>}
+     */
+    private function htmlConfig(array $answer): array
+    {
+        $html = $this->sanitizer->sanitizeHtml(is_string($answer['html'] ?? null) ? $answer['html'] : '');
+        $css = $this->sanitizer->sanitizeAndScopeCss(is_string($answer['css'] ?? null) ? $answer['css'] : '');
+
+        return [
+            'html' => $html,
+            'css' => $css,
+            'slots' => $this->sanitizer->detectSlots($html),
         ];
     }
 
@@ -189,9 +277,14 @@ class TemplateDesignAnalyzer
     private function prompt(): string
     {
         return <<<'PROMPT'
-Analyze this social-media template reference image. Return ONLY JSON with:
-{"name":"short template name","colors":{"accent":"css color","tag":"css color","ink":"css color","footer":"css color","scrim":"css gradient","scrimOpacity":0-100},"layout":{"verticalAlign":"top|center|bottom","textAlign":"left|center","paddingX":4-14,"paddingY":6-24},"slots":{"category":true,"headline":true,"opening":true,"handle":true,"source":true}}
-Use safe CSS colors, keep text readable, and do not include markdown or commentary.
+Analyze this social-media template reference image. Return ONLY JSON:
+{"name":"short template name","html":"a safe HTML overlay using only div/span/p/h1-h3/header/footer/section/svg/path/rect/circle/polygon/line","css":"CSS scoped inside .simedia-tpl-overlay"}
+Reconstruct the card colors, borders, stacked badges, quote marks (inline SVG), and text positions as closely as possible. The photo area must stay transparent; do not paint a solid background over the whole canvas. Use cqw and % units. Multiply headline text with var(--simedia-headline-scale, 1) and body text with var(--simedia-body-scale, 1). Use {{category}}, {{headline}}, {{opening}}, {{handle}}, {{source}} placeholders and data-hide-if-empty on optional elements. Never use script, external images, external fonts, @import, or url(http...).
 PROMPT;
+    }
+
+    private function refinePrompt(string $html, string $css, string $instruction): string
+    {
+        return 'Refine this social-media template while preserving safe HTML/CSS, transparent photo area, cqw/% units, scale variables, placeholders {{category}}, {{headline}}, {{opening}}, {{handle}}, {{source}}, and data-hide-if-empty. Return ONLY JSON {"html":"...","css":"..."}. User instruction: '.trim($instruction)."\n\nHTML:\n".$html."\n\nCSS:\n".$css;
     }
 }

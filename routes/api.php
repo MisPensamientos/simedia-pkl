@@ -84,6 +84,9 @@ Route::middleware(['web', 'auth', 'throttle:60,1'])->prefix('v1')->name('api.v1.
     // Inspect a pasted URL only when an operator asks; importing is a second, explicit step.
     Route::post('/templates', [TemplateController::class, 'store'])->name('templates.store');
     Route::post('/templates/frames', [TemplateController::class, 'uploadFrame'])->name('templates.frames');
+    Route::post('/templates/refine', [TemplateController::class, 'refine'])
+        ->middleware('throttle:10,1')
+        ->name('templates.refine');
     Route::post('/templates/analyze', [TemplateController::class, 'analyze'])
         ->middleware('throttle:10,1')
         ->name('templates.analyze');

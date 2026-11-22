@@ -1,0 +1,37 @@
+<?php
+
+use App\Services\Templates\TemplateHtmlSanitizer;
+use Tests\TestCase;
+
+uses(TestCase::class);
+
+test('unsafe html and attributes are removed while layout tags survive', function () {
+    $html = '<div class="card" onclick="alert(1)"><script>alert(1)</script><img src="https://evil.test/x" onerror="alert(1)"><svg onload="alert(1)" viewBox="0 0 10 10"><path d="M0 0" /></svg><h1>Title</h1></div>';
+    $clean = (new TemplateHtmlSanitizer)->sanitizeHtml($html);
+
+    expect($clean)->not->toContain('<script')
+        ->and($clean)->not->toContain('<img')
+        ->and($clean)->not->toContain('onclick')
+        ->and($clean)->not->toContain('onerror')
+        ->and($clean)->not->toContain('onload')
+        ->and($clean)->toContain('<h1>Title</h1>')
+        ->and($clean)->toContain('<svg')
+        ->and($clean)->toContain('viewbox="0 0 10 10"');
+});
+
+test('css is scoped and external or executable rules are removed', function () {
+    $css = '@import url(https://fonts.test/x); h1, p { color: yellow; background: url(https://evil.test/a.png); } @media (min-width: 1px) { body { color: red; } }';
+    $clean = (new TemplateHtmlSanitizer)->sanitizeAndScopeCss($css);
+
+    expect($clean)->not->toContain('@import')
+        ->and($clean)->not->toContain('evil.test')
+        ->and($clean)->toContain('.simedia-tpl-overlay h1')
+        ->and($clean)->toContain('.simedia-tpl-overlay body')
+        ->and($clean)->toContain('@media');
+});
+
+test('slots are detected from the placeholders that actually exist', function () {
+    $slots = (new TemplateHtmlSanitizer)->detectSlots('<p>{{headline}}</p><span>{{ opening }}</span><i>{{category}}</i>');
+
+    expect($slots)->toBe(['category' => true, 'headline' => true, 'opening' => true, 'handle' => false, 'source' => false]);
+});

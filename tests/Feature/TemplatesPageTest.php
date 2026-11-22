@@ -44,7 +44,9 @@ test('the templates UI carries the builder and navigation', function () {
         ->and($page)->toContain('No custom templates yet')
         ->and($page)->toContain('Built-in templates')
         ->and($builder)->toContain('/api/v1/templates/analyze')
-        ->and($builder)->toContain('/api/v1/templates/frames')
+        ->and($builder)->toContain('/api/v1/templates/refine')
+        ->and($builder)->toContain('Refine with AI')
+        ->and($builder)->toContain('Advanced: Edit HTML / CSS')
         ->and($builder)->toContain('Active slots')
         ->and($nav)->toContain("label: 'Templates'")
         ->and($nav)->toContain('/simedia/templates');
