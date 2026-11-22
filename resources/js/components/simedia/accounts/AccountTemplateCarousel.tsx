@@ -56,6 +56,7 @@ export const AccountTemplateCarousel = ({
             key={slide.role}
             aspect={PREVIEW_ASPECT}
             layout={template.layout}
+            customConfig={template.customConfig ?? null}
             slideIndex={slideIndex}
             slideCount={SLIDES.length}
             accent={template.accent}

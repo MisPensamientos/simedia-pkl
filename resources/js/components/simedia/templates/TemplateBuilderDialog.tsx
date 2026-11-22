@@ -3,6 +3,8 @@ import { useRef, useState } from 'react'
 import { MagicWandIcon, SpinnerGapIcon } from '@phosphor-icons/react'
 import { router } from '@inertiajs/react'
 
+import CarouselArrow from '@/components/simedia/CarouselArrow'
+import SlideDots from '@/components/simedia/SlideDots'
 import TemplateSlide, { type TemplateRole } from '@/components/simedia/wizard/TemplateSlide'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
@@ -14,7 +16,8 @@ import { Textarea } from '@/components/ui/textarea'
 import { contentRequest } from '@/lib/content-generation'
 import { DEFAULT_TEXT_STYLE } from '@/lib/text-style'
 import { DEFAULT_FRAMING } from '@/lib/wizard'
-import { DEFAULT_CUSTOM_TEMPLATE_CONFIG, type CustomTemplateConfig, type StyleTargetKey } from '@/types/template-config'
+import { ROLE_SAMPLE_COPY, ROLE_SLOT_DEFINITIONS, hasRoleDesign, patchRoleTemplateConfig, resolveRoleTemplateConfig, toRoleKey } from '@/lib/template-role-config'
+import { DEFAULT_CUSTOM_TEMPLATE_CONFIG, type CustomTemplateConfig, type CustomTemplateFrameKey, type RoleTemplateDesign, type StyleTargetKey } from '@/types/template-config'
 import type { NarviaTemplate } from '@/types/narvia-types'
 import type { WizardAspect } from '@/types/wizard'
 
@@ -71,15 +74,66 @@ export const TemplateBuilderDialog = ({
   const [samplePhoto, setSamplePhoto] = useState(true)
   const [selectedTarget, setSelectedTarget] = useState<StyleTargetKey | null>(null)
   const referenceInput = useRef<HTMLInputElement>(null)
-  const [referenceFile, setReferenceFile] = useState<File | null>(null)
-  const [referencePreview, setReferencePreview] = useState<string | null>(null)
+  const [references, setReferences] = useState<Record<CustomTemplateFrameKey, { file: File | null; preview: string | null }>>({
+    cover: { file: null, preview: null },
+    content: { file: null, preview: null },
+    cta: { file: null, preview: null }
+  })
+  const activeRoleKey = toRoleKey(role)
+  const activeConfig = resolveRoleTemplateConfig(config, role)
+  const referenceRole = config.designMode === 'per-role' ? activeRoleKey : 'cover'
+  const activeReference = references[referenceRole]
+  const sample = ROLE_SAMPLE_COPY[activeRoleKey]
+  const roleSlots = ROLE_SLOT_DEFINITIONS[activeRoleKey]
+  const activeSlotDefinitions = config.designMode === 'per-role' ? roleSlots : (Object.keys(config.slots) as (keyof CustomTemplateConfig['slots'])[]).map((key) => ({ key, label: key }))
+  const hasAnyDesign = config.designMode === 'per-role'
+    ? (['cover', 'content', 'cta'] as const).some((item) => hasRoleDesign(config, item))
+    : Boolean(config.html?.trim())
 
-  const patchConfig = (patch: (current: CustomTemplateConfig) => CustomTemplateConfig) => {
-    setConfig((current) => patch(current))
+  const patchActive = (updater: (current: RoleTemplateDesign) => RoleTemplateDesign) => {
+    setConfig((current) => patchRoleTemplateConfig(current, activeRoleKey, updater))
+  }
+
+  const selectRole = (next: TemplateRole) => {
+    setRole(next)
+    setSelectedTarget(null)
+  }
+
+  const setDesignMode = (designMode: 'shared' | 'per-role') => {
+    setConfig((current) => {
+      if (designMode === 'shared' || current.designMode === 'per-role' || !current.html?.trim()) {
+        return { ...current, designMode }
+      }
+
+      return {
+        ...current,
+        designMode,
+        roles: {
+          ...current.roles,
+          cover: current.roles?.cover?.html?.trim()
+            ? current.roles.cover
+            : { html: current.html, css: current.css, slots: current.slots, slotOffsets: current.slotOffsets, slotStyles: current.slotStyles }
+        }
+      }
+    })
+    setSelectedTarget(null)
+  }
+
+  const copyFromCover = () => {
+    const cover = config.roles?.cover
+    if (!cover?.html?.trim()) return
+
+    const allowed = new Set(roleSlots.map(({ key }) => key))
+    const slots = { ...cover.slots }
+    for (const key of ['category', 'headline', 'opening', 'handle', 'source'] as const) {
+      if (!allowed.has(key)) slots[key] = false
+    }
+
+    patchActive(() => ({ html: cover.html, css: cover.css, slots, slotOffsets: cover.slotOffsets, slotStyles: cover.slotStyles }))
   }
 
   const analyze = async () => {
-    if (referenceFile === null) {
+    if (activeReference.file === null) {
       setError('Choose a reference image first.')
 
       return
@@ -89,7 +143,19 @@ export const TemplateBuilderDialog = ({
     setError(null)
 
     try {
-      const data = await upload('/api/v1/templates/analyze', referenceFile, { slots: JSON.stringify(config.slots) })
+      const slotPayload = config.designMode === 'per-role'
+        ? {
+            category: false,
+            headline: false,
+            opening: false,
+            handle: false,
+            source: false,
+            ...Object.fromEntries(roleSlots.map(({ key }) => [key, activeConfig.slots[key] !== false]))
+          }
+        : config.slots
+      const fields: Record<string, string> = { slots: JSON.stringify(slotPayload) }
+      if (config.designMode === 'per-role') fields.role = activeRoleKey
+      const data = await upload('/api/v1/templates/analyze', activeReference.file, fields)
       const suggested = typeof data.suggested_name === 'string' ? data.suggested_name : name
       const next = data.config as CustomTemplateConfig | undefined
 
@@ -98,7 +164,17 @@ export const TemplateBuilderDialog = ({
       }
 
       setName(suggested)
-      setConfig({ ...DEFAULT_CUSTOM_TEMPLATE_CONFIG, ...next })
+      if (config.designMode === 'per-role') {
+        patchActive(() => ({
+          html: next.html ?? '',
+          css: next.css ?? '',
+          slots: next.slots,
+          slotOffsets: next.slotOffsets ?? {},
+          slotStyles: next.slotStyles ?? {}
+        }))
+      } else {
+        setConfig({ ...DEFAULT_CUSTOM_TEMPLATE_CONFIG, ...next })
+      }
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'The reference could not be analyzed.')
     } finally {
@@ -107,7 +183,7 @@ export const TemplateBuilderDialog = ({
   }
 
   const refine = async () => {
-    if (instruction.trim() === '' || !config.html || !config.css) {
+    if (instruction.trim() === '' || !activeConfig.html || !activeConfig.css) {
       setError('Enter an instruction and analyze a reference first.')
 
       return
@@ -120,9 +196,15 @@ export const TemplateBuilderDialog = ({
       const response = await contentRequest<{ data: { html: string; css: string; slots: CustomTemplateConfig['slots'] } }>(
         'POST',
         '/api/v1/templates/refine',
-        { html: config.html, css: config.css, instruction: instruction.trim(), slots: config.slots }
+        {
+          html: activeConfig.html,
+          css: activeConfig.css,
+          instruction: instruction.trim(),
+          slots: activeConfig.slots,
+          ...(config.designMode === 'per-role' ? { role: activeRoleKey } : {})
+        }
       )
-      setConfig((current) => ({ ...current, ...response.data }))
+      patchActive((current) => ({ ...current, html: response.data.html, css: response.data.css, slots: response.data.slots }))
       setInstruction('')
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'The template could not be refined.')
@@ -157,6 +239,8 @@ export const TemplateBuilderDialog = ({
     }
   }
 
+  const roleIndex = Math.max(0, ROLES.findIndex((item) => item.id === role))
+
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent className='flex h-[min(56rem,calc(100dvh-2rem))] flex-col overflow-hidden p-0 sm:max-w-5xl'>
@@ -165,7 +249,7 @@ export const TemplateBuilderDialog = ({
             <DialogTitle className='text-xl'>{template !== null ? 'Edit template' : 'Create template'}</DialogTitle>
             <DialogDescription>Upload a reference image, choose the input slots, then generate the overlay with AI Vision.</DialogDescription>
           </div>
-          <Button type='button' size='sm' onClick={() => void save()} disabled={busy || name.trim() === '' || (template === null && !config.html?.trim())}>
+          <Button type='button' size='sm' onClick={() => void save()} disabled={busy || name.trim() === '' || (template === null && !hasAnyDesign)}>
             {busy ? <SpinnerGapIcon aria-hidden='true' className='animate-spin' /> : null}
             Save template
           </Button>
@@ -174,7 +258,7 @@ export const TemplateBuilderDialog = ({
         <div className='grid min-h-0 flex-1 gap-0 overflow-hidden md:grid-cols-[minmax(0,1fr)_22rem]'>
           <div className='bg-muted/40 flex min-h-[320px] flex-col items-center justify-center gap-4 overflow-auto p-5'>
             <div className='flex items-center gap-2'>
-              <Select value={role} onValueChange={(value) => setRole((value ?? 'cover') as TemplateRole)}>
+              <Select value={role} onValueChange={(value) => selectRole((value ?? 'cover') as TemplateRole)}>
                 <SelectTrigger size='sm' className='w-32'><SelectValue /></SelectTrigger>
                 <SelectContent>{ROLES.map((item) => <SelectItem key={item.id} value={item.id}>{item.label}</SelectItem>)}</SelectContent>
               </Select>
@@ -183,30 +267,56 @@ export const TemplateBuilderDialog = ({
                 <SelectContent>{RATIOS.map((item) => <SelectItem key={item} value={item}>{item}</SelectItem>)}</SelectContent>
               </Select>
             </div>
-            <TemplateSlide
-              aspect={aspect}
-              imageUrl={samplePhoto ? 'https://images.unsplash.com/photo-1500530855697-b586d89ba3ee?w=1080&q=80' : null}
-              layout='custom-overlay'
-              customConfig={config}
-              slideIndex={role === 'cover' ? 0 : 1}
-              slideCount={3}
-              framing={DEFAULT_FRAMING}
-              category='BERITA'
-              headline={role === 'cta' ? 'Closing thought' : 'A headline from your story'}
-              opening='A short explanation of the point this slide makes.'
-              handle='@sample.newsroom'
-              textStyle={DEFAULT_TEXT_STYLE}
-              role={role}
-              templateEnabled={Boolean(config.html?.trim()) || template !== null}
-              showSource={config.slots.source !== false}
-              newsSource='Sumber: Kompas.com'
-              onSlotOffsetChange={(target, offset) => patchConfig((current) => ({ ...current, slotOffsets: { ...current.slotOffsets, [target]: offset } }))}
-              onElementStyleChange={(target, patch) => patchConfig((current) => ({ ...current, slotStyles: { ...current.slotStyles, [target]: { ...current.slotStyles?.[target], ...patch } } }))}
-              selectedTarget={selectedTarget}
-              onSelectTarget={setSelectedTarget}
-              className='max-h-[calc(100%-4rem)] w-auto shadow-lg'
-            />
-            <p className='text-muted-foreground text-xs'>{config.html?.trim() ? 'Click any box, badge, ornament, or text to drag, resize, or change its style.' : 'Upload a reference image and click Generate template.'}</p>
+            <div className='relative flex min-h-0 w-full flex-1 items-center justify-center'>
+              <TemplateSlide
+                aspect={aspect}
+                imageUrl={samplePhoto ? 'https://images.unsplash.com/photo-1500530855697-b586d89ba3ee?w=1080&q=80' : null}
+                layout='custom-overlay'
+                customConfig={config}
+                slideIndex={roleIndex}
+                slideCount={ROLES.length}
+                framing={DEFAULT_FRAMING}
+                category='BERITA'
+                headline={sample.headline}
+                opening={sample.opening}
+                handle='@sample.newsroom'
+                textStyle={DEFAULT_TEXT_STYLE}
+                role={role}
+                templateEnabled={Boolean(activeConfig.html.trim()) || template !== null}
+                showSource={activeConfig.slots.source !== false}
+                newsSource='Sumber: Kompas.com'
+                onSlotOffsetChange={(target, offset) => patchActive((current) => ({ ...current, slotOffsets: { ...current.slotOffsets, [target]: offset } }))}
+                onElementStyleChange={(target, patch) => patchActive((current) => ({ ...current, slotStyles: { ...current.slotStyles, [target]: { ...current.slotStyles?.[target], ...patch } } }))}
+                selectedTarget={selectedTarget}
+                onSelectTarget={setSelectedTarget}
+                className='max-h-full w-auto shadow-lg'
+              />
+              <CarouselArrow
+                direction='left'
+                label='Previous slide'
+                variant='compact'
+                disabled={roleIndex === 0}
+                onClick={() => selectRole(ROLES[roleIndex - 1].id)}
+              />
+              <CarouselArrow
+                direction='right'
+                label='Next slide'
+                variant='compact'
+                disabled={roleIndex >= ROLES.length - 1}
+                onClick={() => selectRole(ROLES[roleIndex + 1].id)}
+              />
+              <span
+                aria-live='polite'
+                aria-atomic='true'
+                className='bg-foreground/60 text-background absolute bottom-2 left-1/2 z-20 flex -translate-x-1/2 items-center rounded-full px-2 py-1.5'
+              >
+                <span className='sr-only'>
+                  Slide {roleIndex + 1} of {ROLES.length}
+                </span>
+                <SlideDots count={ROLES.length} index={roleIndex} className='px-0.5' />
+              </span>
+            </div>
+            <p className='text-muted-foreground text-xs'>{activeConfig.html.trim() ? 'Click any box, badge, ornament, or text to drag, resize, or change its style.' : 'Upload a reference image and click Generate template.'}</p>
             <div className='flex items-center gap-3 text-xs'>
               <Button type='button' size='sm' variant='ghost' onClick={() => setSamplePhoto((current) => !current)}>
                 {samplePhoto ? 'Synthetic backdrop' : 'Sample photo'}
@@ -227,7 +337,31 @@ export const TemplateBuilderDialog = ({
               </div>
 
               <div className='border-border flex flex-col gap-2 border-t pt-4'>
-                <p className='text-sm font-medium'>Auto-fill from reference</p>
+                <p className='text-sm font-medium'>Design mode</p>
+                <div className='grid grid-cols-2 gap-1 rounded-lg bg-muted p-1'>
+                  <Button type='button' size='sm' variant={config.designMode === 'per-role' ? 'ghost' : 'secondary'} onClick={() => setDesignMode('shared')}>Single reference</Button>
+                  <Button type='button' size='sm' variant={config.designMode === 'per-role' ? 'secondary' : 'ghost'} onClick={() => setDesignMode('per-role')}>Per-slide references</Button>
+                </div>
+                <p className='text-muted-foreground text-xs'>
+                  {config.designMode === 'per-role' ? 'Each slide role keeps its own reference, layout, and slot settings.' : 'One design applies to Cover, Content, and Closing.'}
+                </p>
+                {config.designMode === 'per-role' ? (
+                  <div className='flex flex-wrap gap-1.5'>
+                    {ROLES.map((item) => {
+                      const key = item.id === 'single' ? 'cover' : item.id
+                      return (
+                        <button key={item.id} type='button' onClick={() => selectRole(item.id)} className={`flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs ${role === item.id ? 'border-primary bg-primary text-primary-foreground' : 'border-border text-muted-foreground'}`}>
+                          {item.label}
+                          <span aria-hidden='true' className={hasRoleDesign(config, key) ? 'size-1.5 rounded-full bg-primary' : 'size-1.5 rounded-full bg-muted-foreground/40'} />
+                        </button>
+                      )
+                    })}
+                  </div>
+                ) : null}
+              </div>
+
+              <div className='border-border flex flex-col gap-2 border-t pt-4'>
+                <p className='text-sm font-medium'>{config.designMode === 'per-role' ? `Reference for ${ROLES.find((item) => item.id === role)?.label} slide` : 'Auto-fill from reference'}</p>
                 <p className='text-muted-foreground text-xs'>PNG, JPG, or WebP screenshot of a design.</p>
                 <input
                   ref={referenceInput}
@@ -236,44 +370,46 @@ export const TemplateBuilderDialog = ({
                   hidden
                   onChange={(event) => {
                     const file = event.target.files?.[0] ?? null
-                    setReferenceFile(file)
-                    setReferencePreview(file === null ? null : URL.createObjectURL(file))
+                    setReferences((current) => ({ ...current, [referenceRole]: { file, preview: file === null ? null : URL.createObjectURL(file) } }))
                   }}
                 />
                 <Button type='button' size='sm' variant='outline' disabled={busy} onClick={() => referenceInput.current?.click()}>
                   <MagicWandIcon aria-hidden='true' />
                   Choose reference image
                 </Button>
-                {referencePreview !== null ? <img src={referencePreview} alt='Reference design' className='border-border mt-1 max-h-32 w-full rounded-md border object-contain' /> : null}
-                <Button type='button' size='sm' disabled={busy || referenceFile === null} onClick={() => void analyze()}>
+                {activeReference.preview !== null ? <img src={activeReference.preview} alt='Reference design' className='border-border mt-1 max-h-32 w-full rounded-md border object-contain' /> : null}
+                <Button type='button' size='sm' disabled={busy || activeReference.file === null} onClick={() => void analyze()}>
                   {busy ? <SpinnerGapIcon aria-hidden='true' className='animate-spin' /> : <MagicWandIcon aria-hidden='true' />}
                   Generate template
                 </Button>
+                {config.designMode === 'per-role' && activeRoleKey !== 'cover' && hasRoleDesign(config, 'cover') ? (
+                  <Button type='button' size='sm' variant='outline' onClick={copyFromCover}>Copy from Cover</Button>
+                ) : null}
               </div>
 
               <div className='border-border flex flex-col gap-2 border-t pt-4'>
                 <div className='flex items-center justify-between gap-2'>
                   <p className='text-sm font-medium'>Active slots</p>
-                  <Button type='button' size='sm' variant='ghost' disabled={Object.keys(config.slotOffsets ?? {}).length === 0} onClick={() => patchConfig((current) => ({ ...current, slotOffsets: {} }))}>
+                  <Button type='button' size='sm' variant='ghost' disabled={Object.keys(activeConfig.slotOffsets).length === 0} onClick={() => patchActive((current) => ({ ...current, slotOffsets: {} }))}>
                     Reset positions
                   </Button>
                 </div>
-                {(Object.keys(config.slots) as (keyof CustomTemplateConfig['slots'])[]).map((key) => (
+                {activeSlotDefinitions.map(({ key, label }) => (
                   <label key={key} className='flex items-center justify-between gap-2 text-xs capitalize'>
-                    {key}
-                    <Switch checked={config.slots[key]} onCheckedChange={(checked) => patchConfig((current) => ({ ...current, slots: { ...current.slots, [key]: checked } }))} />
+                    {label}
+                    <Switch checked={activeConfig.slots[key] !== false} onCheckedChange={(checked) => patchActive((current) => ({ ...current, slots: { ...current.slots, [key]: checked } }))} />
                   </label>
                 ))}
               </div>
               {selectedTarget !== null ? (
                 <div className='border-border bg-muted/30 flex flex-col gap-3 rounded-lg border p-3'>
                   <div className='flex items-center justify-between gap-2'>
-                    <p className='text-sm font-medium capitalize'>{selectedTarget.startsWith('ornament-') ? `Ornament ${selectedTarget.replace('ornament-', '')}` : selectedTarget} color</p>
+                    <p className='text-sm font-medium capitalize'>{selectedTarget.startsWith('ornament-') ? `Ornament ${selectedTarget.replace('ornament-', '')}` : (roleSlots.find((slot) => slot.key === selectedTarget)?.label ?? selectedTarget)} color</p>
                     <Button
                       type='button'
                       size='sm'
                       variant='ghost'
-                      onClick={() => patchConfig((current) => {
+                      onClick={() => patchActive((current) => {
                         const slotStyles = { ...current.slotStyles }
                         delete slotStyles[selectedTarget]
 
@@ -284,7 +420,7 @@ export const TemplateBuilderDialog = ({
                     </Button>
                   </div>
                   {(() => {
-                    const style = config.slotStyles?.[selectedTarget] ?? {}
+                    const style = activeConfig.slotStyles[selectedTarget] ?? {}
                     const ornament = selectedTarget === 'ornament' || selectedTarget.startsWith('ornament-')
                     const textLabel = ['headline', 'opening', 'handle', 'source'].includes(selectedTarget)
                     const hasSize = style.width != null || style.height != null || style.scale != null
@@ -298,7 +434,7 @@ export const TemplateBuilderDialog = ({
                               ? `Width ${style.width ?? 'auto'} cqw · Height auto`
                               : `Width ${style.width ?? 'auto'} · Height ${style.height ?? 'auto'} cqw`}
                         </span>
-                        <Button type='button' size='sm' variant='outline' disabled={!hasSize} onClick={() => patchConfig((current) => ({ ...current, slotStyles: { ...current.slotStyles, [selectedTarget]: { ...current.slotStyles?.[selectedTarget], width: null, height: null, scale: null } } }))}>
+                        <Button type='button' size='sm' variant='outline' disabled={!hasSize} onClick={() => patchActive((current) => ({ ...current, slotStyles: { ...current.slotStyles, [selectedTarget]: { ...current.slotStyles?.[selectedTarget], width: null, height: null, scale: null } } }))}>
                           Reset size
                         </Button>
                       </div>
@@ -306,11 +442,11 @@ export const TemplateBuilderDialog = ({
                   })()}
 
                   {(() => {
-                    const style = config.slotStyles?.[selectedTarget] ?? {}
+                    const style = activeConfig.slotStyles[selectedTarget] ?? {}
                     const color = style.color && /^#[0-9a-f]{6}$/i.test(style.color) ? style.color : '#ffffff'
                     const background = style.background && /^#[0-9a-f]{6}$/i.test(style.background) ? style.background : '#000000'
                     const update = (patch: { color?: string | null; background?: string | null; fontSize?: number | null }) =>
-                      patchConfig((current) => ({
+                      patchActive((current) => ({
                         ...current,
                         slotStyles: { ...current.slotStyles, [selectedTarget]: { ...current.slotStyles?.[selectedTarget], ...patch } }
                       }))
@@ -370,7 +506,7 @@ export const TemplateBuilderDialog = ({
                     )
                   })()}
                 </div>
-              ) : config.html?.trim() ? (
+              ) : activeConfig.html.trim() ? (
                 <p className='text-muted-foreground text-xs'>Click any text, badge, or card on the preview to customize its colors.</p>
               ) : null}
 
@@ -387,9 +523,9 @@ export const TemplateBuilderDialog = ({
                 <summary className='cursor-pointer text-sm font-medium'>Advanced: Edit HTML / CSS</summary>
                 <div className='mt-2 flex flex-col gap-2'>
                   <label className='text-muted-foreground text-xs'>HTML</label>
-                  <Textarea value={config.html ?? ''} onChange={(event) => patchConfig((current) => ({ ...current, html: event.target.value }))} rows={6} className='font-mono text-xs' />
+                  <Textarea value={activeConfig.html} onChange={(event) => patchActive((current) => ({ ...current, html: event.target.value }))} rows={6} className='font-mono text-xs' />
                   <label className='text-muted-foreground text-xs'>CSS</label>
-                  <Textarea value={config.css ?? ''} onChange={(event) => patchConfig((current) => ({ ...current, css: event.target.value }))} rows={6} className='font-mono text-xs' />
+                  <Textarea value={activeConfig.css} onChange={(event) => patchActive((current) => ({ ...current, css: event.target.value }))} rows={6} className='font-mono text-xs' />
                 </div>
               </details>
 

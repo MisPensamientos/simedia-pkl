@@ -108,7 +108,10 @@ export const DetailStep = ({
   const slide = draft.slides[safeIndex] ?? null
   const activeMedia = draft.media[safeIndex] ?? null
   const slideTemplateEnabled = isSlideTemplateEnabled(slide)
-  const slot = (key: 'category' | 'headline' | 'opening' | 'handle' | 'source'): boolean => isTemplateSlotEnabled(template, key)
+  const isCoverSlide = safeIndex === 0
+  const isCtaSlide = draft.format === 'Carousel' && safeIndex === total - 1
+  const activeRole = isCtaSlide ? 'cta' : isCoverSlide ? 'cover' : 'content'
+  const slot = (key: 'category' | 'headline' | 'opening' | 'handle' | 'source'): boolean => isTemplateSlotEnabled(template, key, activeRole)
   const isVideo = activeMedia?.kind === 'video'
   const videoFrames = useVideoFrames(isVideo ? activeMedia : null)
   const previewVideo = useRef<HTMLVideoElement>(null)
@@ -118,8 +121,6 @@ export const DetailStep = ({
   const coverRequest = useRef(0)
   const tabs = isVideo ? [{ id: 'crop' as const, label: 'Crop' }, ...DETAIL_TABS] : DETAIL_TABS
   const activeTab = tabs.some((item) => item.id === tab) ? tab : 'text'
-  const isCoverSlide = safeIndex === 0
-  const isCtaSlide = draft.format === 'Carousel' && safeIndex === total - 1
 
   useEffect(() => {
     if (!isVideo || !activeMedia || videoFrames.duration === null) {
@@ -308,7 +309,7 @@ export const DetailStep = ({
         value={activeTab}
         // Base UI's value is `string | number | null`; the only values rendered here are ours.
         onValueChange={(next) => setTab(next as DetailTabKey)}
-        className='flex min-h-0 w-full min-w-0 flex-1 flex-col gap-2 overflow-hidden md:flex-none md:w-[274px]'
+        className='flex min-h-0 w-full min-w-0 flex-1 flex-col gap-2 overflow-hidden md:flex-none md:w-[22rem]'
       >
         <TabsList variant='line' aria-label='Detail sections' className='h-auto min-h-14 w-full shrink-0 p-1'>
           {tabs.map((item) => (

@@ -4,6 +4,7 @@ import type { CSSProperties, RefObject } from 'react'
 import { ArrowRightIcon, BellIcon, BookmarkSimpleIcon, PaperPlaneTiltIcon } from '@phosphor-icons/react'
 
 import { renderCustomTemplateHtml, type SlotOffset } from '@/lib/custom-template-render'
+import { resolveRoleTemplateConfig } from '@/lib/template-role-config'
 import { framingStyle } from '@/lib/wizard'
 import { creditLines as creditLinesFor } from '@/lib/photo-credit'
 import { normalizeTextStyle, textStyleCqw, textStyleScale } from '@/lib/text-style'
@@ -600,6 +601,7 @@ export const TemplateSlide = ({
   const custom = showTemplate && layout === 'custom-overlay' && customConfig !== null
   const creditLines = isCta ? [] : creditLinesFor({ showSource, newsSource })
   const style = normalizeTextStyle(textStyle)
+  const activeConfig = customConfig ? resolveRoleTemplateConfig(customConfig, resolvedRole) : null
   const scopeId = useId().replace(/[^a-zA-Z0-9_-]/g, '')
   const scopeSelector = `.simedia-tpl-overlay[data-tpl-scope="${scopeId}"]`
   const t = tokens(aspect, style)
@@ -708,23 +710,23 @@ export const TemplateSlide = ({
   } as CSSProperties
 
   const customHtml = useMemo(() => {
-    if (customConfig?.html === undefined) {
+    if (activeConfig === null || activeConfig.html === '') {
       return ''
     }
 
-    return renderCustomTemplateHtml(customConfig.html, {
-      category: customConfig.slots.category === false ? '' : category,
+    return renderCustomTemplateHtml(activeConfig.html, {
+      category: activeConfig.slots.category === false ? '' : category,
       headline: title,
       opening: body ?? '',
-      handle: customConfig.slots.handle === false ? '' : handle,
-      source: customConfig.slots.source === false || !showSource ? '' : (newsSource ?? '')
+      handle: activeConfig.slots.handle === false ? '' : handle,
+      source: activeConfig.slots.source === false || !showSource ? '' : (newsSource ?? '')
     }, [
-      ...(customConfig.slots.headline === false ? ['headline' as const] : []),
-      ...(customConfig.slots.opening === false ? ['opening' as const] : [])
+      ...(activeConfig.slots.headline === false ? ['headline' as const] : []),
+      ...(activeConfig.slots.opening === false ? ['opening' as const] : [])
     ])
-  }, [customConfig?.html, customConfig?.slots.category, customConfig?.slots.headline, customConfig?.slots.opening, customConfig?.slots.handle, customConfig?.slots.source, category, title, body, handle, showSource, newsSource])
+  }, [activeConfig?.html, activeConfig?.slots.category, activeConfig?.slots.headline, activeConfig?.slots.opening, activeConfig?.slots.handle, activeConfig?.slots.source, category, title, body, handle, showSource, newsSource])
 
-  const elementCss = Object.entries(customConfig?.slotStyles ?? {}).flatMap(([key, style]) => {
+  const elementCss = Object.entries(activeConfig?.slotStyles ?? {}).flatMap(([key, style]) => {
     const rules: string[] = []
     const textDeclarations: string[] = []
     const boxDeclarations: string[] = []
@@ -776,7 +778,7 @@ export const TemplateSlide = ({
 
     return rules
   }).join('\n')
-  const offsetCss = Object.entries(customConfig?.slotOffsets ?? {}).flatMap(([key, offset]) => {
+  const offsetCss = Object.entries(activeConfig?.slotOffsets ?? {}).flatMap(([key, offset]) => {
     if (offset === undefined) return []
 
     return `.simedia-tpl-overlay [data-slot="${key}"], .simedia-tpl-overlay [data-part="${key}"] { translate: ${offset.x}cqw ${offset.y}cqw !important; }`
@@ -785,10 +787,10 @@ export const TemplateSlide = ({
     ? ''
     : `.simedia-tpl-overlay [data-slot="${selectedTarget}"], .simedia-tpl-overlay [data-part="${selectedTarget}"] { outline: 2px solid #ffffff !important; outline-offset: 3px; }`
   const scopedCustomCss = useMemo(() => {
-    const raw = `${customConfig?.css ?? ''}\n${SLOT_CSS}\n${offsetCss}\n${elementCss}\n${selectionCss}`
+    const raw = `${activeConfig?.css ?? ''}\n${SLOT_CSS}\n${offsetCss}\n${elementCss}\n${selectionCss}`
 
     return raw.replaceAll('.simedia-tpl-overlay', scopeSelector)
-  }, [customConfig?.css, offsetCss, elementCss, selectionCss, scopeSelector])
+  }, [activeConfig?.css, offsetCss, elementCss, selectionCss, scopeSelector])
 
   useLayoutEffect(() => {
     if (onElementStyleChange === undefined || selectedTarget === null || overlayRef.current === null || editorRef.current === null) {
@@ -829,15 +831,15 @@ export const TemplateSlide = ({
       observer.disconnect()
       window.removeEventListener('resize', measure)
     }
-  }, [selectedTarget, aspect, customConfig?.slotOffsets, customConfig?.slotStyles, customHtml, onElementStyleChange !== undefined])
+  }, [selectedTarget, aspect, activeConfig?.slotOffsets, activeConfig?.slotStyles, customHtml, onElementStyleChange !== undefined])
 
   const startResize = (handle: string, event: React.PointerEvent<HTMLDivElement>) => {
     if (selectedTarget === null || onElementStyleChange === undefined || targetRect === null || editorRef.current === null) return
     event.stopPropagation()
     event.preventDefault()
     const editorWidth = Math.max(1, editorRef.current.getBoundingClientRect().width)
-    const style = customConfig?.slotStyles?.[selectedTarget] ?? {}
-    const offset = customConfig?.slotOffsets?.[selectedTarget] ?? { x: 0, y: 0 }
+    const style = activeConfig?.slotStyles?.[selectedTarget] ?? {}
+    const offset = activeConfig?.slotOffsets?.[selectedTarget] ?? { x: 0, y: 0 }
     const mode: 'ornament' | 'text' | 'box' = isOrnamentTarget(selectedTarget)
       ? 'ornament'
       : TEXT_LABEL_TARGETS.has(selectedTarget)
@@ -989,7 +991,7 @@ export const TemplateSlide = ({
 
       {custom ? (
         <>
-          {customConfig.html ? (
+          {activeConfig?.html ? (
             <>
               <style>{scopedCustomCss}</style>
               <div
@@ -1014,7 +1016,7 @@ export const TemplateSlide = ({
                   const elRect = element.getBoundingClientRect()
                   const elCx = elRect.left + elRect.width / 2
                   const elCy = elRect.top + elRect.height / 2
-                  const origin = customConfig.slotOffsets?.[key] ?? { x: 0, y: 0 }
+                  const origin = activeConfig?.slotOffsets?.[key] ?? { x: 0, y: 0 }
 
                   const snapX: SnapCandidate[] = [{
                     offset: origin.x + ((canvasRect.left + canvasWidth / 2 - elCx) / canvasWidth) * 100,
@@ -1108,8 +1110,9 @@ export const TemplateSlide = ({
                   slotDrag.current = null
                   setActiveGuides({ vertical: null, horizontal: null })
                 }}
-                dangerouslySetInnerHTML={{ __html: customHtml }}
-              />
+              >
+                <div className='relative size-full' data-role={resolvedRole} dangerouslySetInnerHTML={{ __html: customHtml }} />
+              </div>
               {activeGuides.vertical !== null || activeGuides.horizontal !== null ? (
                 <div aria-hidden='true' className='pointer-events-none absolute inset-0 z-20'>
                   {activeGuides.vertical !== null ? (

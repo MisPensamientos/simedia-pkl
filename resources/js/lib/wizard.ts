@@ -18,6 +18,8 @@ import type {
 } from '@/types/wizard'
 import type { Content, InstagramPost, NarviaTemplate, NewsItem } from '@/types/narvia-types'
 import { VIDEO_INPUT_MAX_SECONDS, VIDEO_MIN_SECONDS, videoMaxSeconds } from '@/lib/video-limits'
+import { resolveRoleTemplateConfig } from '@/lib/template-role-config'
+import type { TemplateRole } from '@/components/simedia/wizard/TemplateSlide'
 import { slideUrls } from '@/lib/content-grid'
 import { normalizeTextStyle } from '@/lib/text-style'
 import { appendCreditLines, creditLines } from '@/lib/photo-credit'
@@ -48,8 +50,16 @@ export const isSlideTemplateEnabled = (slide: Pick<WizardSlide, 'templateEnabled
 /** A custom template may hide a standard slot; built-ins and old drafts keep every slot. */
 export const isTemplateSlotEnabled = (
   template: NarviaTemplate | null | undefined,
-  key: 'category' | 'headline' | 'opening' | 'handle' | 'source'
-): boolean => template?.customConfig?.slots?.[key] !== false
+  key: 'category' | 'headline' | 'opening' | 'handle' | 'source',
+  role?: TemplateRole
+): boolean => {
+  const config = template?.customConfig
+  if (config === null || config === undefined) {
+    return true
+  }
+
+  return resolveRoleTemplateConfig(config, role ?? 'cover').slots[key] !== false
+}
 
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value))
 
@@ -250,7 +260,7 @@ export const stepComplete = (step: WizardStep, draft: WizardDraft, template?: Na
         return false
       }
 
-      if (isTemplateSlotEnabled(template, 'headline') && isSlideTemplateEnabled(draft.slides[0]) && !draft.headline.trim()) {
+      if (isTemplateSlotEnabled(template, 'headline', 'cover') && isSlideTemplateEnabled(draft.slides[0]) && !draft.headline.trim()) {
         return false
       }
 
@@ -267,8 +277,8 @@ export const stepComplete = (step: WizardStep, draft: WizardDraft, template?: Na
 
       // The cover continues its main headline; the closing slide owns both its conclusion title and closing text.
       return (
-        contentSlides.every((slide) => !isSlideTemplateEnabled(slide) || ((!isTemplateSlotEnabled(template, 'headline') || slide.headline.trim()) && (!isTemplateSlotEnabled(template, 'opening') || slide.body.trim()))) &&
-        (!ctaSlide || !isSlideTemplateEnabled(ctaSlide) || ((!isTemplateSlotEnabled(template, 'headline') || Boolean(ctaSlide?.headline.trim())) && (!isTemplateSlotEnabled(template, 'opening') || Boolean(ctaSlide?.body.trim()))))
+        contentSlides.every((slide) => !isSlideTemplateEnabled(slide) || ((!isTemplateSlotEnabled(template, 'headline', 'content') || slide.headline.trim()) && (!isTemplateSlotEnabled(template, 'opening', 'content') || slide.body.trim()))) &&
+        (!ctaSlide || !isSlideTemplateEnabled(ctaSlide) || ((!isTemplateSlotEnabled(template, 'headline', 'cta') || Boolean(ctaSlide?.headline.trim())) && (!isTemplateSlotEnabled(template, 'opening', 'cta') || Boolean(ctaSlide?.body.trim()))))
       )
     }
 

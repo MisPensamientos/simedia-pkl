@@ -185,3 +185,47 @@ test('element sizes and offsets are stored for boxes, ornaments, and labels', fu
         'config.slotStyles.ornament-1.scale',
     ]);
 });
+
+test('per-role designs are validated, sanitized, and stored independently', function () {
+    $user = User::factory()->create();
+    $config = templateConfig();
+    $config['designMode'] = 'per-role';
+    $config['roles'] = [
+        'cover' => [
+            'html' => '<script>bad()</script><h1>{{headline}}</h1>',
+            'css' => 'body { color: red; }',
+            'slots' => ['headline' => true, 'opening' => false],
+            'slotOffsets' => ['headline' => ['x' => 4, 'y' => 6]],
+            'slotStyles' => ['headline' => ['fontSize' => 48, 'color' => '#FACC15']],
+        ],
+        'content' => [
+            'html' => '<p>{{headline}}</p><p>{{opening}}</p>',
+            'css' => '.copy { color: white; }',
+            'slots' => ['headline' => true, 'opening' => true],
+        ],
+        'cta' => [
+            'html' => '<h2>{{headline}}</h2><p>{{opening}}</p>',
+            'css' => '.cta { color: yellow; }',
+            'slots' => ['headline' => true, 'opening' => true, 'handle' => false],
+        ],
+    ];
+
+    $created = $this->actingAs($user)->postJson('/api/v1/templates', [
+        'name' => 'Per-role template',
+        'config' => $config,
+    ])->assertCreated()->json('data');
+
+    expect($created['customConfig']['designMode'])->toBe('per-role')
+        ->and($created['customConfig']['roles']['cover']['html'])->not->toContain('<script')
+        ->and($created['customConfig']['roles']['cover']['css'])->toContain('.simedia-tpl-overlay body')
+        ->and($created['customConfig']['roles']['cover']['slotOffsets']['headline'])->toBe(['x' => 4, 'y' => 6])
+        ->and($created['customConfig']['roles']['content']['slots']['opening'])->toBeTrue()
+        ->and($created['customConfig']['roles']['cta']['slots']['handle'])->toBeFalse();
+
+    $config['roles']['content']['slotStyles'] = ['headline' => ['scale' => 20]];
+
+    $this->actingAs($user)->patchJson('/api/v1/templates/'.$created['id'], [
+        'name' => 'Per-role template',
+        'config' => $config,
+    ])->assertUnprocessable()->assertJsonValidationErrors('config.roles.content.slotStyles.headline.scale');
+});

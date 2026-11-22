@@ -39,7 +39,7 @@ class TemplateDesignAnalyzer
     /**
      * @return array{name: string, config: array<string, mixed>}
      */
-    public function analyze(UploadedFile $image, ?array $requestedSlots = null): array
+    public function analyze(UploadedFile $image, ?array $requestedSlots = null, ?string $role = null): array
     {
         $apiKey = config('services.google_ai.api_key');
         $model = config('services.google_ai.model');
@@ -62,12 +62,12 @@ class TemplateDesignAnalyzer
             'contents' => [[
                 'role' => 'user',
                 'parts' => [
-                    ['text' => $this->prompt($requestedSlots)],
+                    ['text' => $this->prompt($requestedSlots, $role)],
                     ['inlineData' => ['mimeType' => $mime, 'data' => base64_encode((string) file_get_contents($image->getRealPath()))]],
                 ],
             ]],
             'generationConfig' => [
-                'temperature' => 0.1,
+                'temperature' => 0.15,
                 'maxOutputTokens' => 8192,
                 'responseMimeType' => 'application/json',
             ],
@@ -117,17 +117,23 @@ class TemplateDesignAnalyzer
             static fn (bool $on, string $key): bool => $on && ! ($config['slots'][$key] ?? false),
             ARRAY_FILTER_USE_BOTH,
         ));
+        $issues = $this->structuralIssues(
+            (string) ($config['html'] ?? ''),
+            (string) ($config['css'] ?? ''),
+            $missing,
+        );
 
-        if ($missing !== [] && isset($config['html'], $config['css'])) {
+        if ($issues !== [] && isset($config['html'], $config['css'])) {
             try {
-                $repaired = $this->repairWithImage($image, (string) $config['html'], (string) $config['css'], $missing, $requestedSlots);
+                $repaired = $this->repairWithImage($image, (string) $config['html'], (string) $config['css'], $issues, $requestedSlots, $role);
                 $stillMissing = array_keys(array_filter(
                     $requestedSlots ?? self::DEFAULTS['slots'],
                     static fn (bool $on, string $key): bool => $on && ! ($repaired['slots'][$key] ?? false),
                     ARRAY_FILTER_USE_BOTH,
                 ));
+                $stillIssues = $this->structuralIssues($repaired['html'], $repaired['css'], $stillMissing);
 
-                if (count($stillMissing) < count($missing)) {
+                if (count($stillIssues) < count($issues)) {
                     $config = array_merge($config, $repaired);
                 }
             } catch (Throwable) {
@@ -140,9 +146,48 @@ class TemplateDesignAnalyzer
 
     /**
      * @param  list<string>  $missing
+     * @return list<string>
+     */
+    private function structuralIssues(string $html, string $css, array $missing): array
+    {
+        $issues = [];
+
+        if ($missing !== []) {
+            $missingText = implode(', ', array_map(static fn (string $slot): string => '{{'.$slot.'}}', $missing));
+            $issues[] = 'The first pass missed these required slots: '.$missingText;
+        }
+
+        if ($this->hasOpaqueRootBackground($css)) {
+            $issues[] = 'The root .simedia-tpl-overlay must stay transparent without a solid background or outer border so the photo remains visible';
+        }
+
+        if (trim($html) !== '' && strlen($html) < 80) {
+            $issues[] = 'The HTML structure is too minimal to reproduce the reference layout layers';
+        }
+
+        return $issues;
+    }
+
+    private function hasOpaqueRootBackground(string $css): bool
+    {
+        if (! preg_match_all('/\.simedia-tpl-overlay\s*\{([^}]*)\}/i', $css, $matches)) {
+            return false;
+        }
+
+        foreach ($matches[1] as $body) {
+            if (preg_match('/background(?:-color)?\s*:\s*(?!transparent\b|none\b)[^;]+/i', $body) === 1) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * @param  list<string>  $issues
      * @return array{html: string, css: string, slots: array<string, bool>}
      */
-    private function repairWithImage(UploadedFile $image, string $html, string $css, array $missing, ?array $requestedSlots = null): array
+    private function repairWithImage(UploadedFile $image, string $html, string $css, array $issues, ?array $requestedSlots = null, ?string $role = null): array
     {
         $apiKey = (string) config('services.google_ai.api_key');
         $model = (string) config('services.google_ai.model');
@@ -152,11 +197,11 @@ class TemplateDesignAnalyzer
             'contents' => [[
                 'role' => 'user',
                 'parts' => [
-                    ['text' => $this->repairPrompt($html, $css, $missing, $requestedSlots)],
+                    ['text' => $this->repairPrompt($html, $css, $issues, $requestedSlots, $role)],
                     ['inlineData' => ['mimeType' => $mime, 'data' => base64_encode((string) file_get_contents($image->getRealPath()))]],
                 ],
             ]],
-            'generationConfig' => ['temperature' => 0.1, 'maxOutputTokens' => 8192, 'responseMimeType' => 'application/json'],
+            'generationConfig' => ['temperature' => 0.15, 'maxOutputTokens' => 8192, 'responseMimeType' => 'application/json'],
         ];
 
         $response = Http::withHeaders(['x-goog-api-key' => trim($apiKey)])
@@ -191,21 +236,22 @@ class TemplateDesignAnalyzer
     }
 
     /**
-     * @param  list<string>  $missing
+     * @param  list<string>  $issues
      */
-    private function repairPrompt(string $html, string $css, array $missing, ?array $requestedSlots = null): string
+    private function repairPrompt(string $html, string $css, array $issues, ?array $requestedSlots = null, ?string $role = null): string
     {
         $placeholders = $this->placeholderInstruction($requestedSlots);
-        $missingText = implode(', ', array_map(static fn (string $slot): string => '{{'.$slot.'}}', $missing));
+        $issueList = implode('; ', $issues);
+        $roleGuidance = $this->roleGuidance($role);
 
-        return 'Repair this social-media template using the reference image. The first pass missed these required slots: '.$missingText.'. Rebuild the layers faithfully, add every missing placeholder, and keep the existing design. '.$placeholders.' Return ONLY JSON {"html":"...","css":"..."} with no markdown fences.\n\nHTML:\n'.$html."\n\nCSS:\n".$css;
+        return "Repair this social-media template using the reference image.\nIssues to fix: {$issueList}.\nKeep the photo area transparent (never paint .simedia-tpl-overlay or .tpl-root with a solid fill or outer border), anchor ornaments and overlapping badges relative to .card (position: relative), and include every enabled placeholder.\n{$placeholders}\n{$roleGuidance}\nReturn ONLY JSON {\"html\":\"...\",\"css\":\"...\"} with no markdown fences.\n\nHTML:\n".$html."\n\nCSS:\n".$css;
     }
 
     /**
      * @param  array<string, mixed>  $answer
      * @return array<string, mixed>
      */
-    public function refine(string $html, string $css, string $instruction, ?array $requestedSlots = null): array
+    public function refine(string $html, string $css, string $instruction, ?array $requestedSlots = null, ?string $role = null): array
     {
         $apiKey = config('services.google_ai.api_key');
         $model = config('services.google_ai.model');
@@ -220,7 +266,7 @@ class TemplateDesignAnalyzer
         $payload = [
             'contents' => [[
                 'role' => 'user',
-                'parts' => [['text' => $this->refinePrompt($html, $css, $instruction, $requestedSlots)]],
+                'parts' => [['text' => $this->refinePrompt($html, $css, $instruction, $requestedSlots, $role)]],
             ]],
             'generationConfig' => ['temperature' => 0.2, 'maxOutputTokens' => 8192, 'responseMimeType' => 'application/json'],
         ];
@@ -366,23 +412,42 @@ class TemplateDesignAnalyzer
         return is_numeric($value) ? max($min, min($max, (int) $value)) : $min;
     }
 
-    private function prompt(?array $requestedSlots = null): string
+    private function prompt(?array $requestedSlots = null, ?string $role = null): string
     {
         $placeholders = $this->placeholderInstruction($requestedSlots);
+        $roleGuidance = $this->roleGuidance($role);
 
         return <<<PROMPT
-        Analyze this social-media template reference image. Work in two phases.
-        PHASE 1: Build a blueprint of the image. Return it as the "blueprint" key BEFORE html and css:
-        {"name":"short template name","blueprint":{"photo_area":"where the image stays visible","layers":["outer panel with exact hex fill, border, radius","inner card with exact hex fill, border, radius","ornament/quote/line with exact position"],"slots":["category position","headline position","opening position","handle position","source position"]},"html":"...","css":"..."}
-        PHASE 2: Write html and css that realize EVERY item in blueprint.layers and EVERY slot in blueprint.slots. Never merge layers: a navy outer panel, a royal-blue inner card, and an ornament must stay separate elements. Match exact colors, borders, radii, and placement. The photo area must stay transparent; do not paint a solid background over the whole canvas. Use cqw and % units. Multiply headline text with var(--simedia-headline-scale, 1) and body text with var(--simedia-body-scale, 1). {$placeholders} Put data-hide-if-empty on optional elements and data-part="panel|card|ornament" on the main visual layers. Return ONLY the JSON object, with no markdown fences.
+Reconstruct this social-media template reference image as a clean, reusable HTML + CSS overlay.
+Return ONLY valid JSON with no markdown fences: {"name":"short template name","html":"...","css":"..."}
+
+Strict layout rules:
+1. Transparent photo area: wrap all markup in <div class="tpl-root"> styled with width:100%; height:100%; display:flex; flex-direction:column; justify-content:flex-end; position:relative; background:transparent;. Never put a solid background or outer frame border on .simedia-tpl-overlay or .tpl-root; ignore any thin screenshot edge border on the reference image.
+2. Layered bottom region: keep at least the top 50% completely transparent so the photo stays visible. When the reference has a dark lower panel with a lighter/colored inner card inside it, build two nested elements (<div class="panel" data-part="panel"><div class="card" data-part="card">...</div></div>) matching the exact hex fills and rounded corners.
+3. Anchored ornaments & badges: set position:relative on .card, and position decorative quote marks (data-part="ornament") and overlapping category badges absolutely relative to .card — never floating in the middle of the photo.
+4. Typography in cqw units: headline ~4.8cqw * var(--simedia-headline-scale, 1), opening ~2.6cqw * var(--simedia-body-scale, 1), category ~2.2cqw, handle ~1.9cqw, source ~1.8cqw. Match exact headline, body, badge, and badge-text contrast.
+5. Safe elements only: div, span, p, h1-h3, header, footer, section, svg/path/rect/circle/polygon. Wrap each placeholder in its own element, add data-hide-if-empty on optional elements, never put pointer-events:none on text, and never use script, external images, @import, or url(http...).
+6. {$placeholders}
+{$roleGuidance}
 PROMPT;
     }
 
-    private function refinePrompt(string $html, string $css, string $instruction, ?array $requestedSlots = null): string
+    private function refinePrompt(string $html, string $css, string $instruction, ?array $requestedSlots = null, ?string $role = null): string
     {
         $placeholders = $this->placeholderInstruction($requestedSlots);
+        $roleGuidance = $this->roleGuidance($role);
 
-        return 'Refine this social-media template while preserving safe HTML/CSS, transparent photo area, cqw/% units, scale variables, and data-hide-if-empty. '.$placeholders.' Return ONLY JSON {"html":"...","css":"..."}. User instruction: '.trim($instruction)."\n\nHTML:\n".$html."\n\nCSS:\n".$css;
+        return 'Refine this social-media template while preserving safe HTML/CSS, transparent photo area, cqw/% units, scale variables, and data-hide-if-empty. '.$placeholders.' '.$roleGuidance.' Return ONLY JSON {"html":"...","css":"..."}. User instruction: '.trim($instruction)."\n\nHTML:\n".$html."\n\nCSS:\n".$css;
+    }
+
+    private function roleGuidance(?string $role): string
+    {
+        return match ($role) {
+            'cover' => 'This is the COVER slide: lead with one hero headline, a category badge, and a compact handle/footer. Keep the first screen bold and uncluttered.',
+            'content' => 'This is a CONTENT slide: make the point title and its explanation the focus, with a lighter header treatment than the cover.',
+            'cta' => 'This is the CLOSING/CTA slide: make the conclusion and closing call-to-action the focus, with a clear action bar or pill.',
+            default => '',
+        };
     }
 
     private function placeholderInstruction(?array $requestedSlots): string

@@ -13,6 +13,7 @@ use App\Services\Templates\TemplateHtmlSanitizer;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
 class TemplateController extends Controller
@@ -92,10 +93,11 @@ class TemplateController extends Controller
         $request->validate([
             'file' => ['required', 'file', 'image', 'mimes:png,jpg,jpeg,webp', 'max:10240'],
             'slots' => ['sometimes', 'nullable'],
+            'role' => ['sometimes', 'nullable', 'string', Rule::in(['cover', 'content', 'cta'])],
         ]);
 
         try {
-            $result = $analyzer->analyze($request->file('file'), $this->slots($request));
+            $result = $analyzer->analyze($request->file('file'), $this->slots($request), $request->input('role'));
         } catch (\RuntimeException $exception) {
             return response()->json(['message' => $exception->getMessage()], 503);
         }
@@ -115,10 +117,11 @@ class TemplateController extends Controller
             'css' => ['required', 'string', 'max:12000'],
             'instruction' => ['required', 'string', 'max:500'],
             'slots' => ['sometimes', 'nullable'],
+            'role' => ['sometimes', 'nullable', 'string', Rule::in(['cover', 'content', 'cta'])],
         ]);
 
         try {
-            $result = $analyzer->refine($validated['html'], $validated['css'], $validated['instruction'], $this->slots($request));
+            $result = $analyzer->refine($validated['html'], $validated['css'], $validated['instruction'], $this->slots($request), $request->input('role'));
         } catch (\RuntimeException $exception) {
             return response()->json(['message' => $exception->getMessage()], 503);
         }
@@ -200,6 +203,20 @@ class TemplateController extends Controller
 
         if (is_string($config['css'] ?? null)) {
             $config['css'] = $sanitizer->sanitizeAndScopeCss($config['css']);
+        }
+
+        foreach (['cover', 'content', 'cta'] as $role) {
+            if (! is_array($config['roles'][$role] ?? null)) {
+                continue;
+            }
+
+            if (is_string($config['roles'][$role]['html'] ?? null)) {
+                $config['roles'][$role]['html'] = $sanitizer->sanitizeHtml($config['roles'][$role]['html']);
+            }
+
+            if (is_string($config['roles'][$role]['css'] ?? null)) {
+                $config['roles'][$role]['css'] = $sanitizer->sanitizeAndScopeCss($config['roles'][$role]['css']);
+            }
         }
 
         return array_replace_recursive(self::DEFAULT_CONFIG, $config);

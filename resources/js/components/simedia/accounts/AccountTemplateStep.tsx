@@ -63,6 +63,7 @@ export const AccountTemplateStep = ({
                     <TemplateSlide
                       aspect={PREVIEW_ASPECT}
                       layout={template.layout}
+                      customConfig={template.customConfig ?? null}
                       accent={template.accent}
                       tagBackground={template.tagBackground}
                       footerBackground={template.footerBackground}

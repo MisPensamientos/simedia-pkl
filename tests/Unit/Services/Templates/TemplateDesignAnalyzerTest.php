@@ -109,7 +109,7 @@ test('the analysis prompt only allows the requested slots', function () {
         $text = (string) data_get($request->data(), 'contents.0.parts.0.text', '');
 
         return str_contains($text, 'You MUST include EVERY ONE of these placeholders')
-            && str_contains($text, '"blueprint"')
+            && str_contains($text, 'tpl-root')
             && str_contains($text, 'data-part=')
             && str_contains($text, '{{headline}}')
             && str_contains($text, 'Never include')
@@ -140,5 +140,64 @@ test('missing active slots trigger one self-repair with the reference image', fu
     Http::assertSent(function ($request) {
         return str_contains((string) data_get($request->data(), 'contents.0.parts.0.text', ''), 'The first pass missed these required slots: {{headline}}')
             && is_array(data_get($request->data(), 'contents.0.parts.1.inlineData'));
+    });
+});
+
+test('an opaque background on the root overlay triggers one structural self-repair', function () {
+    Http::fake(['vision.test/*' => Http::sequence()
+        ->push(visionResponse([
+            'name' => 'Opaque card',
+            'html' => '<div class="tpl-root"><div data-part="panel"><div data-part="card"><h1>{{headline}}</h1><p>{{opening}}</p><span>{{category}}</span><span>{{handle}}</span><span>{{source}}</span></div></div></div>',
+            'css' => '.simedia-tpl-overlay { background: #0B122A; } .card { background: #1D3A8A; }',
+        ]))
+        ->push(visionResponse([
+            'html' => '<div class="tpl-root"><div data-part="panel"><div data-part="card"><h1>{{headline}}</h1><p>{{opening}}</p><span>{{category}}</span><span>{{handle}}</span><span>{{source}}</span></div></div></div>',
+            'css' => '.tpl-root { background: transparent; } .panel { background: #0B122A; } .card { background: #1D3A8A; }',
+        ])),
+    ]);
+
+    $result = (new TemplateDesignAnalyzer)->analyze(UploadedFile::fake()->image('reference.png', 1080, 1080));
+
+    expect($result['config']['css'])->toContain('.tpl-root{ background: transparent; }')
+        ->and($result['config']['css'])->not->toContain('.simedia-tpl-overlay{ background: #0B122A; }');
+
+    Http::assertSentCount(2);
+});
+
+test('role-aware analysis and refine add role guidance to both prompts', function () {
+    Http::fake(['vision.test/*' => Http::response(visionResponse([
+        'name' => 'Content slide',
+        'html' => '<div class="tpl-root"><h1>{{headline}}</h1><p>{{opening}}</p></div>',
+        'css' => '.tpl-root { color: white; }',
+    ]))]);
+    $analyzer = new TemplateDesignAnalyzer;
+
+    $analyzer->analyze(UploadedFile::fake()->image('reference.png'), [
+        'category' => false,
+        'headline' => true,
+        'opening' => true,
+        'handle' => false,
+        'source' => false,
+    ], 'content');
+
+    Http::assertSent(function ($request) {
+        return str_contains((string) data_get($request->data(), 'contents.0.parts.0.text', ''), 'This is a CONTENT slide');
+    });
+
+    Http::fake(['vision.test/*' => Http::response(visionResponse([
+        'html' => '<h1>{{headline}}</h1><p>{{opening}}</p><span>{{handle}}</span>',
+        'css' => '.cta { color: yellow; }',
+    ]))]);
+
+    $analyzer->refine('<h1>{{headline}}</h1>', '.cta{}', 'Make the closing line smaller', [
+        'category' => false,
+        'headline' => true,
+        'opening' => true,
+        'handle' => true,
+        'source' => false,
+    ], 'cta');
+
+    Http::assertSent(function ($request) {
+        return str_contains((string) data_get($request->data(), 'contents.0.parts.0.text', ''), 'This is the CLOSING/CTA slide');
     });
 });
