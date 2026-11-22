@@ -160,3 +160,39 @@ test('a recovered HTTP error followed by a success still passes', function () {
 
     expect(JobLog::query()->firstOrFail()->status)->toBe(JobLogStatus::Passed);
 });
+
+test('recordSync logs a passed action with its final HTTP status and duration', function () {
+    $user = User::factory()->create();
+    $recorder = new JobLogRecorder;
+
+    $result = $recorder->recordSync($user->id, 'Refresh news articles', 'National', function () use ($recorder): string {
+        $recorder->onHttpResponse(new ResponseReceived(Mockery::mock(Request::class), httpResponse(201)));
+
+        return 'done';
+    });
+
+    $log = JobLog::query()->firstOrFail();
+
+    expect($result)->toBe('done')
+        ->and($log->status)->toBe(JobLogStatus::Passed)
+        ->and($log->http_status)->toBe(201)
+        ->and($log->queue)->toBe('sync')
+        ->and($log->job_label)->toBe('Refresh news articles')
+        ->and($log->subject_label)->toBe('National')
+        ->and($log->duration_ms)->not->toBeNull();
+});
+
+test('recordSync logs a failed action and rethrows the original error', function () {
+    $user = User::factory()->create();
+    $recorder = new JobLogRecorder;
+
+    expect(fn () => $recorder->recordSync($user->id, 'Generate template AI', 'cover', function (): void {
+        throw new RuntimeException('The provider rejected the request (HTTP 422).');
+    }))->toThrow(RuntimeException::class, 'HTTP 422');
+
+    $log = JobLog::query()->firstOrFail();
+
+    expect($log->status)->toBe(JobLogStatus::Failed)
+        ->and($log->http_status)->toBe(422)
+        ->and($log->error_message)->toContain('HTTP 422');
+});

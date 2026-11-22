@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Jobs\RefreshInstagramPostsJob;
 use App\Models\InstagramAccount;
 use App\Services\Instagram\PostRefresher;
+use App\Services\Logging\JobLogRecorder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
@@ -20,7 +21,7 @@ use Illuminate\Validation\ValidationException;
  */
 class InstagramPostController extends Controller
 {
-    public function refresh(Request $request, PostRefresher $refresher): JsonResponse
+    public function refresh(Request $request, PostRefresher $refresher, JobLogRecorder $recorder): JsonResponse
     {
         // One province plus parallel pictures fits the web limit; the old all-provinces request
         // could not. The ceiling stays as a guard for a slow Apify run.
@@ -84,17 +85,26 @@ class InstagramPostController extends Controller
             ], 202);
         }
 
-        $stored = 0;
-        $warnings = [];
+        [$stored, $warnings] = $recorder->recordSync(
+            $request->user()->id,
+            'Refresh Instagram references',
+            implode(', ', $provinces),
+            function () use ($provinces, $refresher, $force): array {
+                $stored = 0;
+                $warnings = [];
 
-        foreach ($provinces as $province) {
-            $result = $refresher->refresh($province, $force);
-            $stored += $result['stored'];
+                foreach ($provinces as $province) {
+                    $result = $refresher->refresh($province, $force);
+                    $stored += $result['stored'];
 
-            if ($result['warning'] !== null) {
-                $warnings[] = $result['warning'];
-            }
-        }
+                    if ($result['warning'] !== null) {
+                        $warnings[] = $result['warning'];
+                    }
+                }
+
+                return [$stored, $warnings];
+            },
+        );
 
         return response()->json([
             'data' => ['stored' => $stored, 'provinces' => $provinces, 'warnings' => $warnings],

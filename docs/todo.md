@@ -108,6 +108,7 @@ Berlaku untuk semua pekerjaan, termasuk agen.
 | Slide Publication lengkap | [x] | `PublicationStep` memakai `slidesFor(total, draft.slides)`; `SlideTrack` membiarkan parent memotong; tab Slide 2/Closing tampil; test `WizardPublicationStepTest` |
 | Draft mewarisi template akun | [x] | `emptyDraft(accountName, templateId)` |
 | Tombol refresh berita | [x] | `CreatePickDialog` tombol `Refresh` → `POST /api/v1/news/refresh` atau `POST /api/v1/instagram-posts/refresh`; `NewsRefresher` dipakai bersama perintah terminal; test `the picker offers a refresh that stays open and reports failure`, `the refresh endpoint is not scheduled` |
+| Log aksi sinkron dan asinkron | [x] | `JobLogRecorder::recordSync()` mencatat aksi provider di `job_logs` dengan queue `sync`, status, HTTP, durasi, dan error; `RefreshInstagramPostsJob` melempar ulang error agar `JobFailed` tercatat; test `a synchronous AI action is recorded and visible in the console`, `a failing synchronous template action is recorded as failed` |
 | Pratinjau proses AI di dalam setup | [x] | `AiProcessView` menggantikan isi setup alih-alih menumpuk dialog; `CreateAiProcessDialog` dihapus; test `generated draft runs a process view and lands on media` |
 | Keadaan memuat dan galat pada alur Create | [ ] | Keadaan kosong ada; memuat dan galat belum |
 | Audit ukuran 375, 768, 1280, 1440 | [ ] | Diperiksa 390 dan 1440 |

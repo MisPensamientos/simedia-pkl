@@ -3,7 +3,9 @@
 use App\Enums\JobLogStatus;
 use App\Models\JobLog;
 use App\Models\User;
+use App\Services\Templates\TemplateDesignAnalyzer;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Inertia\Testing\AssertableInertia as Assert;
 
 uses(RefreshDatabase::class);
@@ -131,4 +133,47 @@ test('legacy passed rows with an HTTP error are shown and filtered as failed', f
         ->assertInertia(fn (Assert $page) => $page
             ->has('logs', 1)
             ->where('logs.0.http_status', 200));
+});
+
+test('a synchronous AI action is recorded and visible in the console', function () {
+    $user = User::factory()->create();
+    $analyzer = Mockery::mock(TemplateDesignAnalyzer::class);
+    $analyzer->shouldReceive('analyze')->once()->andReturn([
+        'name' => 'Reference template',
+        'config' => [],
+    ]);
+    $this->app->instance(TemplateDesignAnalyzer::class, $analyzer);
+
+    $this->actingAs($user)->postJson('/api/v1/templates/analyze', [
+        'file' => UploadedFile::fake()->image('reference.png', 1080, 1080),
+    ])->assertOk();
+
+    $log = JobLog::query()->where('job_label', 'Generate template AI')->firstOrFail();
+
+    expect($log->status)->toBe(JobLogStatus::Passed)
+        ->and($log->queue)->toBe('sync')
+        ->and($log->duration_ms)->not->toBeNull();
+
+    $this->actingAs($user)->get('/simedia/logs')
+        ->assertInertia(fn (Assert $page) => $page
+            ->has('logs', 1)
+            ->where('logs.0.job_label', 'Generate template AI')
+            ->where('logs.0.status', 'passed'));
+});
+
+test('a failing synchronous template action is recorded as failed', function () {
+    $user = User::factory()->create();
+    $analyzer = Mockery::mock(TemplateDesignAnalyzer::class);
+    $analyzer->shouldReceive('analyze')->once()->andThrow(new RuntimeException('The vision provider could not be reached.'));
+    $this->app->instance(TemplateDesignAnalyzer::class, $analyzer);
+
+    $this->actingAs($user)->postJson('/api/v1/templates/analyze', [
+        'file' => UploadedFile::fake()->image('reference.png', 1080, 1080),
+    ])->assertStatus(503);
+
+    $log = JobLog::query()->where('job_label', 'Generate template AI')->firstOrFail();
+
+    expect($log->status)->toBe(JobLogStatus::Failed)
+        ->and($log->error_message)->toContain('vision provider')
+        ->and($log->http_status)->toBe(500);
 });

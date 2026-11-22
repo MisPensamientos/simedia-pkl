@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
+use App\Services\Logging\JobLogRecorder;
 use App\Services\Media\MediaImporter;
 use App\Services\Media\MediaScrapeRouter;
 use Illuminate\Http\JsonResponse;
@@ -16,13 +17,14 @@ use Illuminate\Http\Request;
  */
 class MediaScrapeController extends Controller
 {
-    public function scrape(Request $request, MediaScrapeRouter $router): JsonResponse
+    public function scrape(Request $request, MediaScrapeRouter $router, JobLogRecorder $recorder): JsonResponse
     {
         $validated = $request->validate([
             'url' => ['required', 'string', 'starts_with:http://,https://', 'url', 'max:2048'],
         ]);
 
-        $result = $router->scrape((string) $validated['url']);
+        $url = (string) $validated['url'];
+        $result = $recorder->recordSync($request->user()->id, 'Scrape media URL', $url, fn () => $router->scrape($url));
 
         return response()->json([
             'data' => [
@@ -36,7 +38,7 @@ class MediaScrapeController extends Controller
         ]);
     }
 
-    public function import(Request $request, MediaImporter $importer): JsonResponse
+    public function import(Request $request, MediaImporter $importer, JobLogRecorder $recorder): JsonResponse
     {
         $validated = $request->validate([
             'url' => ['required', 'string', 'starts_with:http://,https://', 'url', 'max:2048'],
@@ -45,13 +47,14 @@ class MediaScrapeController extends Controller
             'import_mode' => ['required', 'string', 'in:http,yt-dlp'],
         ]);
 
-        return response()->json([
-            'data' => $importer->import(
-                (string) $validated['url'],
-                (string) $validated['source_url'],
-                (string) $validated['kind'],
-                (string) $validated['import_mode'],
-            ),
-        ], 201);
+        $url = (string) $validated['url'];
+        $data = $recorder->recordSync($request->user()->id, 'Import media URL', $url, fn () => $importer->import(
+            $url,
+            (string) $validated['source_url'],
+            (string) $validated['kind'],
+            (string) $validated['import_mode'],
+        ));
+
+        return response()->json(['data' => $data], 201);
     }
 }

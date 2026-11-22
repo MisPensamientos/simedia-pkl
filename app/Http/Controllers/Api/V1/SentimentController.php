@@ -10,6 +10,7 @@ use App\Http\Resources\Api\V1\ContentResource;
 use App\Http\Resources\Api\V1\SentimentPostResource;
 use App\Models\InstagramAccount;
 use App\Models\SentimentPost;
+use App\Services\Logging\JobLogRecorder;
 use App\Services\Sentiment\SentimentContentSeeder;
 use App\Services\Sentiment\SentimentSearcher;
 use App\Services\Sentiment\SentimentUrlIngester;
@@ -27,12 +28,13 @@ use RuntimeException;
  */
 class SentimentController extends Controller
 {
-    public function store(StoreSentimentUrlRequest $request, SentimentUrlIngester $ingester): JsonResponse
+    public function store(StoreSentimentUrlRequest $request, SentimentUrlIngester $ingester, JobLogRecorder $recorder): JsonResponse
     {
         set_time_limit(120);
 
         try {
-            $result = $ingester->ingest($request->user(), (string) $request->validated('url'));
+            $url = (string) $request->validated('url');
+            $result = $recorder->recordSync($request->user()->id, 'Scrape sentiment post', $url, fn () => $ingester->ingest($request->user(), $url));
         } catch (RuntimeException $exception) {
             return $this->providerFailure($exception);
         }
@@ -42,7 +44,7 @@ class SentimentController extends Controller
         ], $result['existed'] ? 200 : 201);
     }
 
-    public function search(StoreSentimentSearchRequest $request, SentimentSearcher $searcher): JsonResponse
+    public function search(StoreSentimentSearchRequest $request, SentimentSearcher $searcher, JobLogRecorder $recorder): JsonResponse
     {
         // One search runs the actor, two model passes, and image downloads synchronously. The
         // default 30-second PHP limit is shorter than that work.
@@ -51,7 +53,7 @@ class SentimentController extends Controller
         $keyword = (string) $request->validated('keyword');
 
         try {
-            $result = $searcher->search($request->user(), $keyword);
+            $result = $recorder->recordSync($request->user()->id, 'Search sentiment', $keyword, fn () => $searcher->search($request->user(), $keyword));
         } catch (RuntimeException $exception) {
             return $this->providerFailure($exception);
         }

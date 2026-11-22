@@ -10,6 +10,7 @@ use App\Http\Resources\Api\V1\NewsItemResource;
 use App\Models\InstagramAccount;
 use App\Models\NewsItem;
 use App\Services\Content\NewsArticleContentSeeder;
+use App\Services\Logging\JobLogRecorder;
 use App\Services\News\NewsKeywordSearcher;
 use App\Services\News\NewsRefresher;
 use Illuminate\Http\JsonResponse;
@@ -59,7 +60,7 @@ class NewsController extends Controller
      * Results are written to `news_items` so the reference keeps a stable id and a later page load
      * sees the same article. The upstream scrape is cached for thirty minutes.
      */
-    public function search(Request $request, NewsKeywordSearcher $searcher): JsonResponse
+    public function search(Request $request, NewsKeywordSearcher $searcher, JobLogRecorder $recorder): JsonResponse
     {
         @set_time_limit(90);
 
@@ -67,7 +68,8 @@ class NewsController extends Controller
             'keyword' => ['required', 'string', 'min:2', 'max:60'],
         ]);
 
-        $result = $searcher->search((string) $validated['keyword']);
+        $keyword = (string) $validated['keyword'];
+        $result = $recorder->recordSync($request->user()->id, 'Search news articles', $keyword, fn () => $searcher->search($keyword));
         $items = [];
 
         foreach ($result['items'] as $article) {
@@ -151,7 +153,7 @@ class NewsController extends Controller
      * included, and the local editions are the caller's own provinces — one operator's refresh must
      * not fetch another operator's desk.
      */
-    public function refresh(Request $request, NewsRefresher $refresher): JsonResponse
+    public function refresh(Request $request, NewsRefresher $refresher, JobLogRecorder $recorder): JsonResponse
     {
         // A province search reads several publishers and their article pages; the old 30-second
         // web limit cut the refresh before the rows were written.
@@ -175,19 +177,24 @@ class NewsController extends Controller
         $requested = trim((string) ($validated['location'] ?? ''));
         $scope = $validated['scope'] ?? null;
 
-        if ($scope === 'national') {
-            $result = $refresher->refresh(only: 'national', provinces: $provinces);
-        } elseif ($requested !== '') {
-            if (! in_array($requested, $provinces, true)) {
-                throw ValidationException::withMessages([
-                    'location' => 'That province is not set on one of your Instagram accounts.',
-                ]);
+        if ($requested !== '' && ! in_array($requested, $provinces, true)) {
+            throw ValidationException::withMessages([
+                'location' => 'That province is not set on one of your Instagram accounts.',
+            ]);
+        }
+
+        $subject = $requested !== '' ? $requested : ($scope === 'national' ? 'National' : 'All editions');
+        $result = $recorder->recordSync($request->user()->id, 'Refresh news articles', $subject, function () use ($scope, $requested, $provinces, $refresher): array {
+            if ($scope === 'national') {
+                return $refresher->refresh(only: 'national', provinces: $provinces);
             }
 
-            $result = $refresher->refresh(only: 'loc-'.$requested, provinces: [$requested]);
-        } else {
-            $result = $refresher->refresh(provinces: $provinces);
-        }
+            if ($requested !== '') {
+                return $refresher->refresh(only: 'loc-'.$requested, provinces: [$requested]);
+            }
+
+            return $refresher->refresh(provinces: $provinces);
+        });
 
         return response()->json([
             'data' => [

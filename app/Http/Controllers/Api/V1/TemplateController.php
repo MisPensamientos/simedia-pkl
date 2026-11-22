@@ -7,6 +7,7 @@ use App\Http\Requests\Api\V1\StoreTemplateRequest;
 use App\Http\Resources\Api\V1\TemplateResource;
 use App\Models\InstagramAccount;
 use App\Models\Template;
+use App\Services\Logging\JobLogRecorder;
 use App\Services\Templates\DefaultTemplateSeeder;
 use App\Services\Templates\TemplateDesignAnalyzer;
 use App\Services\Templates\TemplateHtmlSanitizer;
@@ -102,7 +103,7 @@ class TemplateController extends Controller
         return response()->json(['data' => ['deleted' => true]]);
     }
 
-    public function analyze(Request $request, TemplateDesignAnalyzer $analyzer): JsonResponse
+    public function analyze(Request $request, TemplateDesignAnalyzer $analyzer, JobLogRecorder $recorder): JsonResponse
     {
         $request->validate([
             'file' => ['required', 'file', 'image', 'mimes:png,jpg,jpeg,webp', 'max:10240'],
@@ -111,7 +112,8 @@ class TemplateController extends Controller
         ]);
 
         try {
-            $result = $analyzer->analyze($request->file('file'), $this->slots($request), $request->input('role'));
+            $role = $request->input('role');
+            $result = $recorder->recordSync($request->user()->id, 'Generate template AI', is_string($role) ? $role : 'shared', fn () => $analyzer->analyze($request->file('file'), $this->slots($request), is_string($role) ? $role : null));
         } catch (\RuntimeException $exception) {
             return response()->json(['message' => $exception->getMessage()], 503);
         }
@@ -124,7 +126,7 @@ class TemplateController extends Controller
         ]);
     }
 
-    public function refine(Request $request, TemplateDesignAnalyzer $analyzer): JsonResponse
+    public function refine(Request $request, TemplateDesignAnalyzer $analyzer, JobLogRecorder $recorder): JsonResponse
     {
         $validated = $request->validate([
             'html' => ['required', 'string', 'max:24000'],
@@ -135,7 +137,8 @@ class TemplateController extends Controller
         ]);
 
         try {
-            $result = $analyzer->refine($validated['html'], $validated['css'], $validated['instruction'], $this->slots($request), $request->input('role'));
+            $role = $request->input('role');
+            $result = $recorder->recordSync($request->user()->id, 'Refine template AI', Str::limit($validated['instruction'], 60), fn () => $analyzer->refine($validated['html'], $validated['css'], $validated['instruction'], $this->slots($request), is_string($role) ? $role : null));
         } catch (\RuntimeException $exception) {
             return response()->json(['message' => $exception->getMessage()], 503);
         }

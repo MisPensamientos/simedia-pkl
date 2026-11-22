@@ -35,6 +35,86 @@ class JobLogRecorder
 
     private ?int $lastErrorHttpStatus = null;
 
+    /**
+     * Record one synchronous provider/action while it runs.
+     *
+     * The callback runs outside the logging guard: its return value and exception are the caller's.
+     * Logging only observes; a failed write never changes the response.
+     *
+     * @template T
+     *
+     * @param  callable(): T  $callback
+     * @return T
+     */
+    public function recordSync(
+        int $userId,
+        string $jobLabel,
+        ?string $subjectLabel,
+        callable $callback,
+        ?string $jobClass = null,
+    ): mixed {
+        $previousId = $this->activeId;
+        $previousHttp = $this->lastHttpStatus;
+        $previousErrorHttp = $this->lastErrorHttpStatus;
+        $log = null;
+
+        $this->safely(function () use (&$log, $userId, $jobLabel, $subjectLabel, $jobClass): void {
+            $log = JobLog::query()->create([
+                'user_id' => $userId,
+                'job_uuid' => null,
+                'job_class' => $jobClass ?? 'SyncAction',
+                'job_label' => $jobLabel,
+                'subject_label' => $subjectLabel,
+                'queue' => 'sync',
+                'status' => JobLogStatus::Running,
+                'attempts' => 1,
+                'context' => ['sync' => true],
+                'started_at' => now(),
+            ]);
+        });
+
+        $this->activeId = $log?->id;
+        $this->lastHttpStatus = null;
+        $this->lastErrorHttpStatus = null;
+
+        try {
+            $result = $callback();
+            $this->finishSync($log, JobLogStatus::Passed, $this->lastErrorHttpStatus ?? $this->lastHttpStatus ?? 200);
+
+            return $result;
+        } catch (Throwable $exception) {
+            $this->finishSync(
+                $log,
+                JobLogStatus::Failed,
+                $this->lastErrorHttpStatus ?? $this->httpStatusFromMessage($exception->getMessage()) ?? 500,
+                $exception->getMessage(),
+            );
+
+            throw $exception;
+        } finally {
+            $this->activeId = $previousId;
+            $this->lastHttpStatus = $previousHttp;
+            $this->lastErrorHttpStatus = $previousErrorHttp;
+        }
+    }
+
+    private function finishSync(?JobLog $log, JobLogStatus $status, int $httpStatus, ?string $error = null): void
+    {
+        if (! $log instanceof JobLog) {
+            return;
+        }
+
+        $this->safely(function () use ($log, $status, $httpStatus, $error): void {
+            $log->forceFill([
+                'status' => $status,
+                'http_status' => $httpStatus,
+                'error_message' => $error === null ? null : $this->scrub($error),
+                'duration_ms' => $this->duration($log),
+                'finished_at' => now(),
+            ])->save();
+        });
+    }
+
     public function onQueued(JobQueued $event): void
     {
         $this->safely(function () use ($event): void {

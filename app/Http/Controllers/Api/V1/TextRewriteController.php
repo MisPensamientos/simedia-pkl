@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
 use App\Services\Ai\GoogleAiTextGenerator;
+use App\Services\Logging\JobLogRecorder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
@@ -27,7 +28,7 @@ class TextRewriteController extends Controller
         'explanation' => ['hook' => 120, 'shorten' => 100],
     ];
 
-    public function rewrite(Request $request, GoogleAiTextGenerator $generator): JsonResponse
+    public function rewrite(Request $request, GoogleAiTextGenerator $generator, JobLogRecorder $recorder): JsonResponse
     {
         $validated = $request->validate([
             'action' => ['required', 'in:hook,shorten'],
@@ -50,27 +51,36 @@ class TextRewriteController extends Controller
             throw ValidationException::withMessages(['text' => 'The field is empty.']);
         }
 
-        $output = $generator->generate(
-            [
-                'action' => $action,
-                'field' => $field,
-                'text' => $text,
-                'max_chars' => $maxChars,
-            ],
-            $this->systemPrompt($action, $maxChars),
+        $rewritten = $recorder->recordSync(
+            $request->user()->id,
+            'Rewrite AI text',
+            $field.' ('.$action.')',
+            function () use ($generator, $action, $field, $text, $maxChars): string {
+                $output = $generator->generate(
+                    [
+                        'action' => $action,
+                        'field' => $field,
+                        'text' => $text,
+                        'max_chars' => $maxChars,
+                    ],
+                    $this->systemPrompt($action, $maxChars),
+                );
+
+                $rewritten = $output['text'] ?? null;
+
+                if (! is_string($rewritten) || trim($rewritten) === '') {
+                    throw ValidationException::withMessages(['text' => 'The model returned no text.']);
+                }
+
+                $rewritten = $this->fit(trim($rewritten), $maxChars);
+
+                if ($rewritten === $text) {
+                    throw ValidationException::withMessages(['text' => 'The model returned the same text.']);
+                }
+
+                return $rewritten;
+            },
         );
-
-        $rewritten = $output['text'] ?? null;
-
-        if (! is_string($rewritten) || trim($rewritten) === '') {
-            throw ValidationException::withMessages(['text' => 'The model returned no text.']);
-        }
-
-        $rewritten = $this->fit(trim($rewritten), $maxChars);
-
-        if ($rewritten === $text) {
-            throw ValidationException::withMessages(['text' => 'The model returned the same text.']);
-        }
 
         return response()->json(['data' => ['text' => $rewritten]]);
     }

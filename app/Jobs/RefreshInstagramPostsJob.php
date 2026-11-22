@@ -51,6 +51,8 @@ class RefreshInstagramPostsJob implements ShouldQueue
                 'stored' => 0,
                 'warning' => $exception->getMessage(),
             ], 3600);
+
+            throw $exception;
         }
     }
 

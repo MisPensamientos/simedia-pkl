@@ -12,6 +12,7 @@ use App\Models\InstagramAccount;
 use App\Models\PostMetric;
 use App\Models\Schedule;
 use App\Services\Analytics\PublicationInsightRefresher;
+use App\Services\Logging\JobLogRecorder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -26,14 +27,14 @@ use Inertia\Response;
  */
 class AnalyticsController extends Controller
 {
-    public function refresh(Request $request, PublicationInsightRefresher $refresher): JsonResponse
+    public function refresh(Request $request, PublicationInsightRefresher $refresher, JobLogRecorder $recorder): JsonResponse
     {
         // Manual only: the page's button calls this, and no schedule or page load spends a provider call.
         @set_time_limit(120);
 
-        return response()->json([
-            'data' => $refresher->refresh($request->user()),
-        ]);
+        $data = $recorder->recordSync($request->user()->id, 'Refresh analytics insights', 'Insights', fn () => $refresher->refresh($request->user()));
+
+        return response()->json(['data' => $data]);
     }
 
     public function index(Request $request): Response
