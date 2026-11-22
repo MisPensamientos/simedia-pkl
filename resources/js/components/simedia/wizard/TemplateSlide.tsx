@@ -3,7 +3,7 @@ import type { CSSProperties, RefObject } from 'react'
 
 import { ArrowRightIcon, BellIcon, BookmarkSimpleIcon, PaperPlaneTiltIcon } from '@phosphor-icons/react'
 
-import { renderCustomTemplateHtml } from '@/lib/custom-template-render'
+import { renderCustomTemplateHtml, type SlotKey, type SlotOffset } from '@/lib/custom-template-render'
 import { framingStyle } from '@/lib/wizard'
 import { creditLines as creditLinesFor } from '@/lib/photo-credit'
 import { normalizeTextStyle, textStyleCqw, textStyleScale } from '@/lib/text-style'
@@ -27,6 +27,8 @@ export type TemplateSlideProps = {
   aspect: WizardAspect
   layout?: TemplateLayout
   customConfig?: CustomTemplateConfig | null
+  /** When present, slot elements in the custom HTML become draggable. */
+  onSlotOffsetChange?: (slot: SlotKey, offset: SlotOffset) => void
   slideIndex?: number
   slideCount?: number
   showSource?: boolean
@@ -538,6 +540,7 @@ export const TemplateSlide = ({
   aspect,
   layout = 'narvia-default',
   customConfig = null,
+  onSlotOffsetChange,
   showSource = false,
   newsSource,
   accent,
@@ -584,6 +587,7 @@ export const TemplateSlide = ({
   const [measuredScale, setMeasuredScale] = useState<number | null>(null)
   const copyRef = useRef<HTMLDivElement>(null)
   const shellRef = useRef<HTMLDivElement>(null)
+  const slotDrag = useRef<{ slot: SlotKey; startX: number; startY: number; originX: number; originY: number; width: number; height: number } | null>(null)
   const fitScale = measuredScale ?? estimatedScale
   const copyFitKey = `${aspect}|${title}|${body ?? ''}|${titleScale}|${bodyScale}`
 
@@ -684,19 +688,50 @@ export const TemplateSlide = ({
             <>
               {customConfig.css ? <style>{customConfig.css}</style> : null}
               <div
-                className='simedia-tpl-overlay absolute inset-0'
+                className={cn(
+                  'simedia-tpl-overlay absolute inset-0',
+                  onSlotOffsetChange !== undefined && '[&_[data-slot]]:cursor-grab [&_[data-slot]]:touch-none [&_[data-slot]]:select-none [&_[data-slot]:hover]:outline [&_[data-slot]:hover]:outline-2 [&_[data-slot]:hover]:outline-dashed [&_[data-slot]:hover]:outline-white/80'
+                )}
                 style={{
                   '--simedia-headline-scale': textStyleScale(style, isContent ? 'slide_title' : 'cover_title'),
                   '--simedia-body-scale': textStyleScale(style, isContent ? 'slide_body' : 'cover_opening')
                 } as CSSProperties}
+                onPointerDown={(event) => {
+                  if (onSlotOffsetChange === undefined) return
+                  const target = (event.target as HTMLElement).closest('[data-slot]') as HTMLElement | null
+                  const slot = target?.dataset.slot as SlotKey | undefined
+                  if (target === null || slot === undefined || !['category', 'headline', 'opening', 'handle', 'source'].includes(slot)) return
+                  const rect = event.currentTarget.getBoundingClientRect()
+                  const origin = customConfig.slotOffsets?.[slot] ?? { x: 0, y: 0 }
+                  slotDrag.current = { slot, startX: event.clientX, startY: event.clientY, originX: origin.x, originY: origin.y, width: Math.max(1, rect.width), height: Math.max(1, rect.height) }
+                  event.currentTarget.setPointerCapture(event.pointerId)
+                  event.preventDefault()
+                }}
+                onPointerMove={(event) => {
+                  const drag = slotDrag.current
+                  if (drag === null || onSlotOffsetChange === undefined) return
+                  const clamp = (value: number) => Math.max(-100, Math.min(100, Math.round(value * 10) / 10))
+                  onSlotOffsetChange(drag.slot, {
+                    x: clamp(drag.originX + ((event.clientX - drag.startX) / drag.width) * 100),
+                    y: clamp(drag.originY + ((event.clientY - drag.startY) / drag.height) * 100)
+                  })
+                  event.preventDefault()
+                }}
+                onPointerUp={(event) => {
+                  slotDrag.current = null
+                  if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+                    event.currentTarget.releasePointerCapture(event.pointerId)
+                  }
+                }}
+                onPointerCancel={() => { slotDrag.current = null }}
                 dangerouslySetInnerHTML={{
                   __html: renderCustomTemplateHtml(customConfig.html, {
-                    category,
-                    headline: title,
-                    opening: body ?? '',
-                    handle,
-                    source: showSource ? (newsSource ?? '') : ''
-                  })
+                    category: customConfig.slots.category === false ? '' : category,
+                    headline: customConfig.slots.headline === false ? '' : title,
+                    opening: customConfig.slots.opening === false ? '' : (body ?? ''),
+                    handle: customConfig.slots.handle === false ? '' : handle,
+                    source: customConfig.slots.source === false || !showSource ? '' : (newsSource ?? '')
+                  }, customConfig.slotOffsets)
                 }}
               />
             </>

@@ -196,8 +196,10 @@ export const TemplateBuilderDialog = ({
               handle='@sample.newsroom'
               textStyle={DEFAULT_TEXT_STYLE}
               role={role}
+              onSlotOffsetChange={(slot, offset) => patchConfig((current) => ({ ...current, slotOffsets: { ...current.slotOffsets, [slot]: offset } }))}
               className='max-h-[calc(100%-4rem)] w-auto shadow-lg'
             />
+            <p className='text-muted-foreground text-xs'>Drag any text or badge on the preview to adjust its position.</p>
             <div className='flex items-center gap-3 text-xs'>
               <Button type='button' size='sm' variant='ghost' onClick={() => setSamplePhoto((current) => !current)}>
                 {samplePhoto ? 'Synthetic backdrop' : 'Sample photo'}
@@ -243,7 +245,12 @@ export const TemplateBuilderDialog = ({
               </div>
 
               <div className='border-border flex flex-col gap-2 border-t pt-4'>
-                <p className='text-sm font-medium'>Active slots</p>
+                <div className='flex items-center justify-between gap-2'>
+                  <p className='text-sm font-medium'>Active slots</p>
+                  <Button type='button' size='sm' variant='ghost' disabled={Object.keys(config.slotOffsets ?? {}).length === 0} onClick={() => patchConfig((current) => ({ ...current, slotOffsets: {} }))}>
+                    Reset positions
+                  </Button>
+                </div>
                 {(Object.keys(config.slots) as (keyof CustomTemplateConfig['slots'])[]).map((key) => (
                   <label key={key} className='flex items-center justify-between gap-2 text-xs capitalize'>
                     {key}

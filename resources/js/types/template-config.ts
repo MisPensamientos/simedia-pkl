@@ -1,3 +1,7 @@
+export type SlotKey = 'category' | 'headline' | 'opening' | 'handle' | 'source'
+
+export type SlotOffset = { x: number; y: number }
+
 export type CustomTemplateFrameKey = 'cover' | 'content' | 'cta'
 
 export type CustomTemplateConfig = {
@@ -18,6 +22,7 @@ export type CustomTemplateConfig = {
     paddingX: number
     paddingY: number
   }
+  slotOffsets?: Partial<Record<SlotKey, SlotOffset>>
   slots: {
     category: boolean
     headline: boolean
