@@ -130,3 +130,34 @@ test('a square Reel renders on a square canvas', function () {
 
     $disk->delete([$source, $overlay, $path]);
 });
+
+test('a video slide renders without an overlay when the template is off', function () {
+    $ffmpeg = ffmpegBinary();
+
+    if ($ffmpeg === null) {
+        $this->markTestSkipped('FFmpeg is not installed.');
+    }
+
+    $disk = Storage::disk('public');
+    $source = 'media/test-no-overlay.mp4';
+    $disk->makeDirectory('media');
+    $makeVideo = new Process([
+        $ffmpeg, '-y', '-f', 'lavfi', '-i', 'color=c=blue:s=320x568:d=1',
+        '-c:v', 'libx264', '-pix_fmt', 'yuv420p', $disk->path($source),
+    ]);
+    $makeVideo->run();
+    expect($makeVideo->isSuccessful())->toBeTrue($makeVideo->getErrorOutput());
+
+    config(['services.ffmpeg.path' => $ffmpeg]);
+
+    $url = (new VideoRenderer)->render($disk->url($source), null, ['start' => 0.0, 'end' => 1.0], false, '9/16');
+    $path = 'media/'.basename(parse_url($url, PHP_URL_PATH) ?? '');
+
+    expect($disk->exists($path))->toBeTrue();
+    $disk->delete([$source, $path]);
+});
+
+test('an empty overlay string is still rejected', function () {
+    expect(fn () => (new VideoRenderer)->render('https://example.test/source.mp4', '', null, false, '9/16'))
+        ->toThrow(RuntimeException::class);
+});

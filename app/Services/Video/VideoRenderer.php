@@ -25,12 +25,12 @@ class VideoRenderer
      */
     public function render(
         string $sourceUrl,
-        string $overlayUrl,
+        ?string $overlayUrl,
         ?array $clip,
         bool $keepAudio,
         string $aspect,
     ): string {
-        if (trim($overlayUrl) === '') {
+        if ($overlayUrl !== null && trim($overlayUrl) === '') {
             throw new RuntimeException('A video slide needs its template overlay before it can publish.');
         }
 
@@ -40,31 +40,42 @@ class VideoRenderer
         $duration = $end > $start ? $end - $start : null;
 
         $source = $this->localPath($sourceUrl, 'source-video');
-        $overlay = $this->localPath($overlayUrl, 'template-overlay');
-        $overlaySize = @getimagesize($overlay);
+        $overlay = null;
 
-        if ($overlaySize === false || $overlaySize[0] !== $width || $overlaySize[1] !== $height) {
-            throw new RuntimeException('The template overlay does not match the selected video aspect. Save the draft again.');
+        if ($overlayUrl !== null) {
+            $overlay = $this->localPath($overlayUrl, 'template-overlay');
+            $overlaySize = @getimagesize($overlay);
+
+            if ($overlaySize === false || $overlaySize[0] !== $width || $overlaySize[1] !== $height) {
+                throw new RuntimeException('The template overlay does not match the selected video aspect. Save the draft again.');
+            }
         }
 
         $output = $this->temporaryPath('rendered-video', 'mp4');
 
         try {
-            $graph = sprintf(
-                '[0:v]crop=iw-2:ih-2:1:1,scale=%d:%d:force_original_aspect_ratio=increase,crop=%d:%d[base];'
-                .'[base][1:v]overlay=0:0:format=auto[out]',
+            $baseGraph = sprintf(
+                '[0:v]crop=iw-2:ih-2:1:1,scale=%d:%d:force_original_aspect_ratio=increase,crop=%d:%d',
                 $width,
                 $height,
                 $width,
                 $height,
             );
+            $graph = $overlay === null
+                ? $baseGraph.'[out]'
+                : $baseGraph.'[base];[base][1:v]overlay=0:0:format=auto[out]';
+            $inputs = ['-i', $source];
+
+            if ($overlay !== null) {
+                $inputs[] = '-i';
+                $inputs[] = $overlay;
+            }
 
             $command = [
                 (string) config('services.ffmpeg.path', 'ffmpeg'),
                 '-y',
                 '-ss', (string) $start,
-                '-i', $source,
-                '-i', $overlay,
+                ...$inputs,
                 '-filter_complex', $graph,
                 '-map', '[out]',
             ];

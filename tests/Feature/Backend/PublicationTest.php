@@ -4,6 +4,7 @@ use App\Enums\ContentStatus;
 use App\Enums\ContentType;
 use App\Enums\PublicationState;
 use App\Enums\VersionSource;
+use App\Exceptions\Publishing\ComposioException;
 use App\Jobs\PublishPublicationJob;
 use App\Models\Content;
 use App\Models\InstagramAccount;
@@ -117,6 +118,7 @@ function publishableReels(User $user): Content
             null,
             true,
             '9/16',
+            true,
         ])),
     ]);
 
@@ -729,4 +731,129 @@ test('a mixed image and video carousel publishes ordered children', function () 
 
     expect($content->targets()->first()->refresh()->rendered_video_urls)
         ->toBe([null, 'https://example.test/rendered-two.mp4']);
+});
+
+test('a mixed carousel with a template-off video publishes and uses is_carousel_item', function () {
+    Queue::fake();
+
+    $user = User::factory()->create();
+    $content = publishableContent($user);
+    $content->forceFill(['content_type' => ContentType::Carousel, 'aspect' => '4/5'])->save();
+    $version = $content->selectedVersion;
+    $version->forceFill([
+        'slide_media_types' => ['video', 'image'],
+        'slide_media_urls' => ['https://example.test/one.mp4', 'https://example.test/two.jpg'],
+        'slide_template_overlays' => [null, null],
+        'slide_template_enabled' => [false, true],
+        'slide_clips' => [['start' => 1.0, 'end' => 5.0], null],
+        'slide_audio' => [true, null],
+    ])->save();
+    $content->targets()->first()->forceFill([
+        'media_urls' => ['https://example.test/one.mp4', 'https://example.test/two.jpg'],
+        'rendered_media_urls' => ['https://example.test/one.png', 'https://example.test/two.png'],
+        'rendered_video_urls' => [],
+        'rendered_video_fingerprints' => [],
+    ])->save();
+
+    $renderer = Mockery::mock(VideoRenderer::class);
+    $renderer->shouldReceive('render')
+        ->once()
+        ->with('https://example.test/one.mp4', null, ['start' => 1.0, 'end' => 5.0], true, '4/5')
+        ->andReturn('https://example.test/rendered-one.mp4');
+    app()->instance(VideoRenderer::class, $renderer);
+    app()->forgetInstance(InstagramPublisher::class);
+
+    $child = 0;
+    Http::fake(function ($request) use (&$child) {
+        if (str_contains($request->url(), 'INSTAGRAM_GET_POST_STATUS')) {
+            return Http::response(['successful' => true, 'data' => ['status_code' => 'FINISHED']]);
+        }
+
+        if (str_contains($request->url(), 'INSTAGRAM_POST_IG_USER_MEDIA_PUBLISH')) {
+            return Http::response(['successful' => true, 'data' => ['id' => 'post-off']]);
+        }
+
+        if (str_contains($request->url(), 'INSTAGRAM_POST_IG_USER_MEDIA')) {
+            $child++;
+
+            return Http::response(['successful' => true, 'data' => ['id' => 'child-'.$child]]);
+        }
+
+        if (str_contains($request->url(), 'INSTAGRAM_CREATE_CAROUSEL_CONTAINER')) {
+            return Http::response(['successful' => true, 'data' => ['id' => 'carousel-off']]);
+        }
+
+        return Http::response(['successful' => true, 'data' => ['id' => 'post-off', 'permalink' => 'https://www.instagram.com/p/OFF/']]);
+    });
+
+    $this->actingAs($user)->postJson('/api/v1/contents/publish', ['ids' => [$content->id]])->assertOk();
+    $schedule = Schedule::query()->where('content_id', $content->id)->firstOrFail();
+    (new PublishPublicationJob($schedule->id))->handle(app(InstagramPublisher::class));
+
+    Http::assertSent(fn ($request) => str_contains($request->url(), 'INSTAGRAM_POST_IG_USER_MEDIA')
+        && ($request['arguments']['is_carousel_item'] ?? false) === true
+        && ($request['arguments']['media_type'] ?? null) === 'VIDEO'
+        && ($request['arguments']['video_url'] ?? null) === 'https://example.test/rendered-one.mp4'
+        && ! array_key_exists('content_type', $request['arguments']));
+
+    Http::assertSent(fn ($request) => str_contains($request->url(), 'INSTAGRAM_POST_IG_USER_MEDIA')
+        && ($request['arguments']['is_carousel_item'] ?? false) === true
+        && ($request['arguments']['image_url'] ?? null) === 'https://example.test/two.png'
+        && ! array_key_exists('content_type', $request['arguments']));
+});
+
+test('a mixed video with template enabled still requires its overlay', function () {
+    Queue::fake();
+
+    $user = User::factory()->create();
+    $content = publishableContent($user);
+    $content->forceFill(['content_type' => ContentType::Carousel, 'aspect' => '4/5'])->save();
+    $content->selectedVersion->forceFill([
+        'slide_media_types' => ['video', 'image'],
+        'slide_media_urls' => ['https://example.test/one.mp4', 'https://example.test/two.jpg'],
+        'slide_template_overlays' => [null, null],
+        'slide_template_enabled' => [true, true],
+    ])->save();
+    $content->targets()->first()->forceFill([
+        'media_urls' => ['https://example.test/one.mp4', 'https://example.test/two.jpg'],
+        'rendered_media_urls' => ['https://example.test/one.png', 'https://example.test/two.png'],
+    ])->save();
+
+    Http::fake();
+    $this->actingAs($user)->postJson('/api/v1/contents/publish', ['ids' => [$content->id]])->assertOk();
+    $schedule = Schedule::query()->where('content_id', $content->id)->firstOrFail();
+
+    expect(fn () => (new PublishPublicationJob($schedule->id))->handle(app(InstagramPublisher::class)))
+        ->toThrow(ComposioException::class, 'Slide 0 needs a video and template overlay.');
+});
+
+test('a template-off Reel renders without an overlay', function () {
+    Queue::fake();
+
+    $user = User::factory()->create();
+    $content = publishableReels($user);
+    $content->selectedVersion->forceFill([
+        'slide_template_overlays' => [null],
+        'slide_template_enabled' => [false],
+    ])->save();
+    $content->targets()->first()->forceFill([
+        'rendered_video_url' => null,
+        'rendered_video_fingerprint' => null,
+    ])->save();
+
+    $renderer = Mockery::mock(VideoRenderer::class);
+    $renderer->shouldReceive('render')
+        ->once()
+        ->with('https://example.test/reel.mp4', null, null, true, '9/16')
+        ->andReturn('https://example.test/rendered-off-reel.mp4');
+    app()->instance(VideoRenderer::class, $renderer);
+    app()->forgetInstance(InstagramPublisher::class);
+
+    Http::fake(composioPublishOk());
+    $this->actingAs($user)->postJson('/api/v1/contents/publish', ['ids' => [$content->id]])->assertOk();
+    $schedule = Schedule::query()->where('content_id', $content->id)->firstOrFail();
+    (new PublishPublicationJob($schedule->id))->handle(app(InstagramPublisher::class));
+
+    Http::assertSent(fn ($request) => str_contains($request->url(), 'INSTAGRAM_POST_IG_USER_MEDIA')
+        && ($request['arguments']['video_url'] ?? null) === 'https://example.test/rendered-off-reel.mp4');
 });

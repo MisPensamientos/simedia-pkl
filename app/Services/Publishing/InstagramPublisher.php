@@ -160,6 +160,8 @@ class InstagramPublisher
         }
 
         $version = $schedule->content->selectedVersion;
+        $templateEnabled = ! is_array($version?->slide_template_enabled)
+            || (($version->slide_template_enabled[0] ?? true) !== false);
         $overlay = is_array($version?->slide_template_overlays)
             ? ($version->slide_template_overlays[0] ?? null)
             : null;
@@ -168,13 +170,15 @@ class InstagramPublisher
             : null;
         $keepAudio = (bool) ($version?->slide_audio[0] ?? true);
 
-        if (! is_string($overlay) || ! str_starts_with($overlay, 'https://')) {
+        if (! $templateEnabled) {
+            $overlay = null;
+        } elseif (! is_string($overlay) || ! str_starts_with($overlay, 'https://')) {
             throw new ComposioException('This Reel has no template overlay, so it cannot be rendered. Save it in the wizard again.');
         }
 
         $aspect = $schedule->content->aspect->value;
         $fingerprint = hash('sha256', (string) json_encode([
-            $video, $overlay, $clip, $keepAudio, $aspect,
+            $video, $overlay, $clip, $keepAudio, $aspect, $templateEnabled,
         ]));
         $renderedVideo = $target?->rendered_video_url;
 
@@ -315,6 +319,7 @@ class InstagramPublisher
             throw new ComposioException('A carousel needs between two and ten slides.');
         }
 
+        $templateEnabledList = is_array($version->slide_template_enabled) ? array_values($version->slide_template_enabled) : [];
         $videoUrls = array_pad(is_array($target->rendered_video_urls) ? array_values($target->rendered_video_urls) : [], $count, null);
         $videoFingerprints = array_pad(is_array($target->rendered_video_fingerprints) ? array_values($target->rendered_video_fingerprints) : [], $count, null);
         $children = [];
@@ -328,16 +333,24 @@ class InstagramPublisher
             if ($type === 'video') {
                 $source = $media[$index] ?? null;
                 $overlay = $overlays[$index] ?? null;
+                $templateEnabled = ($templateEnabledList[$index] ?? true) !== false;
                 $clip = is_array($clips[$index] ?? null) ? $clips[$index] : null;
                 $keepAudio = (bool) ($audio[$index] ?? true);
 
-                if (! is_string($source) || ! str_starts_with($source, 'https://')
-                    || ! is_string($overlay) || ! str_starts_with($overlay, 'https://')) {
+                if (! is_string($source) || ! str_starts_with($source, 'https://')) {
+                    throw new ComposioException("Slide {$index} needs a video URL.");
+                }
+
+                if ($templateEnabled && (! is_string($overlay) || ! str_starts_with($overlay, 'https://'))) {
                     throw new ComposioException("Slide {$index} needs a video and template overlay.");
                 }
 
+                if (! $templateEnabled) {
+                    $overlay = null;
+                }
+
                 $fingerprint = hash('sha256', (string) json_encode([
-                    $source, $overlay, $clip, $keepAudio, $schedule->content->aspect->value,
+                    $source, $overlay, $clip, $keepAudio, $schedule->content->aspect->value, $templateEnabled,
                 ]));
                 $renderedVideo = $videoUrls[$index] ?? null;
 
@@ -362,9 +375,9 @@ class InstagramPublisher
                 $videoFingerprints[$index] = $fingerprint;
 
                 $child = $this->client->postIgUserMedia('me', [
-                    'content_type' => 'carousel_item',
+                    'is_carousel_item' => true,
+                    'media_type' => 'VIDEO',
                     'video_url' => $renderedVideo,
-                    ...(is_string($rendered[$index] ?? null) ? ['cover_url' => $rendered[$index]] : []),
                 ], $connectedAccountId, $userId);
             } else {
                 $image = $rendered[$index] ?? null;
@@ -374,7 +387,7 @@ class InstagramPublisher
                 }
 
                 $child = $this->client->postIgUserMedia('me', [
-                    'content_type' => 'carousel_item',
+                    'is_carousel_item' => true,
                     'image_url' => $image,
                 ], $connectedAccountId, $userId);
             }
