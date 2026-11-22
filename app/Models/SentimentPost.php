@@ -19,7 +19,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * never rewritten by one.
  */
 #[Fillable([
-    'user_id', 'keyword', 'short_code', 'url', 'owner_username', 'caption', 'hashtags',
+    'user_id', 'keyword', 'platform', 'url_hash', 'short_code', 'url', 'owner_username', 'caption', 'hashtags',
     'likes', 'comments', 'rank', 'score', 'ranked_at', 'type', 'slide_count', 'image_urls', 'published_at', 'synced_at',
     'sentiment', 'sentiment_reason', 'sentiment_at',
     'contra_content_id', 'contra_written_at', 'pro_content_id', 'pro_written_at',

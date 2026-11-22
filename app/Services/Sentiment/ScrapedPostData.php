@@ -1,0 +1,26 @@
+<?php
+
+namespace App\Services\Sentiment;
+
+final readonly class ScrapedPostData
+{
+    /**
+     * @param  list<string>  $hashtags
+     * @param  list<string>  $imageUrls
+     */
+    public function __construct(
+        public string $platform,
+        public string $url,
+        public string $urlHash,
+        public string $shortCode,
+        public string $author,
+        public string $caption,
+        public array $hashtags,
+        public int $likes,
+        public int $comments,
+        public string $type,
+        public int $slideCount,
+        public array $imageUrls,
+        public ?string $publishedAt,
+    ) {}
+}

@@ -5,12 +5,14 @@ namespace App\Http\Controllers\Api\V1;
 use App\Enums\Stance;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\V1\StoreSentimentSearchRequest;
+use App\Http\Requests\Api\V1\StoreSentimentUrlRequest;
 use App\Http\Resources\Api\V1\ContentResource;
 use App\Http\Resources\Api\V1\SentimentPostResource;
 use App\Models\InstagramAccount;
 use App\Models\SentimentPost;
 use App\Services\Sentiment\SentimentContentSeeder;
 use App\Services\Sentiment\SentimentSearcher;
+use App\Services\Sentiment\SentimentUrlIngester;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -25,6 +27,21 @@ use RuntimeException;
  */
 class SentimentController extends Controller
 {
+    public function store(StoreSentimentUrlRequest $request, SentimentUrlIngester $ingester): JsonResponse
+    {
+        set_time_limit(120);
+
+        try {
+            $result = $ingester->ingest($request->user(), (string) $request->validated('url'));
+        } catch (RuntimeException $exception) {
+            return $this->providerFailure($exception);
+        }
+
+        return response()->json([
+            'data' => SentimentPostResource::make($result['post'])->resolve(),
+        ], $result['existed'] ? 200 : 201);
+    }
+
     public function search(StoreSentimentSearchRequest $request, SentimentSearcher $searcher): JsonResponse
     {
         // One search runs the actor, two model passes, and image downloads synchronously. The

@@ -122,6 +122,9 @@ Route::middleware(['web', 'auth', 'throttle:60,1'])->prefix('v1')->name('api.v1.
     Route::post('/publications/{publication}/reconcile', [PublicationController::class, 'reconcile'])->name('publications.reconcile');
 
     // Sentiment spends provider credit inside the request; the search keeps its own tight budget.
+    Route::post('/sentiment-posts', [SentimentController::class, 'store'])
+        ->middleware('throttle:15,1')
+        ->name('sentiment-posts.store');
     Route::post('/sentiment-searches', [SentimentController::class, 'search'])
         ->middleware('throttle:6,1')
         ->name('sentiment-searches.store');

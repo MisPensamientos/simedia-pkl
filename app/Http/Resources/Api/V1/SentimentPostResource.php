@@ -24,9 +24,14 @@ class SentimentPostResource extends JsonResource
         return [
             'id' => (int) $this->id,
             'keyword' => $this->keyword,
+            'platform' => $this->platform ?? 'instagram',
             'short_code' => $this->short_code,
             'url' => $this->url,
-            'handle' => $this->owner_username === null ? null : '@'.$this->owner_username,
+            'handle' => $this->owner_username === null
+                ? null
+                : (($this->platform ?? 'instagram') === 'web' || str_starts_with((string) $this->owner_username, '@')
+                    ? (string) $this->owner_username
+                    : '@'.$this->owner_username),
             'caption' => $this->caption ?? '',
             'hashtags' => $this->hashtags ?? [],
             'likes' => (int) $this->likes,
