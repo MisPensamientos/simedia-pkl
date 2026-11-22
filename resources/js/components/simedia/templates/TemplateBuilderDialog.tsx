@@ -10,9 +10,9 @@ import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Switch } from '@/components/ui/switch'
 import { Textarea } from '@/components/ui/textarea'
+import { TEMPLATE_SAMPLE_PHOTO_URL } from '@/configs/templates'
 import { contentRequest } from '@/lib/content-generation'
 import { DEFAULT_TEXT_STYLE } from '@/lib/text-style'
 import { DEFAULT_FRAMING } from '@/lib/wizard'
@@ -257,20 +257,27 @@ export const TemplateBuilderDialog = ({
 
         <div className='grid min-h-0 flex-1 gap-0 overflow-hidden md:grid-cols-[minmax(0,1fr)_22rem]'>
           <div className='bg-muted/40 flex min-h-[320px] flex-col items-center justify-center gap-4 overflow-auto p-5'>
-            <div className='flex items-center gap-2'>
-              <Select value={role} onValueChange={(value) => selectRole((value ?? 'cover') as TemplateRole)}>
-                <SelectTrigger size='sm' className='w-32'><SelectValue /></SelectTrigger>
-                <SelectContent>{ROLES.map((item) => <SelectItem key={item.id} value={item.id}>{item.label}</SelectItem>)}</SelectContent>
-              </Select>
-              <Select value={aspect} onValueChange={(value) => setAspect((value ?? '4/5') as WizardAspect)}>
-                <SelectTrigger size='sm' className='w-24'><SelectValue /></SelectTrigger>
-                <SelectContent>{RATIOS.map((item) => <SelectItem key={item} value={item}>{item}</SelectItem>)}</SelectContent>
-              </Select>
+            <div className='flex w-full justify-start'>
+              <div role='group' aria-label='Canvas ratio' className='bg-muted inline-flex items-center gap-1 rounded-full p-1'>
+                {RATIOS.map((item) => (
+                  <button
+                    key={item}
+                    type='button'
+                    aria-pressed={aspect === item}
+                    onClick={() => setAspect(item)}
+                    className={aspect === item
+                      ? 'bg-background text-foreground min-w-14 rounded-full px-3 py-1.5 text-xs font-semibold shadow-sm'
+                      : 'text-muted-foreground hover:text-foreground min-w-14 rounded-full px-3 py-1.5 text-xs font-medium'}
+                  >
+                    {item}
+                  </button>
+                ))}
+              </div>
             </div>
             <div className='relative flex min-h-0 w-full flex-1 items-center justify-center'>
               <TemplateSlide
                 aspect={aspect}
-                imageUrl={samplePhoto ? 'https://images.unsplash.com/photo-1500530855697-b586d89ba3ee?w=1080&q=80' : null}
+                imageUrl={samplePhoto ? TEMPLATE_SAMPLE_PHOTO_URL : null}
                 layout='custom-overlay'
                 customConfig={config}
                 slideIndex={roleIndex}
