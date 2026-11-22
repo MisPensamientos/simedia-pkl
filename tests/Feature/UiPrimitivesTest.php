@@ -20,3 +20,16 @@ test('compositions carry no indonesian copy', function () {
     expect($file)->not->toContain('Terjadi kesalahan')
         ->and($file)->not->toContain('Modul belum tersedia');
 });
+
+test('status icons stay bright and legible in pending and unknown states', function () {
+    $icon = file_get_contents(resource_path('js/components/simedia/content/ContentStatusIcon.tsx'));
+    $tile = file_get_contents(resource_path('js/components/simedia/content/MediaTile.tsx'));
+    $schedule = file_get_contents(resource_path('js/components/simedia/schedule/ScheduleCard.tsx'));
+
+    expect($icon)->toContain("Pending: { icon: CircleNotchIcon, className: 'text-foreground'")
+        ->and($icon)->toContain("Sending: { icon: PaperPlaneTiltIcon, className: 'text-brand'")
+        ->and($icon)->toContain("Unknown: { icon: WarningCircleIcon, className: 'text-foreground'")
+        ->and($tile)->toContain("className='size-6'")
+        ->and($tile)->toContain('bg-background/85')
+        ->and(substr_count($schedule, "className='size-5'"))->toBe(2);
+});

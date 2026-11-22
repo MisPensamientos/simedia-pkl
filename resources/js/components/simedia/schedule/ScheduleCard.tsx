@@ -106,8 +106,8 @@ export const ScheduleCard = ({
             )}
           </span>
           {status ? (
-            <span className='bg-background/80 text-foreground absolute top-1.5 left-1.5 flex items-center gap-1 rounded-full px-1.5 py-0.5 text-[10px]'>
-              <ContentStatusIcon state={status} className='size-3' />
+            <span className='bg-background/90 text-foreground absolute top-1.5 left-1.5 flex items-center gap-1 rounded-full px-2 py-1 text-[11px]'>
+              <ContentStatusIcon state={status} className='size-5' />
               {status}
             </span>
           ) : null}
@@ -168,8 +168,8 @@ export const ScheduleCard = ({
         >
           <span title={handle} className='line-clamp-2 block text-xs leading-4 font-medium break-all'>{handle}</span>
           {status ? (
-            <span className='text-muted-foreground mt-0.5 flex items-center gap-1 text-[10px]'>
-              <ContentStatusIcon state={status} className='size-3' />
+            <span className='bg-background/90 text-foreground mt-0.5 inline-flex items-center gap-1 rounded-full px-2 py-1 text-[11px]'>
+              <ContentStatusIcon state={status} className='size-5' />
               {status}
             </span>
           ) : null}

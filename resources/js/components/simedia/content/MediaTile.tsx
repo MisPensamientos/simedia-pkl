@@ -7,10 +7,9 @@ import {
   ImageSquareIcon,
   PencilSimpleIcon,
   PlayCircleIcon,
-  SquareIcon,
   TrashIcon
 } from '@phosphor-icons/react'
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useState, type MouseEvent, type ReactNode } from 'react'
 
 import { Button } from '@/components/ui/button'
 import { ContentStatusIcon } from '@/components/simedia/content/ContentStatusIcon'
@@ -155,8 +154,8 @@ export const MediaTile = ({
 
       {!stats && !selectable && (
         <span className='absolute inset-x-0 top-0 z-20 flex items-start justify-between gap-2 p-2'>
-          <span className='inline-flex drop-shadow-sm'>
-            <ContentStatusIcon state={stateLabel} className='size-4' />
+          <span className='bg-background/85 text-foreground inline-flex rounded-full p-1 shadow-sm backdrop-blur'>
+            <ContentStatusIcon state={stateLabel} className='size-6' />
           </span>
         </span>
       )}

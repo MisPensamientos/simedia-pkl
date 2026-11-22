@@ -15,10 +15,10 @@ type Status = 'Draft' | 'Pending' | 'Sending' | 'Published' | 'Failed' | 'Unknow
 const STATUS: Record<Status, { icon: typeof CheckCircleIcon; className: string; motion?: string }> = {
   Published: { icon: CheckCircleIcon, className: 'text-brand' },
   Draft: { icon: FileIcon, className: 'text-white' },
-  Pending: { icon: CircleNotchIcon, className: 'text-muted-foreground', motion: 'animate-spin' },
-  Sending: { icon: PaperPlaneTiltIcon, className: 'text-muted-foreground', motion: 'animate-pulse' },
+  Pending: { icon: CircleNotchIcon, className: 'text-foreground', motion: 'animate-spin' },
+  Sending: { icon: PaperPlaneTiltIcon, className: 'text-brand', motion: 'animate-pulse' },
   Failed: { icon: XCircleIcon, className: 'text-destructive' },
-  Unknown: { icon: WarningCircleIcon, className: 'text-muted-foreground' },
+  Unknown: { icon: WarningCircleIcon, className: 'text-foreground' },
   Cancelled: { icon: ProhibitIcon, className: 'text-muted-foreground' }
 }
 
