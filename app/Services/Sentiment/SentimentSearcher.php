@@ -153,6 +153,7 @@ class SentimentSearcher
                     'comments' => $post['comments'],
                     'type' => $post['type'],
                     'slide_count' => $post['slide_count'],
+                    'aspect' => $post['aspect'] ?? null,
                     'published_at' => $post['published_at'],
                     'synced_at' => now(),
                     'rank' => $rank,

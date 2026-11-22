@@ -4,6 +4,8 @@ export type SentimentClass = 'positive' | 'negative'
 
 export type SentimentStance = 'contra' | 'pro'
 
+export type SentimentPostAspect = '1/1' | '4/5' | '9/16' | '16/9'
+
 /** One searched post, as the page receives it from `SentimentPostResource`. */
 export type SentimentPost = {
   id: number
@@ -18,6 +20,7 @@ export type SentimentPost = {
   comments: number
   type: string
   slide_count: number
+  aspect?: SentimentPostAspect | null
   image_urls: string[]
   published_at: string | null
   sentiment: SentimentClass

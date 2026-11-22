@@ -42,6 +42,7 @@ class SentimentUrlIngester
             'comments' => $data->comments,
             'type' => $data->type,
             'slide_count' => $data->slideCount,
+            'aspect' => $data->aspect,
             'image_urls' => $data->imageUrls,
             'published_at' => $data->publishedAt,
             'synced_at' => now(),

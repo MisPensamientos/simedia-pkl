@@ -32,7 +32,7 @@ final class MediaImporter
     public function __construct(private readonly UrlSafetyGuard $guard) {}
 
     /**
-     * @return array{path: string, url: string, public_url: string, kind: string, mime: string, size: int}
+     * @return array{path: string, url: string, public_url: string, kind: string, mime: string, size: int, width: ?int, height: ?int}
      */
     public function import(string $url, string $sourceUrl, string $kind, string $importMode): array
     {
@@ -62,7 +62,7 @@ final class MediaImporter
                 $this->downloadWithHttp($url, $temp, $kind, $sourceUrl);
             }
 
-            [$mime, $extension] = $this->validate($temp, $kind);
+            [$mime, $extension, $width, $height] = $this->validate($temp, $kind);
             $disk = config('filesystems.media_disk', 'public');
             $disk = is_string($disk) && $disk !== '' ? $disk : 'public';
             $path = 'media/'.Str::ulid().'.'.$extension;
@@ -75,6 +75,8 @@ final class MediaImporter
                 'kind' => $kind,
                 'mime' => $mime,
                 'size' => (int) filesize($temp),
+                'width' => $width,
+                'height' => $height,
             ];
         } finally {
             @unlink($temp);
@@ -215,7 +217,7 @@ final class MediaImporter
     }
 
     /**
-     * @return array{0: string, 1: string}
+     * @return array{0: string, 1: string, 2: ?int, 3: ?int}
      */
     private function validate(string $temp, string $kind): array
     {
@@ -248,7 +250,7 @@ final class MediaImporter
                 'image/png' => 'png',
                 'image/webp' => 'webp',
                 default => 'jpg',
-            }];
+            }, (int) $width, (int) $height];
         }
 
         if ($size > self::VIDEO_MAX_BYTES) {
@@ -265,7 +267,7 @@ final class MediaImporter
             throw ValidationException::withMessages(['url' => 'The video is longer than 20 minutes.']);
         }
 
-        return [$mime, $mime === 'video/quicktime' ? 'mov' : 'mp4'];
+        return [$mime, $mime === 'video/quicktime' ? 'mov' : 'mp4', null, null];
     }
 
     private function isTooLargeException(Throwable $exception): bool

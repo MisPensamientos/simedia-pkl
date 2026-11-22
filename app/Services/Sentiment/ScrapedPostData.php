@@ -22,5 +22,6 @@ final readonly class ScrapedPostData
         public int $slideCount,
         public array $imageUrls,
         public ?string $publishedAt,
+        public ?string $aspect = null,
     ) {}
 }

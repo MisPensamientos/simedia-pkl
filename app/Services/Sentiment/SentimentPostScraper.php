@@ -105,6 +105,12 @@ final class SentimentPostScraper
         $shortCode = $this->text($item['shortCode'] ?? null) ?: substr($this->urlHash($url), 0, 16);
         $displayUrl = $this->text($item['displayUrl'] ?? null);
         $type = $this->text($item['type'] ?? null) ?: 'Image';
+        $cover = $displayUrl === '' ? ['urls' => [], 'width' => null, 'height' => null] : $this->cover($displayUrl, $url);
+        $firstChild = is_array($item['childPosts'][0] ?? null) ? $item['childPosts'][0] : [];
+        $aspect = self::classifyAspect(
+            $cover['width'] ?? $this->positiveInt($item['dimensionsWidth'] ?? $firstChild['dimensionsWidth'] ?? null),
+            $cover['height'] ?? $this->positiveInt($item['dimensionsHeight'] ?? $firstChild['dimensionsHeight'] ?? null),
+        );
 
         return new ScrapedPostData(
             platform: 'instagram',
@@ -118,8 +124,9 @@ final class SentimentPostScraper
             comments: $this->integer($item['commentsCount'] ?? null),
             type: $type === 'Sidecar' ? 'Carousel' : $type,
             slideCount: is_array($item['childPosts'] ?? null) ? max(1, count($item['childPosts'])) : 1,
-            imageUrls: $displayUrl === '' ? [] : $this->cover($displayUrl, $url),
+            imageUrls: $cover['urls'],
             publishedAt: $this->timestamp($item['timestamp'] ?? null),
+            aspect: $aspect,
         );
     }
 
@@ -158,6 +165,11 @@ final class SentimentPostScraper
         }
 
         $thumbnail = $this->text($data['thumbnail_url'] ?? null);
+        $cover = $thumbnail === '' ? ['urls' => [], 'width' => null, 'height' => null] : $this->cover($thumbnail, $url);
+        $aspect = self::classifyAspect(
+            $cover['width'] ?? $this->positiveInt($data['thumbnail_width'] ?? $data['width'] ?? null),
+            $cover['height'] ?? $this->positiveInt($data['thumbnail_height'] ?? $data['height'] ?? null),
+        );
 
         return new ScrapedPostData(
             platform: $platform,
@@ -171,8 +183,9 @@ final class SentimentPostScraper
             comments: 0,
             type: $platform === 'x' ? 'Image' : 'Video',
             slideCount: 1,
-            imageUrls: $thumbnail === '' ? [] : $this->cover($thumbnail, $url),
+            imageUrls: $cover['urls'],
             publishedAt: null,
+            aspect: $aspect,
         );
     }
 
@@ -259,6 +272,12 @@ final class SentimentPostScraper
         $thumbnail = $this->text($entry['thumbnail'] ?? null);
         $ext = strtolower($this->text($entry['ext'] ?? null));
         $type = in_array($ext, ['mp4', 'mov', 'webm', 'mkv'], true) ? 'Video' : 'Image';
+        $cover = $this->cover($thumbnail, $pageUrl);
+        $aspect = self::classifyAspect(
+            $cover['width'] ?? $this->positiveInt($entry['width'] ?? null),
+            $cover['height'] ?? $this->positiveInt($entry['height'] ?? null),
+            is_numeric($entry['aspect_ratio'] ?? null) ? (float) $entry['aspect_ratio'] : null,
+        );
 
         return new ScrapedPostData(
             platform: $this->platform($url),
@@ -272,8 +291,9 @@ final class SentimentPostScraper
             comments: $this->integer($entry['comment_count'] ?? null),
             type: $type,
             slideCount: 1,
-            imageUrls: $this->cover($thumbnail, $pageUrl),
+            imageUrls: $cover['urls'],
             publishedAt: $this->timestamp($entry['timestamp'] ?? $entry['upload_date'] ?? null),
+            aspect: $aspect,
         );
     }
 
@@ -336,7 +356,12 @@ final class SentimentPostScraper
         $image = $this->bestHtmlImage($meta, $xpath, $finalUrl);
         $site = $meta['og:site_name'] ?? (string) parse_url($finalUrl, PHP_URL_HOST);
         $platform = $this->platform($finalUrl);
-        $imageUrls = $image === null ? [] : $this->cover($image, $finalUrl);
+        $cover = $image === null ? ['urls' => [], 'width' => null, 'height' => null] : $this->cover($image, $finalUrl);
+        $imageUrls = $cover['urls'];
+        $aspect = self::classifyAspect(
+            $cover['width'] ?? $this->positiveInt($meta['og:image:width'] ?? null),
+            $cover['height'] ?? $this->positiveInt($meta['og:image:height'] ?? null),
+        );
         $caption = trim($caption);
 
         if ($this->isShellOnly($caption, $finalUrl, $platform, $imageUrls)) {
@@ -359,6 +384,7 @@ final class SentimentPostScraper
             slideCount: 1,
             imageUrls: $imageUrls,
             publishedAt: $this->timestamp($meta['article:published_time'] ?? null),
+            aspect: $aspect,
         );
     }
 
@@ -506,20 +532,54 @@ final class SentimentPostScraper
     }
 
     /**
-     * @return list<string>
+     * Map media pixel dimensions (or a pre-computed width/height ratio) to the closest card ratio.
+     */
+    public static function classifyAspect(?int $width, ?int $height, ?float $ratio = null): ?string
+    {
+        $resolved = $ratio;
+
+        if ($width !== null && $width > 0 && $height !== null && $height > 0) {
+            $resolved = $width / $height;
+        }
+
+        if ($resolved === null || $resolved <= 0) {
+            return null;
+        }
+
+        if ($resolved < 0.68) {
+            return '9/16';
+        }
+
+        if ($resolved < 0.90) {
+            return '4/5';
+        }
+
+        if ($resolved <= 1.25) {
+            return '1/1';
+        }
+
+        return '16/9';
+    }
+
+    /**
+     * @return array{urls: list<string>, width: ?int, height: ?int}
      */
     private function cover(?string $url, string $sourceUrl): array
     {
         if ($url === null || $url === '') {
-            return [];
+            return ['urls' => [], 'width' => null, 'height' => null];
         }
 
         try {
             $imported = $this->importer->import($url, $sourceUrl, 'image', 'http');
 
-            return [$imported['public_url'] ?: $imported['url']];
+            return [
+                'urls' => [$imported['public_url'] ?: $imported['url']],
+                'width' => $imported['width'] ?? null,
+                'height' => $imported['height'] ?? null,
+            ];
         } catch (Throwable) {
-            return [];
+            return ['urls' => [], 'width' => null, 'height' => null];
         }
     }
 
@@ -584,5 +644,16 @@ final class SentimentPostScraper
     private function integer(mixed $value): int
     {
         return is_numeric($value) ? max(0, (int) $value) : 0;
+    }
+
+    private function positiveInt(mixed $value): ?int
+    {
+        if (! is_numeric($value)) {
+            return null;
+        }
+
+        $int = (int) $value;
+
+        return $int > 0 ? $int : null;
     }
 }

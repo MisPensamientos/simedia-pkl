@@ -23,6 +23,8 @@ function sentimentStoryHtml(): string
           <meta property="og:title" content="A city story">
           <meta property="og:description" content="A readable caption with #city.">
           <meta property="og:site_name" content="Example News">
+          <meta property="og:image:width" content="1200">
+          <meta property="og:image:height" content="630">
         </head><body><article><p>A story paragraph.</p></article></body></html>
         HTML;
 }
@@ -58,9 +60,10 @@ test('a web URL is scraped, classified, and stored', function () {
         ->postJson('/api/v1/sentiment-posts', ['url' => 'https://example.test/story'])
         ->assertCreated()
         ->assertJsonPath('data.platform', 'web')
-        ->assertJsonPath('data.sentiment', 'positive');
+        ->assertJsonPath('data.sentiment', 'positive')
+        ->assertJsonPath('data.aspect', '16/9');
 
-    expect(SentimentPost::query()->where('user_id', $user->id)->count())->toBe(1);
+    expect(SentimentPost::query()->where('user_id', $user->id)->first()?->aspect)->toBe('16/9');
 });
 
 test('re-scraping the same URL refreshes facts without spending on a verdict again', function () {

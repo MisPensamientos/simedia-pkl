@@ -219,5 +219,37 @@ test('a page without og:image still takes a JSON-LD cover', function () {
 
     $post = sentimentScraper()->scrape('https://example.test/article');
 
-    expect($post->imageUrls)->toHaveCount(1);
+    expect($post->imageUrls)->toHaveCount(1)
+        ->and($post->aspect)->toBe('1/1');
+});
+
+test('aspect ratio classification maps common social and web dimensions', function () {
+    expect(SentimentPostScraper::classifyAspect(1080, 1920))->toBe('9/16')
+        ->and(SentimentPostScraper::classifyAspect(1080, 1350))->toBe('4/5')
+        ->and(SentimentPostScraper::classifyAspect(1080, 1440))->toBe('4/5')
+        ->and(SentimentPostScraper::classifyAspect(1080, 1080))->toBe('1/1')
+        ->and(SentimentPostScraper::classifyAspect(1200, 630))->toBe('16/9')
+        ->and(SentimentPostScraper::classifyAspect(null, null))->toBeNull();
+});
+
+test('an Instagram post scraped via Apify returns aspect from dimensions metadata when cover download fails', function () {
+    Http::fake([
+        'https://cdn.example.test/square.jpg' => Http::response('', 403),
+    ]);
+
+    $apify = Mockery::mock(ApifyInstagramClient::class);
+    $apify->shouldReceive('fetchPostByUrl')->once()->andReturn([
+        'shortCode' => 'SQ12345',
+        'ownerUsername' => 'folkative',
+        'caption' => 'A square post caption with enough text to analyze.',
+        'displayUrl' => 'https://cdn.example.test/square.jpg',
+        'dimensionsWidth' => 1080,
+        'dimensionsHeight' => 1080,
+        'type' => 'Image',
+    ]);
+
+    $post = sentimentScraper($apify)->scrape('https://www.instagram.com/p/SQ12345/');
+
+    expect($post->aspect)->toBe('1/1')
+        ->and($post->shortCode)->toBe('SQ12345');
 });

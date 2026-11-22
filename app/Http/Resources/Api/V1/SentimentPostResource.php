@@ -38,6 +38,7 @@ class SentimentPostResource extends JsonResource
             'comments' => (int) $this->comments,
             'type' => $this->type,
             'slide_count' => (int) $this->slide_count,
+            'aspect' => $this->aspect,
             'image_urls' => $this->image_urls ?? [],
             'published_at' => $this->published_at?->toIso8601String(),
             'sentiment' => $this->sentiment->value,

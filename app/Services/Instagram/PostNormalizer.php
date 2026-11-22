@@ -56,6 +56,7 @@ final class PostNormalizer
                 'comments' => max(0, (int) ($item['commentsCount'] ?? 0)),
                 'type' => $type,
                 'slide_count' => $type === 'Carousel' ? max(1, count($images)) : 1,
+                'aspect' => $this->aspect($item),
                 'image_urls' => $images,
                 'video_url' => $videoUrl,
                 'published_at' => $this->timestamp($item),
@@ -147,6 +148,21 @@ final class PostNormalizer
         }
 
         return array_values(array_filter($tags, 'is_string'));
+    }
+
+    /**
+     * @param  array<string, mixed>  $item
+     */
+    private function aspect(array $item): ?string
+    {
+        $firstChild = is_array($item['childPosts'][0] ?? null) ? $item['childPosts'][0] : [];
+        $width = $item['dimensionsWidth'] ?? $firstChild['dimensionsWidth'] ?? null;
+        $height = $item['dimensionsHeight'] ?? $firstChild['dimensionsHeight'] ?? null;
+
+        return SentimentPostScraper::classifyAspect(
+            is_numeric($width) && (int) $width > 0 ? (int) $width : null,
+            is_numeric($height) && (int) $height > 0 ? (int) $height : null,
+        );
     }
 
     /**

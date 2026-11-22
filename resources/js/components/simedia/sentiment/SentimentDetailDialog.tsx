@@ -27,7 +27,7 @@ import { Textarea } from '@/components/ui/textarea'
 import { useSlideSwipe } from '@/hooks/use-slide-swipe'
 import { clampSlideCount } from '@/lib/ai-process'
 import { formatCount } from '@/lib/analytics'
-import { detailCardSize } from '@/lib/detail-card'
+import { classifyDetailAspect, detailCardSize, type DetailCardAspect } from '@/lib/detail-card'
 import { relativeTime } from '@/lib/relative-time'
 import { suggestedStance } from '@/lib/sentiment'
 import { draftFromContent } from '@/lib/wizard'
@@ -75,16 +75,19 @@ export const SentimentDetailDialog = ({
   const [customPromptOpen, setCustomPromptOpen] = useState(false)
   const [customPrompt, setCustomPrompt] = useState('')
   const [promptError, setPromptError] = useState<string | null>(null)
+  const [detectedAspect, setDetectedAspect] = useState<DetailCardAspect | null>(null)
 
   const isVideo = post.type === 'Reels' || post.type === 'Video'
   const many = post.image_urls.length > 1
   const safeSlide = Math.min(activeSlide, Math.max(0, post.image_urls.length - 1))
-  const swipe = useSlideSwipe({ count: post.image_urls.length, index: safeSlide, onChange: setActiveSlide })
-  const size = detailCardSize('4/5')
+  const swipe = useSlideSwipe({ count: post.image_urls.length, index: safeSlide, onChange: setActiveSlide, keyboard: many && !flipped })
+  const cardAspect: DetailCardAspect = post.aspect ?? detectedAspect ?? (isVideo ? '9/16' : '4/5')
+  const size = detailCardSize(cardAspect)
 
   useEffect(() => {
     setActiveSlide(0)
     setFlipped(false)
+    setDetectedAspect(null)
     setContents({ contra: post.contra, pro: post.pro })
   }, [post.id, post.contra, post.pro])
 
@@ -102,33 +105,6 @@ export const SentimentDetailDialog = ({
       setSlides(Math.min(5, Math.max(1, count)))
     }
   }, [contents])
-
-  useEffect(() => {
-    if (!many || flipped) {
-      return
-    }
-
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.target instanceof HTMLElement && event.target.closest('input, textarea, select, [contenteditable="true"]')) {
-        return
-      }
-
-      if (event.metaKey || event.ctrlKey || event.altKey) {
-        return
-      }
-
-      if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') {
-        return
-      }
-
-      event.preventDefault()
-      setActiveSlide((value) => event.key === 'ArrowLeft' ? Math.max(0, value - 1) : Math.min(post.image_urls.length - 1, value + 1))
-    }
-
-    window.addEventListener('keydown', onKeyDown)
-
-    return () => window.removeEventListener('keydown', onKeyDown)
-  }, [flipped, many, post.image_urls.length])
 
   const selectedAccount = accounts.find((entry) => Number(entry.id) === accountId) ?? null
   const suggested = suggestedStance(post.sentiment)
@@ -195,13 +171,35 @@ export const SentimentDetailDialog = ({
         aria-label={many ? `Post by ${post.handle ?? 'account'}` : undefined}
         onTouchStart={swipe.onTouchStart}
         onTouchEnd={swipe.onTouchEnd}
-        className='bg-muted relative min-h-0 w-full flex-1 overflow-hidden'
+        onPointerDown={swipe.onPointerDown}
+        onPointerMove={swipe.onPointerMove}
+        onPointerUp={swipe.onPointerUp}
+        onPointerCancel={swipe.onPointerCancel}
+        onClickCapture={swipe.onClickCapture}
+        className={`bg-muted relative min-h-0 w-full flex-1 overflow-hidden ${swipe.cursorClass}`}
       >
         {post.image_urls.length > 0 ? (
-          <SlideTrack index={safeSlide}>
+          <SlideTrack index={safeSlide} dragOffset={swipe.dragOffset} dragging={swipe.dragging}>
             {post.image_urls.map((image, index) => (
               <div key={`${image}-${index}`} className='h-full w-full'>
-                <img src={image} alt='' decoding='async' loading='lazy' className='size-full object-cover' />
+                <img
+                  src={image}
+                  alt=''
+                  decoding='async'
+                  loading='lazy'
+                  onLoad={(event) => {
+                    if (post.aspect !== null && post.aspect !== undefined) {
+                      return
+                    }
+
+                    const { naturalWidth, naturalHeight } = event.currentTarget
+
+                    if (index === safeSlide && naturalWidth > 0 && naturalHeight > 0) {
+                      setDetectedAspect(classifyDetailAspect(naturalWidth, naturalHeight))
+                    }
+                  }}
+                  className='size-full object-contain'
+                />
               </div>
             ))}
           </SlideTrack>
@@ -226,7 +224,7 @@ export const SentimentDetailDialog = ({
             <CarouselArrow direction='right' label='Next slide' disabled={safeSlide === post.image_urls.length - 1} onClick={() => setActiveSlide((value) => Math.min(post.image_urls.length - 1, value + 1))} />
             <div aria-live='polite' aria-atomic='true' className='bg-foreground/60 text-background absolute bottom-3 left-1/2 flex -translate-x-1/2 items-center rounded-full px-2.5 py-2 backdrop-blur'>
               <span className='sr-only'>Slide {safeSlide + 1} of {post.image_urls.length}</span>
-              <SlideDots count={post.image_urls.length} index={safeSlide} className='px-0.5' />
+              <SlideDots count={post.image_urls.length} index={safeSlide} onSelect={setActiveSlide} className='px-0.5' />
             </div>
           </>
         ) : null}
