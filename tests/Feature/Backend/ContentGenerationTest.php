@@ -487,3 +487,75 @@ test('contra and pro use different system prompts', function () {
         ->and($seen[1])->toContain('supporting position')
         ->and($seen[1])->toContain('Do not argue against');
 });
+
+test('the job stores the english visual briefs the model returns', function () {
+    $briefs = [
+        'Stacked burlap sacks of coffee beans in an export warehouse at dawn.',
+        'A steel container crane lifting crates over a busy harbour.',
+        'A cargo ship crossing calm water under afternoon light.',
+    ];
+
+    Http::fake([
+        'google.test/*' => Http::response(aiReply([
+            'headline' => 'New headline',
+            'supporting_text' => 'New opening',
+            'cover_category' => 'MARKET',
+            'caption' => 'New caption',
+            'hashtags' => ['#harbour', '#dawn'],
+            'slide_headlines' => ['Cover title', 'Middle title', 'Closing conclusion'],
+            'slide_bodies' => ['Cover body', 'Middle body', 'Keputusan ini menutup polemik yang panjang.'],
+            'slide_visual_briefs' => $briefs,
+        ])),
+    ]);
+
+    $user = User::factory()->create();
+    $content = carouselDraft($user, 3);
+
+    $generation = ContentGeneration::factory()->for($content)->create([
+        'status' => AiGenerationStatus::Pending,
+        'scope' => 'all',
+        'input' => ['version_id' => $content->selected_version_id, 'scope' => 'all'],
+    ]);
+
+    (new GenerateContentTextJob($generation->id))->handle(app(GoogleAiTextGenerator::class));
+
+    $aiVersion = $content->versions()->where('source', VersionSource::Ai)->first();
+
+    expect($aiVersion->slide_visual_briefs)->toBe($briefs);
+});
+
+test('a reroll without briefs keeps the previous visual briefs', function () {
+    Http::fake([
+        'google.test/*' => Http::response(aiReply([
+            'headline' => 'New headline',
+            'supporting_text' => 'New opening',
+            'cover_category' => 'MARKET',
+            'caption' => 'New caption',
+            'hashtags' => ['#harbour', '#dawn'],
+            'slide_headlines' => ['Cover title', 'Middle title', 'Closing conclusion'],
+            'slide_bodies' => ['Cover body', 'Middle body', 'Keputusan ini menutup polemik yang panjang.'],
+        ])),
+    ]);
+
+    $user = User::factory()->create();
+    $content = carouselDraft($user, 3);
+    $source = $content->versions()->find($content->selected_version_id);
+    $briefs = [
+        'Coffee sacks at dawn.',
+        'A crane over the harbour.',
+        'A cargo ship at sea.',
+    ];
+    $source->forceFill(['slide_visual_briefs' => $briefs])->save();
+
+    $generation = ContentGeneration::factory()->for($content)->create([
+        'status' => AiGenerationStatus::Pending,
+        'scope' => 'slides',
+        'input' => ['version_id' => $content->selected_version_id, 'scope' => 'slides'],
+    ]);
+
+    (new GenerateContentTextJob($generation->id))->handle(app(GoogleAiTextGenerator::class));
+
+    $aiVersion = $content->versions()->where('source', VersionSource::Ai)->first();
+
+    expect($aiVersion->slide_visual_briefs)->toBe($briefs);
+});

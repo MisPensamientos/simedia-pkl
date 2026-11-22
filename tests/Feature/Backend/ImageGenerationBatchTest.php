@@ -316,3 +316,41 @@ test('an image batch needs an active provider before it can start', function () 
         'slide_indexes' => [0],
     ])->assertStatus(503);
 });
+
+test('the provider payload carries only a prompt and a step count', function () {
+    // Cloudflare answers any other property with HTTP 400:
+    //   AiError: Bad input: Error: Additional or unevaluated properties '/seed' at '/' not allowed
+    $payloads = [];
+
+    Http::fake(function ($request) use (&$payloads) {
+        $payloads[] = $request->data();
+
+        return Http::response(batchPngBytes(), 200, ['Content-Type' => 'image/png']);
+    });
+
+    $user = User::factory()->create();
+    $content = batchContent($user);
+    $batch = new ImageGenerationBatch;
+    $batch->forceFill([
+        'content_id' => $content->id,
+        'user_id' => $user->id,
+        'version_id' => $content->selected_version_id,
+        'status' => ImageGenerationBatchStatus::Pending,
+    ])->save();
+    $batch->images()->create([
+        'slide_index' => 0,
+        'status' => ImageGenerationStatus::Pending,
+        'prompt' => '',
+    ]);
+
+    runBatch($batch);
+
+    expect($payloads)->toHaveCount(1);
+
+    $keys = array_keys($payloads[0]);
+    sort($keys);
+
+    expect($keys)->toBe(['prompt', 'steps'])
+        ->and($payloads[0]['prompt'])->toContain('Indonesian setting')
+        ->and($payloads[0]['steps'])->toBeInt();
+});

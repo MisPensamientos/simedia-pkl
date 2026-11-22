@@ -4,7 +4,6 @@ namespace App\Services\ImageGeneration;
 
 use App\Contracts\ImageGeneration\GeneratedImage;
 use App\Contracts\ImageGeneration\ImageGenerationInput;
-use App\Enums\ImageStyle;
 use App\Exceptions\ImageProviderQuotaExhaustedException;
 use App\Exceptions\ImageProviderRateLimitedException;
 use App\Exceptions\ImageProviderUnavailableException;
@@ -17,10 +16,11 @@ use RuntimeException;
 /**
  * Cloudflare Workers AI, FLUX.1 [schnell].
  *
- * This is the only image provider. Schnell accepts a text prompt and a step count; output is square
- * so the template crops it. The prompt is built here rather than forwarded:
- * provider directives are stripped, the style block is replaced with an English profile Flux
- * understands, and the scene is restated with text-free and square-composition rules.
+ * This is the only image provider. Schnell accepts a prompt and a step count — any other property
+ * is rejected with HTTP 400 — and answers with a square 1024×1024 image that the template crops.
+ * The prompt is written by `ImagePromptBuilder` and forwarded as-is: this adapter only strips
+ * provider directives and enforces the length cap, so there is one source of prompt truth instead
+ * of two that overwrite each other.
  *
  * Credentials are read from config only and never appear in an exception, a log line, or a response.
  */
@@ -54,7 +54,7 @@ final class CloudflareImageGenerator
         $config = $this->config();
         $model = trim((string) $config['model']);
         $payload = [
-            'prompt' => $this->promptFor($input),
+            'prompt' => $this->promptForPayload($input->prompt),
             'steps' => $this->steps($config),
         ];
         $url = self::BASE_URL
@@ -137,72 +137,19 @@ final class CloudflareImageGenerator
         return is_array($config) ? $config : [];
     }
 
-    private function promptFor(ImageGenerationInput $input): string
+    /**
+     * Provider directives from an older prompt format must not reach Flux as literal text.
+     */
+    private function promptForPayload(string $prompt): string
     {
-        $scene = $this->sceneFrom($input->prompt);
+        $prompt = (string) preg_replace('/(?:^|\s)--(?:style|ar|v|q)(?:\s+|=)[^\s]+/i', ' ', $prompt);
+        $prompt = trim((string) preg_replace('/[ \t]+/', ' ', $prompt));
 
-        // Provider directives from an older prompt format must not reach Flux as literal text.
-        $scene = (string) preg_replace('/(?:^|\s)--(?:style|ar)(?:\s+|=)[^\s]+/i', ' ', $scene);
-        $scene = trim((string) preg_replace('/\s+/', ' ', $scene));
-
-        if ($scene === '') {
+        if ($prompt === '') {
             throw new RuntimeException('The image prompt is empty.');
         }
 
-        $subject = $this->subjectFrom($input->prompt);
-        $sections = [
-            '[TEXT-FREE] '.ImagePromptRules::TEXT_FREE,
-            '[SCENE] '.Str::limit($scene, 650, '…'),
-        ];
-
-        if ($subject !== '') {
-            $sections[] = '[SUBJECT] '.$subject;
-        }
-
-        $sections[] = '[STYLE] '.$this->styleProfile($input->style);
-        $sections[] = '[COMPOSITION] '.ImagePromptRules::SQUARE_COMPOSITION;
-        $sections[] = '[NEGATIVE] '.ImagePromptRules::NEGATIVE_EN;
-        $prompt = implode("\n\n", $sections);
-
-        $maxCoreLength = self::MAX_PROMPT_LENGTH - strlen(ImagePromptRules::FINAL_REMINDER) - 1;
-
-        return Str::limit($prompt, $maxCoreLength, '')."\n".ImagePromptRules::FINAL_REMINDER;
-    }
-
-    private function subjectFrom(string $prompt): string
-    {
-        if (preg_match('/\[SUBJECT\]\s*(.*?)(?=\n\[[A-Z][A-Z -]*\]|\z)/is', $prompt, $matches) === 1) {
-            return trim($matches[1]);
-        }
-
-        return '';
-    }
-
-    private function sceneFrom(string $prompt): string
-    {
-        if (preg_match('/\[SCENE\]\s*(.*?)(?=\n\[[A-Z][A-Z -]*\]|\z)/is', $prompt, $matches) === 1) {
-            return trim($matches[1]);
-        }
-
-        return trim((string) preg_replace(
-            '/\[(?:TEXT-FREE|STYLE|COMPOSITION|NEGATIVE)\].*?(?=\n\[[A-Z][A-Z -]*\]|\z)/is',
-            ' ',
-            $prompt
-        ));
-    }
-
-    private function styleProfile(ImageStyle $style): string
-    {
-        return match ($style) {
-            ImageStyle::Photo => 'documentary photograph, natural light, shallow depth of field',
-            ImageStyle::Realistic => 'realistic photograph, neutral colour, true-to-life detail',
-            ImageStyle::Anime => 'anime illustration, clean linework, flat colour',
-            ImageStyle::Cinematic => 'cinematic still, wide lens, dramatic contrast',
-            ImageStyle::Digital => 'digital painting, smooth gradients, painterly light',
-            ImageStyle::ThreeD => 'three-dimensional render, soft global illumination',
-            ImageStyle::Cyberpunk => 'cyberpunk scene, neon rim light, wet surfaces',
-            ImageStyle::Fantasy => 'fantasy illustration, atmospheric haze, painterly detail',
-        };
+        return Str::limit($prompt, self::MAX_PROMPT_LENGTH, '');
     }
 
     /**

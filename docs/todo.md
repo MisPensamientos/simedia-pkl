@@ -98,8 +98,8 @@ Berlaku untuk semua pekerjaan, termasuk agen.
 | Retry teks 503 | [x] | `RiverTextGenerator` mengulang 503/koneksi maksimal 3 kali dengan jeda; test transien 503 |
 | Generasi gambar AI | [x] | `GenerateImageBatchJob` lewat Cloudflare langsung; satu model `@cf/black-forest-labs/flux-1-schnell`; satu request JSON per slide; test `ImageGenerationBatchTest` |
 | Wajah anonim slide 2+ | [x] | Slide 1 memakai foto sumber; slide 2+ selalu text-to-image tanpa reference; wajah boleh terlihat tetapi anonim dan berbeda; tidak ada classifier figure atau scene press-conference; test `ImageGenerationBatchTest` |
-| Prompt gambar kontekstual | [x] | `ImagePromptBuilder` memakai judul dan copy slide; `anonymousPeople` memakai `SUBJECT_HUMAN_ACTIVITY`, cover memakai `SUBJECT_NO_REFERENCE`; tidak ada reference; test `ImageGenerationBatchTest` |
-| Prompt gambar kontekstual | [x] | `ImagePromptBuilder` memakai judul dan copy slide; blok `[SUBJECT]` membedakan tokoh publik, orang tak bernama dari belakang/samping atau blur, dan tanpa orang; test `ImageGenerationBatchTest` |
+| Prompt gambar kontekstual | [x] | `ImagePromptBuilder` satu-satunya penulis prompt; `slide_visual_briefs` (Inggris, dari LLM) dipakai lebih dulu, copy slide jadi cadangan; shot type per peran (wide/close-up/elevated), klausa `Indonesian setting`, ruang kosong untuk judul dan caption; `CloudflareImageGenerator` meneruskan prompt apa adanya; `SUBJECT_HUMAN_ACTIVITY` bebas gaya; test `ImagePromptBuilderTest` |
+| Kontrak payload gambar | [x] | Cloudflare hanya menerima `prompt` dan `steps`; properti lain dijawab `400 AiError: Additional or unevaluated properties`, jadi tidak ada seed dan retry bisa menghasilkan gambar berbeda; test `the provider payload carries only a prompt and a step count` |
 | Batas tunggu generasi | [x] | `GENERATION_WAIT_MS` 3 menit, pesan menyebut worker antrean |
 | Slide Publication lengkap | [x] | `PublicationStep` memakai `slidesFor(total, draft.slides)`; `SlideTrack` membiarkan parent memotong; tab Slide 2/Closing tampil; test `WizardPublicationStepTest` |
 | Draft mewarisi template akun | [x] | `emptyDraft(accountName, templateId)` |

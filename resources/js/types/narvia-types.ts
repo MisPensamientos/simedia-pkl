@@ -39,6 +39,7 @@ export type ContentVersion = {
   credit_in_caption?: boolean
   slide_headlines?: string[]
   slide_bodies?: string[]
+  slide_visual_briefs?: string[]
   slide_media_urls?: (string | null)[]
   slide_media_types?: ('image' | 'video')[]
   slide_clips?: ({ start: number; end: number } | null)[]
@@ -266,6 +267,7 @@ export type ContentGenerationOutput = {
   cover_category: string | null
   slide_headlines: string[] | null
   slide_bodies: string[] | null
+  slide_visual_briefs?: string[] | null
 }
 
 export type ContentGeneration = {

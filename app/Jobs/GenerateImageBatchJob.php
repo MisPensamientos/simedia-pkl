@@ -390,6 +390,7 @@ class GenerateImageBatchJob implements ShouldQueue
         imagefilledrectangle($canvas, 0, 0, $width, $height, $white);
         imagealphablending($canvas, true);
         imagecopy($canvas, $image, 0, 0, 0, 0, $width, $height);
+        imageinterlace($canvas, true);
 
         ob_start();
         $encoded = imagejpeg($canvas, null, 90);

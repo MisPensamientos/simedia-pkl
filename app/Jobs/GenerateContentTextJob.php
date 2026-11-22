@@ -104,6 +104,7 @@ class GenerateContentTextJob implements ShouldQueue
                     'credit_in_caption' => $source->credit_in_caption ?? false,
                     'slide_headlines' => $fields['slide_headlines'],
                     'slide_bodies' => $fields['slide_bodies'],
+                    'slide_visual_briefs' => $fields['slide_visual_briefs'],
                     'slide_media_urls' => $source->slide_media_urls,
                     'slide_framings' => $source->slide_framings,
                     'slide_media_types' => $source->slide_media_types,
@@ -291,6 +292,7 @@ class GenerateContentTextJob implements ShouldQueue
             'cover_category' => $source->cover_category,
             'slide_headlines' => $source->slide_headlines,
             'slide_bodies' => $source->slide_bodies,
+            'slide_visual_briefs' => $source->slide_visual_briefs,
         ];
 
         if ($scope === 'all' || $scope === 'caption') {
@@ -377,9 +379,44 @@ class GenerateContentTextJob implements ShouldQueue
 
             $fields['slide_headlines'] = $headlines;
             $fields['slide_bodies'] = $bodies;
+
+            // Keep the previous briefs when the model returns none: losing them would silently
+            // push the image prompt back to the Indonesian copy.
+            $briefs = $this->visualBriefs($output['slide_visual_briefs'] ?? null, $expected);
+
+            if ($briefs !== null) {
+                $fields['slide_visual_briefs'] = $briefs;
+            }
         }
 
         return $fields;
+    }
+
+    /**
+     * The English visual briefs the image builder prefers over the Indonesian story copy.
+     *
+     * A missing, short, or malformed list is not a failure: the builder falls back to the copy, so
+     * a text generation that predates the field still produces a usable draft.
+     *
+     * @return list<string>|null
+     */
+    private function visualBriefs(mixed $value, int $expected): ?array
+    {
+        if (! is_array($value) || count($value) !== $expected) {
+            return null;
+        }
+
+        $briefs = [];
+
+        foreach ($value as $entry) {
+            if (! is_string($entry)) {
+                return null;
+            }
+
+            $briefs[] = Str::limit(trim((string) preg_replace('/\s+/', ' ', $entry)), 400, '');
+        }
+
+        return $briefs;
     }
 
     /**

@@ -77,7 +77,7 @@ Struktur yang masih berupa rencana dan belum ada: `Services/Cache` dan `Services
 | --- | --- | --- |
 | users | Pemilik data | Punya konten, akun, jadwal |
 | contents | Konten | Milik pengguna; punya versi, target, jadwal, batch gambar |
-| content_versions | Versi teks | Milik konten; sumber pengguna atau AI; menyimpan `photo_credit`, `show_source`, dan `credit_in_caption` |
+| content_versions | Versi teks | Milik konten; sumber pengguna atau AI; menyimpan `photo_credit`, `show_source`, dan `credit_in_caption`; `slide_visual_briefs` menyimpan brief gambar bahasa Inggris per slide (null pada versi lama, dan builder jatuh ke copy slide) |
 | instagram_posts | Cache post referensi per provinsi; `video_url` Reels disimpan sebagai salinan `/storage`, bukan URL CDN yang kedaluwarsa |
 | content_targets | Foto sumber (`media_urls`), slide hasil render (`rendered_media_urls`), fingerprint input render (`rendered_fingerprint`, `rendered_video_urls`, `rendered_video_fingerprints`), dan template per akun. Setelah image batch, daftar slide yang lebih panjang ada di `content_versions.slide_media_urls` | Milik konten dan akun |
 | content_generations | Permintaan teks AI | Milik konten dan pengguna |
@@ -212,7 +212,7 @@ Perintah `publications:backfill-urls`, `media:backfill-thumbnails`, `accounts:re
 | Composio | Akun Instagram dan penerbitan | INSTAGRAM_GET_USER_INFO, INSTAGRAM_POST_IG_USER_MEDIA (termasuk `media_type: REELS`), INSTAGRAM_CREATE_CAROUSEL_CONTAINER, INSTAGRAM_POST_IG_USER_MEDIA_PUBLISH, INSTAGRAM_GET_IG_MEDIA |
 | Google AI Studio | Copy wizard dan rewrite field | `https://generativelanguage.googleapis.com/v1beta`, model dari `GOOGLE_AI_MODEL`, JSON mode |
 | River langsung | Klasifikasi dan batch teks lain | `https://api.river.ai/v1`, model `deepseek-ai/DeepSeek-V4.1-Flash-1017` |
-| Cloudflare Workers AI | Penyedia gambar | `@cf/black-forest-labs/flux-1-schnell`; satu request JSON per slide; tanpa reference |
+| Cloudflare Workers AI | Penyedia gambar | `@cf/black-forest-labs/flux-1-schnell`; satu request JSON per slide berisi `prompt` dan `steps` saja (properti lain ditolak `400`); keluaran selalu 1024×1024 (model tidak menerima lebar/tinggi) sehingga template yang memotong; tanpa reference |
 | Apify `apify/instagram-scraper` | Post referensi Pick a post; hashtag provinsi dari `config/regions.php` | `run-sync-get-dataset-items`, `resultsType: posts`, pencarian hashtag saja; `videoUrl` dan cover ikut di item; satu pencarian per provinsi, dan baris segar 6 jam tidak memanggil ulang kecuali `force` |
 | Penerbit berita | Artikel dan URL gambar berita (edisi lokal hanya 3 hari terakhir) | RSS Antara, CNN Indonesia, CNBC Indonesia; indeks HTML Kompas; sitemap Detik, Kumparan, Narasi TV. Edisi lokal memakai `ProvinceNewsCollector` lintas sumber, dengan desk Antara sebagai basis. Hanya artikel 3 hari terakhir yang dipertahankan; refresh menggabungkan baris lama yang masih muda dengan kandidat baru, lalu memilih 10 terbaru secara seimbang |
 
