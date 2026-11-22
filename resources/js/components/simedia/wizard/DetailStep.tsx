@@ -8,6 +8,7 @@ import TemplateSlide, { type TemplateRole } from '@/components/simedia/wizard/Te
 import { VideoPlayToggle } from '@/components/simedia/VideoPlayToggle'
 import TextField from '@/components/simedia/wizard/TextField'
 import SlideDots from '@/components/simedia/SlideDots'
+import SlideTrack from '@/components/simedia/SlideTrack'
 import VideoCoverPicker from '@/components/simedia/wizard/VideoCoverPicker'
 import DetailMediaTab from '@/components/simedia/wizard/DetailMediaTab'
 import { VideoTimeline, formatClipTime } from '@/components/simedia/wizard/VideoTimeline'
@@ -117,7 +118,7 @@ export const DetailStep = ({
   const isInvalid = (fieldId: string) => invalidFields.includes(fieldId)
   const total = carouselSlideCount(draft)
   const safeIndex = Math.min(activeSlide, total - 1)
-  const swipe = useSlideSwipe({ count: total, index: safeIndex, onChange: onActiveSlide })
+  const swipe = useSlideSwipe({ count: total, index: safeIndex, onChange: onActiveSlide, keyboard: true })
   const slide = draft.slides[safeIndex] ?? null
   const activeMedia = draft.media[safeIndex] ?? null
   const slideTemplateEnabled = isSlideTemplateEnabled(slide)
@@ -175,15 +176,20 @@ export const DetailStep = ({
         ref={swipe.viewportRef}
         // A phone gets a thumbnail, not a canvas: 180px leaves room for the fields under it, the way
         // Instagram's own compose screen does. Desktop keeps the full-height canvas.
-        className='bg-background relative flex h-[180px] min-h-0 max-h-[180px] shrink-0 items-center justify-center overflow-hidden md:h-full md:max-h-none md:min-w-0 md:flex-1'
+        className={cn(
+          'bg-background relative flex h-[180px] min-h-0 max-h-[180px] shrink-0 items-center justify-center overflow-hidden md:h-full md:max-h-none md:min-w-0 md:flex-1',
+          swipe.cursorClass
+        )}
         onTouchStart={swipe.onTouchStart}
         onTouchEnd={swipe.onTouchEnd}
+        onPointerDown={swipe.onPointerDown}
+        onPointerMove={swipe.onPointerMove}
+        onPointerUp={swipe.onPointerUp}
+        onPointerCancel={swipe.onPointerCancel}
+        onClickCapture={swipe.onClickCapture}
       >
-        <div className='flex h-full w-full items-center justify-center overflow-hidden [container-type:size]'>
+        <SlideTrack index={safeIndex} dragOffset={swipe.dragOffset} dragging={swipe.dragging}>
           {Array.from({ length: total }, (_, slideIndex) => {
-            if (slideIndex !== safeIndex) {
-              return null
-            }
             const isCover = slideIndex === 0
             const isCta = draft.format === 'Carousel' && slideIndex === total - 1
             const row = draft.slides[slideIndex] ?? null
@@ -196,19 +202,21 @@ export const DetailStep = ({
                 : 'content'
 
             const media = draft.media[slideIndex]
+            const activeForSlide = slideIndex === safeIndex
+            const enabledForSlide = isSlideTemplateEnabled(row)
 
             if (media?.kind === 'video') {
               return (
-                <div key={media.id} className='relative flex h-full w-full items-center justify-center [container-type:size]'>
+                <div key={media.id} className='relative flex size-full items-center justify-center [container-type:size]'>
                   <TemplateSlide
                     aspect={draft.aspect}
                     className={canvasContainClass(draft.aspect)}
                     layout={template?.layout}
                     customConfig={template?.customConfig ?? null}
-                    templateEnabled={slideTemplateEnabled}
-                    slideIndex={safeIndex}
+                    templateEnabled={enabledForSlide}
+                    slideIndex={slideIndex}
                     slideCount={total}
-                                  showSource={draft.showSource}
+                    showSource={draft.showSource}
                     newsSource={newsSource}
                     accent={template?.accent}
                     tagBackground={template?.tagBackground}
@@ -219,9 +227,9 @@ export const DetailStep = ({
                     videoKeepAudio={media.keepAudio !== false}
                     videoClipStart={media.clipStart}
                     videoClipEnd={media.clipEnd}
-                    videoRef={previewVideo}
-                    onVideoTimeUpdate={setPlayhead}
-                    onVideoPlayingChange={setVideoPlaying}
+                    videoRef={activeForSlide ? previewVideo : undefined}
+                    onVideoTimeUpdate={activeForSlide ? setPlayhead : undefined}
+                    onVideoPlayingChange={activeForSlide ? setVideoPlaying : undefined}
                     framing={media.framing}
                     category={draft.category || 'BERITA'}
                     headline={isCover ? draft.headline : (row?.headline ?? '')}
@@ -231,65 +239,68 @@ export const DetailStep = ({
                     role={role}
                   />
 
-                  <VideoPlayToggle
-                    playing={videoPlaying}
-                    onToggle={() => {
-                      if (previewVideo.current?.paused) {
-                        void previewVideo.current.play()
-                      } else {
-                        previewVideo.current?.pause()
-                      }
-                    }}
-                  />
+                  {activeForSlide ? (
+                    <VideoPlayToggle
+                      playing={videoPlaying}
+                      onToggle={() => {
+                        if (previewVideo.current?.paused) {
+                          void previewVideo.current.play()
+                        } else {
+                          previewVideo.current?.pause()
+                        }
+                      }}
+                    />
+                  ) : null}
                 </div>
               )
             }
 
             return (
-              <TemplateSlide
-                key={draft.slides[slideIndex]?.id ?? slideIndex}
-                aspect={draft.aspect}
-                layout={template?.layout}
-                customConfig={template?.customConfig ?? null}
-                templateEnabled={slideTemplateEnabled}
-                slideIndex={safeIndex}
-                slideCount={total}
-                          showSource={draft.showSource}
-                newsSource={newsSource}
-                accent={template?.accent}
-                tagBackground={template?.tagBackground}
-                footerBackground={template?.footerBackground}
-                // A slide with no picture still shows what the template looks like, and the
-                // backdrop says so instead of pretending to be a photograph.
-                backdrop={
-                  draft.media[slideIndex]?.kind === 'video'
-                    ? draft.media[slideIndex]?.coverUrl
-                      ? undefined
-                      : template?.backdrop
-                    : draft.media[slideIndex]?.url
-                      ? undefined
-                      : template?.backdrop
-                }
-                imageUrl={
-                  draft.media[slideIndex]?.kind === 'video'
-                    ? (draft.media[slideIndex]?.coverUrl ?? null)
-                    : (draft.media[slideIndex]?.url ?? null)
-                }
-                framing={
-                  draft.media[slideIndex]?.framing ??
-                  row?.framing ?? { fit: 'cover', x: 50, y: 50, zoom: 1 }
-                }
-                category={draft.category || 'BERITA'}
-                headline={isCover ? draft.headline : (row?.headline ?? '')}
-                opening={isCover ? draft.opening : (row?.body ?? '')}
-                handle={displayAccountHandle(draft.accountName)}
-                textStyle={draft.textStyle}
-                role={role}
-                className={canvasContainClass(draft.aspect)}
-              />
+              <div key={draft.slides[slideIndex]?.id ?? slideIndex} className='flex size-full items-center justify-center [container-type:size]'>
+                <TemplateSlide
+                  aspect={draft.aspect}
+                  layout={template?.layout}
+                  customConfig={template?.customConfig ?? null}
+                  templateEnabled={enabledForSlide}
+                  slideIndex={slideIndex}
+                  slideCount={total}
+                  showSource={draft.showSource}
+                  newsSource={newsSource}
+                  accent={template?.accent}
+                  tagBackground={template?.tagBackground}
+                  footerBackground={template?.footerBackground}
+                  // A slide with no picture still shows what the template looks like, and the
+                  // backdrop says so instead of pretending to be a photograph.
+                  backdrop={
+                    draft.media[slideIndex]?.kind === 'video'
+                      ? draft.media[slideIndex]?.coverUrl
+                        ? undefined
+                        : template?.backdrop
+                      : draft.media[slideIndex]?.url
+                        ? undefined
+                        : template?.backdrop
+                  }
+                  imageUrl={
+                    draft.media[slideIndex]?.kind === 'video'
+                      ? (draft.media[slideIndex]?.coverUrl ?? null)
+                      : (draft.media[slideIndex]?.url ?? null)
+                  }
+                  framing={
+                    draft.media[slideIndex]?.framing ??
+                    row?.framing ?? { fit: 'cover', x: 50, y: 50, zoom: 1 }
+                  }
+                  category={draft.category || 'BERITA'}
+                  headline={isCover ? draft.headline : (row?.headline ?? '')}
+                  opening={isCover ? draft.opening : (row?.body ?? '')}
+                  handle={displayAccountHandle(draft.accountName)}
+                  textStyle={draft.textStyle}
+                  role={role}
+                  className={canvasContainClass(draft.aspect)}
+                />
+              </div>
             )
           })}
-        </div>
+        </SlideTrack>
 
         {total > 1 && (
           <>
@@ -317,7 +328,7 @@ export const DetailStep = ({
               <span className='sr-only'>
                 Slide {safeIndex + 1} of {total}
               </span>
-              <SlideDots count={total} index={safeIndex} className='px-0.5' />
+              <SlideDots count={total} index={safeIndex} onSelect={onActiveSlide} className='px-0.5' />
             </span>
           </>
         )}

@@ -31,21 +31,21 @@ export const CarouselArrow = ({
       type='button'
       aria-label={label}
       disabled={disabled}
-      onClick={onClick}
+      onClick={(event) => {
+        event.stopPropagation()
+        onClick()
+      }}
       className={cn(
-        'group focus-visible:outline-none disabled:cursor-default',
+        'group cursor-pointer focus-visible:outline-none disabled:cursor-default',
         variant === 'overlay'
-          ? cn(
-              'absolute inset-y-0 z-[5] flex w-16 items-center',
-              direction === 'left' ? 'left-0 justify-start pl-3' : 'right-0 justify-end pr-3'
-            )
+          ? cn('absolute top-1/2 z-[5] -translate-y-1/2 p-1.5', direction === 'left' ? 'left-1.5' : 'right-1.5')
           : cn('absolute top-1/2 z-[5] -translate-y-1/2', direction === 'left' ? 'left-1' : 'right-1'),
         className
       )}
     >
       <span
         className={cn(
-          'bg-foreground text-background flex items-center justify-center rounded-full shadow-sm transition-colors group-hover:bg-foreground/90 group-focus-visible:ring-2 group-focus-visible:ring-ring',
+          'bg-foreground text-background flex items-center justify-center rounded-full shadow-sm transition-[background-color,transform,opacity] duration-150 group-hover:scale-105 group-hover:bg-foreground/90 group-disabled:scale-100 group-focus-visible:ring-2 group-focus-visible:ring-ring',
           variant === 'compact' ? 'size-9' : 'size-10',
           disabled && 'opacity-40'
         )}

@@ -405,7 +405,12 @@ export const TemplateBuilderDialog = ({
                 <span className='sr-only'>
                   Slide {roleIndex + 1} of {ROLES.length}
                 </span>
-                <SlideDots count={ROLES.length} index={roleIndex} className='px-0.5' />
+                <SlideDots
+                  count={ROLES.length}
+                  index={roleIndex}
+                  onSelect={(next) => selectRole(ROLES[next].id)}
+                  className='px-0.5'
+                />
               </span>
             </div>
             <p className='text-muted-foreground text-xs'>{activeConfig.html.trim() ? 'Click any box, badge, ornament, or text to drag, resize, or change its style.' : 'Upload a reference image and click Generate template.'}</p>

@@ -13,14 +13,45 @@ import { cn } from '@/lib/utils'
 export const SlideDots = ({
   count,
   index,
+  onSelect,
   className
 }: {
   count: number
   index: number
+  /** When supplied, each dot becomes a button that jumps directly to that slide. */
+  onSelect?: (index: number) => void
   className?: string
 }) => {
   if (count < 2) {
     return null
+  }
+
+  if (onSelect) {
+    return (
+      <span className={cn('inline-flex items-center gap-1', className)}>
+        {Array.from({ length: count }, (_, dot) => (
+          <button
+            key={dot}
+            type='button'
+            aria-label={`Go to slide ${dot + 1}`}
+            aria-current={dot === index ? 'true' : undefined}
+            onClick={(event) => {
+              event.stopPropagation()
+              onSelect(dot)
+            }}
+            className='focus-visible:ring-ring flex size-4 cursor-pointer items-center justify-center rounded-full focus-visible:ring-2 focus-visible:outline-none'
+          >
+            <span
+              aria-hidden='true'
+              className={cn(
+                'size-2 rounded-full bg-current transition-[opacity,transform] duration-150',
+                dot === index ? 'scale-110 opacity-100' : 'opacity-60 hover:opacity-90'
+              )}
+            />
+          </button>
+        ))}
+      </span>
+    )
   }
 
   return (

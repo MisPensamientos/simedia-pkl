@@ -82,7 +82,7 @@ export const PublicationStep = ({
   // every tab has a mounted child; otherwise the track translates onto an empty slot.
   const slides = slidesFor(total, draft.slides)
   const safeIndex = Math.min(activeSlide, slides.length - 1)
-  const swipe = useSlideSwipe({ count: total, index: safeIndex, onChange: setActiveSlide })
+  const swipe = useSlideSwipe({ count: total, index: safeIndex, onChange: setActiveSlide, keyboard: true })
   const connected = accounts.some((account) => account.connected)
   const activeMedia = draft.media[safeIndex] ?? null
 
@@ -125,11 +125,16 @@ export const PublicationStep = ({
         }}
         // A phone gets a thumbnail, not a canvas: 180px leaves room for the facts under it, the way
         // Instagram's own compose screen does. Desktop keeps the full-height canvas.
-        className='bg-background relative flex h-[180px] min-h-0 max-h-[180px] shrink-0 items-center justify-center overflow-hidden md:h-full md:max-h-none md:min-w-0 md:flex-1'
+        className={`bg-background relative flex h-[180px] min-h-0 max-h-[180px] shrink-0 items-center justify-center overflow-hidden md:h-full md:max-h-none md:min-w-0 md:flex-1 ${swipe.cursorClass}`}
         onTouchStart={swipe.onTouchStart}
         onTouchEnd={swipe.onTouchEnd}
+        onPointerDown={swipe.onPointerDown}
+        onPointerMove={swipe.onPointerMove}
+        onPointerUp={swipe.onPointerUp}
+        onPointerCancel={swipe.onPointerCancel}
+        onClickCapture={swipe.onClickCapture}
       >
-        <SlideTrack index={safeIndex}>
+        <SlideTrack index={safeIndex} dragOffset={swipe.dragOffset} dragging={swipe.dragging}>
           {Array.from({ length: total }, (_, slideIndex) => {
             const cover = slideIndex === 0
             const closing = draft.format === 'Carousel' && slideIndex === total - 1
@@ -228,7 +233,7 @@ export const PublicationStep = ({
               <span className='sr-only'>
                 Slide {safeIndex + 1} of {total}
               </span>
-              <SlideDots count={total} index={safeIndex} className='px-0.5' />
+              <SlideDots count={total} index={safeIndex} onSelect={setActiveSlide} className='px-0.5' />
             </span>
           </>
         )}

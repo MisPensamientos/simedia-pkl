@@ -39,7 +39,7 @@ export const AccountTemplateCarousel = ({
   handle: string
 }) => {
   const [active, setActive] = useState(0)
-  const swipe = useSlideSwipe({ count: SLIDES.length, index: active, onChange: setActive })
+  const swipe = useSlideSwipe({ count: SLIDES.length, index: active, onChange: setActive, keyboard: true })
 
   return (
     <div
@@ -49,9 +49,14 @@ export const AccountTemplateCarousel = ({
       aria-label='Template preview'
       onTouchStart={swipe.onTouchStart}
       onTouchEnd={swipe.onTouchEnd}
-      className='bg-muted relative h-full w-full overflow-hidden'
+      onPointerDown={swipe.onPointerDown}
+      onPointerMove={swipe.onPointerMove}
+      onPointerUp={swipe.onPointerUp}
+      onPointerCancel={swipe.onPointerCancel}
+      onClickCapture={swipe.onClickCapture}
+      className={`bg-muted relative h-full w-full overflow-hidden ${swipe.cursorClass}`}
     >
-      <SlideTrack index={active}>
+      <SlideTrack index={active} dragOffset={swipe.dragOffset} dragging={swipe.dragging}>
         {SLIDES.map((slide, slideIndex) => (
           <TemplateSlide
             key={slide.role}
@@ -100,7 +105,7 @@ export const AccountTemplateCarousel = ({
         <span className='sr-only'>
           Slide {active + 1} of {SLIDES.length}
         </span>
-        <SlideDots count={SLIDES.length} index={active} className='px-0.5' />
+        <SlideDots count={SLIDES.length} index={active} onSelect={setActive} className='px-0.5' />
       </div>
     </div>
   )

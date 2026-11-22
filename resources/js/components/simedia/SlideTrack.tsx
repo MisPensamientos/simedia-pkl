@@ -14,15 +14,25 @@ import { cn } from '@/lib/utils'
 export const SlideTrack = ({
   index,
   children,
+  dragOffset = 0,
+  dragging = false,
   className
 }: {
   index: number
   children: ReactNode
+  dragOffset?: number
+  dragging?: boolean
   className?: string
 }) => (
   <div
-    className={cn('flex h-full w-full overflow-visible transition-transform duration-300 ease-out', className)}
-    style={{ transform: `translateX(-${index * 100}%)` }}
+    className={cn(
+      'flex h-full w-full overflow-visible',
+      dragging ? 'transition-none' : 'transition-transform duration-300 ease-out',
+      className
+    )}
+    style={{
+      transform: dragOffset === 0 ? `translateX(-${index * 100}%)` : `translateX(calc(-${index * 100}% + ${dragOffset}px))`
+    }}
   >
     {Children.map(children, (child) => (
       <div className='flex h-full w-full min-w-full shrink-0 basis-full items-center justify-center overflow-hidden'>{child}</div>

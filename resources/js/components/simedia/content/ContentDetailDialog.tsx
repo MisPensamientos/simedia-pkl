@@ -68,44 +68,13 @@ export const ContentDetailDialog = ({
   const many = slides.length > 1
   // Inertia keeps this component mounted across ids, so a stale index must never outrun the new slides.
   const index = Math.min(active, Math.max(slides.length - 1, 0))
-  const swipe = useSlideSwipe({ count: slides.length, index, onChange: setActive })
+  const swipe = useSlideSwipe({ count: slides.length, index, onChange: setActive, keyboard: Boolean(content) && many && !flipped })
 
   // A new post starts face up on its cover: the detail is for looking at the post first.
   useEffect(() => {
     setActive(0)
     setFlipped(false)
   }, [content?.id])
-
-  // Arrow keys move slides while the card is face up, but never while the reader is typing.
-  useEffect(() => {
-    if (!content || !many || flipped) {
-      return
-    }
-
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.target instanceof HTMLElement && event.target.closest('input, textarea, select, [contenteditable="true"]')) {
-        return
-      }
-
-      // A modified arrow is the browser's Back/Forward, not ours.
-      if (event.metaKey || event.ctrlKey || event.altKey) {
-        return
-      }
-
-      if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') {
-        return
-      }
-
-      event.preventDefault()
-      setActive((value) =>
-        event.key === 'ArrowLeft' ? Math.max(0, value - 1) : Math.min(slides.length - 1, value + 1)
-      )
-    }
-
-    window.addEventListener('keydown', onKeyDown)
-
-    return () => window.removeEventListener('keydown', onKeyDown)
-  }, [content, many, flipped, slides.length])
 
   if (!content) {
     return null
@@ -159,12 +128,17 @@ export const ContentDetailDialog = ({
         aria-label={many ? content.title : undefined}
         onTouchStart={swipe.onTouchStart}
         onTouchEnd={swipe.onTouchEnd}
-        className='bg-muted relative min-h-0 w-full flex-1 overflow-hidden'
+        onPointerDown={swipe.onPointerDown}
+        onPointerMove={swipe.onPointerMove}
+        onPointerUp={swipe.onPointerUp}
+        onPointerCancel={swipe.onPointerCancel}
+        onClickCapture={swipe.onClickCapture}
+        className={`bg-muted relative min-h-0 w-full flex-1 overflow-hidden ${swipe.cursorClass}`}
       >
         {slides.length > 0 ? (
           // The track, not a single image: the next slide slides in from the edge, and the
           // motion is what says there is more to see.
-          <SlideTrack index={index}>
+          <SlideTrack index={index} dragOffset={swipe.dragOffset} dragging={swipe.dragging}>
             {slides.map((slide, slideIndex) => (
               <div key={`${slide}-${slideIndex}`} className='h-full w-full'>
                 {/* The post, not its source photo: the content's own template with its own copy. */}
@@ -212,7 +186,7 @@ export const ContentDetailDialog = ({
               <span className='sr-only'>
                 Slide {index + 1} of {slides.length}
               </span>
-              <SlideDots count={slides.length} index={index} className='px-0.5' />
+              <SlideDots count={slides.length} index={index} onSelect={setActive} className='px-0.5' />
             </div>
           </>
         )}

@@ -21,7 +21,7 @@ test('AI Reels and mixed carousel video slides load cover frames and trim durati
         ->and($frames)->toContain('media.coverUrl ? [{ url: media.coverUrl, time: 0 }]');
 });
 
-test('editorial card locks category and opening from AI and editing', function () {
+test('detail step respects template slot toggles instead of locking editorial card fields', function () {
     $detail = file_get_contents(resource_path('js/components/simedia/wizard/DetailStep.tsx'));
     $field = file_get_contents(resource_path('js/components/simedia/wizard/TextField.tsx'));
     $wizard = file_get_contents(resource_path('js/lib/wizard.ts'));
@@ -31,7 +31,7 @@ test('editorial card locks category and opening from AI and editing', function (
         ->and($detail)->toContain('readOnly={lockStaticFields}')
         ->and($detail)->toContain("lockStaticFields ? {} : rewriteActions('opening'")
         ->and($field)->toContain('readOnly?: boolean')
-        ->and($wizard)->toContain("STATIC_FIELDS_LOCKED_TEMPLATE_IDS = new Set(['simedia-carousel-instadeck'])")
+        ->and($wizard)->toContain('STATIC_FIELDS_LOCKED_TEMPLATE_IDS = new Set<string>()')
         ->and($createWizard)->toContain('locksStaticFields(draft.templateId)');
 });
 
@@ -110,11 +110,11 @@ test('detail plays the selected video inside its template', function () {
     $detail = file_get_contents(resource_path('js/components/simedia/wizard/DetailStep.tsx'));
     $template = file_get_contents(resource_path('js/components/simedia/wizard/TemplateSlide.tsx'));
 
-    expect($detail)->toContain('relative flex h-full w-full items-center justify-center')
+    expect($detail)->toContain('relative flex size-full items-center justify-center')
         ->and($detail)->toContain('videoUrl={media.url}')
         ->and($detail)->toContain('aspect={draft.aspect}')
         ->and($detail)->toContain('framing={media.framing}')
-        ->and($detail)->toContain('onVideoTimeUpdate={setPlayhead}')
+        ->and($detail)->toContain('onVideoTimeUpdate={activeForSlide ? setPlayhead : undefined}')
         ->and($template)->toContain('const VideoLayer')
         ->and($template)->toContain('playsInline')
         ->and($template)->toContain('muted={muted}')
@@ -227,7 +227,7 @@ test('detail exposes a per-slide template toggle and order controls', function (
         ->and($detail)->toContain('Move left')
         ->and($detail)->toContain('Move right')
         ->and($detail)->toContain('Template overlay is off for this slide. Raw media will be published.')
-        ->and($detail)->toContain('templateEnabled={slideTemplateEnabled}')
+        ->and($detail)->toContain('templateEnabled={enabledForSlide}')
         ->and($wizard)->toContain('reorderDraftSlides')
         ->and($wizard)->toContain('toggleSlideTemplate')
         ->and($wizard)->toContain('onReorderSlide={reorderMedia}');
