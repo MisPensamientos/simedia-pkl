@@ -1,5 +1,6 @@
 <?php
 
+use App\Services\Instagram\ApifyInstagramClient;
 use App\Services\Media\MediaImporter;
 use App\Services\Media\UrlSafetyGuard;
 use App\Services\Media\YtDlpMediaExtractor;
@@ -105,7 +106,7 @@ test('a page without title or caption is rejected', function () {
 
 test('a failed cover download keeps the scraped post', function () {
     Http::fake([
-        'https://example.test/story' => Http::response('<html><head><meta property="og:title" content="Story"></head><body><img src="https://cdn.example.test/nope.jpg"></body></html>', 200, ['Content-Type' => 'text/html']),
+        'https://example.test/story' => Http::response('<html><head><meta property="og:title" content="A story title long enough to analyze"></head><body><img src="https://cdn.example.test/nope.jpg"></body></html>', 200, ['Content-Type' => 'text/html']),
         'https://cdn.example.test/nope.jpg' => Http::response('', 403),
     ]);
 
@@ -113,4 +114,110 @@ test('a failed cover download keeps the scraped post', function () {
         ->scrape('https://example.test/story');
 
     expect($post->imageUrls)->toBe([]);
+});
+
+function sentimentScraper(?ApifyInstagramClient $apify = null): SentimentPostScraper
+{
+    return new SentimentPostScraper(
+        sentimentGuard(),
+        new YtDlpMediaExtractor,
+        sentimentImporter(),
+        $apify ?? new ApifyInstagramClient,
+    );
+}
+
+test('an instagram photo post falls back to Apify and keeps its full caption', function () {
+    Storage::fake('public');
+    Http::fake([
+        'https://cdn.example.test/ig.jpg' => Http::response(sentimentPng(), 200, ['Content-Type' => 'image/png']),
+    ]);
+    Process::fake(['*' => Process::result('', 'yt-dlp cannot read photos', 1)]);
+
+    $apify = Mockery::mock(ApifyInstagramClient::class);
+    $apify->shouldReceive('fetchPostByUrl')->once()->andReturn([
+        'shortCode' => 'DF9XLACTJ0T',
+        'caption' => 'A full Instagram caption with context.',
+        'ownerUsername' => 'sample.news',
+        'likesCount' => 88,
+        'commentsCount' => 4,
+        'timestamp' => '2026-11-20T08:00:00.000Z',
+        'displayUrl' => 'https://cdn.example.test/ig.jpg',
+        'type' => 'Image',
+    ]);
+
+    $post = sentimentScraper($apify)->scrape('https://www.instagram.com/p/Df9xLacTj0T/');
+
+    expect($post->platform)->toBe('instagram')
+        ->and($post->caption)->toBe('A full Instagram caption with context.')
+        ->and($post->author)->toBe('sample.news')
+        ->and($post->likes)->toBe(88)
+        ->and($post->comments)->toBe(4)
+        ->and($post->imageUrls)->toHaveCount(1);
+});
+
+test('an unreadable instagram post is rejected instead of becoming a web shell', function () {
+    Process::fake(['*' => Process::result('', 'login required', 1)]);
+    $apify = Mockery::mock(ApifyInstagramClient::class);
+    $apify->shouldReceive('fetchPostByUrl')->once()->andThrow(new RuntimeException('Apify refused'));
+
+    expect(fn () => sentimentScraper($apify)->scrape('https://www.instagram.com/p/private/'))
+        ->toThrow(ValidationException::class, 'The Instagram post could not be read.');
+});
+
+test('tiktok falls back to its public oEmbed and keeps the thumbnail', function () {
+    Storage::fake('public');
+    Process::fake(['*' => Process::result('', 'yt-dlp failed', 1)]);
+    Http::fake([
+        'https://www.tiktok.com/oembed*' => Http::response([
+            'title' => 'A public TikTok caption',
+            'author_name' => 'sample.tiktok',
+            'thumbnail_url' => 'https://cdn.example.test/tiktok.jpg',
+        ], 200),
+        'https://cdn.example.test/tiktok.jpg' => Http::response(sentimentPng(), 200, ['Content-Type' => 'image/png']),
+    ]);
+
+    $post = sentimentScraper()->scrape('https://www.tiktok.com/@sample/video/123');
+
+    expect($post->platform)->toBe('tiktok')
+        ->and($post->caption)->toContain('A public TikTok caption')
+        ->and($post->author)->toBe('sample.tiktok')
+        ->and($post->imageUrls)->toHaveCount(1);
+});
+
+test('a google imgres URL unwraps to its article and rejects a private imgrefurl', function () {
+    Http::fake([
+        'https://news.example.com/article' => Http::response('<html><head><meta property="og:title" content="An article title long enough"></head></html>', 200, ['Content-Type' => 'text/html']),
+    ]);
+
+    $post = sentimentScraper()->scrape('https://www.google.com/imgres?imgrefurl=https%3A%2F%2Fnews.example.com%2Farticle');
+    expect($post->url)->toBe('https://news.example.com/article');
+
+    expect(fn () => sentimentScraper()->scrape('https://www.google.com/imgres?imgrefurl=http%3A%2F%2F127.0.0.1%2Fsecret'))
+        ->toThrow(ValidationException::class);
+});
+
+test('a shell page with only the platform name is rejected', function () {
+    Http::fake([
+        'https://example.test/shell' => Http::response('<html><head><title>Instagram</title></head></html>', 200, ['Content-Type' => 'text/html']),
+    ]);
+
+    expect(fn () => sentimentScraper()->scrape('https://example.test/shell'))
+        ->toThrow(ValidationException::class, 'The post could not be read. It may be private or require a login.');
+});
+
+test('a page without og:image still takes a JSON-LD cover', function () {
+    Storage::fake('public');
+    Http::fake([
+        'https://example.test/article' => Http::response(<<<'HTML'
+            <html><head>
+              <meta property="og:title" content="An article with a JSON-LD image">
+              <script type="application/ld+json">{"image":{"url":"https://cdn.example.test/ld.jpg"}}</script>
+            </head></html>
+            HTML, 200, ['Content-Type' => 'text/html']),
+        'https://cdn.example.test/ld.jpg' => Http::response(sentimentPng(), 200, ['Content-Type' => 'image/png']),
+    ]);
+
+    $post = sentimentScraper()->scrape('https://example.test/article');
+
+    expect($post->imageUrls)->toHaveCount(1);
 });

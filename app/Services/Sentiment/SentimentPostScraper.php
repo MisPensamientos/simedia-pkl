@@ -2,6 +2,7 @@
 
 namespace App\Services\Sentiment;
 
+use App\Services\Instagram\ApifyInstagramClient;
 use App\Services\Media\MediaImporter;
 use App\Services\Media\UrlSafetyGuard;
 use App\Services\Media\YtDlpMediaExtractor;
@@ -9,8 +10,11 @@ use Carbon\CarbonImmutable;
 use DOMDocument;
 use DOMElement;
 use DOMXPath;
+use GuzzleHttp\Psr7\Uri;
+use GuzzleHttp\Psr7\UriResolver;
 use Illuminate\Support\Facades\Process;
 use Illuminate\Validation\ValidationException;
+use RuntimeException;
 use Throwable;
 
 /**
@@ -28,22 +32,185 @@ final class SentimentPostScraper
         private readonly UrlSafetyGuard $guard,
         private readonly YtDlpMediaExtractor $ytDlp,
         private readonly MediaImporter $importer,
+        private readonly ?ApifyInstagramClient $apify = null,
     ) {}
 
     public function scrape(string $url): ScrapedPostData
     {
         $this->guard->assertPublic($url);
+        $url = $this->unwrapUrl($url);
+        $this->guard->assertPublic($url);
+        $platform = $this->platform($url);
+
+        if ($platform === 'instagram') {
+            $path = (string) parse_url($url, PHP_URL_PATH);
+
+            if (preg_match('#^/(p|reel|tv)/#', $path) === 1) {
+                if (! str_starts_with($path, '/p/')) {
+                    try {
+                        return $this->fromYtDlp($url);
+                    } catch (Throwable) {
+                        // Photos and carousels need Apify; Reels use it only as a fallback.
+                    }
+                }
+
+                try {
+                    return $this->fromApifyInstagram($url);
+                } catch (Throwable $exception) {
+                    throw ValidationException::withMessages([
+                        'url' => 'The Instagram post could not be read. Check that the post is public and Apify is configured.',
+                    ]);
+                }
+            }
+
+            throw ValidationException::withMessages([
+                'url' => 'The Instagram post could not be read. Check that the post is public and Apify is configured.',
+            ]);
+        }
 
         if ($this->ytDlp->supports($url)) {
             try {
                 return $this->fromYtDlp($url);
             } catch (Throwable) {
-                // Public posts often still carry OpenGraph when the actor is blocked or logged out.
+                if (in_array($platform, ['tiktok', 'youtube', 'x', 'vimeo'], true)) {
+                    try {
+                        return $this->fromOEmbed($url, $platform);
+                    } catch (Throwable) {
+                        // Continue to the page parser; a public page may still carry OpenGraph.
+                    }
+                }
+
                 return $this->fromHtml($url);
             }
         }
 
         return $this->fromHtml($url);
+    }
+
+    private function fromApifyInstagram(string $url): ScrapedPostData
+    {
+        $client = $this->apify ?? app(ApifyInstagramClient::class);
+        $item = $client->fetchPostByUrl($url);
+
+        if (! is_array($item)) {
+            throw new RuntimeException('The Instagram post returned no data.');
+        }
+
+        $caption = $this->text($item['caption'] ?? null);
+
+        if ($caption === '') {
+            throw new RuntimeException('The Instagram post has no readable caption.');
+        }
+
+        $shortCode = $this->text($item['shortCode'] ?? null) ?: substr($this->urlHash($url), 0, 16);
+        $displayUrl = $this->text($item['displayUrl'] ?? null);
+        $type = $this->text($item['type'] ?? null) ?: 'Image';
+
+        return new ScrapedPostData(
+            platform: 'instagram',
+            url: 'https://www.instagram.com/'.(str_contains($url, '/reel/') ? 'reel' : (str_contains($url, '/tv/') ? 'tv' : 'p')).'/'.$shortCode.'/',
+            urlHash: $this->urlHash($url),
+            shortCode: $shortCode,
+            author: $this->text($item['ownerUsername'] ?? null),
+            caption: $caption,
+            hashtags: $this->hashtags($caption),
+            likes: $this->integer($item['likesCount'] ?? null),
+            comments: $this->integer($item['commentsCount'] ?? null),
+            type: $type === 'Sidecar' ? 'Carousel' : $type,
+            slideCount: is_array($item['childPosts'] ?? null) ? max(1, count($item['childPosts'])) : 1,
+            imageUrls: $displayUrl === '' ? [] : $this->cover($displayUrl, $url),
+            publishedAt: $this->timestamp($item['timestamp'] ?? null),
+        );
+    }
+
+    private function fromOEmbed(string $url, string $platform): ScrapedPostData
+    {
+        $endpoint = match ($platform) {
+            'tiktok' => 'https://www.tiktok.com/oembed?url=',
+            'x' => 'https://publish.twitter.com/oembed?url=',
+            'youtube' => 'https://www.youtube.com/oembed?url=',
+            'vimeo' => 'https://vimeo.com/api/oembed.json?url=',
+            default => throw new RuntimeException('No oEmbed endpoint for this platform.'),
+        };
+
+        $response = $this->guard->getFollowingSafeRedirects($endpoint.rawurlencode($url), 15, 5, [
+            'User-Agent' => 'Mozilla/5.0 (compatible; SimediaSentimentScraper/1.0)',
+            'Accept' => 'application/json',
+        ]);
+
+        if (! $response->successful()) {
+            throw new RuntimeException('The public oEmbed endpoint refused the post.');
+        }
+
+        $data = $response->json();
+
+        if (! is_array($data)) {
+            throw new RuntimeException('The public oEmbed endpoint returned no object.');
+        }
+
+        $title = $this->text($data['title'] ?? null);
+        $html = $this->text($data['html'] ?? null);
+        $caption = $title !== '' ? $title : trim(strip_tags($html));
+        $caption = html_entity_decode($caption, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+
+        if ($caption === '') {
+            throw new RuntimeException('The public oEmbed endpoint returned no caption.');
+        }
+
+        $thumbnail = $this->text($data['thumbnail_url'] ?? null);
+
+        return new ScrapedPostData(
+            platform: $platform,
+            url: $url,
+            urlHash: $this->urlHash($url),
+            shortCode: substr($this->urlHash($url), 0, 16),
+            author: $this->text($data['author_name'] ?? null),
+            caption: $caption,
+            hashtags: $this->hashtags($caption),
+            likes: 0,
+            comments: 0,
+            type: $platform === 'x' ? 'Image' : 'Video',
+            slideCount: 1,
+            imageUrls: $thumbnail === '' ? [] : $this->cover($thumbnail, $url),
+            publishedAt: null,
+        );
+    }
+
+    private function unwrapUrl(string $url): string
+    {
+        $parts = parse_url($url);
+
+        if (! is_array($parts)) {
+            return $url;
+        }
+
+        $host = strtolower((string) ($parts['host'] ?? ''));
+        $host = preg_replace('/^www\./', '', $host) ?? $host;
+        $path = (string) ($parts['path'] ?? '');
+
+        if ($path !== '/imgres'
+            || ($host !== 'google.com'
+                && ! str_ends_with($host, '.google.com')
+                && preg_match('/^google\.(?:co\.)?[a-z]{2,3}$/', $host) !== 1)) {
+            return $url;
+        }
+
+        parse_str((string) ($parts['query'] ?? ''), $query);
+        $target = $query['imgrefurl'] ?? null;
+
+        if (! is_string($target) || filter_var($target, FILTER_VALIDATE_URL) === false) {
+            return $url;
+        }
+
+        $scheme = strtolower((string) parse_url($target, PHP_URL_SCHEME));
+
+        if (! in_array($scheme, ['http', 'https'], true)) {
+            return $url;
+        }
+
+        $this->guard->assertPublic($target);
+
+        return $target;
     }
 
     private function fromYtDlp(string $url): ScrapedPostData
@@ -59,13 +226,13 @@ final class SentimentPostScraper
         ]);
 
         if (! $result->successful()) {
-            throw new \RuntimeException('The social post could not be read.');
+            throw new RuntimeException('The social post could not be read.');
         }
 
         $decoded = json_decode(trim($result->output()), true);
 
         if (! is_array($decoded)) {
-            throw new \RuntimeException('The social post returned no data.');
+            throw new RuntimeException('The social post returned no data.');
         }
 
         $entry = $decoded;
@@ -75,7 +242,7 @@ final class SentimentPostScraper
         }
 
         if (! is_array($entry)) {
-            throw new \RuntimeException('The social post returned no entry.');
+            throw new RuntimeException('The social post returned no entry.');
         }
 
         $title = $this->text($entry['title'] ?? null);
@@ -166,24 +333,151 @@ final class SentimentPostScraper
             ]);
         }
 
-        $image = $meta['og:image'] ?? $meta['twitter:image'] ?? null;
+        $image = $this->bestHtmlImage($meta, $xpath, $finalUrl);
         $site = $meta['og:site_name'] ?? (string) parse_url($finalUrl, PHP_URL_HOST);
+        $platform = $this->platform($finalUrl);
+        $imageUrls = $image === null ? [] : $this->cover($image, $finalUrl);
+        $caption = trim($caption);
+
+        if ($this->isShellOnly($caption, $finalUrl, $platform, $imageUrls)) {
+            throw ValidationException::withMessages([
+                'url' => 'The post could not be read. It may be private or require a login.',
+            ]);
+        }
 
         return new ScrapedPostData(
-            platform: 'web',
+            platform: $platform,
             url: $finalUrl,
             urlHash: $this->urlHash($finalUrl),
             shortCode: substr($this->urlHash($finalUrl), 0, 16),
             author: $site,
-            caption: trim($caption),
+            caption: $caption,
             hashtags: $this->hashtags($caption),
             likes: 0,
             comments: 0,
             type: 'Article',
             slideCount: 1,
-            imageUrls: $image === null ? [] : $this->cover($image, $finalUrl),
+            imageUrls: $imageUrls,
             publishedAt: $this->timestamp($meta['article:published_time'] ?? null),
         );
+    }
+
+    /**
+     * @param  array<string, string>  $meta
+     */
+    private function bestHtmlImage(array $meta, DOMXPath $xpath, string $baseUrl): ?string
+    {
+        $image = $meta['og:image'] ?? $meta['twitter:image'] ?? null;
+
+        if (is_string($image) && $image !== '') {
+            return $this->absolute($baseUrl, $image);
+        }
+
+        foreach ($xpath->query('//script[@type="application/ld+json"]') ?: [] as $script) {
+            $decoded = json_decode(trim($script->textContent), true);
+            $found = is_array($decoded) ? $this->jsonLdImage($decoded) : null;
+
+            if ($found !== null) {
+                return $this->absolute($baseUrl, $found);
+            }
+        }
+
+        foreach ($xpath->query('//img') ?: [] as $node) {
+            if (! $node instanceof DOMElement) {
+                continue;
+            }
+
+            $src = trim($node->getAttribute('src'));
+            $width = ctype_digit($node->getAttribute('width')) ? (int) $node->getAttribute('width') : 0;
+            $height = ctype_digit($node->getAttribute('height')) ? (int) $node->getAttribute('height') : 0;
+
+            if ($src === '' || str_starts_with(strtolower($src), 'data:') || str_contains(strtolower((string) parse_url($src, PHP_URL_PATH)), '.svg')) {
+                continue;
+            }
+
+            if (($width > 0 && $width < 200) || ($height > 0 && $height < 200)) {
+                continue;
+            }
+
+            return $this->absolute($baseUrl, $src);
+        }
+
+        return null;
+    }
+
+    private function absolute(string $base, string $raw): ?string
+    {
+        try {
+            $uri = UriResolver::resolve(new Uri($base), new Uri(trim($raw)));
+        } catch (Throwable) {
+            return null;
+        }
+
+        return in_array(strtolower($uri->getScheme()), ['http', 'https'], true) && $uri->getHost() !== ''
+            ? (string) $uri
+            : null;
+    }
+
+    /**
+     * @param  array<mixed>  $value
+     */
+    private function jsonLdImage(array $value): ?string
+    {
+        foreach ($value as $key => $entry) {
+            if ($key === 'image') {
+                if (is_string($entry) && $entry !== '') {
+                    return $entry;
+                }
+
+                if (is_array($entry)) {
+                    foreach ($entry as $candidate) {
+                        if (is_string($candidate) && $candidate !== '') {
+                            return $candidate;
+                        }
+
+                        if (is_array($candidate)) {
+                            $found = $candidate['url'] ?? null;
+
+                            if (is_string($found) && $found !== '') {
+                                return $found;
+                            }
+                        }
+                    }
+                }
+            }
+
+            if (is_array($entry)) {
+                $found = $this->jsonLdImage($entry);
+
+                if ($found !== null) {
+                    return $found;
+                }
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * @param  list<string>  $imageUrls
+     */
+    private function isShellOnly(string $caption, string $url, string $platform, array $imageUrls): bool
+    {
+        $text = mb_strtolower(trim(preg_replace('/\s+/u', ' ', $caption) ?? ''));
+        $host = strtolower((string) parse_url($url, PHP_URL_HOST));
+        $plain = trim(preg_replace('/[^a-z0-9.]+/', ' ', $text) ?? '');
+        $names = [
+            'instagram', 'tiktok', 'x', 'twitter', 'facebook', 'threads', 'youtube', 'vimeo',
+            'instagram.com', 'www.instagram.com', 'tiktok.com', 'www.tiktok.com', 'x.com', 'www.x.com',
+            'twitter.com', 'www.twitter.com', 'facebook.com', 'www.facebook.com', 'threads.net', 'www.threads.net',
+            'youtube.com', 'www.youtube.com', 'vimeo.com', 'www.vimeo.com',
+        ];
+
+        if ($plain === '' || in_array($plain, [...$names, $host, 'www.'.$host], true)) {
+            return true;
+        }
+
+        return mb_strlen($text) < 15 && $imageUrls === [];
     }
 
     private function articleText(DOMXPath $xpath): string
