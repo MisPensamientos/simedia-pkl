@@ -14,6 +14,17 @@ import { SENTIMENT_LABEL, captionHeadline } from '@/lib/sentiment'
 import { cn } from '@/lib/utils'
 import type { SentimentReference } from '@/types/sentiment'
 
+const PLATFORM_LABEL: Record<string, string> = {
+  instagram: 'Instagram',
+  tiktok: 'TikTok',
+  youtube: 'YouTube',
+  x: 'X',
+  facebook: 'Facebook',
+  threads: 'Threads',
+  vimeo: 'Vimeo',
+  web: 'Web'
+}
+
 /**
  * One reference, whether it came from Instagram or from a publisher.
  *
@@ -96,7 +107,11 @@ export const SentimentReferenceCard = ({
             <NewspaperClippingIcon aria-hidden='true' className='size-3.5' />
             Article
           </Badge>
-        ) : null}
+        ) : (
+          <Badge variant='outline' className='bg-background text-foreground absolute top-2 right-2 gap-1 px-2'>
+            {PLATFORM_LABEL[post?.platform ?? 'web'] ?? post?.platform}
+          </Badge>
+        )}
       </div>
 
       <div className='flex grow flex-col gap-2 p-4'>

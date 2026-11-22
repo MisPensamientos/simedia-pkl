@@ -17,6 +17,7 @@ import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { Textarea } from '@/components/ui/textarea'
 import { clampSlideCount } from '@/lib/ai-process'
 import { formatCount } from '@/lib/analytics'
 import { relativeTime } from '@/lib/relative-time'
@@ -27,6 +28,16 @@ import type { Content, InstagramAccount } from '@/types/narvia-types'
 import type { SentimentGenerationRequest, SentimentPost, SentimentStance } from '@/types/sentiment'
 
 const STANCE_LABEL: Record<SentimentStance, string> = { contra: 'Contra', pro: 'Pro' }
+const PLATFORM_LABEL: Record<string, string> = {
+  instagram: 'Instagram',
+  tiktok: 'TikTok',
+  youtube: 'YouTube',
+  x: 'X',
+  facebook: 'Facebook',
+  threads: 'Threads',
+  vimeo: 'Vimeo',
+  web: 'Web'
+}
 const STANCE_HINT: Record<SentimentStance, string> = {
   contra: 'Create a full draft arguing against this post.',
   pro: 'Create a full draft supporting this post.'
@@ -52,6 +63,9 @@ export const SentimentDetailDialog = ({
   const [accountId, setAccountId] = useState<number | null>(accounts[0] === undefined ? null : Number(accounts[0].id))
   const [slides, setSlides] = useState(() => Math.min(5, Math.max(1, post.slide_count)))
   const [error, setError] = useState<string | null>(null)
+  const [promptMode, setPromptMode] = useState<'auto' | 'custom'>('auto')
+  const [customPrompt, setCustomPrompt] = useState('')
+  const [promptError, setPromptError] = useState<string | null>(null)
 
   useEffect(() => {
     const current = contents.contra ?? contents.pro
@@ -73,6 +87,12 @@ export const SentimentDetailDialog = ({
   }, [post.contra, post.pro])
 
   const startGeneration = (stance: SentimentStance) => {
+    if (promptMode === 'custom' && customPrompt.trim() === '') {
+      setPromptError('Enter a custom prompt or switch to Automatic.')
+
+      return
+    }
+
     if (accountId === null) {
       setError('Connect an Instagram account before generating a draft.')
 
@@ -85,7 +105,9 @@ export const SentimentDetailDialog = ({
       stance,
       accountId,
       accountHandle: selectedAccount?.handle ?? '',
-      slides
+      slides,
+      promptMode,
+      customPrompt: promptMode === 'custom' ? customPrompt.trim() : undefined
     })
   }
 
@@ -107,6 +129,9 @@ export const SentimentDetailDialog = ({
         <div className='border-border flex shrink-0 flex-col gap-1 border-b p-6 pr-14'>
           <DialogTitle className='text-xl leading-7'>{post.handle ?? 'Instagram post'}</DialogTitle>
           <DialogDescription className='flex flex-wrap items-center gap-2'>
+            <Badge variant='outline' className='bg-background text-foreground px-2'>
+              {PLATFORM_LABEL[post.platform] ?? post.platform}
+            </Badge>
             <Badge
               variant='outline'
               className={cn(
@@ -167,7 +192,7 @@ export const SentimentDetailDialog = ({
                     className='text-muted-foreground hover:text-foreground ml-auto inline-flex items-center gap-1'
                   >
                     <ArrowSquareOutIcon aria-hidden='true' className='size-3.5' />
-                    Open in Instagram
+                    Open original post
                   </a>
                 ) : null}
               </div>
@@ -228,6 +253,62 @@ export const SentimentDetailDialog = ({
               />
             </div>
           </div>
+
+          <section aria-labelledby='sentiment-prompt-title' className='border-border flex flex-col gap-2 border-t pt-4'>
+            <h2 id='sentiment-prompt-title' className='text-sm font-medium'>
+              Text generation
+            </h2>
+            <div className='flex gap-2' role='group' aria-label='Text generation mode'>
+              <Button
+                type='button'
+                size='sm'
+                variant={promptMode === 'auto' ? 'default' : 'outline'}
+                aria-pressed={promptMode === 'auto'}
+                onClick={() => {
+                  setPromptMode('auto')
+                  setPromptError(null)
+                }}
+              >
+                Automatic
+              </Button>
+              <Button
+                type='button'
+                size='sm'
+                variant={promptMode === 'custom' ? 'default' : 'outline'}
+                aria-pressed={promptMode === 'custom'}
+                onClick={() => setPromptMode('custom')}
+              >
+                Custom prompt
+              </Button>
+            </div>
+            {promptMode === 'custom' ? (
+              <div className='flex flex-col gap-1.5'>
+                <label htmlFor='sentiment-custom-prompt' className='text-muted-foreground text-xs font-medium'>
+                  Custom prompt
+                </label>
+                <Textarea
+                  id='sentiment-custom-prompt'
+                  value={customPrompt}
+                  maxLength={800}
+                  rows={4}
+                  onChange={(event) => {
+                    setCustomPrompt(event.target.value)
+                    setPromptError(null)
+                  }}
+                  placeholder='Describe the angle, tone, key points, or call-to-action you want the AI to write…'
+                  aria-invalid={promptError !== null}
+                />
+                <p className='text-muted-foreground text-right text-[11px] tabular-nums'>
+                  {customPrompt.length} / 800
+                </p>
+              </div>
+            ) : null}
+            {promptError !== null ? (
+              <p role='alert' className='text-destructive text-sm'>
+                {promptError}
+              </p>
+            ) : null}
+          </section>
 
           {error !== null ? (
             <p role='alert' className='text-destructive text-sm'>

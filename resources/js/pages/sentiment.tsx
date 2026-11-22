@@ -1,32 +1,26 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 
-import { NewspaperClippingIcon, PulseIcon, SpinnerIcon, TrendDownIcon, TrendUpIcon } from '@phosphor-icons/react'
+import { PulseIcon, TrendDownIcon, TrendUpIcon } from '@phosphor-icons/react'
 import { router, usePage } from '@inertiajs/react'
-import { toast } from 'sonner'
 
-import { SentimentReferenceCard } from '@/components/simedia/sentiment/SentimentReferenceCard'
-import { SentimentDetailDialog } from '@/components/simedia/sentiment/SentimentDetailDialog'
 import { GenerationDialog } from '@/components/simedia/sentiment/GenerationDialog'
-import { NewsArticleContentDialog } from '@/components/simedia/sentiment/NewsArticleContentDialog'
-import { SentimentSearchBar } from '@/components/simedia/sentiment/SentimentSearchBar'
+import { SentimentDetailDialog } from '@/components/simedia/sentiment/SentimentDetailDialog'
+import { SentimentReferenceCard } from '@/components/simedia/sentiment/SentimentReferenceCard'
+import { SentimentUrlBar } from '@/components/simedia/sentiment/SentimentUrlBar'
 import { SimediaEmptyState, SimediaPageHeader } from '@/components/simedia/SimediaUi'
-import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { contentRequest } from '@/lib/content-generation'
 import { SENTIMENT_LABEL } from '@/lib/sentiment'
 import AppLayout from '@/layouts/AppLayout'
-import type { InstagramAccount, NewsItem } from '@/types/narvia-types'
-import type { SentimentGenerationRequest, SentimentPost, SentimentReference } from '@/types/sentiment'
+import type { InstagramAccount } from '@/types/narvia-types'
+import type { SentimentGenerationRequest, SentimentPost } from '@/types/sentiment'
 
 type SentimentPageProps = {
-  keywords: string[]
-  selectedKeyword: string | null
   posts: SentimentPost[]
   accounts: InstagramAccount[]
-  news: NewsItem[]
 }
 
-const SearchSkeleton = () => (
+const HistorySkeleton = () => (
   <div aria-hidden='true' className='grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4'>
     {Array.from({ length: 8 }, (_, index) => (
       <div key={index} className='border-border flex flex-col overflow-hidden rounded-xl border'>
@@ -42,244 +36,116 @@ const SearchSkeleton = () => (
 )
 
 /**
- * What Instagram says about one keyword, and two writing angles for every post.
+ * Paste one post URL, read its verdict, and write a Pro or Contra draft.
  *
- * Search is a paid mutation, so it never runs on load and a saved keyword is opened as a link. The
- * page reads its rows as props: no second fetch, no board that disagrees with the server.
+ * Scraping is a paid mutation, so it only runs on submit. The history is read from Inertia props;
+ * opening the page never spends provider credit.
  */
 const Sentiment = () => {
-  const { keywords, selectedKeyword, posts, accounts, news } = usePage<SentimentPageProps>().props
-  const { errors } = usePage<{ errors: Record<string, string> }>().props
+  const { posts, accounts } = usePage<SentimentPageProps>().props
   const [value, setValue] = useState('')
-  const [searching, setSearching] = useState(false)
-  const [error, setError] = useState<string | null>(errors.keyword ?? null)
+  const [scraping, setScraping] = useState(false)
+  const [error, setError] = useState<string | null>(null)
   const [openId, setOpenId] = useState<number | null>(null)
-  const [articleForContent, setArticleForContent] = useState<NewsItem | null>(null)
   const [generation, setGeneration] = useState<SentimentGenerationRequest | null>(null)
-  const [newsItems, setNewsItems] = useState<NewsItem[]>(news)
-  const [newsSearching, setNewsSearching] = useState(false)
-  const [newsError, setNewsError] = useState<string | null>(null)
 
-  useEffect(() => {
-    setNewsItems(news)
-    setNewsError(null)
-  }, [news])
+  const scrape = async () => {
+    const url = value.trim()
 
-  const findNews = async () => {
-    if (selectedKeyword === null) {
-      return
-    }
-
-    setNewsSearching(true)
-    setNewsError(null)
-
-    try {
-      const payload = await contentRequest<{ data: NewsItem[]; warnings?: string[] }>(
-        'POST',
-        '/api/v1/news/search',
-        { keyword: selectedKeyword }
-      )
-
-      setNewsItems(payload.data)
-
-      if (payload.data.length === 0) {
-        setNewsError(payload.warnings?.[0] ?? 'No article mentions this keyword in the last 30 days.')
-      }
-    } catch (caught) {
-      setNewsError(caught instanceof Error ? caught.message : 'The article search failed.')
-    } finally {
-      setNewsSearching(false)
-    }
-  }
-
-  const search = async () => {
-    const keyword = value.trim()
-
-    if (keyword.length < 2) {
-      setError('Use a keyword between 2 and 60 characters.')
+    if (url === '') {
+      setError('Paste a post or article URL first.')
 
       return
     }
 
-    setSearching(true)
+    setScraping(true)
     setError(null)
 
     try {
-      const response = await fetch('/api/v1/sentiment-searches', {
-        method: 'POST',
-        headers: {
-          Accept: 'application/json',
-          'X-Requested-With': 'XMLHttpRequest',
-          'Content-Type': 'application/json',
-          // `(?:^|;\s*)` anchors the name so the logout cookie `XSRF-TOKEN-DELETED` is not read instead.
-          'X-XSRF-TOKEN': decodeURIComponent(document.cookie.match(/(?:^|;\s*)XSRF-TOKEN=([^;]+)/)?.[1] ?? '')
-        },
-        body: JSON.stringify({ keyword })
-      })
-
-      const payload = (await response.json().catch(() => null)) as
-        | {
-            message?: string
-            errors?: Record<string, string[]>
-            data?: { keyword: string; stored: number; warning: string | null }
-          }
-        | null
-
-      if (response.status === 422) {
-        setError(payload?.errors?.keyword?.[0] ?? 'Use a keyword between 2 and 60 characters.')
-        setSearching(false)
-
-        return
-      }
-
-      if (!response.ok || payload?.data === undefined) {
-        setError(payload?.message ?? 'The search could not run. Try again.')
-        setSearching(false)
-
-        return
-      }
-
-      if (payload.data.stored === 0) {
-        setError(payload.data.warning ?? 'No post mentions that keyword.')
-        setSearching(false)
-
-        return
-      }
-
-      if (payload.data.warning !== null) {
-        toast.warning(payload.data.warning)
-      }
-
-      router.visit(`/simedia/sentiment?keyword=${encodeURIComponent(payload.data.keyword)}`, {
-        onFinish: () => setSearching(false)
-      })
-    } catch {
-      setError('The search could not run. Check your connection and try again.')
-      setSearching(false)
+      const response = await contentRequest<{ data: SentimentPost }>('POST', '/api/v1/sentiment-posts', { url })
+      setValue('')
+      setOpenId(response.data.id)
+      router.reload({ only: ['posts'] })
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : 'The post could not be scraped.')
+    } finally {
+      setScraping(false)
     }
   }
 
   const open = posts.find((post) => post.id === openId) ?? null
   const positive = posts.filter((post) => post.sentiment === 'positive').length
   const negative = posts.length - positive
-  const references: SentimentReference[] = [
-    ...posts.map((post) => ({ kind: 'post' as const, post })),
-    ...newsItems.map((article) => ({ kind: 'article' as const, article }))
-  ]
 
   return (
     <AppLayout>
       <div className='flex flex-col gap-6'>
         <SimediaPageHeader
           title='Sentiment'
-          description='Search a keyword, read the ten most engaged recent news posts, and generate a counter or supporting draft for any of them.'
+          description='Paste a post or article link, read its sentiment, and generate a counter or supporting draft.'
         />
 
-        <SentimentSearchBar
-          keywords={keywords}
-          selectedKeyword={selectedKeyword}
+        <SentimentUrlBar
           value={value}
-          searching={searching}
+          scraping={scraping}
           error={error}
           onValueChange={setValue}
-          onSubmit={search}
+          onSubmit={() => void scrape()}
         />
 
-
-
-        {searching ? (
-          <section aria-label='Searching posts' aria-busy='true' className='flex flex-col gap-4'>
+        {scraping ? (
+          <section aria-label='Scraping post' aria-busy='true' className='flex flex-col gap-4'>
             <p role='status' className='text-muted-foreground text-sm'>
-              Searching Instagram. This can take a moment.
+              Reading the link and classifying the post. This can take a moment.
             </p>
-            <SearchSkeleton />
+            <HistorySkeleton />
           </section>
-        ) : selectedKeyword === null ? (
+        ) : posts.length === 0 ? (
           <SimediaEmptyState
             icon={<PulseIcon aria-hidden='true' className='size-5' />}
-            title='No search yet'
-            description='Search a keyword above. Only posts whose caption mentions it are kept, and each one is labelled Positive or Negative with the reason.'
-          />
-        ) : references.length === 0 ? (
-          <SimediaEmptyState
-            icon={<PulseIcon aria-hidden='true' className='size-5' />}
-            title={`No references stored for “${selectedKeyword}”`}
-            description='The last search found no matching post or article. Search again, or find articles from the publishers.'
+            title='No posts yet'
+            description='Paste a link above. Each post is classified Positive or Negative with the reason, then kept in your history.'
           />
         ) : (
-          <section aria-labelledby='sentiment-board' className='flex flex-col gap-4'>
+          <section aria-labelledby='sentiment-history' className='flex flex-col gap-4'>
             <div className='border-border flex flex-wrap items-end justify-between gap-x-6 gap-y-2 border-b pb-3'>
               <div className='flex min-w-0 flex-col gap-0.5'>
-                <h2 id='sentiment-board' className='font-heading text-lg font-medium'>
-                  References
+                <h2 id='sentiment-history' className='font-heading text-lg font-medium'>
+                  Recent posts
                 </h2>
                 <p className='text-muted-foreground text-xs'>
-                  {posts.length} {posts.length === 1 ? 'post' : 'posts'} · {newsItems.length}{' '}
-                  {newsItems.length === 1 ? 'article' : 'articles'} for “{selectedKeyword}”
+                  {posts.length} {posts.length === 1 ? 'post' : 'posts'} scraped
                 </p>
               </div>
-              <div className='flex flex-wrap items-center gap-4'>
-                <dl className='flex items-center gap-4 text-xs'>
-                  <div className='flex items-center gap-1.5'>
-                    <dt className='text-muted-foreground inline-flex items-center gap-1'>
-                      <TrendUpIcon aria-hidden='true' className='text-brand size-3.5' weight='bold' />
-                      {SENTIMENT_LABEL.positive}
-                    </dt>
-                    <dd className='font-mono tabular-nums'>{positive}</dd>
-                  </div>
-                  <div className='flex items-center gap-1.5'>
-                    <dt className='text-muted-foreground inline-flex items-center gap-1'>
-                      <TrendDownIcon aria-hidden='true' className='text-destructive size-3.5' weight='bold' />
-                      {SENTIMENT_LABEL.negative}
-                    </dt>
-                    <dd className='font-mono tabular-nums'>{negative}</dd>
-                  </div>
-                </dl>
-                <Button type='button' size='sm' variant='outline' disabled={newsSearching} onClick={() => void findNews()}>
-                  {newsSearching ? (
-                    <SpinnerIcon aria-hidden='true' className='animate-spin motion-reduce:animate-none' />
-                  ) : (
-                    <NewspaperClippingIcon aria-hidden='true' />
-                  )}
-                  {newsSearching ? 'Searching…' : newsItems.length > 0 ? 'Refresh articles' : 'Find articles'}
-                </Button>
-              </div>
+              <dl className='flex items-center gap-4 text-xs'>
+                <div className='flex items-center gap-1.5'>
+                  <dt className='text-muted-foreground inline-flex items-center gap-1'>
+                    <TrendUpIcon aria-hidden='true' className='text-brand size-3.5' weight='bold' />
+                    {SENTIMENT_LABEL.positive}
+                  </dt>
+                  <dd className='font-mono tabular-nums'>{positive}</dd>
+                </div>
+                <div className='flex items-center gap-1.5'>
+                  <dt className='text-muted-foreground inline-flex items-center gap-1'>
+                    <TrendDownIcon aria-hidden='true' className='text-destructive size-3.5' weight='bold' />
+                    {SENTIMENT_LABEL.negative}
+                  </dt>
+                  <dd className='font-mono tabular-nums'>{negative}</dd>
+                </div>
+              </dl>
             </div>
 
-            {newsError !== null ? (
-              <p role='alert' className='text-destructive text-sm'>
-                {newsError}
-              </p>
-            ) : null}
-
             <div className='grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4'>
-              {references.map((reference) => (
+              {posts.map((post) => (
                 <SentimentReferenceCard
-                  key={reference.kind === 'post' ? `post-${reference.post.id}` : `article-${reference.article.id}`}
-                  reference={reference}
-                  onOpen={() =>
-                    reference.kind === 'post'
-                      ? setOpenId(reference.post.id)
-                      : setArticleForContent(reference.article)
-                  }
+                  key={post.id}
+                  reference={{ kind: 'post', post }}
+                  onOpen={() => setOpenId(post.id)}
                 />
               ))}
             </div>
           </section>
-
         )}
-
-        {articleForContent !== null ? (
-          <NewsArticleContentDialog
-            article={articleForContent}
-            accounts={accounts}
-            onGenerate={(request) => {
-              setArticleForContent(null)
-              setGeneration(request)
-            }}
-            onClose={() => setArticleForContent(null)}
-          />
-        ) : null}
 
         {open !== null ? (
           <SentimentDetailDialog

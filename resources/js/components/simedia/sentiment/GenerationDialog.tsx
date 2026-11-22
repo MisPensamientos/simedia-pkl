@@ -38,7 +38,10 @@ export const GenerationDialog = ({
   const sourceTitle = request.kind === 'post' ? title : request.article.title
   const instructions =
     request.kind === 'post'
-      ? stanceInstructions(request.stance, null)
+      ? stanceInstructions(request.stance, {
+          platform: request.post.platform,
+          customPrompt: request.promptMode === 'custom' ? request.customPrompt : undefined
+        })
       : articleStanceInstructions(request.stance, request.article)
 
   const run = async () => {

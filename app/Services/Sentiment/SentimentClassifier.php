@@ -22,11 +22,11 @@ class SentimentClassifier
     private const CAPTION_LIMIT = 1200;
 
     public const SYSTEM_PROMPT = <<<'PROMPT'
-You judge the sentiment of Instagram posts for a newsroom in Indonesia.
+You judge the sentiment of social posts and web articles for a newsroom in Indonesia.
 Return ONLY a valid JSON object with a "verdicts" list, no markdown and no explanation.
 Each verdict is {"short_code": string, "sentiment": "positive" or "negative", "reason": string}.
 Judge every post you are given. Use exactly one of the two classes; there is no neutral class.
-Judge how the post talks about the keyword: praise, pride, support and good news are positive;
+Judge how the post or article talks about its subject: praise, pride, support and good news are positive;
 complaint, anger, damage, loss and criticism are negative.
 When a post could go either way, choose the side the author is taking.
 Give a short reason, at most 80 characters, that names what in the post decided it.
@@ -95,11 +95,11 @@ PROMPT;
     public function promptFor(array $posts): array
     {
         return [
-            'task' => 'Decide whether each Instagram post is positive or negative about the keyword.',
+            'task' => 'Decide whether each post or article is positive or negative about its subject.',
             'rules' => [
                 'Answer with exactly one class per post: positive or negative.',
                 'Never answer neutral, mixed, unclear, or any other word.',
-                'Judge what the caption says, not which words or hashtags surround it.',
+                'Judge what the caption or article says, not which words or hashtags surround it.',
                 'A hashtag or the account name is not evidence of the subject; ignore both when deciding.',
                 'Judge the author’s stance, not the topic.',
                 'A short reason must name the words or facts that decided it.',

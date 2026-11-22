@@ -30,27 +30,20 @@ export const captionHeadline = (caption: string, limit = 120): string => {
  */
 export const stanceInstructions = (
   stance: SentimentStance,
-  article: { title: string; source: string; summary: string | null; url: string } | null
+  options?: { platform?: string; customPrompt?: string | null }
 ): string => {
+  const origin = options?.platform === undefined || options.platform === 'web' ? 'post' : `${options.platform} post`
   const direction =
     stance === 'contra'
-      ? 'Write the draft as a counter to the Instagram post. Argue against the claim it makes.'
-      : 'Write the draft supporting the Instagram post. Defend the position it takes.'
+      ? `Write the draft as a counter to this ${origin}. Argue against the claim it makes.`
+      : `Write the draft supporting this ${origin}. Defend the position it takes.`
+  const custom = (options?.customPrompt ?? '').trim()
 
-  if (article === null) {
-    return direction
+  if (custom !== '') {
+    return `${direction}\n\nUser instructions:\n${custom}`.slice(0, 1000)
   }
 
-  const summary = (article.summary ?? '').trim()
-  const reference = [
-    `Reference article: “${article.title}” — ${article.source}.`,
-    `URL: ${article.url}`,
-    summary
-  ]
-    .filter((part) => part !== '')
-    .join('\n')
-
-  return `${direction}\n\nUse the article only for facts:\n${reference}`.slice(0, 1000)
+  return direction
 }
 
 /** Direction and article evidence for a draft whose subject is the article itself. */

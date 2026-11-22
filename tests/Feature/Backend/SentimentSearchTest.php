@@ -31,11 +31,13 @@ test('a sentiment row belongs to its user and links a content draft per stance',
         ->and($post->user->is($user))->toBeTrue();
 });
 
-test('the same post cannot be stored twice under one keyword for one user', function () {
+test('the same URL cannot be stored twice for one user', function () {
     $user = User::factory()->create();
-    SentimentPost::factory()->for($user)->create(['keyword' => 'kalteng', 'short_code' => 'A']);
+    $hash = hash('sha256', 'https://example.test/post');
 
-    expect(fn () => SentimentPost::factory()->for($user)->create(['keyword' => 'kalteng', 'short_code' => 'A']))
+    SentimentPost::factory()->for($user)->create(['url_hash' => $hash]);
+
+    expect(fn () => SentimentPost::factory()->for($user)->create(['url_hash' => $hash]))
         ->toThrow(UniqueConstraintViolationException::class);
 });
 

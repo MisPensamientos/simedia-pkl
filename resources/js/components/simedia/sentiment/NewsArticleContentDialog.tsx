@@ -55,7 +55,8 @@ export const NewsArticleContentDialog = ({
       stance,
       accountId,
       accountHandle: selectedAccount?.handle ?? '',
-      slides
+      slides,
+      promptMode: 'auto'
     })
   }
 

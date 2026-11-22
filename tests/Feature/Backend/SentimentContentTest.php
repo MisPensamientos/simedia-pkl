@@ -187,3 +187,20 @@ test('a slide count outside one to five is rejected', function () {
         'slides' => 6,
     ])->assertUnprocessable()->assertJsonValidationErrors('slides');
 });
+
+test('the post dialog offers automatic and custom prompt generation', function () {
+    $dialog = file_get_contents(resource_path('js/components/simedia/sentiment/SentimentDetailDialog.tsx'));
+    $loader = file_get_contents(resource_path('js/components/simedia/sentiment/GenerationDialog.tsx'));
+    $lib = file_get_contents(resource_path('js/lib/sentiment.ts'));
+
+    expect($dialog)->toContain('Automatic')
+        ->and($dialog)->toContain('Custom prompt')
+        ->and($dialog)->toContain('maxLength={800}')
+        ->and($dialog)->toContain('Enter a custom prompt or switch to Automatic.')
+        ->and($dialog)->toContain('promptMode')
+        ->and($dialog)->toContain('Open original post')
+        ->and($loader)->toContain('request.promptMode')
+        ->and($loader)->toContain('request.customPrompt')
+        ->and($lib)->toContain('User instructions:')
+        ->and($lib)->toContain('.slice(0, 1000)');
+});

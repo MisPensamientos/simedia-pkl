@@ -7,7 +7,8 @@ export type SentimentStance = 'contra' | 'pro'
 /** One searched post, as the page receives it from `SentimentPostResource`. */
 export type SentimentPost = {
   id: number
-  keyword: string
+  keyword: string | null
+  platform: string
   short_code: string
   url: string | null
   handle: string | null
@@ -43,6 +44,8 @@ export type SentimentGenerationRequest =
       accountId: number
       accountHandle: string
       slides: number
+      promptMode: 'auto' | 'custom'
+      customPrompt?: string
     }
   | {
       kind: 'article'
@@ -51,4 +54,6 @@ export type SentimentGenerationRequest =
       accountId: number
       accountHandle: string
       slides: number
+      promptMode: 'auto' | 'custom'
+      customPrompt?: string
     }

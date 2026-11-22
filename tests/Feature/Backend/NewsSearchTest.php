@@ -45,19 +45,17 @@ test('a guest cannot search articles', function () {
     $this->postJson('/api/v1/news/search', ['keyword' => 'kalteng'])->assertUnauthorized();
 });
 
-test('the page combines posts and articles in one reference grid', function () {
+test('the sentiment page shows the scraped post grid without article search', function () {
     $page = file_get_contents(resource_path('js/pages/sentiment.tsx'));
     $card = file_get_contents(resource_path('js/components/simedia/sentiment/SentimentReferenceCard.tsx'));
 
     expect($page)->toContain('SentimentReferenceCard')
         ->and($page)->toContain("kind: 'post'")
-        ->and($page)->toContain("kind: 'article'")
-        ->and($page)->toContain('Find articles')
-        ->and($page)->toContain('/api/v1/news/search')
-        ->and($page)->not->toContain('SentimentNewsReferences')
+        ->and($page)->not->toContain("kind: 'article'")
+        ->and($page)->not->toContain('Find articles')
+        ->and($page)->not->toContain('/api/v1/news/search')
         ->and($card)->toContain('reference.kind')
-        ->and($card)->toContain('Article')
-        ->and($card)->toContain('imageUrl')
+        ->and($card)->toContain('platform')
         ->and($card)->toContain('object-cover');
 });
 
@@ -92,17 +90,18 @@ test('another operator account cannot seed article content', function () {
     ])->assertUnprocessable()->assertJsonValidationErrors('account_id');
 });
 
-test('the article card discovers content generation through the shared pipeline', function () {
+test('the post dialog discovers content generation through the shared pipeline', function () {
     $page = file_get_contents(resource_path('js/pages/sentiment.tsx'));
-    $dialog = file_get_contents(resource_path('js/components/simedia/sentiment/NewsArticleContentDialog.tsx'));
+    $dialog = file_get_contents(resource_path('js/components/simedia/sentiment/SentimentDetailDialog.tsx'));
     $loader = file_get_contents(resource_path('js/components/simedia/sentiment/GenerationDialog.tsx'));
 
-    expect($page)->toContain('setArticleForContent')
+    expect($page)->not->toContain('setArticleForContent')
+        ->and($page)->toContain('SentimentDetailDialog')
         ->and($page)->toContain('GenerationDialog')
         ->and($dialog)->toContain('onGenerate')
         ->and($loader)->toContain('/contents`')
         ->and($loader)->toContain('generateContent')
-        ->and($loader)->toContain('articleStanceInstructions')
+        ->and($loader)->toContain('stanceInstructions')
         ->and($loader)->toContain('openCreate');
 });
 

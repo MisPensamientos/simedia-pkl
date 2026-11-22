@@ -1,0 +1,67 @@
+import { LinkSimpleIcon, SpinnerGapIcon } from '@phosphor-icons/react'
+import type { FormEvent } from 'react'
+
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+
+export const SentimentUrlBar = ({
+  value,
+  scraping,
+  error,
+  onValueChange,
+  onSubmit
+}: {
+  value: string
+  scraping: boolean
+  error: string | null
+  onValueChange: (value: string) => void
+  onSubmit: () => void
+}) => {
+  const submit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+
+    if (!scraping) {
+      onSubmit()
+    }
+  }
+
+  return (
+    <section className='border-border bg-card flex flex-col gap-4 rounded-xl border p-4 sm:p-5'>
+      <form onSubmit={submit} className='flex flex-col gap-2 sm:flex-row sm:items-end'>
+        <div className='flex min-w-0 grow flex-col gap-1.5'>
+          <label htmlFor='sentiment-url' className='text-muted-foreground text-xs font-medium'>
+            Post or article URL
+          </label>
+          <div className='relative'>
+            <LinkSimpleIcon
+              aria-hidden='true'
+              className='text-muted-foreground pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2'
+            />
+            <Input
+              id='sentiment-url'
+              type='url'
+              value={value}
+              onChange={(event) => onValueChange(event.target.value)}
+              placeholder='Paste a post link from Instagram, TikTok, YouTube, X, Facebook, or a web article'
+              className='h-11 pl-9'
+              disabled={scraping}
+              aria-invalid={error !== null}
+            />
+          </div>
+        </div>
+        <Button type='submit' className='h-11 shrink-0' disabled={scraping || value.trim() === ''}>
+          {scraping ? <SpinnerGapIcon aria-hidden='true' className='animate-spin' /> : null}
+          {scraping ? 'Scraping…' : 'Scrape post'}
+        </Button>
+      </form>
+
+      {error !== null ? (
+        <p role='alert' className='text-destructive text-sm'>
+          {error}
+        </p>
+      ) : null}
+    </section>
+  )
+}
+
+export default SentimentUrlBar
