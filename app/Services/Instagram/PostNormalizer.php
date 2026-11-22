@@ -2,6 +2,8 @@
 
 namespace App\Services\Instagram;
 
+use App\Services\Sentiment\SentimentPostScraper;
+
 /**
  * Turns the actor's raw items into the shape the rest of the flow reads.
  *

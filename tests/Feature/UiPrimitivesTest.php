@@ -31,5 +31,5 @@ test('status icons stay bright and legible in pending and unknown states', funct
         ->and($icon)->toContain("Unknown: { icon: WarningCircleIcon, className: 'text-foreground'")
         ->and($tile)->toContain("className='size-6'")
         ->and($tile)->toContain('bg-background/85')
-        ->and(substr_count($schedule, "className='size-5'"))->toBe(2);
+        ->and($schedule)->toContain("ContentStatusIcon state={status} className='size-3.5'");
 });

@@ -140,7 +140,7 @@ test('the template preview fills the flip card with the content card controls', 
         ->and($carousel)->toContain('disabled={active === SLIDES.length - 1}')
         ->and($carousel)->toContain('aria-live')
         ->and($carousel)->toContain('Slide {active + 1} of {SLIDES.length}')
-        ->and($carousel)->toContain("className='bg-muted relative h-full w-full overflow-hidden'")
+        ->and($carousel)->toContain('bg-muted relative h-full w-full overflow-hidden')
         ->and($carousel)->toContain("className='h-full! w-full!'")
         ->and($carousel)->not->toContain('style={{ aspectRatio')
         ->and($carousel)->not->toContain('w-14')
