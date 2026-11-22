@@ -54,7 +54,7 @@ const topLevelDesign = (config: CustomTemplateConfig, role?: CustomTemplateFrame
   return {
     html: config.html ?? '',
     css: config.css ?? '',
-    slots: config.slots,
+    slots: roleOverride?.slots !== undefined ? { ...config.slots, ...roleOverride.slots } : config.slots,
     slotOffsets: roleOverride?.slotOffsets ?? config.slotOffsets ?? EMPTY_OFFSETS,
     slotStyles: roleOverride?.slotStyles ?? config.slotStyles ?? EMPTY_STYLES
   }
@@ -102,6 +102,7 @@ export const patchRoleTemplateConfig = (
   })
 
   if (config.designMode !== 'per-role') {
+    const slotsChanged = next.slots !== undefined && next.slots !== current.slots
     const offsetsChanged = next.slotOffsets !== undefined && next.slotOffsets !== current.slotOffsets
     const stylesChanged = next.slotStyles !== undefined && next.slotStyles !== current.slotStyles
     const existingRole = config.roles?.[role]
@@ -110,13 +111,13 @@ export const patchRoleTemplateConfig = (
       ...config,
       ...(next.html !== undefined && next.html !== current.html ? { html: next.html } : {}),
       ...(next.css !== undefined && next.css !== current.css ? { css: next.css } : {}),
-      ...(next.slots !== undefined && next.slots !== current.slots ? { slots: { ...config.slots, ...next.slots } } : {}),
-      ...(offsetsChanged || stylesChanged
+      ...(slotsChanged || offsetsChanged || stylesChanged
         ? {
             roles: {
               ...config.roles,
               [role]: {
                 ...existingRole,
+                ...(slotsChanged ? { slots: { ...existingRole?.slots, ...next.slots } } : {}),
                 ...(offsetsChanged ? { slotOffsets: next.slotOffsets } : {}),
                 ...(stylesChanged ? { slotStyles: next.slotStyles } : {})
               }

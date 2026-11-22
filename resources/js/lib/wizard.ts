@@ -226,7 +226,7 @@ const videoClipValid = (media: WizardMedia | undefined, format: WizardFormat): b
 }
 
 /** Editorial Card reads category and opening from the account, so the model and editor leave them alone. */
-export const STATIC_FIELDS_LOCKED_TEMPLATE_IDS = new Set(['simedia-carousel-instadeck'])
+export const STATIC_FIELDS_LOCKED_TEMPLATE_IDS = new Set<string>()
 
 export const locksStaticFields = (templateId: string | null | undefined): boolean =>
   templateId !== null && templateId !== undefined && STATIC_FIELDS_LOCKED_TEMPLATE_IDS.has(templateId)

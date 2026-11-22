@@ -106,6 +106,7 @@ CSS;
 <div class="tpl-root">
   <span class="tpl-source" data-slot="source" data-hide-if-empty="true">{{source}}</span>
   <div class="tpl-card" data-part="card">
+    <span class="tpl-badge" data-slot="category" data-hide-if-empty="true">{{category}}</span>
     <p class="tpl-headline" data-slot="headline">{{headline}}</p>
     <p class="tpl-opening" data-slot="opening" data-hide-if-empty="true">{{opening}}</p>
     <div class="tpl-pills" aria-hidden="true">
@@ -121,30 +122,34 @@ HTML;
         $css = <<<'CSS'
 .tpl-root { position: absolute; inset: 0; z-index: 10; overflow: hidden; box-sizing: border-box; }
 .tpl-source { position: absolute; top: 2.2%; right: 4%; z-index: 20; max-width: 70%; font-size: 1.65cqw; line-height: 1.2; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; text-align: right; color: rgba(255,255,255,0.85); }
-.tpl-card { position: absolute; left: 4%; right: 4%; bottom: 10%; max-height: 78%; display: flex; flex-direction: column; overflow: hidden; background-color: #ffffff; color: #000000; padding: 4.5cqw; box-sizing: border-box; }
-.tpl-headline { margin: 0; font-size: calc(10.2cqw * var(--simedia-headline-scale, 1)); font-weight: 600; line-height: 1.02; letter-spacing: -0.035em; color: #000000; overflow-wrap: break-word; text-wrap: balance; }
-.tpl-opening { display: none; margin: 2.4cqw 0 0 0; font-size: calc(2.75cqw * var(--simedia-body-scale, 1)); line-height: 1.38; color: #000000; overflow-wrap: break-word; text-wrap: pretty; }
+.tpl-card { position: absolute; left: 4%; right: 4%; bottom: 9%; max-height: 72%; display: flex; flex-direction: column; overflow: hidden; background-color: #ffffff; color: #000000; padding: 4.5cqw; box-sizing: border-box; }
+.tpl-badge { display: inline-flex; width: fit-content; align-items: center; background-color: #101010; color: #ffffff; font-size: 2cqw; font-weight: 700; letter-spacing: 0.08em; line-height: 1; padding: 1cqw 2.2cqw; margin-bottom: 2cqw; text-transform: uppercase; white-space: nowrap; box-sizing: border-box; }
+.tpl-headline { margin: 0; font-size: calc(8.2cqw * var(--simedia-headline-scale, 1)); font-weight: 600; line-height: 1.02; letter-spacing: -0.035em; color: #000000; overflow-wrap: break-word; text-wrap: balance; }
+.tpl-opening { margin: 2.4cqw 0 0 0; font-size: calc(2.75cqw * var(--simedia-body-scale, 1)); line-height: 1.38; color: #000000; overflow-wrap: break-word; text-wrap: pretty; }
+.tpl-opening[data-slot-hidden="true"] { display: none; }
 .tpl-pills { display: none; flex-wrap: wrap; gap: 2cqw; margin-top: 3cqw; }
 .tpl-pill { display: inline-flex; align-items: center; justify-content: center; gap: 1.2cqw; border-radius: 999px; border: 1px solid rgba(0,0,0,0.7); padding: 2cqw 3cqw; font-size: 2.35cqw; font-weight: 600; line-height: 1; color: #000000; }
 .tpl-pill svg { width: 3.1cqw; height: 3.1cqw; flex-shrink: 0; }
 .tpl-handle { margin: 3cqw 0 0 auto; font-size: 2.4cqw; font-weight: 800; letter-spacing: -0.02em; line-height: 1; text-transform: uppercase; color: #000000; }
-[data-role="content"] .tpl-card { left: 6%; right: 6%; bottom: 8%; max-height: 58%; }
-[data-role="content"] .tpl-headline { font-size: calc(8.2cqw * var(--simedia-headline-scale, 1)); }
-[data-role="content"] .tpl-opening { display: block; }
 [data-role="cta"] .tpl-source { display: none; }
-[data-role="cta"] .tpl-card { left: 3%; right: 3%; bottom: 9%; max-height: 72%; }
-[data-role="cta"] .tpl-headline { font-size: calc(8.2cqw * var(--simedia-headline-scale, 1)); }
-[data-role="cta"] .tpl-opening { display: none; }
 [data-role="cta"] .tpl-pills { display: flex; }
 CSS;
 
-        return $this->entry('simedia-carousel-instadeck', 'Editorial Card', 'White editorial cards over a full-bleed photo.', 'Carousel', 'oklch(0 0 0)', 'oklch(0 0 0)', 'oklch(0 0 0 / 45%)', $html, $css, [
+        $entry = $this->entry('simedia-carousel-instadeck', 'Editorial Card', 'White editorial cards over a full-bleed photo.', 'Carousel', 'oklch(0 0 0)', 'oklch(0 0 0)', 'oklch(0 0 0 / 45%)', $html, $css, [
             'category' => false,
             'headline' => true,
-            'opening' => true,
+            'opening' => false,
             'handle' => true,
             'source' => true,
         ]);
+
+        $entry['config']['roles'] = [
+            'cover' => ['slots' => ['category' => false, 'headline' => true, 'opening' => false, 'handle' => true, 'source' => true]],
+            'content' => ['slots' => ['category' => false, 'headline' => true, 'opening' => true, 'handle' => true, 'source' => true]],
+            'cta' => ['slots' => ['category' => false, 'headline' => true, 'opening' => false, 'handle' => true, 'source' => false]],
+        ];
+
+        return $entry;
     }
 
     /**
