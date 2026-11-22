@@ -11,7 +11,7 @@ namespace App\Support;
 final class Provinces
 {
     /**
-     * @return list<array{id: string, name: string, island: string, keywords?: list<string>, feed?: string}>
+     * @return list<array{id: string, name: string, island: string, keywords?: list<string>, feed?: string, feeds?: list<string>}>
      */
     public static function all(): array
     {
@@ -38,6 +38,37 @@ final class Provinces
      * carries local stories; a province without one still gets an edition, built from the national
      * wire by its keywords.
      */
+    /**
+     * Every regional RSS configured for this province: the Antara desk first, then Detik and
+     * Tribunnews regional feeds. Duplicates are dropped because some desks cover two provinces.
+     *
+     * @return list<string>
+     */
+    public static function feedsFor(string $name): array
+    {
+        $urls = [];
+
+        foreach (self::all() as $province) {
+            if ($province['name'] !== $name) {
+                continue;
+            }
+
+            $feed = $province['feed'] ?? null;
+
+            if (is_string($feed) && $feed !== '') {
+                $urls[] = $feed;
+            }
+
+            foreach (($province['feeds'] ?? []) as $url) {
+                if (is_string($url) && $url !== '') {
+                    $urls[] = $url;
+                }
+            }
+        }
+
+        return array_values(array_unique($urls));
+    }
+
     public static function feedFor(string $name): ?string
     {
         foreach (self::all() as $province) {

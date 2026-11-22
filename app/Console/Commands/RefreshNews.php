@@ -15,7 +15,7 @@ use Illuminate\Console\Command;
 class RefreshNews extends Command
 {
     protected $signature = 'news:refresh
-        {--limit=10 : Items kept per edition}
+        {--limit=20 : Items kept per edition}
         {--location= : Refresh one edition key or province name}
         {--dry-run : Report what would be written without writing}';
 

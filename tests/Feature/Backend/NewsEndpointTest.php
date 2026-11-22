@@ -128,7 +128,7 @@ test('a national news refresh does not refresh a local edition', function () {
     InstagramAccount::factory()->for($user)->create(['location' => 'DKI Jakarta']);
 
     $items = '';
-    for ($i = 1; $i <= 10; $i++) {
+    for ($i = 1; $i <= 20; $i++) {
         $items .= '<item><title>Nasional '.$i.'</title>'
             .'<link>https://www.antaranews.com/berita/'.(9000 + $i).'/a'.$i.'</link>'
             .'<pubDate>Thu, 12 Nov 2026 0'.(9 - ($i % 9)).':00:00 +0700</pubDate></item>';
@@ -149,8 +149,29 @@ test('a national news refresh does not refresh a local edition', function () {
 
     $this->actingAs($user)->postJson('/api/v1/news/refresh', ['scope' => 'national'])
         ->assertOk()
-        ->assertJsonPath('data.created', 10);
+        ->assertJsonPath('data.created', 20);
 
-    expect(NewsItem::query()->where('scope', 'national')->count())->toBe(10)
+    expect(NewsItem::query()->where('scope', 'national')->count())->toBe(20)
         ->and(NewsItem::query()->where('scope', 'local')->count())->toBe(0);
+});
+
+test('create-data keeps twenty national and twenty per connected province', function () {
+    $user = User::factory()->create();
+    InstagramAccount::factory()->for($user)->create(['location' => 'Jawa Barat']);
+    InstagramAccount::factory()->for($user)->create(['location' => 'Kalimantan Selatan']);
+
+    NewsItem::factory()->count(25)->create();
+    NewsItem::factory()->count(25)->local('id-jawa-barat')->create();
+    NewsItem::factory()->count(25)->local('id-kalimantan-selatan')->create();
+    NewsItem::factory()->count(25)->local('id-bali')->create();
+
+    $news = collect($this->actingAs($user)->getJson('/api/v1/create-data')
+        ->assertOk()
+        ->json('data.news'));
+
+    expect($news->where('scope', 'national'))->toHaveCount(20)
+        ->and($news->where('locationId', 'id-jawa-barat'))->toHaveCount(20)
+        ->and($news->where('locationId', 'id-kalimantan-selatan'))->toHaveCount(20)
+        ->and($news->where('locationId', 'id-bali'))->toHaveCount(0)
+        ->and($news)->toHaveCount(60);
 });

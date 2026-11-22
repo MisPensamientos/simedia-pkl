@@ -37,7 +37,21 @@ class BatchController extends Controller
                 'template_id' => $account->template_id,
                 'profile_picture_url' => $account->profile_picture_url,
             ])->values(),
-            'news' => NewsItem::query()->orderByDesc('published_at')->limit(40)->get()->map(fn (NewsItem $item): array => [
+            'news' => (function () use ($provinces) {
+                $locationIds = collect(Provinces::all())->whereIn('name', $provinces)->pluck('id')->all();
+                $national = NewsItem::query()->where('scope', 'national')->orderByDesc('published_at')->limit(20)->get();
+                $local = $locationIds === []
+                    ? collect()
+                    : NewsItem::query()
+                        ->where('scope', 'local')
+                        ->whereIn('location_id', $locationIds)
+                        ->orderByDesc('published_at')
+                        ->get()
+                        ->groupBy('location_id')
+                        ->flatMap(fn ($items) => $items->take(20));
+
+                return $national->concat($local)->sortByDesc('published_at')->values();
+            })()->map(fn (NewsItem $item): array => [
                 'id' => $item->id,
                 'title' => $item->title,
                 'source' => $item->source,

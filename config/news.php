@@ -47,11 +47,11 @@ return [
     'feed_hosts' => [
         '.antaranews.com', '.kompas.com', 'indeks.kompas.com', 'search.kompas.com',
         '.detik.com', '.kumparan.com', 'lapi.kumparan.com', '.narasi.tv',
-        '.cnnindonesia.com', '.cnbcindonesia.com',
+        '.cnnindonesia.com', '.cnbcindonesia.com', '.tribunnews.com',
     ],
 
-    /** Ten cards per edition, the same visible count the Instagram picker uses. */
-    'limit' => 10,
+    /** Twenty cards per edition, the visible count the article picker uses. */
+    'limit' => 20,
 
     /** A national refresh needs at least this many publishers before it may replace the old set. */
     'min_sources' => 2,

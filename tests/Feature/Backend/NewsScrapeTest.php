@@ -274,7 +274,7 @@ test('the kompas index reader follows article links and reads their meta', funct
         ->and($candidates[0]['date'])->not->toBe('');
 });
 
-test('the DKI collector asks Antara metro, Kompas, and Detik for Jakarta candidates', function () {
+test('the DKI collector asks Antara metro and Detik for Jakarta candidates', function () {
     Http::preventStrayRequests();
 
     Http::fake([
@@ -284,14 +284,6 @@ test('the DKI collector asks Antara metro, Kompas, and Detik for Jakarta candida
             .'<link>https://www.antaranews.com/berita/9001/kartu-jakarta</link>'
             .'<pubDate>Thu, 12 Nov 2026 09:00:00 +0700</pubDate>'
             .'</item></channel></rss>'
-        ),
-        'https://search.kompas.com/*' => Http::response(
-            '<a class="article-link" href="https://www.kompas.com/read/2026/11/12/kompas-jakarta">Kompas Jakarta</a>'
-        ),
-        'https://www.kompas.com/read/*' => Http::response(
-            '<meta property="og:title" content="Kompas Jakarta" />'
-            .'<meta property="article:published_time" content="2026-11-12T01:00:00+00:00" />'
-            .'<meta property="og:image" content="https://asset.kompas.com/jakarta.jpg" />'
         ),
         'https://www.detik.com/search/*' => Http::response(
             '<a href="https://news.detik.com/berita/d-7001/jakarta">Detik Jakarta</a>'
@@ -311,8 +303,19 @@ test('the DKI collector asks Antara metro, Kompas, and Detik for Jakarta candida
 
     $sources = array_map(fn (array $row): string => NewsSourceNormalizer::class, $candidates);
 
-    expect($candidates)->toHaveCount(3)
+    expect($candidates)->toHaveCount(2)
         ->and(array_column($candidates, 'title'))->toContain('Kartu Layanan Gratis DKI Jakarta')
-        ->and(array_column($candidates, 'title'))->toContain('Kompas Jakarta')
         ->and(array_column($candidates, 'title'))->toContain('Detik Jakarta');
+});
+
+test('a feed that declares US-ASCII but sends UTF-8 bytes still parses', function () {
+    $xml = '<?xml version="1.0" encoding="US-ASCII"?><rss version="2.0"><channel><item>'
+        .'<title>Berita lokal</title><link>https://banjarmasin.tribunnews.com/kalsel/1/a</link>'
+        .'<pubDate>Thu, 12 Nov 2026 09:00:00 +0700</pubDate>'
+        ."<description>Ruang\u{00a0}berita</description></item></channel></rss>";
+
+    $candidates = app(NewsFetcher::class)->candidates($xml);
+
+    expect($candidates)->toHaveCount(1)
+        ->and($candidates[0]['title'])->toBe('Berita lokal');
 });

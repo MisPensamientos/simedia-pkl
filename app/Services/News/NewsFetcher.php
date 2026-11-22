@@ -105,6 +105,13 @@ final class NewsFetcher
             return [];
         }
 
+        // Some regional feeds declare US-ASCII while sending UTF-8 bytes (Tribunnews uses a
+        // non-breaking space in a description). libxml then refuses the whole document; the bytes
+        // are valid UTF-8, so replace only the declaration.
+        if (mb_check_encoding($xml, 'UTF-8')) {
+            $xml = preg_replace('/^\s*<\?xml[^>]*\?>/i', '<?xml version="1.0" encoding="UTF-8"?>', $xml) ?? $xml;
+        }
+
         $previous = libxml_use_internal_errors(true);
         $document = simplexml_load_string($xml, 'SimpleXMLElement', LIBXML_NONET);
         libxml_clear_errors();

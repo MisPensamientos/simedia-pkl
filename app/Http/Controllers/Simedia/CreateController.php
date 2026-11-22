@@ -12,6 +12,7 @@ use App\Models\InstagramPost;
 use App\Models\NewsItem;
 use App\Models\Template;
 use App\Services\Templates\DefaultTemplateSeeder;
+use App\Support\Provinces;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -33,14 +34,25 @@ class CreateController extends Controller
             ->orderBy('id')
             ->get();
 
-        $news = NewsItem::query()
-            ->orderByDesc('published_at')
-            ->limit(60)
-            ->get();
-
         // Reference posts follow the accounts' provinces: the picker shows what the last refresh
         // stored, and the Apify call happens only when the operator presses Refresh.
         $provinces = $accounts->pluck('location')->filter()->unique()->values()->all();
+        $locationIds = collect(Provinces::all())->whereIn('name', $provinces)->pluck('id')->all();
+        $national = NewsItem::query()
+            ->where('scope', 'national')
+            ->orderByDesc('published_at')
+            ->limit(20)
+            ->get();
+        $local = $locationIds === []
+            ? collect()
+            : NewsItem::query()
+                ->where('scope', 'local')
+                ->whereIn('location_id', $locationIds)
+                ->orderByDesc('published_at')
+                ->get()
+                ->groupBy('location_id')
+                ->flatMap(fn ($items) => $items->take(20));
+        $news = $national->concat($local)->sortByDesc('published_at')->values();
 
         $posts = InstagramPost::query()
             ->whereIn('location', $provinces)

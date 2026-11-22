@@ -89,7 +89,7 @@ Struktur yang masih berupa rencana dan belum ada: `Services/Cache` dan `Services
 | publication_state_logs | Riwayat status | Milik jadwal dan percobaan; `from_state` null pada transisi pertama |
 | post_metrics | Metrik harian per pos terbit | Milik pengguna, konten, dan akun |
 | instagram_posts | Post referensi hasil scrape per provinsi | Berdiri sendiri; diganti tiap refresh; satu baris per `location` + `short_code`; `usable` menyimpan verdict classifier, null untuk baris lama |
-| news_items | Artikel hasil `news:refresh` dan pencarian keyword | Berdiri sendiri; satu baris per URL per edisi; `sentiment`, `sentiment_reason`, `sentiment_at` diisi lazy saat artikel tampil di Sentiment |
+| news_items | Artikel hasil `news:refresh` dan pencarian keyword; edisi nasional dan lokal menyimpan hingga 20 artikel dengan gabungan Antara, Detik Regional, dan Tribunnews Daerah | Berdiri sendiri; satu baris per URL per edisi; `sentiment`, `sentiment_reason`, `sentiment_at` diisi lazy saat artikel tampil di Sentiment |
 | templates | Template kustom dan default milik pengguna; `config.html`/`config.css` menyimpan overlay `custom-overlay`, `config.designMode` memilih `shared` atau `per-role`, dan `config.roles.{cover,content,cta}` menyimpan desain per peran; `slug` unik per `user_id` | Milik pengguna; akun dan target konten merujuk `slug` |
 | sentiment_posts | Sepuluh post berita teratas per keyword, putusan kelas, dan tautan Content per stance | Milik pengguna; unik per `user_id` + `keyword` + `short_code`; `rank` 1–10, `score`, `ranked_at`; `contra_content_id`/`pro_content_id` null saat draf dihapus |
 

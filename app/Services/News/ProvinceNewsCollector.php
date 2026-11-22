@@ -29,18 +29,17 @@ final class ProvinceNewsCollector
     public function candidates(string $province, array $keywords): array
     {
         $query = $keywords[0] ?? $province;
-        $feed = Provinces::feedFor($province);
+        $feeds = Provinces::feedsFor($province);
 
-        if ($feed === null && $province === 'DKI Jakarta') {
-            $feed = 'https://www.antaranews.com/rss/metro.xml';
+        if ($province === 'DKI Jakarta') {
+            $feeds[] = 'https://www.antaranews.com/rss/metro.xml';
         }
 
-        $kompas = 'https://search.kompas.com/search?q='.rawurlencode($query).'&sort=latest';
+        $feeds = array_values(array_unique($feeds));
         $detik = 'https://www.detik.com/search/searchall?query='.rawurlencode($query);
 
         $roots = array_values(array_filter([
-            $feed,
-            $kompas,
+            ...$feeds,
             $detik,
             'https://lapi.kumparan.com/v2.0/rss/',
             'https://narasi.tv/sitemap/news.xml',
@@ -52,11 +51,10 @@ final class ProvinceNewsCollector
 
         $candidates = [];
 
-        if ($feed !== null) {
-            $this->merge($candidates, $this->rss($feed));
+        foreach ($feeds as $feedUrl) {
+            $this->merge($candidates, $this->rss($feedUrl));
         }
 
-        $this->merge($candidates, $this->searchPage($this->cache[$kompas] ?? null, '/https:\/\/[^"\'\\s]+\/read\/[^"\'\\s]+/'));
         $this->merge($candidates, $this->searchPage($this->cache[$detik] ?? null, '/https:\/\/[^"\'\\s]*detik\.com\/[^"\'\\s]*d-\d+[^"\'\\s]*/'));
 
         $this->merge($candidates, $this->rss('https://lapi.kumparan.com/v2.0/rss/'));

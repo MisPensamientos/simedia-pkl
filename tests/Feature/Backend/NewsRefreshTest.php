@@ -240,10 +240,10 @@ test('an account province with no keywords gets no edition instead of every stor
     expect(NewsItem::query()->where('scope', 'local')->count())->toBe(0);
 });
 
-test('the news configuration carries seven publishers and ten items', function () {
+test('the news configuration carries seven publishers and twenty items', function () {
     expect(config('news.sources'))->toHaveKeys([
         'Antara', 'CNN Indonesia', 'CNBC Indonesia', 'Kompas', 'Detik', 'Kumparan', 'Narasi TV',
-    ])->and(config('news.limit'))->toBe(10)
+    ])->and(config('news.limit'))->toBe(20)
         ->and(config('news.min_sources'))->toBe(2);
 });
 

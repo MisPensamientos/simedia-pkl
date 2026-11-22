@@ -24,6 +24,7 @@ final class NewsSourceNormalizer
     public const IMAGE_HOSTS = [
         'kompas.com', 'detik.net.id', 'detik.com', 'kumparan.com', 'narasi.tv',
         'antaranews.com', 'cnnindonesia.com', 'cnbcindonesia.com',
+        'tribunnews.com', 'tstatic.net',
     ];
 
     /**
@@ -40,6 +41,7 @@ final class NewsSourceNormalizer
         'detik.com' => 'Detik',
         'kumparan.com' => 'Kumparan',
         'narasi.tv' => 'Narasi TV',
+        'tribunnews.com' => 'Tribunnews',
     ];
 
     private const KUMPARAN_IMAGE_TRANSFORM = 'fl_progressive,fl_lossy,c_fill,f_auto,q_auto:best,w_512';
@@ -92,6 +94,23 @@ final class NewsSourceNormalizer
             $readIndex = array_search('read', $segments, true);
 
             return $readIndex !== false && count($segments) > $readIndex + 1;
+        }
+
+        if ($source === 'Tribunnews') {
+            // National Tribun paths use `/YYYY/MM/DD/slug`; the regional desks use
+            // `/section/<numeric id>/slug`. Both are articles; tag/index pages are not.
+            foreach ($segments as $index => $segment) {
+                if (preg_match('/^\d{4}$/', $segment) === 1) {
+                    return preg_match('/^\d{2}$/', $segments[$index + 1] ?? '') === 1
+                        && preg_match('/^\d{2}$/', $segments[$index + 2] ?? '') === 1
+                        && isset($segments[$index + 3])
+                        && $segments[$index + 3] !== '';
+                }
+            }
+
+            return count($segments) >= 3
+                && ctype_digit($segments[1] ?? '')
+                && strlen($segments[1]) >= 4;
         }
 
         if ($source === 'Detik') {
@@ -259,7 +278,7 @@ final class NewsSourceNormalizer
      * @param  array{key: string, scope: string, location_id: string|null, category: string, keywords?: list<string>, fallback_keyword?: string}  $feed
      * @return array{items: array<int, array<string, mixed>>, rejected: array<int, array<string, string>>, duplicate_count: int, source_counts: array<string, int>}
      */
-    public function normalize(array $candidates, array $feed, int $limit = 10, int $maxPerSource = 2): array
+    public function normalize(array $candidates, array $feed, int $limit = 20, int $maxPerSource = 2): array
     {
         $buckets = [];
         $rejected = [];
@@ -411,7 +430,7 @@ final class NewsSourceNormalizer
      * @param  array<int, array<string, mixed>>  $items
      * @return array{items: array<int, array<string, mixed>>, source_counts: array<string, int>}
      */
-    public function pickBalanced(array $items, int $limit = 10): array
+    public function pickBalanced(array $items, int $limit = 20): array
     {
         $buckets = [];
 

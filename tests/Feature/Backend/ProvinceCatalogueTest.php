@@ -1,5 +1,6 @@
 <?php
 
+use App\Services\News\NewsRefresher;
 use App\Support\Provinces;
 
 test('the catalogue lists thirty eight provinces without duplicates', function () {
@@ -43,4 +44,19 @@ test('the reader groups provinces by island for the picker', function () {
     expect($grouped)->toHaveKey('Jawa')
         ->and($grouped['Jawa'])->toContain('Jawa Barat')
         ->and(array_sum(array_map('count', $grouped)))->toBe(38);
+});
+
+test('every regional feed is a verified publisher host and feedsFor merges them', function () {
+    $urls = Provinces::feedsFor('Kalimantan Selatan');
+
+    expect($urls)->toContain('https://kalsel.antaranews.com/rss/terkini.xml')
+        ->and($urls)->toContain('https://www.detik.com/kalimantan/rss')
+        ->and($urls)->toContain('https://banjarmasin.tribunnews.com/rss')
+        ->and(array_unique($urls))->toBe($urls);
+
+    foreach (config('regions.provinces') as $province) {
+        foreach (($province['feeds'] ?? []) as $url) {
+            expect(NewsRefresher::isAllowedFeed($url))->toBeTrue();
+        }
+    }
 });

@@ -37,7 +37,7 @@ final class NewsRefresher
      * @param  list<string>|null  $provinces
      * @return array{stored: int, created: int, lines: list<string>, warnings: list<string>}
      */
-    public function refresh(?string $only = null, bool $dryRun = false, int $limit = 10, ?array $provinces = null): array
+    public function refresh(?string $only = null, bool $dryRun = false, int $limit = 20, ?array $provinces = null): array
     {
         $limit = max(1, $limit);
 
@@ -87,9 +87,9 @@ final class NewsRefresher
                 ->where('location_id', $edition['location_id'])
                 ->count();
 
-            // A national edition needs ten items from at least two publishers, with no publisher
+            // A national edition needs the full limit from at least two publishers, with no publisher
             // above half. Otherwise the previous complete set stays; a partial run must not replace
-            // ten good cards with six from one outlet.
+            // twenty good cards with six from one outlet.
             if ($edition['scope'] === 'national' && $existing > 0 && (
                 $total < $limit
                 || count($counts) < (int) config('news.min_sources', 2)
@@ -232,7 +232,7 @@ final class NewsRefresher
                 continue;
             }
 
-            // New wins at the same URL; the old row is only kept to fill the ten.
+            // New wins at the same URL; the old row is only kept to fill the edition.
             $combined[$item['url']] = $item;
         }
 
