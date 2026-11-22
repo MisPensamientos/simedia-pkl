@@ -240,3 +240,21 @@ test('a redirected image import leaves no files in the app temp directory', func
 
     expect(glob($directory.'/*') ?: [])->toBe([]);
 });
+
+test('a wrapped on_headers oversize exception keeps the too-large message', function () {
+    importGuard();
+    Storage::fake('public');
+    Log::spy();
+    Http::fake(fn () => throw new ConnectionException(
+        'An error was encountered during the on_headers event',
+        0,
+        new RuntimeException('The media is too large.'),
+    ));
+
+    $this->actingAs(User::factory()->create())
+        ->postJson('/api/v1/media/import', importRequest('https://example.com/huge.jpg'))
+        ->assertStatus(422)
+        ->assertJsonPath('errors.url.0', 'The media is too large.');
+
+    Log::shouldNotHaveReceived('warning');
+});

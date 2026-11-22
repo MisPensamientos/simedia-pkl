@@ -99,19 +99,25 @@ final class MediaImporter
         }
 
         for ($hop = 0; $hop <= 5; $hop++) {
+            $tooLarge = false;
+
             try {
                 $response = Http::withOptions([
                     'allow_redirects' => false,
                     'sink' => $temp,
-                    'on_headers' => function ($response) use ($limit): void {
+                    'on_headers' => function ($response) use ($limit, &$tooLarge): void {
                         $length = $response->getHeaderLine('Content-Length');
 
                         if (is_numeric($length) && (int) $length > $limit) {
+                            $tooLarge = true;
+
                             throw new \RuntimeException('The media is too large.');
                         }
                     },
-                    'progress' => function (int $downloadTotal, int $downloaded) use ($limit): void {
+                    'progress' => function (int $downloadTotal, int $downloaded) use ($limit, &$tooLarge): void {
                         if ($downloaded > $limit) {
+                            $tooLarge = true;
+
                             throw new \RuntimeException('The media is too large.');
                         }
                     },
@@ -121,17 +127,18 @@ final class MediaImporter
                     throw $exception;
                 }
 
+                if ($tooLarge || $this->isTooLargeException($exception)) {
+                    throw ValidationException::withMessages(['url' => 'The media is too large.']);
+                }
+
                 Log::warning('Media import HTTP download failed.', [
                     'url' => $url,
                     'exception' => $exception::class,
                     'message' => $exception->getMessage(),
+                    'previous' => $exception->getPrevious()?->getMessage(),
                 ]);
 
-                throw ValidationException::withMessages([
-                    'url' => str_contains(strtolower($exception->getMessage()), 'too large')
-                        ? 'The media is too large.'
-                        : 'The media could not be downloaded.',
-                ]);
+                throw ValidationException::withMessages(['url' => 'The media could not be downloaded.']);
             }
 
             if (in_array($response->status(), [301, 302, 303, 307, 308], true)) {
@@ -259,6 +266,17 @@ final class MediaImporter
         }
 
         return [$mime, $mime === 'video/quicktime' ? 'mov' : 'mp4'];
+    }
+
+    private function isTooLargeException(Throwable $exception): bool
+    {
+        for ($current = $exception; $current !== null; $current = $current->getPrevious()) {
+            if (str_contains(strtolower($current->getMessage()), 'too large')) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private function ensureTempFile(Response $response, string $temp): void
