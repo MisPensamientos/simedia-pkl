@@ -46,6 +46,8 @@ export type TemplateSlideProps = {
   imageLoading?: 'eager' | 'lazy'
   /** Draw only the template layers, with no photo or canvas background, for a video overlay. */
   transparent?: boolean
+  /** When false, only the media frame is drawn; no template text, footer, tag, scrim, or CTA. */
+  templateEnabled?: boolean
   /** When present, the photo layer plays this video instead of drawing a picture. */
   videoUrl?: string
   videoPoster?: string | null
@@ -143,13 +145,15 @@ const Photo = ({
   framing,
   aspect,
   backdrop,
-  loading = 'lazy'
+  loading = 'lazy',
+  scrim = true
 }: {
   url: string | null
   framing: MediaFraming
   aspect: WizardAspect
   backdrop?: TemplateBackdrop
   loading?: 'eager' | 'lazy'
+  scrim?: boolean
 }) => {
   const frameAspect = aspect === '9/16' ? 9 / 16 : aspect === '1/1' ? 1 : aspect === '16/9' ? 16 / 9 : 4 / 5
   // Until the image decodes the frame's own ratio stands in; the first paint then matches what
@@ -192,9 +196,11 @@ const Photo = ({
 
   return (
     <>
-      <img src={url} alt='' aria-hidden='true' className='absolute inset-0 size-full scale-110 object-cover opacity-35 blur-2xl'
-        loading={loading}
-        decoding='async' />
+      {scrim && (
+        <img src={url} alt='' aria-hidden='true' className='absolute inset-0 size-full scale-110 object-cover opacity-35 blur-2xl'
+          loading={loading}
+          decoding='async' />
+      )}
       <div className='absolute inset-0' style={{ transform: photo.wrapper }}>
         <img
           src={url}
@@ -211,11 +217,13 @@ const Photo = ({
           style={{ transform: `translate(-50%, -50%) ${photo.image}` }}
         />
       </div>
-      <div
-        aria-hidden='true'
-        className='absolute inset-0'
-        style={{ background: PHOTO_SCRIM }}
-      />
+      {scrim && (
+        <div
+          aria-hidden='true'
+          className='absolute inset-0'
+          style={{ background: PHOTO_SCRIM }}
+        />
+      )}
     </>
   )
 }
@@ -544,6 +552,7 @@ export const TemplateSlide = ({
   onVideoTimeUpdate,
   onVideoPlayingChange,
   framing,
+  templateEnabled = true,
   category = 'BERITA',
   headline,
   opening,
@@ -557,6 +566,7 @@ export const TemplateSlide = ({
   const resolvedRole: TemplateRole = role ?? (isSlide ? 'content' : 'single')
   const isContent = resolvedRole === 'content'
   const isCta = resolvedRole === 'cta'
+  const showTemplate = templateEnabled !== false
   const creditLines = isCta ? [] : creditLinesFor({ showSource, newsSource })
   const style = normalizeTextStyle(textStyle)
   const t = tokens(aspect, style)
@@ -656,14 +666,14 @@ export const TemplateSlide = ({
           onPlayingChange={onVideoPlayingChange}
         />
       ) : (
-        <Photo url={imageUrl} framing={framing} aspect={aspect} backdrop={backdrop} loading={imageLoading} />
+        <Photo url={imageUrl} framing={framing} aspect={aspect} backdrop={backdrop} loading={imageLoading} scrim={showTemplate} />
       )}
 
-      {transparent && (
+      {transparent && showTemplate && (
         <div aria-hidden='true' className='absolute inset-0' style={{ background: PHOTO_SCRIM }} />
       )}
 
-      {layout === 'instadeck-card' ? (
+      {!showTemplate ? null : layout === 'instadeck-card' ? (
         <InstaDeckCard
           role={resolvedRole}
           title={title}
@@ -740,10 +750,12 @@ export const TemplateSlide = ({
         </div>
       )}
 
-      <CreditLines
-        lines={creditLines}
-        className='absolute top-[2.2%] right-[4%] z-20 max-w-[70%] items-end text-right'
-      />
+      {showTemplate && (
+        <CreditLines
+          lines={creditLines}
+          className='absolute top-[2.2%] right-[4%] z-20 max-w-[70%] items-end text-right'
+        />
+      )}
     </div>
   )
 }

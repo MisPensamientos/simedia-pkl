@@ -1,5 +1,6 @@
 import { CaretDownIcon } from '@phosphor-icons/react'
 
+import { isSlideTemplateEnabled } from '@/lib/wizard'
 import { cn } from '@/lib/utils'
 import type { WizardDraft, WizardStep } from '@/types/wizard'
 
@@ -40,7 +41,7 @@ export const missingForStep = (step: WizardStep, draft: WizardDraft): MissingFie
       missing.push({ label: 'Hashtags', fieldId: 'content-hashtags', tab: 'caption' })
     }
 
-    if (!draft.headline.trim()) {
+    if (isSlideTemplateEnabled(draft.slides[0]) && !draft.headline.trim()) {
       missing.push({ label: 'Cover title', fieldId: 'text-field-cover_title', tab: 'text', slideIndex: 0 })
     }
 
@@ -54,6 +55,10 @@ export const missingForStep = (step: WizardStep, draft: WizardDraft): MissingFie
 
     middle.forEach((slide, index) => {
       const position = index + 2
+
+      if (!isSlideTemplateEnabled(slide)) {
+        return
+      }
 
       if (!slide.headline.trim()) {
         missing.push({
@@ -74,7 +79,7 @@ export const missingForStep = (step: WizardStep, draft: WizardDraft): MissingFie
       }
     })
 
-    if (closing && closing !== cover && !closing.headline.trim()) {
+    if (closing && closing !== cover && isSlideTemplateEnabled(closing) && !closing.headline.trim()) {
       const position = draft.slides.length
 
       missing.push({
@@ -85,7 +90,7 @@ export const missingForStep = (step: WizardStep, draft: WizardDraft): MissingFie
       })
     }
 
-    if (closing && closing !== cover && !closing.body.trim()) {
+    if (closing && closing !== cover && isSlideTemplateEnabled(closing) && !closing.body.trim()) {
       const position = draft.slides.length
 
       missing.push({

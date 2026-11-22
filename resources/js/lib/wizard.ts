@@ -41,6 +41,10 @@ export const flowSetupCount = (ai: boolean): number => (ai ? SETUP_STEPS.length 
 
 export const DEFAULT_FRAMING: MediaFraming = { fit: 'cover', x: 50, y: 50, zoom: 1 }
 
+/** Older rows have no flag; only an explicit false turns the overlay off. */
+export const isSlideTemplateEnabled = (slide: Pick<WizardSlide, 'templateEnabled'> | null | undefined): boolean =>
+  slide?.templateEnabled !== false
+
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value))
 
 /** Normalises framing from state or from an older media row. */
@@ -240,7 +244,7 @@ export const stepComplete = (step: WizardStep, draft: WizardDraft): boolean => {
         return false
       }
 
-      if (!draft.headline.trim()) {
+      if (isSlideTemplateEnabled(draft.slides[0]) && !draft.headline.trim()) {
         return false
       }
 
@@ -257,9 +261,8 @@ export const stepComplete = (step: WizardStep, draft: WizardDraft): boolean => {
 
       // The cover continues its main headline; the closing slide owns both its conclusion title and closing text.
       return (
-        contentSlides.every((slide) => slide.headline.trim() && slide.body.trim()) &&
-        Boolean(ctaSlide?.headline.trim()) &&
-        Boolean(ctaSlide?.body.trim())
+        contentSlides.every((slide) => !isSlideTemplateEnabled(slide) || (slide.headline.trim() && slide.body.trim())) &&
+        (!ctaSlide || !isSlideTemplateEnabled(ctaSlide) || (Boolean(ctaSlide?.headline.trim()) && Boolean(ctaSlide?.body.trim())))
       )
     }
 
@@ -477,11 +480,53 @@ export const draftFromContent = (content: Content, accountHandle: string): Parti
     slides: seeds.map((slide, index) => ({
       ...slide,
       headline: version?.slide_headlines?.[index]?.trim() || slide.headline,
-      body: version?.slide_bodies?.[index]?.trim() || slide.body
+      body: version?.slide_bodies?.[index]?.trim() || slide.body,
+      templateEnabled: version?.slide_template_enabled?.[index] !== false
     })),
     templateId: content.targets?.[0]?.template_id ?? null,
     textStyle: normalizeTextStyle(content.text_style),
     imageStyle: content.image_style
+  }
+}
+
+/**
+ * Move one slide and its media together, keeping the cover's root text in sync.
+ *
+ * The cover's words live on the draft root rather than in slides[0], so normalise them into the
+ * slide array before the move and copy the new first slide back out afterwards.
+ */
+export const reorderDraftSlides = (draft: WizardDraft, from: number, to: number): WizardDraft => {
+  const slides = Array.isArray(draft.slides) ? draft.slides : []
+  const media = Array.isArray(draft.media) ? draft.media : []
+
+  if (from === to || from < 0 || to < 0 || from >= slides.length || to >= slides.length) {
+    return draft
+  }
+
+  const nextSlides = slides.map((slide, index) =>
+    index === 0 ? { ...slide, headline: draft.headline, body: draft.opening } : slide
+  )
+  const nextMedia = [...media]
+  const [movedSlide] = nextSlides.splice(from, 1)
+  const [movedMedia] = nextMedia.splice(from, 1)
+
+  if (movedSlide === undefined || movedMedia === undefined) {
+    return draft
+  }
+
+  nextSlides.splice(to, 0, movedSlide)
+  nextMedia.splice(to, 0, movedMedia)
+  const format = formatForMedia(nextMedia)
+
+  return {
+    ...draft,
+    media: nextMedia,
+    slides: nextSlides,
+    format,
+    aspect: defaultAspectForMedia(nextMedia, draft.aspect),
+    slideCount: Math.max(1, nextMedia.length),
+    headline: nextSlides[0]?.headline ?? '',
+    opening: nextSlides[0]?.body ?? ''
   }
 }
 
@@ -516,7 +561,11 @@ export const renderFingerprint = (
       clipEnd: item.clipEnd ?? null,
       keepAudio: item.keepAudio !== false
     })),
-    slides: draft.slides.map((slide) => ({ headline: slide.headline, body: slide.body }))
+    slides: draft.slides.map((slide) => ({
+      headline: slide.headline,
+      body: slide.body,
+      templateEnabled: isSlideTemplateEnabled(slide)
+    }))
   })
 
   let hash = 2166136261
@@ -587,6 +636,7 @@ export const buildSavePayload = (
     slide_cover_selected: draft.media.map((media) =>
       media.kind === 'video' ? media.coverSelected === true : null
     ),
+    slide_template_enabled: slides.map((slide) => isSlideTemplateEnabled(slide)),
     draft_ready: true
   }
 }

@@ -46,6 +46,7 @@ export type ContentVersion = {
   slide_covers?: (string | null)[]
   slide_cover_selected?: (boolean | null)[]
   slide_template_overlays?: (string | null)[]
+  slide_template_enabled?: (boolean | null)[] | null
 }
 
 export type ContentTarget = {

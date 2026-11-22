@@ -19,6 +19,7 @@ import {
   formatForMediaCount,
   locksStaticFields,
   normalizeFraming,
+  reorderDraftSlides,
   slidesFor,
   stepComplete
 } from '@/lib/wizard'
@@ -305,35 +306,16 @@ export const CreateWizard = ({ accounts, account, initialDraft, startAt, templat
     }
 
     setDirty(true)
-    setDraft((current) => {
-      if (from < 0 || to < 0 || from >= current.media.length || to >= current.media.length) {
-        return current
-      }
-
-      const media = [...current.media]
-      const slides = [...current.slides]
-      const [movedMedia] = media.splice(from, 1)
-      const [movedSlide] = slides.splice(from, 1)
-
-      media.splice(to, 0, movedMedia)
-
-      if (movedSlide) {
-        slides.splice(to, 0, movedSlide)
-      }
-
-      const format = formatForMedia(media)
-      const aspect = defaultAspectForMedia(media, current.aspect)
-
-      return {
-        ...current,
-        media,
-        slides,
-        format,
-        aspect,
-        slideCount: Math.max(1, media.length)
-      }
-    })
+    setDraft((current) => reorderDraftSlides(current, from, to))
     setActiveSlide(to)
+  }
+
+  const toggleSlideTemplate = (slideIndex: number, enabled: boolean) => {
+    setDirty(true)
+    setDraft((current) => ({
+      ...current,
+      slides: current.slides.map((slide, index) => (index === slideIndex ? { ...slide, templateEnabled: enabled } : slide))
+    }))
   }
 
   const replaceMedia = (id: string, file: File) => {
@@ -721,6 +703,8 @@ export const CreateWizard = ({ accounts, account, initialDraft, startAt, templat
               media: current.media.map((item) => (item.id === id ? { ...item, ...patch } : item))
             }))}
             onReplaceSlideMedia={replaceSlideMediaFromUrl}
+            onToggleSlideTemplate={toggleSlideTemplate}
+            onReorderSlide={reorderMedia}
             tab={detailTab}
             onTabChange={setDetailTab}
             invalidFields={missing.map((field) => field.fieldId)}

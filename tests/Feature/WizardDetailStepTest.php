@@ -216,3 +216,41 @@ test('detail exposes a media URL tab and the wizard connects imported media to t
         ->and($wizard)->toContain("toast.success('Slide media updated.')")
         ->and($notice)->toContain("DetailTabKey = 'text' | 'caption' | 'media' | 'crop'");
 });
+
+test('detail exposes a per-slide template toggle and order controls', function () {
+    $detail = file_get_contents(resource_path('js/components/simedia/wizard/DetailStep.tsx'));
+    $wizard = file_get_contents(resource_path('js/components/simedia/wizard/CreateWizard.tsx'));
+
+    expect($detail)->toContain('Use template')
+        ->and($detail)->toContain('onToggleSlideTemplate')
+        ->and($detail)->toContain('onReorderSlide')
+        ->and($detail)->toContain('Move left')
+        ->and($detail)->toContain('Move right')
+        ->and($detail)->toContain('Template overlay is off for this slide. Raw media will be published.')
+        ->and($detail)->toContain('templateEnabled={slideTemplateEnabled}')
+        ->and($wizard)->toContain('reorderDraftSlides')
+        ->and($wizard)->toContain('toggleSlideTemplate')
+        ->and($wizard)->toContain('onReorderSlide={reorderMedia}');
+});
+
+test('renderers and validation honor disabled slide templates', function () {
+    $template = file_get_contents(resource_path('js/components/simedia/wizard/TemplateSlide.tsx'));
+    $snapshot = file_get_contents(resource_path('js/lib/slide-snapshot.ts'));
+    $flow = file_get_contents(resource_path('js/components/simedia/create/CreateFlow.tsx'));
+    $publication = file_get_contents(resource_path('js/components/simedia/wizard/PublicationStep.tsx'));
+    $preview = file_get_contents(resource_path('js/components/simedia/content/ContentPreview.tsx'));
+    $notice = file_get_contents(resource_path('js/components/simedia/wizard/WizardValidationNotice.tsx'));
+    $lib = file_get_contents(resource_path('js/lib/wizard.ts'));
+
+    expect($template)->toContain('templateEnabled?: boolean')
+        ->and($template)->toContain('showTemplate')
+        ->and($snapshot)->toContain('templateEnabled')
+        ->and($flow)->toContain('isSlideTemplateEnabled(draft.slides[index])')
+        ->and($flow)->toContain('templateEnabled: isSlideTemplateEnabled(row)')
+        ->and($publication)->toContain('templateEnabled={isSlideTemplateEnabled(row)}')
+        ->and($preview)->toContain('slide_template_enabled')
+        ->and($notice)->toContain('isSlideTemplateEnabled')
+        ->and($lib)->toContain('reorderDraftSlides')
+        ->and($lib)->toContain('templateEnabled: isSlideTemplateEnabled(slide)')
+        ->and($lib)->toContain('slide_template_enabled: slides.map');
+});

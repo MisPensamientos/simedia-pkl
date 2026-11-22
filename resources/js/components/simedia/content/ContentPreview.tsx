@@ -5,7 +5,7 @@ import { VideoPlayToggle } from '@/components/simedia/VideoPlayToggle'
 import { TEMPLATES } from '@/configs/templates'
 import { slideUrls } from '@/lib/content-grid'
 import { normalizeTextStyle } from '@/lib/text-style'
-import { DEFAULT_FRAMING, displayAccountHandle } from '@/lib/wizard'
+import { DEFAULT_FRAMING, displayAccountHandle, isSlideTemplateEnabled } from '@/lib/wizard'
 import { displayMediaUrl, displayMediaUrls } from '@/lib/media-preview'
 import { cn } from '@/lib/utils'
 import type { Content } from '@/types/narvia-types'
@@ -97,6 +97,7 @@ export const ContentPreview = ({
       handle={displayAccountHandle(handle ?? version?.cover_handle ?? '')}
       textStyle={normalizeTextStyle(content.text_style)}
       role={role}
+      templateEnabled={isSlideTemplateEnabled({ templateEnabled: version?.slide_template_enabled?.[slideIndex] !== false })}
       className={playable && videoUrl ? 'h-full! w-full!' : className}
     />
   )

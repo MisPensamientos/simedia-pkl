@@ -23,6 +23,7 @@ export type SlideSnapshot = {
   handle: string
   textStyle: TextStyle
   role: TemplateRole
+  templateEnabled?: boolean
   slideIndex?: number
   slideCount?: number
   showSource?: boolean
@@ -161,6 +162,7 @@ export const snapshotSlide = async (slide: SlideSnapshot): Promise<Blob> => {
         handle: slide.handle,
         textStyle: slide.textStyle,
         role: slide.role,
+        templateEnabled: slide.templateEnabled !== false,
         // The host already has the exact canvas box for this aspect; filling it keeps the export
         // dimensions independent of the ratio fallback.
         className: 'h-full! w-full!'
@@ -235,6 +237,7 @@ export const snapshotTemplateOverlay = async (slide: SlideOverlaySnapshot): Prom
         handle: slide.handle,
         textStyle: slide.textStyle,
         role: slide.role,
+        templateEnabled: slide.templateEnabled !== false,
         className: 'h-full! w-full!'
       })
     )

@@ -80,6 +80,8 @@ export type WizardSlide = {
   headline: string
   body: string
   framing: MediaFraming
+  /** False publishes the raw media without the template overlay. */
+  templateEnabled?: boolean
 }
 
 export type WizardVersion = {
@@ -162,5 +164,6 @@ export type WizardSavePayload = {
   slide_audio: (boolean | null)[]
   slide_covers: (string | null)[]
   slide_cover_selected: (boolean | null)[]
+  slide_template_enabled: boolean[]
   draft_ready: true
 }

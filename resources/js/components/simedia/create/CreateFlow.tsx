@@ -16,6 +16,7 @@ import {
   flowSetupCount,
   flowSteps,
   formatForMediaCount,
+  isSlideTemplateEnabled,
   renderFingerprint,
   slidesFor
 } from '@/lib/wizard'
@@ -260,7 +261,8 @@ const renderSlides = async (
           body: cover ? draft.opening : (row?.body ?? ''),
           handle,
           textStyle: draft.textStyle,
-          role: closing ? 'cta' : cover ? (draft.format === 'Carousel' ? 'cover' : 'single') : 'content'
+          role: closing ? 'cta' : cover ? (draft.format === 'Carousel' ? 'cover' : 'single') : 'content',
+          templateEnabled: isSlideTemplateEnabled(row)
         })
 
         return uploadBlob(blob, `slide-${index + 1}.png`)
@@ -288,7 +290,7 @@ const uploadVideoOverlays = async (
 
   return Promise.all(
     draft.media.map(async (media, index) => {
-      if (media.kind !== 'video') {
+      if (media.kind !== 'video' || !isSlideTemplateEnabled(draft.slides[index])) {
         return null
       }
 

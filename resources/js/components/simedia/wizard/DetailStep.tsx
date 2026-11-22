@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 
-import { CircleDashedIcon, ImageSquareIcon } from '@phosphor-icons/react'
+import { ArrowLeftIcon, ArrowRightIcon, CircleDashedIcon, ImageSquareIcon } from '@phosphor-icons/react'
 
 import CarouselArrow from '@/components/simedia/CarouselArrow'
 import TemplateSlide, { type TemplateRole } from '@/components/simedia/wizard/TemplateSlide'
@@ -10,6 +10,7 @@ import SlideDots from '@/components/simedia/SlideDots'
 import VideoCoverPicker from '@/components/simedia/wizard/VideoCoverPicker'
 import DetailMediaTab from '@/components/simedia/wizard/DetailMediaTab'
 import { VideoTimeline, formatClipTime } from '@/components/simedia/wizard/VideoTimeline'
+import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
 import { Switch } from '@/components/ui/switch'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
@@ -19,7 +20,7 @@ import { TEXT_REWRITE_LIMITS, useTextRewrite, type RewriteField } from '@/hooks/
 import type { ImportedMedia } from '@/hooks/use-media-scrape'
 import { useSlideSwipe } from '@/hooks/use-slide-swipe'
 import { toast } from 'sonner'
-import { carouselSlideCount, displayAccountHandle } from '@/lib/wizard'
+import { carouselSlideCount, displayAccountHandle, isSlideTemplateEnabled } from '@/lib/wizard'
 import { videoMaxSeconds } from '@/lib/video-limits'
 import { cn } from '@/lib/utils'
 import type { NarviaTemplate } from '@/types/narvia-types'
@@ -67,6 +68,8 @@ export const DetailStep = ({
   onTextStyle,
   onMediaChange,
   onReplaceSlideMedia,
+  onToggleSlideTemplate,
+  onReorderSlide,
   onShowSource,
   onCreditInCaption,
   newsSource,
@@ -85,6 +88,8 @@ export const DetailStep = ({
   onTextStyle: (key: TextStyleKey, percent: number) => void
   onMediaChange: (id: string, patch: Partial<WizardMedia>) => void
   onReplaceSlideMedia?: (slideIndex: number, media: ImportedMedia) => void
+  onToggleSlideTemplate: (slideIndex: number, enabled: boolean) => void
+  onReorderSlide: (from: number, to: number) => void
   onShowSource: (value: boolean) => void
   onCreditInCaption: (value: boolean) => void
   newsSource?: string | null
@@ -102,6 +107,7 @@ export const DetailStep = ({
   const swipe = useSlideSwipe({ count: total, index: safeIndex, onChange: onActiveSlide })
   const slide = draft.slides[safeIndex] ?? null
   const activeMedia = draft.media[safeIndex] ?? null
+  const slideTemplateEnabled = isSlideTemplateEnabled(slide)
   const isVideo = activeMedia?.kind === 'video'
   const videoFrames = useVideoFrames(isVideo ? activeMedia : null)
   const previewVideo = useRef<HTMLVideoElement>(null)
@@ -179,6 +185,7 @@ export const DetailStep = ({
                   <TemplateSlide
                     aspect={draft.aspect}
                     layout={template?.layout}
+                    templateEnabled={slideTemplateEnabled}
                     slideIndex={safeIndex}
                     slideCount={total}
                                   showSource={draft.showSource}
@@ -223,6 +230,7 @@ export const DetailStep = ({
                 key={draft.slides[slideIndex]?.id ?? slideIndex}
                 aspect={draft.aspect}
                 layout={template?.layout}
+                templateEnabled={slideTemplateEnabled}
                 slideIndex={safeIndex}
                 slideCount={total}
                           showSource={draft.showSource}
@@ -310,6 +318,52 @@ export const DetailStep = ({
         <div className='no-scrollbar min-h-0 flex-1 overflow-y-auto'>
           <TabsContent value='text'>
             <div className='flex flex-col gap-4'>
+              <div className='border-border flex flex-col gap-2 border-b pb-3'>
+                <div className='flex items-center justify-between gap-3'>
+                  <Label htmlFor='slide-template-enabled' className='text-sm font-medium'>
+                    Use template
+                  </Label>
+                  <Switch
+                    id='slide-template-enabled'
+                    checked={slideTemplateEnabled}
+                    onCheckedChange={(enabled) => onToggleSlideTemplate(safeIndex, enabled)}
+                  />
+                </div>
+                {!slideTemplateEnabled ? (
+                  <p className='text-muted-foreground text-xs leading-4'>
+                    Template overlay is off for this slide. Raw media will be published.
+                  </p>
+                ) : null}
+                {total > 1 ? (
+                  <div className='flex items-center justify-between gap-2'>
+                    <span className='text-muted-foreground text-xs'>
+                      Slide {safeIndex + 1} of {total}
+                    </span>
+                    <div className='flex gap-1'>
+                      <Button
+                        type='button'
+                        size='sm'
+                        variant='outline'
+                        disabled={safeIndex === 0}
+                        onClick={() => onReorderSlide(safeIndex, safeIndex - 1)}
+                      >
+                        <ArrowLeftIcon aria-hidden='true' />
+                        Move left
+                      </Button>
+                      <Button
+                        type='button'
+                        size='sm'
+                        variant='outline'
+                        disabled={safeIndex >= total - 1}
+                        onClick={() => onReorderSlide(safeIndex, safeIndex + 1)}
+                      >
+                        Move right
+                        <ArrowRightIcon aria-hidden='true' />
+                      </Button>
+                    </div>
+                  </div>
+                ) : null}
+              </div>
               {isCoverSlide ? (
                 <>
                   <div className='flex flex-col gap-1.5'>
@@ -326,6 +380,8 @@ export const DetailStep = ({
                     />
                   </div>
 
+                  {slideTemplateEnabled ? (
+                    <>
                   <div className='flex flex-col gap-1.5'>
                     <Label htmlFor='content-category' className='text-sm font-medium'>
                       Category
@@ -378,10 +434,12 @@ export const DetailStep = ({
                     />
                     Show news source {newsSource ? `"Sumber: ${newsSource}"` : '(no source)'}
                   </label>
+                    </>
+                  ) : null}
                 </>
               ) : (
                 <>
-                  {isCtaSlide ? (
+                  {!slideTemplateEnabled ? null : isCtaSlide ? (
                     <>
                       <TextField
                         {...rewriteActions('slide_title', slide?.headline ?? '', (value) => slide && onSlideField(slide.id, 'headline', value))}

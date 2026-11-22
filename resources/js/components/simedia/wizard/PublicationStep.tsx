@@ -13,7 +13,7 @@ import { Label } from '@/components/ui/label'
 import { Separator } from '@/components/ui/separator'
 import { Switch } from '@/components/ui/switch'
 import { useSlideSwipe } from '@/hooks/use-slide-swipe'
-import { carouselSlideCount, displayAccountHandle, slidesFor, todayIsoDate } from '@/lib/wizard'
+import { carouselSlideCount, displayAccountHandle, isSlideTemplateEnabled, slidesFor, todayIsoDate } from '@/lib/wizard'
 import { cn } from '@/lib/utils'
 import type { InstagramAccount, NarviaTemplate } from '@/types/narvia-types'
 import type { WizardDraft, WizardSchedule } from '@/types/wizard'
@@ -180,6 +180,7 @@ export const PublicationStep = ({
                 handle={accountLabel}
                 textStyle={draft.textStyle}
                 role={closing ? 'cta' : cover ? (draft.format === 'Carousel' ? 'cover' : 'single') : 'content'}
+                templateEnabled={isSlideTemplateEnabled(row)}
               />
             )
           })}
