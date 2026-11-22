@@ -124,3 +124,27 @@ test('slot offsets are persisted and clamped by validation', function () {
         'config' => $config,
     ])->assertUnprocessable()->assertJsonValidationErrors('config.slotOffsets.category.y');
 });
+
+test('slot style colors are validated and stored', function () {
+    $user = User::factory()->create();
+    $config = templateConfig();
+    $config['slotStyles'] = [
+        'headline' => ['color' => '#FACC15'],
+        'card' => ['background' => '#1D3A8A'],
+        'category' => ['color' => '#111111', 'background' => '#FACC15'],
+    ];
+
+    $created = $this->actingAs($user)->postJson('/api/v1/templates', [
+        'name' => 'Colored template',
+        'config' => $config,
+    ])->assertCreated()->json('data');
+
+    expect($created['customConfig']['slotStyles']['card']['background'])->toBe('#1D3A8A');
+
+    $config['slotStyles']['headline']['color'] = 'red; background:url(https://evil.test)';
+
+    $this->actingAs($user)->postJson('/api/v1/templates', [
+        'name' => 'Unsafe colors',
+        'config' => $config,
+    ])->assertUnprocessable()->assertJsonValidationErrors('config.slotStyles.headline.color');
+});

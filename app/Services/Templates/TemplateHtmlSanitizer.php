@@ -21,7 +21,7 @@ class TemplateHtmlSanitizer
     ];
 
     private const ALLOWED_ATTRIBUTES = [
-        'class', 'style', 'data-hide-if-empty', 'viewbox', 'fill', 'stroke', 'd', 'xmlns',
+        'class', 'style', 'data-hide-if-empty', 'data-part', 'viewbox', 'fill', 'stroke', 'd', 'xmlns',
         'width', 'height', 'aria-hidden', 'role', 'x', 'y', 'rx', 'ry', 'cx', 'cy', 'r',
         'x1', 'y1', 'x2', 'y2', 'points', 'transform', 'stroke-width', 'stroke-linecap',
         'stroke-linejoin', 'opacity', 'fill-opacity', 'stroke-opacity',

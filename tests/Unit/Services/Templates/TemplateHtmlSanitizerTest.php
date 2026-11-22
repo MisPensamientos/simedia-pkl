@@ -16,7 +16,8 @@ test('unsafe html and attributes are removed while layout tags survive', functio
         ->and($clean)->not->toContain('onload')
         ->and($clean)->toContain('<h1>Title</h1>')
         ->and($clean)->toContain('<svg')
-        ->and($clean)->toContain('viewbox="0 0 10 10"');
+        ->and($clean)->toContain('viewbox="0 0 10 10"')
+        ->and((new TemplateHtmlSanitizer)->sanitizeHtml('<div data-part="card">x</div>'))->toContain('data-part="card"');
 });
 
 test('css is scoped and external or executable rules are removed', function () {

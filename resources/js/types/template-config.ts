@@ -2,6 +2,18 @@ export type SlotKey = 'category' | 'headline' | 'opening' | 'handle' | 'source'
 
 export type SlotOffset = { x: number; y: number }
 
+export type StyleTargetKey =
+  | 'category'
+  | 'headline'
+  | 'opening'
+  | 'handle'
+  | 'source'
+  | 'panel'
+  | 'card'
+  | 'ornament'
+
+export type ElementColorStyle = { color?: string | null; background?: string | null }
+
 export type CustomTemplateFrameKey = 'cover' | 'content' | 'cta'
 
 export type CustomTemplateConfig = {
@@ -23,6 +35,7 @@ export type CustomTemplateConfig = {
     paddingY: number
   }
   slotOffsets?: Partial<Record<SlotKey, SlotOffset>>
+  slotStyles?: Partial<Record<StyleTargetKey, ElementColorStyle>>
   slots: {
     category: boolean
     headline: boolean

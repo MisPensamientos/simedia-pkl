@@ -37,7 +37,10 @@ export const renderCustomTemplateHtml = (
   values: CustomTemplateValues,
   hiddenSlots: SlotKey[] = [],
 ): string => {
-  const withoutEmpty = html.replace(
+  const withSource = values.source.trim() !== '' && !/\{\{\s*source\s*\}\}/i.test(html)
+    ? html + '<div data-slot="source" style="position:absolute;top:4cqw;right:4cqw;font-size:2cqw;font-weight:600;padding:0.8cqw 1.8cqw;border-radius:999px;background:rgba(0,0,0,0.45);color:#ffffff;">{{source}}</div>'
+    : html
+  const withoutEmpty = withSource.replace(
     /<([a-z][\w-]*)([^>]*\bdata-hide-if-empty\b[^>]*)>(.*?)<\/\1>/gis,
     (full, _tag: string, _attributes: string, inner: string) => {
       const keys = placeholders(inner)

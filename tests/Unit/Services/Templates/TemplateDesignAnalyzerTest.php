@@ -108,7 +108,7 @@ test('the analysis prompt only allows the requested slots', function () {
     Http::assertSent(function ($request) {
         $text = (string) data_get($request->data(), 'contents.0.parts.0.text', '');
 
-        return str_contains($text, 'Use only these placeholders')
+        return str_contains($text, 'You MUST include EVERY ONE of these placeholders')
             && str_contains($text, '{{headline}}')
             && str_contains($text, 'Never include')
             && str_contains($text, '{{category}}')

@@ -9,7 +9,7 @@ import { creditLines as creditLinesFor } from '@/lib/photo-credit'
 import { normalizeTextStyle, textStyleCqw, textStyleScale } from '@/lib/text-style'
 import { cn } from '@/lib/utils'
 import type { MediaFraming, TextStyle, WizardAspect } from '@/types/wizard'
-import type { CustomTemplateConfig } from '@/types/template-config'
+import type { CustomTemplateConfig, StyleTargetKey } from '@/types/template-config'
 import type { TemplateBackdrop, TemplateLayout } from '@/types/narvia-types'
 
 const SIDE_INSET = '7%'
@@ -31,6 +31,8 @@ export type TemplateSlideProps = {
   customConfig?: CustomTemplateConfig | null
   /** When present, slot elements in the custom HTML become draggable. */
   onSlotOffsetChange?: (slot: SlotKey, offset: SlotOffset) => void
+  selectedTarget?: StyleTargetKey | null
+  onSelectTarget?: (target: StyleTargetKey | null) => void
   slideIndex?: number
   slideCount?: number
   showSource?: boolean
@@ -543,6 +545,8 @@ export const TemplateSlide = ({
   layout = 'narvia-default',
   customConfig = null,
   onSlotOffsetChange,
+  selectedTarget = null,
+  onSelectTarget,
   showSource = false,
   newsSource,
   accent,
@@ -670,9 +674,28 @@ export const TemplateSlide = ({
     ])
   }, [customConfig?.html, customConfig?.slots.category, customConfig?.slots.headline, customConfig?.slots.opening, customConfig?.slots.handle, customConfig?.slots.source, category, title, body, handle, showSource, newsSource])
 
+  const elementCss = Object.entries(customConfig?.slotStyles ?? {}).flatMap(([key, style]) => {
+    const declarations = []
+    if (typeof style?.color === 'string' && style.color !== '') {
+      declarations.push(`color: ${style.color} !important;`)
+      if (key === 'ornament') declarations.push(`fill: ${style.color} !important;`)
+    }
+    if (typeof style?.background === 'string' && style.background !== '') {
+      declarations.push(`background-color: ${style.background} !important;`)
+    }
+
+    return declarations.length > 0
+      ? `.simedia-tpl-overlay [data-slot="${key}"], .simedia-tpl-overlay [data-part="${key}"] { ${declarations.join(' ')} }`
+      : []
+  }).join('\n')
+  const selectionCss = selectedTarget === null
+    ? ''
+    : `.simedia-tpl-overlay [data-slot="${selectedTarget}"], .simedia-tpl-overlay [data-part="${selectedTarget}"] { outline: 2px solid #ffffff !important; outline-offset: 3px; }`
+
   return (
     <div
       ref={shellRef}
+
 
       data-template-slide
       data-slide-role={resolvedRole}
@@ -706,7 +729,7 @@ export const TemplateSlide = ({
         <>
           {customConfig.html ? (
             <>
-              <style>{customConfig.css ?? ''}{SLOT_CSS}</style>
+              <style>{customConfig.css ?? ''}{SLOT_CSS}{elementCss}{selectionCss}</style>
               <div
                 className={cn(
                   'simedia-tpl-overlay absolute inset-0',
@@ -719,10 +742,13 @@ export const TemplateSlide = ({
                   ...Object.fromEntries(SLOT_KEYS.map((key) => [`--slot-${key}-y`, `${customConfig.slotOffsets?.[key]?.y ?? 0}cqw`]))
                 } as CSSProperties}
                 onPointerDown={(event) => {
+                  const element = (event.target as HTMLElement).closest('[data-slot], [data-part]') as HTMLElement | null
+                  const key = (element?.dataset.slot ?? element?.dataset.part) as StyleTargetKey | undefined
+                  onSelectTarget?.(key ?? null)
+
                   if (onSlotOffsetChange === undefined) return
-                  const target = (event.target as HTMLElement).closest('[data-slot]') as HTMLElement | null
-                  const slot = target?.dataset.slot as SlotKey | undefined
-                  if (target === null || slot === undefined || !['category', 'headline', 'opening', 'handle', 'source'].includes(slot)) return
+                  const slot = element?.dataset.slot as SlotKey | undefined
+                  if (element === null || slot === undefined || !['category', 'headline', 'opening', 'handle', 'source'].includes(slot)) return
                   const rect = event.currentTarget.getBoundingClientRect()
                   const origin = customConfig.slotOffsets?.[slot] ?? { x: 0, y: 0 }
                   slotDrag.current = { slot, startX: event.clientX, startY: event.clientY, originX: origin.x, originY: origin.y, width: Math.max(1, rect.width), height: Math.max(1, rect.height) }

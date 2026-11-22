@@ -14,7 +14,7 @@ import { Textarea } from '@/components/ui/textarea'
 import { contentRequest } from '@/lib/content-generation'
 import { DEFAULT_TEXT_STYLE } from '@/lib/text-style'
 import { DEFAULT_FRAMING } from '@/lib/wizard'
-import { DEFAULT_CUSTOM_TEMPLATE_CONFIG, type CustomTemplateConfig } from '@/types/template-config'
+import { DEFAULT_CUSTOM_TEMPLATE_CONFIG, type CustomTemplateConfig, type StyleTargetKey } from '@/types/template-config'
 import type { NarviaTemplate } from '@/types/narvia-types'
 import type { WizardAspect } from '@/types/wizard'
 
@@ -69,6 +69,7 @@ export const TemplateBuilderDialog = ({
   const [instruction, setInstruction] = useState('')
   const [refining, setRefining] = useState(false)
   const [samplePhoto, setSamplePhoto] = useState(true)
+  const [selectedTarget, setSelectedTarget] = useState<StyleTargetKey | null>(null)
   const referenceInput = useRef<HTMLInputElement>(null)
   const [referenceFile, setReferenceFile] = useState<File | null>(null)
   const [referencePreview, setReferencePreview] = useState<string | null>(null)
@@ -200,6 +201,8 @@ export const TemplateBuilderDialog = ({
               showSource={config.slots.source !== false}
               newsSource='Sumber: Kompas.com'
               onSlotOffsetChange={(slot, offset) => patchConfig((current) => ({ ...current, slotOffsets: { ...current.slotOffsets, [slot]: offset } }))}
+              selectedTarget={selectedTarget}
+              onSelectTarget={setSelectedTarget}
               className='max-h-[calc(100%-4rem)] w-auto shadow-lg'
             />
             <p className='text-muted-foreground text-xs'>{config.html?.trim() ? 'Drag any text or badge on the preview to adjust its position.' : 'Upload a reference image and click Generate template.'}</p>
@@ -261,6 +264,68 @@ export const TemplateBuilderDialog = ({
                   </label>
                 ))}
               </div>
+              {selectedTarget !== null ? (
+                <div className='border-border bg-muted/30 flex flex-col gap-3 rounded-lg border p-3'>
+                  <div className='flex items-center justify-between gap-2'>
+                    <p className='text-sm font-medium capitalize'>{selectedTarget} color</p>
+                    <Button
+                      type='button'
+                      size='sm'
+                      variant='ghost'
+                      onClick={() => patchConfig((current) => {
+                        const slotStyles = { ...current.slotStyles }
+                        delete slotStyles[selectedTarget]
+
+                        return { ...current, slotStyles }
+                      })}
+                    >
+                      Reset
+                    </Button>
+                  </div>
+
+                  {(() => {
+                    const style = config.slotStyles?.[selectedTarget] ?? {}
+                    const color = style.color && /^#[0-9a-f]{6}$/i.test(style.color) ? style.color : '#ffffff'
+                    const background = style.background && /^#[0-9a-f]{6}$/i.test(style.background) ? style.background : '#000000'
+                    const update = (patch: { color?: string | null; background?: string | null }) =>
+                      patchConfig((current) => ({
+                        ...current,
+                        slotStyles: { ...current.slotStyles, [selectedTarget]: { ...current.slotStyles?.[selectedTarget], ...patch } }
+                      }))
+
+                    return (
+                      <>
+                        <label className='flex items-center justify-between gap-2 text-xs'>
+                          {selectedTarget === 'ornament' ? 'Icon / accent color' : 'Text color'}
+                          <span className='flex items-center gap-1'>
+                            <input type='color' value={color} onChange={(event) => update({ color: event.target.value })} className='h-8 w-10 cursor-pointer rounded border-0 bg-transparent p-0' />
+                            <Input className='h-8 w-24 font-mono text-xs' value={style.color ?? ''} placeholder='#FFFFFF' onChange={(event) => { if (/^(?:#[0-9a-fA-F]{3}|#[0-9a-fA-F]{6}|#[0-9a-fA-F]{8}|transparent)$/.test(event.target.value)) update({ color: event.target.value }) }} />
+                          </span>
+                        </label>
+                        <div className='flex flex-wrap gap-1.5'>
+                          {['#FFFFFF', '#000000', '#FACC15', '#1D3A8A', '#0B122A', '#EF4444'].map((swatch) => (
+                            <button key={swatch} type='button' aria-label={`Use ${swatch}`} className='border-border size-5 rounded-full border' style={{ backgroundColor: swatch }} onClick={() => update({ color: swatch })} />
+                          ))}
+                        </div>
+                        <label className='flex items-center justify-between gap-2 text-xs'>
+                          Background color
+                          <span className='flex items-center gap-1'>
+                            <input type='color' value={background} onChange={(event) => update({ background: event.target.value })} className='h-8 w-10 cursor-pointer rounded border-0 bg-transparent p-0' />
+                            <Input className='h-8 w-24 font-mono text-xs' value={style.background ?? ''} placeholder='#000000' onChange={(event) => { if (/^(?:#[0-9a-fA-F]{3}|#[0-9a-fA-F]{6}|#[0-9a-fA-F]{8}|transparent)$/.test(event.target.value)) update({ background: event.target.value }) }} />
+                          </span>
+                        </label>
+                        <div className='flex gap-1'>
+                          <Button type='button' size='sm' variant='outline' onClick={() => update({ background: 'transparent' })}>Transparent</Button>
+                          <Button type='button' size='sm' variant='outline' onClick={() => update({ background: null })}>Default</Button>
+                        </div>
+                      </>
+                    )
+                  })()}
+                </div>
+              ) : config.html?.trim() ? (
+                <p className='text-muted-foreground text-xs'>Click any text, badge, or card on the preview to customize its colors.</p>
+              ) : null}
+
               <div className='border-border flex flex-col gap-2 border-t pt-4'>
                 <p className='text-sm font-medium'>Refine with AI</p>
                 <Textarea value={instruction} onChange={(event) => setInstruction(event.target.value)} rows={2} placeholder='e.g. Make the blue card taller and move the badge up' maxLength={500} />
@@ -279,38 +344,6 @@ export const TemplateBuilderDialog = ({
                   <Textarea value={config.css ?? ''} onChange={(event) => patchConfig((current) => ({ ...current, css: event.target.value }))} rows={6} className='font-mono text-xs' />
                 </div>
               </details>
-
-              <div className='border-border flex flex-col gap-2 border-t pt-4'>
-                <p className='text-sm font-medium'>Colors</p>
-                {(['accent', 'tag', 'ink', 'footer'] as const).map((key) => (
-                  <label key={key} className='flex items-center justify-between gap-2 text-xs capitalize'>
-                    {key}
-                    <Input
-                      className='h-8 w-40 font-mono text-xs'
-                      value={config.colors[key]}
-                      onChange={(event) => patchConfig((current) => ({ ...current, colors: { ...current.colors, [key]: event.target.value } }))}
-                    />
-                  </label>
-                ))}
-              </div>
-
-              <div className='border-border flex flex-col gap-2 border-t pt-4'>
-                <p className='text-sm font-medium'>Text placement</p>
-                <div className='flex gap-2'>
-                  <Select value={config.layout.verticalAlign} onValueChange={(value) => patchConfig((current) => ({ ...current, layout: { ...current.layout, verticalAlign: (value ?? 'bottom') as CustomTemplateConfig['layout']['verticalAlign'] } }))}>
-                    <SelectTrigger size='sm' className='w-28'><SelectValue /></SelectTrigger>
-                    <SelectContent><SelectItem value='top'>Top</SelectItem><SelectItem value='center'>Center</SelectItem><SelectItem value='bottom'>Bottom</SelectItem></SelectContent>
-                  </Select>
-                  <Select value={config.layout.textAlign} onValueChange={(value) => patchConfig((current) => ({ ...current, layout: { ...current.layout, textAlign: (value ?? 'left') as CustomTemplateConfig['layout']['textAlign'] } }))}>
-                    <SelectTrigger size='sm' className='w-28'><SelectValue /></SelectTrigger>
-                    <SelectContent><SelectItem value='left'>Left</SelectItem><SelectItem value='center'>Center</SelectItem></SelectContent>
-                  </Select>
-                </div>
-                <label className='flex items-center justify-between gap-2 text-xs'>
-                  Scrim opacity
-                  <Input type='number' min={0} max={100} className='h-8 w-20' value={config.colors.scrimOpacity} onChange={(event) => patchConfig((current) => ({ ...current, colors: { ...current.colors, scrimOpacity: Math.max(0, Math.min(100, Number(event.target.value) || 0)) } }))} />
-                </label>
-              </div>
 
             </div>
           </div>
