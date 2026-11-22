@@ -124,6 +124,89 @@ final class TextUniqueness
     }
 
     /**
+     * Copy that stops naming anyone the source names has drifted into general comment.
+     *
+     * Kept to a plurality of slides on purpose: one short slide can carry an argument without a
+     * name, but a draft where most slides name nothing has stopped following the story.
+     *
+     * @param  array<int, string>  $bodies
+     * @return list<string>
+     */
+    public function driftViolations(array $bodies, string $source): array
+    {
+        $anchors = $this->anchors($source);
+
+        if ($anchors['words'] === [] && $anchors['numbers'] === []) {
+            return [];
+        }
+
+        $filled = 0;
+        $drifting = [];
+
+        foreach ($bodies as $index => $body) {
+            $text = trim((string) $body);
+
+            if ($text === '') {
+                continue;
+            }
+
+            $filled++;
+
+            if (! $this->namesAnAnchor($text, $anchors)) {
+                $drifting[] = $index + 1;
+            }
+        }
+
+        if ($filled < 2 || count($drifting) < max(2, (int) ceil($filled / 2))) {
+            return [];
+        }
+
+        return ['Slides '.implode(', ', $drifting).' name no person, institution, place, or figure from the source. Anchor each one in a name or a number the source gives instead of general comment.'];
+    }
+
+    /**
+     * Proper nouns and figures the source actually uses.
+     *
+     * @return array{words: list<string>, numbers: list<string>}
+     */
+    private function anchors(string $source): array
+    {
+        preg_match_all('/\b\p{Lu}[\p{L}\-]{2,}\b/u', $source, $words);
+        preg_match_all('/\b\d[\d.,]*\b/u', $source, $numbers);
+
+        $stop = [
+            'Meski', 'Dalam', 'Untuk', 'Dengan', 'Pada', 'Dari', 'Kepada', 'Namun', 'Sementara', 'Sedangkan',
+            'Mereka', 'Bahkan', 'Karena', 'Setelah', 'Sebelum', 'Saat', 'Ketika', 'Adapun', 'Kemudian',
+            'Pihak', 'Warga', 'Massa', 'Kegiatan', 'Kunjungan', 'Berita', 'Update', 'Sumber', 'Hanya',
+        ];
+
+        return [
+            'words' => array_values(array_unique(array_diff($words[0] ?? [], $stop))),
+            'numbers' => array_values(array_unique($numbers[0] ?? [])),
+        ];
+    }
+
+    /** @param array{words: list<string>, numbers: list<string>} $anchors */
+    private function namesAnAnchor(string $text, array $anchors): bool
+    {
+        $lower = mb_strtolower($text);
+
+        foreach ($anchors['words'] as $word) {
+            if (mb_strpos($lower, mb_strtolower($word)) !== false) {
+                return true;
+            }
+        }
+
+        foreach ($anchors['numbers'] as $number) {
+            if (str_contains($text, $number)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
      * @return list<string>
      */
     private function sentences(string $value): array

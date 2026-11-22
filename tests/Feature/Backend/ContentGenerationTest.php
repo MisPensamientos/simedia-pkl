@@ -482,10 +482,52 @@ test('contra and pro use different system prompts', function () {
         (new GenerateContentTextJob($generation->id))->handle(app(GoogleAiTextGenerator::class));
     }
 
-    expect($seen[0])->toContain('counter-position')
-        ->and($seen[0])->toContain('Do not support')
-        ->and($seen[1])->toContain('supporting position')
-        ->and($seen[1])->toContain('Do not argue against');
+    expect($seen[0])->toContain('Thesis you reject')
+        ->and($seen[0])->toContain('Attack the claim, never the person')
+        ->and($seen[0])->not->toContain('Thesis you defend')
+        ->and($seen[1])->toContain('Thesis you defend')
+        ->and($seen[1])->toContain('Argue, never celebrate')
+        ->and($seen[1])->not->toContain('Thesis you reject');
+});
+
+test('each stance plans its slides around a different question', function () {
+    $contexts = [];
+    Http::fake(function ($request) use (&$contexts) {
+        $contexts[] = json_decode($request->data()['contents'][0]['parts'][0]['text'], true);
+
+        return Http::response(aiReply([
+            'headline' => 'H',
+            'supporting_text' => 'S',
+            'cover_category' => 'C',
+            'caption' => 'C',
+            'hashtags' => ['#x'],
+            'slide_headlines' => ['H'],
+            'slide_bodies' => ['B'],
+        ]));
+    });
+
+    $user = User::factory()->create();
+    $content = carouselDraft($user, 3);
+
+    foreach (['contra', 'pro'] as $stance) {
+        $generation = ContentGeneration::factory()->for($content)->create([
+            'status' => AiGenerationStatus::Pending,
+            'scope' => 'all',
+            'input' => ['version_id' => $content->selected_version_id, 'scope' => 'all', 'stance' => $stance],
+        ]);
+
+        (new GenerateContentTextJob($generation->id))->handle(app(GoogleAiTextGenerator::class));
+    }
+
+    $cover = fn (array $context): string => (string) $context['slide_contexts'][0]['focus'];
+    $closing = fn (array $context): string => (string) array_slice($context['slide_contexts'], -1)[0]['focus'];
+
+    expect($cover($contexts[0]))->toContain('claim being rejected')
+        ->and($cover($contexts[1]))->toContain('action the actor took')
+        ->and($closing($contexts[0]))->toContain('what would have to be shown')
+        ->and($closing($contexts[1]))->toContain('the condition the actor must still meet')
+        ->and($contexts[0]['story']['claim'])->not->toBe('')
+        ->and($contexts[0]['story']['claim'])->toBe($contexts[1]['story']['claim']);
 });
 
 test('hashtags leave the job as prefixed pascal case tags', function () {
@@ -587,4 +629,67 @@ test('a reroll without briefs keeps the previous visual briefs', function () {
     $aiVersion = $content->versions()->where('source', VersionSource::Ai)->first();
 
     expect($aiVersion->slide_visual_briefs)->toBe($briefs);
+});
+
+test('an empty cover body costs one repair pass', function () {
+    $calls = 0;
+    Http::fake(function () use (&$calls) {
+        $calls++;
+
+        return Http::response(aiReply([
+            'headline' => 'New headline',
+            'supporting_text' => 'New opening',
+            'cover_category' => 'MARKET',
+            'caption' => 'New caption',
+            'hashtags' => ['#harbour'],
+            'slide_headlines' => ['Cover title', 'Middle title', 'Closing conclusion'],
+            'slide_bodies' => ['', 'Middle body', 'Keputusan ini menutup polemik yang panjang.'],
+        ]));
+    });
+
+    $user = User::factory()->create();
+    $content = carouselDraft($user, 3);
+
+    $generation = ContentGeneration::factory()->for($content)->create([
+        'status' => AiGenerationStatus::Pending,
+        'scope' => 'all',
+        'input' => ['version_id' => $content->selected_version_id, 'scope' => 'all'],
+    ]);
+
+    (new GenerateContentTextJob($generation->id))->handle(app(GoogleAiTextGenerator::class));
+
+    expect($calls)->toBe(2)
+        ->and($content->versions()->where('source', VersionSource::Ai)->count())->toBe(1);
+});
+
+test('a stock phrase costs one repair pass but never the draft', function () {
+    $calls = 0;
+    Http::fake(function () use (&$calls) {
+        $calls++;
+
+        return Http::response(aiReply([
+            'headline' => 'New headline',
+            'supporting_text' => 'New opening',
+            'cover_category' => 'MARKET',
+            'caption' => 'New caption',
+            'hashtags' => ['#harbour'],
+            'slide_headlines' => ['Cover title', 'Middle title', 'Closing conclusion'],
+            'slide_bodies' => ['Cover body', 'Pemerintah menunjukkan komitmen baru', 'Keputusan ini menutup polemik yang panjang.'],
+        ]));
+    });
+
+    $user = User::factory()->create();
+    $content = carouselDraft($user, 3);
+
+    $generation = ContentGeneration::factory()->for($content)->create([
+        'status' => AiGenerationStatus::Pending,
+        'scope' => 'all',
+        'input' => ['version_id' => $content->selected_version_id, 'scope' => 'all'],
+    ]);
+
+    (new GenerateContentTextJob($generation->id))->handle(app(GoogleAiTextGenerator::class));
+
+    expect($calls)->toBe(2)
+        ->and($generation->fresh()->status)->toBe(AiGenerationStatus::Completed)
+        ->and($content->versions()->where('source', VersionSource::Ai)->count())->toBe(1);
 });

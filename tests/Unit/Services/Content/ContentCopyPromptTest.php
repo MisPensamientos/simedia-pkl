@@ -29,5 +29,11 @@ test('a sentiment draft carries the same voice and caption contract', function (
 
     expect($prompt)->toContain(ContentCopyPrompt::VOICE_RULES)
         ->and($prompt)->toContain(ContentCopyPrompt::CAPTION_RULES)
-        ->and($prompt)->toContain('counter-position');
+        ->and($prompt)->toContain('Thesis you reject');
+});
+
+test('the prompt asks for sentence case and a filled cover', function () {
+    expect(ContentCopyPrompt::system())
+        ->toContain('Indonesian sentence case')
+        ->toContain('every slide, including the cover, needs a body');
 });

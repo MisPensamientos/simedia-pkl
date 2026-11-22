@@ -4,11 +4,13 @@ namespace App\Jobs;
 
 use App\Enums\AiGenerationStatus;
 use App\Enums\ContentType;
+use App\Enums\Stance;
 use App\Enums\VersionSource;
 use App\Models\Content;
 use App\Models\ContentGeneration;
 use App\Models\ContentVersion;
 use App\Services\Ai\GoogleAiTextGenerator;
+use App\Services\Content\BannedPhrases;
 use App\Services\Content\CtaCopy;
 use App\Services\Content\TextUniqueness;
 use App\Services\Sentiment\StancePrompt;
@@ -66,13 +68,14 @@ class GenerateContentTextJob implements ShouldQueue
             );
             $fields = $this->normalizeOutput($generation, $source, $output);
             $violations = $this->uniquenessViolations($generation, $source, $fields);
+            $quality = $this->qualityViolations($generation, $source, $fields);
             $this->warnOnWeakCopy($generation, $fields);
 
-            if ($violations !== []) {
+            if ($violations !== [] || $quality !== []) {
                 // One corrective pass: the model gets the offending fields and the rule it broke.
                 $repairContext = $this->context($generation, $source);
                 $repairContext['repair'] = [
-                    'violations' => $violations,
+                    'violations' => [...$violations, ...$quality],
                     'previous' => $fields,
                 ];
                 $output = $generator->generate(
@@ -81,10 +84,20 @@ class GenerateContentTextJob implements ShouldQueue
                 );
                 $fields = $this->normalizeOutput($generation, $source, $output);
                 $violations = $this->uniquenessViolations($generation, $source, $fields);
+                $quality = $this->qualityViolations($generation, $source, $fields);
             }
 
             if ($violations !== []) {
                 throw new RuntimeException('The AI repeated copy: '.implode(' ', $violations));
+            }
+
+            // Style and drift are quality signals, not corruption: keep the draft and say so.
+            if ($quality !== []) {
+                Log::warning('The AI copy slipped past the style rules', [
+                    'generation' => $generation->id,
+                    'stance' => $stance?->value,
+                    'violations' => $quality,
+                ]);
             }
 
             DB::transaction(function () use ($generation, $source, $fields): void {
@@ -159,6 +172,7 @@ class GenerateContentTextJob implements ShouldQueue
     {
         $content = $generation->content;
         $slideCount = $this->slideCount($source);
+        $stance = StancePrompt::fromInput($generation->input['stance'] ?? null);
 
         return [
             'scope' => $generation->scope,
@@ -181,10 +195,12 @@ class GenerateContentTextJob implements ShouldQueue
             'story' => [
                 'title' => $content->title,
                 'summary' => $source->supporting_text,
+                // The one sentence both stances argue about; without it the copy opened side topics.
+                'claim' => $this->claim($source),
                 'source' => $content->news_source,
                 'url' => $content->news_url,
             ],
-            'slide_contexts' => $this->slideContexts($content->content_type, $slideCount),
+            'slide_contexts' => $this->slideContexts($content->content_type, $slideCount, $stance),
             'slide_roles' => $this->slideRoles($content->content_type, $slideCount),
             'locked_fields' => $this->locksStaticFields($content) ? ['cover_category', 'supporting_text'] : [],
             'cta' => CtaCopy::CONTEXT,
@@ -221,40 +237,166 @@ class GenerateContentTextJob implements ShouldQueue
             return [];
         }
 
-        return (new TextUniqueness)->violations(
+        $uniqueness = new TextUniqueness;
+
+        return array_values(array_unique($uniqueness->violations(
             array_values(array_map('strval', $fields['slide_headlines'] ?? [])),
             array_values(array_map('strval', $fields['slide_bodies'] ?? [])),
             (string) ($fields['caption'] ?? ''),
             array_values(array_map('strval', $fields['hashtags'] ?? [])),
+        )));
+    }
+
+    /**
+     * Style rules the prompt asks for and the model still breaks: stock phrases, an empty cover
+     * body, and slide bodies that run long. Kept separate from the repetition check because these
+     * are chances to improve the draft, not reasons to throw it away.
+     *
+     * @param  array<string, mixed>  $fields
+     * @return list<string>
+     */
+    private function qualityViolations(ContentGeneration $generation, ContentVersion $source, array $fields): array
+    {
+        return [
+            ...$this->styleViolations($generation, $source, $fields),
+            ...$this->driftViolations($generation, $source, $fields),
+        ];
+    }
+
+    /**
+     * @param  array<string, mixed>  $fields
+     * @return list<string>
+     */
+    private function styleViolations(ContentGeneration $generation, ContentVersion $source, array $fields): array
+    {
+        $headlines = array_values(array_map('strval', $fields['slide_headlines'] ?? []));
+        $bodies = array_values(array_map('strval', $fields['slide_bodies'] ?? []));
+
+        $violations = (new BannedPhrases)->violations([
+            'headline' => (string) ($fields['headline'] ?? ''),
+            'opening' => $this->locksStaticFields($generation->content) ? '' : (string) ($fields['supporting_text'] ?? ''),
+            'slide' => [...$headlines, ...$bodies],
+            'caption' => (string) ($fields['caption'] ?? ''),
+        ]);
+
+        if ($generation->content->content_type !== ContentType::Carousel || $generation->scope === 'caption') {
+            return $violations;
+        }
+
+        if (in_array($generation->scope, ['all', 'slides'], true) && trim($bodies[0] ?? '') === '') {
+            $violations[] = 'The cover slide has no body. Write one complete sentence for it.';
+        }
+
+        foreach ($bodies as $index => $body) {
+            $words = array_values(array_filter(preg_split('/\s+/u', trim($body)) ?: []));
+
+            if (count($words) > 35) {
+                $violations[] = 'Slide '.($index + 1).' runs to '.count($words).' words. Keep a slide body under 35 words.';
+            }
+        }
+
+        return $violations;
+    }
+
+    /**
+     * Slides that stopped naming anyone the source names. Only stance drafts carry a claim to keep
+     * to; a news draft is free to widen out.
+     *
+     * @param  array<string, mixed>  $fields
+     * @return list<string>
+     */
+    private function driftViolations(ContentGeneration $generation, ContentVersion $source, array $fields): array
+    {
+        if (StancePrompt::fromInput($generation->input['stance'] ?? null) === null) {
+            return [];
+        }
+
+        if ($generation->content->content_type !== ContentType::Carousel || $generation->scope === 'caption') {
+            return [];
+        }
+
+        return (new TextUniqueness)->driftViolations(
+            array_values(array_map('strval', $fields['slide_bodies'] ?? [])),
+            $this->claim($source).' '.(string) $source->supporting_text,
         );
     }
 
     /**
+     * The slide plan, which changes with the stance.
+     *
+     * Two stances given the same plan produce the same narrative with a different verb; giving each
+     * its own questions is what makes the pair readable side by side.
+     *
      * @return array<int, array{index: int, role: string, focus: string}>
      */
-    private function slideContexts(ContentType $type, int $count): array
+    private function slideContexts(ContentType $type, int $count, ?Stance $stance = null): array
     {
         if ($type === ContentType::SingleImage) {
-            return [['index' => 0, 'role' => 'single', 'focus' => 'the main development']];
+            return [['index' => 0, 'role' => 'single', 'focus' => $this->focusPlan($stance)[0]]];
         }
 
         if ($type !== ContentType::Carousel) {
             return [];
         }
 
+        $plan = $this->focusPlan($stance);
         $contexts = [];
-        $focuses = ['the main development', 'a different supporting fact', 'another distinct consequence'];
 
         for ($index = 0; $index < $count; $index++) {
             $role = $index === 0 ? 'cover' : ($index === $count - 1 ? 'cta' : 'content');
-            $focus = $role === 'cover'
-                ? $focuses[0]
-                : ($role === 'cta' ? 'the closing consequence' : ($focuses[1 + (($index - 1) % 2)] ?? 'another distinct fact'));
+            $focus = match ($role) {
+                'cover' => $plan[0],
+                'cta' => $plan[3],
+                default => $plan[1 + (($index - 1) % 2)],
+            };
 
             $contexts[] = ['index' => $index, 'role' => $role, 'focus' => $focus];
         }
 
         return $contexts;
+    }
+
+    /**
+     * Cover, two content angles, closing — per stance.
+     *
+     * @return array{0: string, 1: string, 2: string, 3: string}
+     */
+    private function focusPlan(?Stance $stance): array
+    {
+        return match ($stance) {
+            Stance::Pro => [
+                'the action the actor took, with its figure',
+                'who gains from it and what changes for them',
+                'the detail that proves the action happened',
+                'the condition the actor must still meet',
+            ],
+            Stance::Contra => [
+                'the claim being rejected, in one clause',
+                'the demand left unanswered and who carries the cost',
+                'the promise without a deadline, figure, or proof',
+                'what would have to be shown for the claim to hold',
+            ],
+            default => [
+                'the main development',
+                'a different supporting fact',
+                'another distinct consequence',
+                'the closing consequence',
+            ],
+        };
+    }
+
+    /** The one sentence both stances argue about. */
+    private function claim(ContentVersion $source): string
+    {
+        $text = trim((string) ($source->supporting_text ?? ''));
+
+        if ($text === '') {
+            $text = trim((string) $source->headline);
+        }
+
+        $first = trim((string) (preg_split('/(?<=[.!?])\s+/u', $text)[0] ?? $text));
+
+        return mb_substr($first !== '' ? $first : $text, 0, 240);
     }
 
     /**

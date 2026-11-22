@@ -17,7 +17,8 @@ final class ContentCopyPrompt
 - Use the concrete figures, places and dates from the source. Never write "sejumlah", "berbagai", or "banyak" when the source gives a number.
 - Vary sentence length: put a short sentence next to a longer one. Never open three sentences in a row the same way.
 - Never open two slides with the same word or phrase.
-- Avoid these stock phrases: "di tengah", "tak hanya", "bukan hanya", "menjadi bukti", "patut diapresiasi", "perlu diketahui", "sebagai informasi", "kabar baiknya", "sorotan", "dapat dipastikan", "menuai sorotan".
+- Write the headline and the slide headlines in Indonesian sentence case: capitalise the first word and proper nouns only. Title case reads like a translated English headline.
+- Avoid these stock phrases: "di tengah", "tak hanya", "bukan hanya", "menjadi bukti", "patut diapresiasi", "perlu diketahui", "sebagai informasi", "kabar baiknya", "sorotan", "dapat dipastikan", "menuai sorotan", "menunjukkan", "mencerminkan", "menegaskan komitmen", "berbagai aspirasi", "seluruh tuntutan".
 - No rhetorical questions and no exclamation marks inside the slides.
 RULES;
 
@@ -48,7 +49,7 @@ Use these keys when the requested scope includes them:
 - supporting_text: string
 - cover_category: string, at most 24 characters
 - slide_headlines: array of strings, one per slide
-- slide_bodies: array of strings, one per slide; the cover may be an empty string
+- slide_bodies: array of strings, one per slide; every slide, including the cover, needs a body
 - slide_visual_briefs: array of strings, one per slide, in English
 - caption: string
 - hashtags: array of strings, each starting with #
