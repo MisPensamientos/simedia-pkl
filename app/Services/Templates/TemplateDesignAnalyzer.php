@@ -68,7 +68,7 @@ class TemplateDesignAnalyzer
             ]],
             'generationConfig' => [
                 'temperature' => 0.1,
-                'maxOutputTokens' => 4096,
+                'maxOutputTokens' => 8192,
                 'responseMimeType' => 'application/json',
             ],
         ];
@@ -108,12 +108,97 @@ class TemplateDesignAnalyzer
             throw new RuntimeException('The vision provider returned invalid JSON.');
         }
 
-        return [
-            'name' => is_string($decoded['name'] ?? null) && trim($decoded['name']) !== ''
-                ? mb_substr(trim($decoded['name']), 0, 80)
-                : 'Custom template',
-            'config' => $this->normalize($decoded, $requestedSlots),
+        $name = is_string($decoded['name'] ?? null) && trim($decoded['name']) !== ''
+            ? mb_substr(trim($decoded['name']), 0, 80)
+            : 'Custom template';
+        $config = $this->normalize($decoded, $requestedSlots);
+        $missing = array_keys(array_filter(
+            $requestedSlots ?? self::DEFAULTS['slots'],
+            static fn (bool $on, string $key): bool => $on && ! ($config['slots'][$key] ?? false),
+            ARRAY_FILTER_USE_BOTH,
+        ));
+
+        if ($missing !== [] && isset($config['html'], $config['css'])) {
+            try {
+                $repaired = $this->repairWithImage($image, (string) $config['html'], (string) $config['css'], $missing, $requestedSlots);
+                $stillMissing = array_keys(array_filter(
+                    $requestedSlots ?? self::DEFAULTS['slots'],
+                    static fn (bool $on, string $key): bool => $on && ! ($repaired['slots'][$key] ?? false),
+                    ARRAY_FILTER_USE_BOTH,
+                ));
+
+                if (count($stillMissing) < count($missing)) {
+                    $config = array_merge($config, $repaired);
+                }
+            } catch (Throwable) {
+                // Keep the valid first pass when the optional repair fails.
+            }
+        }
+
+        return ['name' => $name, 'config' => $config];
+    }
+
+    /**
+     * @param  list<string>  $missing
+     * @return array{html: string, css: string, slots: array<string, bool>}
+     */
+    private function repairWithImage(UploadedFile $image, string $html, string $css, array $missing, ?array $requestedSlots = null): array
+    {
+        $apiKey = (string) config('services.google_ai.api_key');
+        $model = (string) config('services.google_ai.model');
+        $baseUrl = (string) config('services.google_ai.base_url');
+        $mime = @mime_content_type($image->getRealPath()) ?: '';
+        $payload = [
+            'contents' => [[
+                'role' => 'user',
+                'parts' => [
+                    ['text' => $this->repairPrompt($html, $css, $missing, $requestedSlots)],
+                    ['inlineData' => ['mimeType' => $mime, 'data' => base64_encode((string) file_get_contents($image->getRealPath()))]],
+                ],
+            ]],
+            'generationConfig' => ['temperature' => 0.1, 'maxOutputTokens' => 8192, 'responseMimeType' => 'application/json'],
         ];
+
+        $response = Http::withHeaders(['x-goog-api-key' => trim($apiKey)])
+            ->acceptJson()
+            ->asJson()
+            ->connectTimeout((int) config('services.google_ai.connect_timeout', 15))
+            ->timeout((int) config('services.google_ai.timeout', 120))
+            ->post(rtrim($baseUrl, '/').'/models/'.rawurlencode(trim($model)).':generateContent', $payload);
+
+        if (! $response->successful()) {
+            throw new RuntimeException('The vision provider rejected the repair request.');
+        }
+
+        $parts = data_get($response->json(), 'candidates.0.content.parts', []);
+        $text = is_array($parts)
+            ? implode('', array_map(static fn (mixed $part): string => is_array($part) && is_string($part['text'] ?? null) ? $part['text'] : '', $parts))
+            : '';
+        $text = trim($text);
+
+        if (str_starts_with($text, '```')) {
+            $text = preg_replace('/^```(?:json)?\s*/i', '', $text) ?? $text;
+            $text = preg_replace('/\s*```$/', '', $text) ?? $text;
+        }
+
+        $decoded = json_decode(trim($text), true);
+
+        if (! is_array($decoded)) {
+            throw new RuntimeException('The vision provider returned invalid repair JSON.');
+        }
+
+        return $this->htmlConfig($decoded, $requestedSlots);
+    }
+
+    /**
+     * @param  list<string>  $missing
+     */
+    private function repairPrompt(string $html, string $css, array $missing, ?array $requestedSlots = null): string
+    {
+        $placeholders = $this->placeholderInstruction($requestedSlots);
+        $missingText = implode(', ', array_map(static fn (string $slot): string => '{{'.$slot.'}}', $missing));
+
+        return 'Repair this social-media template using the reference image. The first pass missed these required slots: '.$missingText.'. Rebuild the layers faithfully, add every missing placeholder, and keep the existing design. '.$placeholders.' Return ONLY JSON {"html":"...","css":"..."} with no markdown fences.\n\nHTML:\n'.$html."\n\nCSS:\n".$css;
     }
 
     /**
@@ -137,7 +222,7 @@ class TemplateDesignAnalyzer
                 'role' => 'user',
                 'parts' => [['text' => $this->refinePrompt($html, $css, $instruction, $requestedSlots)]],
             ]],
-            'generationConfig' => ['temperature' => 0.2, 'maxOutputTokens' => 4096, 'responseMimeType' => 'application/json'],
+            'generationConfig' => ['temperature' => 0.2, 'maxOutputTokens' => 8192, 'responseMimeType' => 'application/json'],
         ];
 
         try {
@@ -286,9 +371,10 @@ class TemplateDesignAnalyzer
         $placeholders = $this->placeholderInstruction($requestedSlots);
 
         return <<<PROMPT
-Analyze this social-media template reference image. Return ONLY JSON:
-{"name":"short template name","html":"a safe HTML overlay using only div/span/p/h1-h3/header/footer/section/svg/path/rect/circle/polygon/line","css":"CSS scoped inside .simedia-tpl-overlay"}
-Reconstruct the reference as layered elements: when the image has a dark outer panel AND a separate inner card (for example a navy panel with a royal-blue card and rounded corners), create both layers as separate elements with the exact colors, borders, and radii; never merge them into one block. Match exact element placement (badge above/below the card, quote marks in the correct corners, handle left/center/right). Match exact headline, body, badge, and badge-text contrast. The photo area must stay transparent; do not paint a solid background over the whole canvas. Use cqw and % units. Multiply headline text with var(--simedia-headline-scale, 1) and body text with var(--simedia-body-scale, 1). {$placeholders} Put data-hide-if-empty on optional elements. Wrap every placeholder in its own element and never put pointer-events: none on text elements. Mark the main visual layers with data-part=\"panel\", data-part=\"card\", or data-part=\"ornament\". Never use script, external images, external fonts, @import, or url(http...).
+        Analyze this social-media template reference image. Work in two phases.
+        PHASE 1: Build a blueprint of the image. Return it as the "blueprint" key BEFORE html and css:
+        {"name":"short template name","blueprint":{"photo_area":"where the image stays visible","layers":["outer panel with exact hex fill, border, radius","inner card with exact hex fill, border, radius","ornament/quote/line with exact position"],"slots":["category position","headline position","opening position","handle position","source position"]},"html":"...","css":"..."}
+        PHASE 2: Write html and css that realize EVERY item in blueprint.layers and EVERY slot in blueprint.slots. Never merge layers: a navy outer panel, a royal-blue inner card, and an ornament must stay separate elements. Match exact colors, borders, radii, and placement. The photo area must stay transparent; do not paint a solid background over the whole canvas. Use cqw and % units. Multiply headline text with var(--simedia-headline-scale, 1) and body text with var(--simedia-body-scale, 1). {$placeholders} Put data-hide-if-empty on optional elements and data-part="panel|card|ornament" on the main visual layers. Return ONLY the JSON object, with no markdown fences.
 PROMPT;
     }
 

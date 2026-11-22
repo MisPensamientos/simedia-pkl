@@ -85,10 +85,10 @@ Route::middleware(['web', 'auth', 'throttle:60,1'])->prefix('v1')->name('api.v1.
     Route::post('/templates', [TemplateController::class, 'store'])->name('templates.store');
     Route::post('/templates/frames', [TemplateController::class, 'uploadFrame'])->name('templates.frames');
     Route::post('/templates/refine', [TemplateController::class, 'refine'])
-        ->middleware('throttle:10,1')
+        ->middleware('throttle:20,1')
         ->name('templates.refine');
     Route::post('/templates/analyze', [TemplateController::class, 'analyze'])
-        ->middleware('throttle:10,1')
+        ->middleware('throttle:20,1')
         ->name('templates.analyze');
     Route::patch('/templates/{template}', [TemplateController::class, 'update'])->name('templates.update');
     Route::delete('/templates/{template}', [TemplateController::class, 'destroy'])->name('templates.destroy');

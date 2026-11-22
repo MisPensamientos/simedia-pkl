@@ -35,7 +35,7 @@ class TemplateHtmlSanitizer
 
         $document = new DOMDocument;
         $previous = libxml_use_internal_errors(true);
-        $document->loadHTML('<div id="simedia-template-root">'.$html.'</div>', LIBXML_NOWARNING | LIBXML_NOERROR);
+        $document->loadHTML('<?xml encoding="utf-8" ?><div id="simedia-template-root">'.$html.'</div>', LIBXML_NOWARNING | LIBXML_NOERROR);
         libxml_clear_errors();
         libxml_use_internal_errors($previous);
         $root = $document->getElementById('simedia-template-root');
@@ -45,6 +45,15 @@ class TemplateHtmlSanitizer
         }
 
         $this->cleanChildren($root);
+
+        if ($root->childNodes->length === 1) {
+            $only = $root->firstChild;
+
+            if ($only instanceof DOMElement && strtolower($only->tagName) === 'div'
+                && in_array('simedia-tpl-overlay', preg_split('/\s+/', trim($only->getAttribute('class'))) ?: [], true)) {
+                $root = $only;
+            }
+        }
 
         $output = '';
         foreach ($root->childNodes as $child) {
@@ -60,6 +69,7 @@ class TemplateHtmlSanitizer
             return '';
         }
 
+        $css = preg_replace('/\/\*[\s\S]*?\*\//', '', $css) ?? $css;
         $css = preg_replace('/@import\s+[^;]+;/i', '', $css) ?? $css;
         $css = preg_replace('/expression\s*\([^)]*\)/i', '', $css) ?? $css;
         $css = preg_replace('/url\s*\(\s*[\'"]?\s*(?:https?:)?\/\/[^)]*\)/i', 'none', $css) ?? $css;

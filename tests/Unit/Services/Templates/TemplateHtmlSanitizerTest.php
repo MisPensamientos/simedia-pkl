@@ -36,3 +36,20 @@ test('slots are detected from the placeholders that actually exist', function ()
 
     expect($slots)->toBe(['category' => true, 'headline' => true, 'opening' => true, 'handle' => false, 'source' => false]);
 });
+
+test('utf8 quotes survive and css comments do not break scoping', function () {
+    $html = (new TemplateHtmlSanitizer)->sanitizeHtml('<div class="quote">“Hari ini”</div>');
+    $css = (new TemplateHtmlSanitizer)->sanitizeAndScopeCss('/* card */ .card { color: red; } /* next */ h1 { color: white; }');
+
+    expect($html)->toContain('“Hari ini”')
+        ->and($css)->toContain('.simedia-tpl-overlay .card')
+        ->and($css)->toContain('.simedia-tpl-overlay h1')
+        ->and($css)->not->toContain('/*');
+});
+
+test('a duplicate overlay wrapper is unwrapped', function () {
+    $html = (new TemplateHtmlSanitizer)->sanitizeHtml('<div class="simedia-tpl-overlay"><h1>Title</h1></div>');
+
+    expect($html)->toContain('<h1>Title</h1>')
+        ->and($html)->not->toContain('simedia-tpl-overlay');
+});

@@ -109,9 +109,36 @@ test('the analysis prompt only allows the requested slots', function () {
         $text = (string) data_get($request->data(), 'contents.0.parts.0.text', '');
 
         return str_contains($text, 'You MUST include EVERY ONE of these placeholders')
+            && str_contains($text, '"blueprint"')
+            && str_contains($text, 'data-part=')
             && str_contains($text, '{{headline}}')
             && str_contains($text, 'Never include')
             && str_contains($text, '{{category}}')
             && str_contains($text, '{{source}}');
+    });
+});
+
+test('missing active slots trigger one self-repair with the reference image', function () {
+    Http::fake(['vision.test/*' => Http::sequence()
+        ->push(visionResponse([
+            'name' => 'Blue card',
+            'html' => '<div data-part="card"><p>{{opening}}</p><span>{{category}}</span><span>{{handle}}</span><span>{{source}}</span></div>',
+            'css' => '.card { color: #fff; }',
+        ]))
+        ->push(visionResponse([
+            'html' => '<div data-part="card"><h1>{{headline}}</h1><p>{{opening}}</p><span>{{category}}</span><span>{{handle}}</span><span>{{source}}</span></div>',
+            'css' => '.card { color: #fff; }',
+        ])),
+    ]);
+
+    $result = (new TemplateDesignAnalyzer)->analyze(UploadedFile::fake()->image('reference.png', 1080, 1080));
+
+    expect($result['config']['html'])->toContain('{{headline}}')
+        ->and($result['config']['slots']['headline'])->toBeTrue();
+
+    Http::assertSentCount(2);
+    Http::assertSent(function ($request) {
+        return str_contains((string) data_get($request->data(), 'contents.0.parts.0.text', ''), 'The first pass missed these required slots: {{headline}}')
+            && is_array(data_get($request->data(), 'contents.0.parts.1.inlineData'));
     });
 });
