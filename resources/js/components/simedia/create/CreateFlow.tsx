@@ -24,7 +24,17 @@ import { snapshotSlide, snapshotTemplateOverlay } from '@/lib/slide-snapshot'
 import { useAiGeneration } from '@/lib/use-ai-generation'
 import { TEMPLATES } from '@/configs/templates'
 
-const allTemplates = (custom: NarviaTemplate[]): NarviaTemplate[] => [...TEMPLATES, ...custom]
+const allTemplates = (custom: NarviaTemplate[]): NarviaTemplate[] => {
+  const byId = new Map(custom.map((template) => [template.id, template]))
+
+  for (const template of TEMPLATES) {
+    if (!byId.has(template.id)) {
+      byId.set(template.id, template)
+    }
+  }
+
+  return [...byId.values()]
+}
 import { captureVideoCover } from '@/lib/video'
 import type { InstagramAccount, InstagramPost, NarviaTemplate, NewsItem } from '@/types/narvia-types'
 import type { WizardDraft, WizardMedia, WizardReference, WizardSavePayload, WizardStep } from '@/types/wizard'

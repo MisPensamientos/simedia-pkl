@@ -45,7 +45,7 @@ test('the create page reads news and templates from their real sources', functio
 
     expect($page)->toContain('CreateFlowProps')
         ->and($page)->toContain('news: NewsItem[]')
-        // Templates stay a client catalogue; reference posts now arrive as a page prop.
+        // The client catalogue stays as the compatibility fallback; reference posts arrive as a prop.
         ->and($page)->toContain("from '@/configs/templates'")
         ->and($page)->toContain('instagramPosts: InstagramPost[]');
 });

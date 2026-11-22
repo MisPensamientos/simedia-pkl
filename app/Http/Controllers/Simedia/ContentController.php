@@ -11,6 +11,7 @@ use App\Models\Content;
 use App\Models\InstagramAccount;
 use App\Models\Schedule;
 use App\Models\Template;
+use App\Services\Templates\DefaultTemplateSeeder;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -28,8 +29,9 @@ use Inertia\Response;
  */
 class ContentController extends Controller
 {
-    public function index(Request $request): Response
+    public function index(Request $request, DefaultTemplateSeeder $seeder): Response
     {
+        $seeder->ensureSeededFor($request->user());
         $userId = $request->user()->id;
 
         $contents = Content::query()

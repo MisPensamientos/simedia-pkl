@@ -41,7 +41,7 @@ export const ContentPreview = ({
   const templateId = content.targets?.[0]?.template_id ?? null
   const template = templateId === null
     ? null
-    : (TEMPLATES.find((entry) => entry.id === templateId) ?? customTemplates.find((entry) => entry.id === templateId) ?? null)
+    : (customTemplates.find((entry) => entry.id === templateId) ?? TEMPLATES.find((entry) => entry.id === templateId) ?? null)
   const version =
     content.versions?.find((entry) => entry.id === content.selected_version_id) ?? content.versions?.[0]
   const isReel = content.content_type === 'Reels'

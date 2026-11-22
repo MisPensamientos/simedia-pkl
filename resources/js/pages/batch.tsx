@@ -25,7 +25,7 @@ import { snapshotSlide } from '@/lib/slide-snapshot'
 import AppLayout from '@/layouts/AppLayout'
 import { relativeTime } from '@/lib/relative-time'
 import { cn } from '@/lib/utils'
-import type { Content } from '@/types/narvia-types'
+import type { Content, NarviaTemplate } from '@/types/narvia-types'
 
 type Account = {
   id: number
@@ -136,7 +136,7 @@ const proxied = async (url: string | null): Promise<string | null> => {
   return ((await response.json()) as { data: { url: string } }).data.url
 }
 
-const renderBatchContent = async (content: Content, handle: string): Promise<string[]> => {
+const renderBatchContent = async (content: Content, handle: string, templates: NarviaTemplate[]): Promise<string[]> => {
   const version = content.versions?.find((entry) => entry.id === content.selected_version_id) ?? content.versions?.[0]
   const target = content.targets?.[0]
   const isCarousel = content.content_type === 'Carousel'
@@ -158,7 +158,8 @@ const renderBatchContent = async (content: Content, handle: string): Promise<str
       body: cover ? (version?.supporting_text ?? '') : (version?.slide_bodies?.[index] ?? ''),
       handle,
       textStyle: normalizeTextStyle(content.text_style),
-      role
+      role,
+      customConfig: (templates.find((entry) => entry.id === target?.template_id) ?? null)?.customConfig ?? null
     })
     urls.push(await uploadRendered(blob, `batch-${content.id}-${index + 1}.png`))
   }
@@ -318,12 +319,14 @@ const BatchPage = ({
   accounts,
   news,
   posts,
-  batches
+  batches,
+  customTemplates
 }: {
   accounts: Account[]
   news: Reference[]
   posts: Reference[]
   batches: Batch[]
+  customTemplates: NarviaTemplate[]
 }) => {
   const [referenceType, setReferenceType] = useState<'national' | 'local' | 'instagram'>('national')
   const [selected, setSelected] = useState<number[]>([])
@@ -392,7 +395,7 @@ const BatchPage = ({
           const account = accounts.find((entry) => String(entry.id) === String(content.targets?.[0]?.account_id))
           const urls = existing.length > 0
             ? existing
-            : await renderBatchContent(content, account?.handle ?? item.account.handle ?? '@account')
+            : await renderBatchContent(content, account?.handle ?? item.account.handle ?? '@account', customTemplates)
           await api('PATCH', `/api/v1/contents/${content.id}/rendered-media`, { rendered_media_urls: urls })
         } catch {
           failed += 1
@@ -407,7 +410,7 @@ const BatchPage = ({
         toast.success('Batch previews are ready to schedule.')
       }
     })()
-  }, [accounts, active])
+  }, [accounts, active, customTemplates])
 
   const toggleAccount = (id: number) => {
     setSelected((current) => {

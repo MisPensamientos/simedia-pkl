@@ -90,6 +90,7 @@ Struktur yang masih berupa rencana dan belum ada: `Services/Cache` dan `Services
 | post_metrics | Metrik harian per pos terbit | Milik pengguna, konten, dan akun |
 | instagram_posts | Post referensi hasil scrape per provinsi | Berdiri sendiri; diganti tiap refresh; satu baris per `location` + `short_code`; `usable` menyimpan verdict classifier, null untuk baris lama |
 | news_items | Artikel hasil `news:refresh` dan pencarian keyword | Berdiri sendiri; satu baris per URL per edisi; `sentiment`, `sentiment_reason`, `sentiment_at` diisi lazy saat artikel tampil di Sentiment |
+| templates | Template kustom dan default milik pengguna; `config.html`/`config.css` menyimpan overlay `custom-overlay`, `slug` unik per `user_id` | Milik pengguna; akun dan target konten merujuk `slug` |
 | sentiment_posts | Sepuluh post berita teratas per keyword, putusan kelas, dan tautan Content per stance | Milik pengguna; unik per `user_id` + `keyword` + `short_code`; `rank` 1–10, `score`, `ranked_at`; `contra_content_id`/`pro_content_id` null saat draf dihapus |
 
 Id seluruh tabel berupa bigint, bukan ULID seperti di narvia-v1: frontend simedia memakai `id: number` di TypeScript, dan backend yang menyesuaikan. Kunci opsional yang kosong tidak dikirim resource, sehingga bentuk balasan cocok dengan tipe opsional di sisi klien.
@@ -137,6 +138,12 @@ Endpoint JSON berada di bawah `/api/v1`. Halaman memakainya untuk mutasi; tiga e
 | POST /media | Mengunggah foto atau video (MP4/MOV, maksimal 300 MB) dan mengembalikan `path`, URL publik, `kind`, dan `mime` |
 | POST /text/rewrite | Menulis ulang satu field wizard sebagai `hook` atau versi `shorten`; mengembalikan teks hasil validasi batas |
 | POST /media/proxy | Menyalin gambar publik ke origin ini untuk ekspor kanvas; menjawab path `/storage/...`; host privat ditolak |
+| POST /templates | Membuat template kustom milik pemanggil |
+| PATCH /templates/{slug} | Memperbarui template milik pemanggil, termasuk template default yang sudah di-seed |
+| DELETE /templates/{slug} | Menghapus template milik pemanggil; ditolak bila dipakai akun terhubung |
+| POST /templates/analyze | Membuat overlay dari gambar referensi lewat AI Vision |
+| POST /templates/refine | Memperbaiki overlay yang ada lewat AI Vision |
+| POST /templates/restore-defaults | Mengembalikan template default yang hilang tanpa menimpa yang sudah diedit |
 | POST /contents | Membuat draf baru |
 | GET /contents/{id} | Membaca satu konten milik pengguna |
 | PATCH /contents/{id} | Menyimpan ulang draf; menulis versi User baru |
@@ -230,7 +237,7 @@ resources/
       layout/     header, sidebar, bottom nav, footer, palet perintah
       simedia/    komposisi antarmuka simedia
       ui/         primitif shadcn
-    configs/      navigasi, tema, daftar platform, katalog template dan post
+    configs/      navigasi, tema, daftar platform, dan fallback katalog template
     hooks/        hook React lintas halaman
     lib/          logika murni dan pemanggil API
     types/        tipe data mengikuti props halaman
@@ -282,7 +289,7 @@ Rute `/simedia/content/create` merangkai tiga tahap di `pages/create.tsx`: setup
 | Langkah setup | `account`, `how`, `source`, `reference`; pilihan Manual memendekkan jalur menjadi `account` lalu `how`; indikator langkah memakai milik wizard lewat `flowSteps`/`flowSetupCount` |
 | Satu pertanyaan per layar | Tiap layar menanyakan satu hal dan bernomor sendiri; `Next` baru aktif setelah langkah itu dijawab |
 | Data berita | `NewsItem[]` dikirim `CreateController` sebagai props dan hanya diisi `news:refresh` atau `POST /api/v1/news/refresh`; seeder tidak mengisi edisi mana pun |
-| Katalog klien | `configs/templates.ts` dan `configs/platforms.ts`; post referensi datang dari server (`instagram_posts`), bukan katalog klien |
+| Sumber template | Template default dan kustom berasal dari tabel `templates` lewat `DefaultTemplateSeeder`; `configs/templates.ts` hanya fallback kompatibilitas untuk draf lama dan test |
 | Penyambungan referensi | `draftSeedForReference` di `lib/wizard.ts` mengubah pilihan menjadi `Partial<WizardDraft>` |
 | Masuk ke wizard | `CreateWizard` menerima `initialDraft`; tanpa `startAt` draf berisi membuka tahap Detail |
 | Tahap awal wizard | `startAt` memaksa tahap pembuka; hasil generate memakai `startAt={0}` agar mendarat di Media |

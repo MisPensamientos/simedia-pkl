@@ -7,6 +7,7 @@ use App\Http\Requests\Api\V1\StoreTemplateRequest;
 use App\Http\Resources\Api\V1\TemplateResource;
 use App\Models\InstagramAccount;
 use App\Models\Template;
+use App\Services\Templates\DefaultTemplateSeeder;
 use App\Services\Templates\TemplateDesignAnalyzer;
 use App\Services\Templates\TemplateHtmlSanitizer;
 use Illuminate\Http\JsonResponse;
@@ -44,6 +45,13 @@ class TemplateController extends Controller
         ])->save();
 
         return TemplateResource::make($template)->response()->setStatusCode(201);
+    }
+
+    public function restoreDefaults(Request $request, DefaultTemplateSeeder $seeder): JsonResponse
+    {
+        return response()->json([
+            'data' => ['restored' => $seeder->restoreMissingFor($request->user())],
+        ]);
     }
 
     public function update(StoreTemplateRequest $request, Template $template): JsonResponse

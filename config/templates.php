@@ -3,12 +3,11 @@
 /**
  * Template ids the server accepts for an account.
  *
- * The catalogue itself is a client definition (`resources/js/configs/templates.ts`): the server
- * never renders a template, it only stores which one an account picked. This list is therefore the
- * server's half of that agreement — a place to validate against without a templates table.
+ * Default and custom templates now live in the `templates` table. These ids remain the compatibility
+ * fallback for drafts and accounts written before that table was the canonical source.
  *
- * Adding a template means adding its id here and in the client catalogue; a test keeps the two
- * lists from drifting apart.
+ * Adding a template means adding it to the database catalogue; this list only keeps legacy ids
+ * valid for validation.
  */
 return [
 

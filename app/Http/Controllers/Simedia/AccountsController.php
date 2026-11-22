@@ -7,6 +7,7 @@ use App\Http\Resources\Api\V1\AccountRowResource;
 use App\Http\Resources\Api\V1\TemplateResource;
 use App\Models\InstagramAccount;
 use App\Models\Template;
+use App\Services\Templates\DefaultTemplateSeeder;
 use App\Support\Provinces;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -15,16 +16,18 @@ use Inertia\Response;
 /**
  * The Accounts page.
  *
- * Only the rows come from the server. Templates are static design definitions the client already
- * carries, so sending them back would be a second source of truth for the same list.
+ * Templates travel from the server because they are editable database rows now; the client catalogue
+ * is only a compatibility fallback for old drafts.
  *
  * Provinces do travel from the server: the setup wizard's picker and the API's validation rule must
  * offer exactly the same list, and `config/regions.php` is where it lives.
  */
 class AccountsController extends Controller
 {
-    public function index(Request $request): Response
+    public function index(Request $request, DefaultTemplateSeeder $seeder): Response
     {
+        $seeder->ensureSeededFor($request->user());
+
         $accounts = InstagramAccount::query()
             ->where('user_id', $request->user()->id)
             ->orderBy('id')

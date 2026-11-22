@@ -11,6 +11,7 @@ use App\Models\InstagramAccount;
 use App\Models\InstagramPost;
 use App\Models\NewsItem;
 use App\Models\Template;
+use App\Services\Templates\DefaultTemplateSeeder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -22,8 +23,10 @@ use Illuminate\Http\Request;
  */
 class CreateController extends Controller
 {
-    public function data(Request $request): JsonResponse
+    public function data(Request $request, DefaultTemplateSeeder $seeder): JsonResponse
     {
+        $seeder->ensureSeededFor($request->user());
+
         $accounts = InstagramAccount::query()
             ->where('user_id', $request->user()->id)
             ->where('status', 'connected')

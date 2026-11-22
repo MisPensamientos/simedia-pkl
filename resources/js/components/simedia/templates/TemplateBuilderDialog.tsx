@@ -136,8 +136,8 @@ export const TemplateBuilderDialog = ({
     setError(null)
 
     try {
-      const body = { name: name.trim(), description: description.trim() || null, content_type: 'Carousel', config }
-      const isCustom = template?.id.startsWith('custom-') === true
+      const body = { name: name.trim(), description: description.trim() || null, content_type: template?.contentType ?? 'Carousel', config }
+      const isCustom = template !== null
       const response = await contentRequest<{ data: NarviaTemplate }>(
         isCustom ? 'PATCH' : 'POST',
         isCustom ? `/api/v1/templates/${template?.id}` : '/api/v1/templates',
@@ -162,7 +162,7 @@ export const TemplateBuilderDialog = ({
       <DialogContent className='flex h-[min(56rem,calc(100dvh-2rem))] flex-col overflow-hidden p-0 sm:max-w-5xl'>
         <div className='border-border flex shrink-0 items-start justify-between border-b p-5 pr-12'>
           <div className='flex flex-col gap-1'>
-            <DialogTitle className='text-xl'>{template?.id.startsWith('custom-') ? 'Edit template' : 'Create template'}</DialogTitle>
+            <DialogTitle className='text-xl'>{template !== null ? 'Edit template' : 'Create template'}</DialogTitle>
             <DialogDescription>Upload a reference image, choose the input slots, then generate the overlay with AI Vision.</DialogDescription>
           </div>
           <Button type='button' size='sm' onClick={() => void save()} disabled={busy || name.trim() === '' || (template === null && !config.html?.trim())}>
@@ -286,14 +286,17 @@ export const TemplateBuilderDialog = ({
                   {(() => {
                     const style = config.slotStyles?.[selectedTarget] ?? {}
                     const ornament = selectedTarget === 'ornament' || selectedTarget.startsWith('ornament-')
-                    const hasSize = style.width !== undefined || style.height !== undefined || style.scale !== undefined
+                    const textLabel = ['headline', 'opening', 'handle', 'source'].includes(selectedTarget)
+                    const hasSize = style.width != null || style.height != null || style.scale != null
 
                     return (
                       <div className='flex items-center justify-between gap-2 text-xs'>
                         <span className='text-muted-foreground'>
                           {ornament
                             ? `Scale ${style.scale ?? 1}`
-                            : `Width ${style.width ?? 'auto'} · Height ${style.height ?? 'auto'} cqw`}
+                            : textLabel
+                              ? `Width ${style.width ?? 'auto'} cqw · Height auto`
+                              : `Width ${style.width ?? 'auto'} · Height ${style.height ?? 'auto'} cqw`}
                         </span>
                         <Button type='button' size='sm' variant='outline' disabled={!hasSize} onClick={() => patchConfig((current) => ({ ...current, slotStyles: { ...current.slotStyles, [selectedTarget]: { ...current.slotStyles?.[selectedTarget], width: null, height: null, scale: null } } }))}>
                           Reset size

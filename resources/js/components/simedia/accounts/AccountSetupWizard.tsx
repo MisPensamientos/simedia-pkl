@@ -37,12 +37,15 @@ export const AccountSetupWizard = ({
   templates?: NarviaTemplate[]
   onSave: (setup: { location: string; template_id: string }) => Promise<void>
 }) => {
+  const availableTemplates = templates.length > 0 ? templates : PICKABLE_TEMPLATES
   const [step, setStep] = useState<SetupStep>(0)
   const [location, setLocation] = useState<string | null>(account.location || null)
   // The stored id may be the compatibility alias, which is not one of the cards on screen; starting
   // there would leave Save enabled for a template the operator never saw chosen.
   const [templateId, setTemplateId] = useState<string | null>(
-    PICKABLE_TEMPLATES.find((template) => template.id === account.templateId)?.id ?? null
+    templates.length > 0
+      ? (templates.find((template) => template.id === account.templateId)?.id ?? null)
+      : (PICKABLE_TEMPLATES.find((template) => template.id === account.templateId)?.id ?? null)
   )
   const [saving, setSaving] = useState(false)
 
@@ -125,7 +128,7 @@ export const AccountSetupWizard = ({
           <AccountLocationStep provinces={provinces} value={location} onChange={setLocation} />
         ) : (
           <AccountTemplateStep
-            templates={[...PICKABLE_TEMPLATES, ...templates]}
+            templates={availableTemplates}
             handle={account.handle}
             value={templateId}
             onChange={setTemplateId}

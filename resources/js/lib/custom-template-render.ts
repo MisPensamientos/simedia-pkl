@@ -97,7 +97,7 @@ export const renderCustomTemplateHtml = (
   )
 
   const promoted = withSlots.replace(
-    /<([a-z][\w-]*)([^>]*)>\s*<([a-z][\w-]*)([^>]*\bdata-slot="(category|headline|opening|handle|source)"[^>]*)>(.*?)<\/\3>\s*<\/\1>/gis,
+    /<([a-z][\w-]*)([^>]*)>\s*<([a-z][\w-]*)([^>]*\bdata-slot="(category|headline|opening|handle|source)"[^>]*)>([^<]*)<\/\3>\s*<\/\1>/gis,
     (_full, outerTag: string, outerAttributes: string, _innerTag: string, innerAttributes: string, key: string) => {
       let nextOuter = outerAttributes
 

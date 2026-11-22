@@ -336,6 +336,7 @@ const Accounts = () => {
 
         <AccountDetailDialog
           account={selected}
+          templates={customTemplates}
           onOpenChange={(open) => !open && setSelectedId(null)}
           onToggleConnection={toggleConnection}
         />

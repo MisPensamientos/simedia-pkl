@@ -65,6 +65,8 @@ Berlaku untuk semua pekerjaan, termasuk agen.
 | Gambar picker dan verdict referensi | [x] | `preview_urls` same-origin membetulkan gambar saat `MEDIA_PUBLIC_URL` mati; `usable` menyimpan verdict classifier; status line `Good reference`/`Not recommended` tanpa pill; peringatan server netral; test `the picker gets a same-origin preview and the classifier verdict`, `classifier picks are usable and engagement fill-ups are not` |
 | Wizard tiga langkah terkunci | [x] | `CreateWizard`, `WizardStepNav`, `stepComplete` |
 | Kanvas template dengan aksen per template | [x] | `TemplateSlide` menulis `--template-accent`, `--template-tag-bg`, `--template-footer-bg` |
+| Template default dari database | [x] | `DefaultTemplateCatalog` + `DefaultTemplateSeeder`; sembilan template default `custom-overlay` per pengguna, marker `users.default_templates_seeded_at`, endpoint `POST /api/v1/templates/restore-defaults`; test `DefaultTemplateSeederTest`, `TemplatesPageTest` |
+| Satu kisi template yang dapat diedit | [x] | Halaman Templates hanya membaca `customTemplates` dari database; setiap kartu punya Edit dan Delete; tombol Restore defaults mengembalikan yang terhapus tanpa menimpa editan |
 | Latar sintetis berlabel pada pratinjau | [x] | `syntheticBackdrop`, label `Synthetic backdrop` |
 | Simpan draf lewat API | [x] | `apiRequest`; draft melewati render snapshot slide, lalu `router.reload`/visit ke tab `all`; target membawa `media_urls`; sumber berita ikut tersimpan |
 | Publish now dan Schedule dari wizard | [x] | `POST /api/v1/contents/{id}/schedule`; `pages/create.tsx` memanggil publish atau schedule setelah simpan; test `the wizard can schedule a draft for a future time`, `a publish action publishes the saved draft after saving it`, `the create page acts on the action the wizard reported`; galat tanpa akun menunjuk `instagram_account_id` |
@@ -79,6 +81,7 @@ Berlaku untuk semua pekerjaan, termasuk agen.
 | Gambar Sentiment multi-slide | [x] | `slideUrls` memilih daftar slide terpanjang dari target/versi, sehingga gambar batch AI pada Sentiment tampil; test `ContentGridTest` |
 | Aturan CTA | [x] | `CtaCopy` memvalidasi judul kesimpulan/closing copy; tombol `Simpan & Bagikan` tetap; test `CtaCopyTest` |
 | Closing dari LLM | [x] | Prompt mengisi `slide_headlines[last]` sebagai judul kesimpulan dan `slide_bodies[last]` sebagai closing text |
+| Nada jurnalis dan caption panjang | [x] | `ContentCopyPrompt::VOICE_RULES` (pelaku disebut, angka konkret, variasi panjang kalimat, daftar klise dilarang) dan `CAPTION_RULES` (600–1400 karakter, pembuka + 3–5 baris 📌 + penutup + pertanyaan); `StancePrompt` memakai blok yang sama; `GOOGLE_AI_TEMPERATURE` 0.7; caption tipis dicatat sebagai peringatan, bukan kegagalan; test `ContentCopyPromptTest` |
 | Scrollbar template | [x] | Picker Location dan Template memakai `ScrollArea` shadcn dengan tinggi dialog terkunci; scrollbar terlihat |
 | Template Editorial Card | [x] | Kartu putih auto-height, handle akun kapital, tiga pill closing, tanpa counter; test `TemplateCatalogueTest` |
 | Refresh Kalsel | [x] | Actor hashtag memakai `resultsType: posts` agar `videoUrl`/cover ikut; live refresh Kalsel menyimpan 10 post (1 image, 6 carousel, 3 Reels) |

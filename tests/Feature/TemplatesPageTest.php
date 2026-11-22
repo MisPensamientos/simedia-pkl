@@ -27,8 +27,13 @@ test('the templates page lists only the caller custom templates', function () {
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
             ->component('templates')
-            ->has('customTemplates', 1)
-            ->where('customTemplates.0.name', 'Template '.$user->id));
+            ->has('customTemplates', 10)
+            ->where('customTemplates', fn ($templates): bool => collect($templates)->contains(
+                fn (array $template): bool => $template['name'] === 'Template '.$user->id
+            ))
+            ->where('customTemplates', fn ($templates): bool => collect($templates)->doesntContain(
+                fn (array $template): bool => $template['name'] === 'Template '.$other->id
+            )));
 });
 
 test('a guest cannot open templates', function () {
@@ -41,8 +46,9 @@ test('the templates UI carries the builder and navigation', function () {
     $nav = file_get_contents(resource_path('js/configs/navConfig.ts'));
 
     expect($page)->toContain('TemplateBuilderDialog')
-        ->and($page)->toContain('No custom templates yet')
-        ->and($page)->toContain('Built-in templates')
+        ->and($page)->toContain('No templates yet')
+        ->and($page)->toContain('Restore defaults')
+        ->and($page)->not->toContain('Built-in templates')
         ->and($page)->not->toContain('Duplicate')
         ->and($page)->toContain('Preview available templates or create a new one')
         ->and($builder)->toContain('/api/v1/templates/analyze')

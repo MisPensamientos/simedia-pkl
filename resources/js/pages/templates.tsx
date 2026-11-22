@@ -8,7 +8,6 @@ import TemplateSlide from '@/components/simedia/wizard/TemplateSlide'
 import { SimediaEmptyState, SimediaPageHeader } from '@/components/simedia/SimediaUi'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
-import { PICKABLE_TEMPLATES } from '@/configs/templates'
 import { contentRequest } from '@/lib/content-generation'
 import { DEFAULT_TEXT_STYLE } from '@/lib/text-style'
 import { DEFAULT_FRAMING } from '@/lib/wizard'
@@ -53,7 +52,7 @@ const TemplateCard = ({
           <h2 className='truncate text-sm font-medium'>{template.name}</h2>
           <p className='text-muted-foreground line-clamp-2 text-xs'>{template.description}</p>
         </div>
-        <span className='text-muted-foreground shrink-0 text-[10px] uppercase'>{template.id.startsWith('custom-') ? 'Custom' : 'Built-in'}</span>
+        <span className='text-muted-foreground shrink-0 text-[10px] uppercase'>{template.id.startsWith('custom-') ? 'Custom' : 'Default'}</span>
       </div>
       <div className='flex gap-1'>
         {onEdit ? (
@@ -97,6 +96,19 @@ const Templates = () => {
     router.reload({ only: ['customTemplates'] })
   }
 
+  const restoreDefaults = async () => {
+    setLoading(true)
+    setError(null)
+
+    try {
+      await contentRequest<{ data: { restored: number } }>('POST', '/api/v1/templates/restore-defaults')
+      router.reload({ only: ['customTemplates'], onFinish: () => setLoading(false) })
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : 'The default templates could not be restored.')
+      setLoading(false)
+    }
+  }
+
   return (
     <AppLayout>
       <div className='flex flex-col gap-8'>
@@ -105,17 +117,22 @@ const Templates = () => {
             title='Templates'
             description='Preview available templates or create a new one from a reference image with AI Vision.'
           />
-          <Button type='button' onClick={() => setCreating(true)}>
-            <PlusIcon aria-hidden='true' /> Create template
-          </Button>
+          <div className='flex flex-wrap items-center gap-2'>
+            <Button type='button' variant='outline' onClick={() => void restoreDefaults()} disabled={loading}>
+              Restore defaults
+            </Button>
+            <Button type='button' onClick={() => setCreating(true)}>
+              <PlusIcon aria-hidden='true' /> Create template
+            </Button>
+          </div>
         </div>
 
         {error !== null ? <p role='alert' className='border-destructive/40 bg-destructive/10 text-destructive rounded-md border px-3 py-2 text-sm'>{error}</p> : null}
 
         <section className='flex flex-col gap-4'>
           <div>
-            <h2 className='font-heading text-lg font-medium'>Your templates</h2>
-            <p className='text-muted-foreground text-xs'>Custom designs owned by your account.</p>
+            <h2 className='font-heading text-lg font-medium'>Templates</h2>
+            <p className='text-muted-foreground text-xs'>Default and custom designs owned by your account. Every template can be edited.</p>
           </div>
 
           {loading ? (
@@ -125,8 +142,14 @@ const Templates = () => {
           ) : customTemplates.length === 0 ? (
             <SimediaEmptyState
               icon={<SwatchesIcon aria-hidden='true' className='size-5' />}
-              title='No custom templates yet'
-              description='Create one from a reference image; AI Vision will build the overlay for you.'
+              title='No templates yet'
+              description='Restore the default designs, or create one from a reference image with AI Vision.'
+              action={
+                <div className='flex flex-wrap items-center justify-center gap-2'>
+                  <Button type='button' variant='outline' onClick={() => void restoreDefaults()}>Restore defaults</Button>
+                  <Button type='button' onClick={() => setCreating(true)}><PlusIcon aria-hidden='true' /> Create template</Button>
+                </div>
+              }
             />
           ) : (
             <div className='grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4'>
@@ -140,21 +163,6 @@ const Templates = () => {
               ))}
             </div>
           )}
-        </section>
-
-        <section className='flex flex-col gap-4'>
-          <div>
-            <h2 className='font-heading text-lg font-medium'>Built-in templates</h2>
-            <p className='text-muted-foreground text-xs'>Ready-made designs. Create a custom template to modify the look.</p>
-          </div>
-          <div className='grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4'>
-            {PICKABLE_TEMPLATES.map((template) => (
-              <TemplateCard
-                key={template.id}
-                template={template}
-              />
-            ))}
-          </div>
         </section>
 
         {creating ? <TemplateBuilderDialog template={null} onClose={() => setCreating(false)} onSaved={reload} /> : null}

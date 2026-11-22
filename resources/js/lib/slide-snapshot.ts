@@ -127,7 +127,7 @@ const waitForImages = async (root: HTMLElement): Promise<void> => {
 
 export const snapshotSlide = async (slide: SlideSnapshot): Promise<Blob> => {
   const template =
-    slide.templateId === null
+    slide.templateId === null || slide.customConfig
       ? null
       : (TEMPLATES.find((entry) => entry.id === slide.templateId) ?? null)
 
@@ -205,7 +205,7 @@ export const snapshotSlide = async (slide: SlideSnapshot): Promise<Blob> => {
  */
 export const snapshotTemplateOverlay = async (slide: SlideOverlaySnapshot): Promise<Blob> => {
   const template =
-    slide.templateId === null
+    slide.templateId === null || slide.customConfig
       ? null
       : (TEMPLATES.find((entry) => entry.id === slide.templateId) ?? null)
 

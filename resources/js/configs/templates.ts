@@ -4,8 +4,8 @@
  * A template is an arrangement, not a ratio: the same template draws at 4:5 or 1:1 and the draft
  * chooses which, so no template carries an aspect. Ids therefore name the design alone.
  *
- * These are client definitions, not server data: the backend never stores a template, it stores the
- * id a draft picked. `config/templates.php` holds the same ids for validation.
+ * The canonical templates now come from the database. This list remains the compatibility fallback
+ * for old drafts and tests; `config/templates.php` keeps the legacy ids valid for validation.
  *
  * Colours are oklch strings because the canvas is a fixed design surface, not app chrome: it does
  * not follow the light/dark theme, and the three values a template carries are exactly the ones

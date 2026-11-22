@@ -18,6 +18,7 @@ import { TEMPLATES } from '@/configs/templates'
 import { formatDate, maskSecret, templateFor } from '@/lib/accounts'
 import { detailCardSize } from '@/lib/detail-card'
 import type { AccountRow } from '@/lib/accounts'
+import type { NarviaTemplate } from '@/types/narvia-types'
 import { cn } from '@/lib/utils'
 
 /**
@@ -30,10 +31,12 @@ import { cn } from '@/lib/utils'
  */
 export const AccountDetailDialog = ({
   account,
+  templates = [],
   onOpenChange,
   onToggleConnection
 }: {
   account: AccountRow | null
+  templates?: NarviaTemplate[]
   onOpenChange: (open: boolean) => void
   /** Flips the account's connection state; the page owns the value and every read of it. */
   onToggleConnection?: (id: number) => void
@@ -50,7 +53,7 @@ export const AccountDetailDialog = ({
   }
 
   const platform = platforms.find((entry) => entry.value === account.platform)
-  const template = templateFor(account, TEMPLATES)
+  const template = templateFor(account, templates.length > 0 ? templates : TEMPLATES)
   const initial = account.handle.slice(0, 1).toUpperCase()
   const size = detailCardSize('4/5')
 
