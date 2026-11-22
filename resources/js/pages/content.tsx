@@ -1,7 +1,7 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState, type MouseEvent } from 'react'
 
 import { router, usePage } from '@inertiajs/react'
-import { FileTextIcon, TrashIcon } from '@phosphor-icons/react'
+import { FileTextIcon, TrashIcon, XIcon } from '@phosphor-icons/react'
 import { toast } from 'sonner'
 
 import ContentDetailDialog from '@/components/simedia/content/ContentDetailDialog'
@@ -16,7 +16,7 @@ import { useDayRollover } from '@/hooks/use-day-rollover'
 import { usePublicationWatch } from '@/hooks/use-publication-watch'
 import AppLayout from '@/layouts/AppLayout'
 import { useCreate } from '@/components/simedia/create/CreateProvider'
-import { buildPublicationGrid, findPublicationRow, STATE_LABEL, slideUrls, type GridRow } from '@/lib/content-grid'
+import { buildPublicationGrid, findPublicationRow, publishedGridRows, slideUrls, type GridRow } from '@/lib/content-grid'
 import { activityWindow, witaDate } from '@/lib/dashboard'
 import { relativeTime } from '@/lib/relative-time'
 import { draftFromContent } from '@/lib/wizard'
@@ -37,12 +37,12 @@ type ContentPageProps = {
 const ago = (iso: string | null | undefined): string => (iso ? relativeTime(iso) : '')
 
 /**
- * Delete the listed drafts.
+ * Delete the listed contents (drafts or published posts).
  *
  * Called with `fetch`, not Inertia's router: the endpoint answers JSON, and the router expects a
  * page back — it would show the JSON in an error dialog and never run `onSuccess`.
  */
-const deleteDrafts = async (ids: number[]): Promise<void> => {
+const deleteContents = async (ids: number[]): Promise<{ deleted: number[]; published_deleted: number }> => {
   const response = await fetch('/api/v1/contents/bulk', {
     method: 'DELETE',
     headers: {
@@ -58,7 +58,16 @@ const deleteDrafts = async (ids: number[]): Promise<void> => {
   if (!response.ok) {
     const payload = (await response.json().catch(() => null)) as { message?: string } | null
 
-    throw new Error(payload?.message ?? `The draft could not be deleted (HTTP ${response.status}).`)
+    throw new Error(payload?.message ?? `The content could not be deleted (HTTP ${response.status}).`)
+  }
+
+  const payload = (await response.json().catch(() => null)) as {
+    data?: { deleted?: number[]; published_deleted?: number }
+  } | null
+
+  return {
+    deleted: payload?.data?.deleted ?? [],
+    published_deleted: payload?.data?.published_deleted ?? 0
   }
 }
 
@@ -83,6 +92,7 @@ const Content = () => {
   const [filters, setFilters] = useState<ContentFiltersState>(DEFAULT_FILTERS)
   const [selecting, setSelecting] = useState(false)
   const [selectedIds, setSelectedIds] = useState<number[]>([])
+  const lastSelectedId = useRef<number | null>(null)
 
   const grid = buildPublicationGrid(contents, publications, accounts)
 
@@ -134,17 +144,7 @@ const Content = () => {
     openCreate(id)
   }
 
-  const publishedRows: GridRow[] = grid.published.map((row) => ({
-    id: row.content.id,
-    title: row.content.title,
-    imageUrl: row.content.media_url ?? row.content.targets?.[0]?.preview_url ?? null,
-    content: row.content,
-    stateLabel: STATE_LABEL[row.publication.state],
-    time: ago(row.publication.updated_at ?? row.content.updated_at),
-    meta: row.account?.handle ?? 'Unassigned',
-    platform: 'instagram',
-    slideCount: slideUrls(row.content).length
-  }))
+  const publishedRows = publishedGridRows(grid.published)
 
   const draftRows: GridRow[] = grid.drafts.map((content) => ({
     id: content.id,
@@ -207,31 +207,37 @@ const Content = () => {
   const visibleDraftRows = draftRows.filter((row) =>
     visibleDrafts.some((content) => content.id === row.id)
   )
-  // Only drafts can be deleted or published in bulk, so selecting narrows the page to that tab and
-  // puts the reader back where they were when they leave it.
-  const activeTab: ContentTab = selecting ? 'drafts' : tab
+  const activeTab: ContentTab = tab
   const visibleRows = activeTab === 'drafts' ? visibleDraftRows : visiblePublished
   const isDraftsTab = activeTab === 'drafts'
 
-  // "Select all" selects the cards the reader can see, never rows still behind `Load more`.
-  const selectableRows = visibleRows.slice(0, visibleCount)
-  const selectableDraftIds = visibleDraftRows.map((row) => row.id)
-  const selectedDrafts = selectedIds.filter((id) => selectableDraftIds.includes(id))
-  // Only what is on screen counts: an id left over from a previous tab or filter must not make the
-  // badge say more than the reader can see.
-  const selectedOnScreen = selectedIds.filter((id) => selectableRows.some((row) => row.id === id))
+  // "Select all" selects every post matching the active filter on this tab, including rows behind `Load more`.
+  const selectableIds =
+    activeTab === 'drafts'
+      ? visibleDraftRows.map((row) => row.id)
+      : activeTab === 'published'
+        ? visiblePublished.map((row) => row.id)
+        : [...visibleDraftRows.map((row) => row.id), ...visiblePublished.map((row) => row.id)]
+  const selectedItems = selectedIds.filter((id) => selectableIds.includes(id))
+  const publishedIdSet = new Set(publishedRows.map((row) => row.id))
+  const selectedPublishedCount = selectedItems.filter((id) => publishedIdSet.has(id)).length
   const allSelected =
-    selectableRows.length > 0 && selectableRows.every((row) => selectedIds.includes(row.id))
+    selectableIds.length > 0 && selectableIds.every((id) => selectedIds.includes(id))
 
   const changeTab = (next: ContentTab) => {
     setTab(next)
     setVisibleCount(PAGE_SIZE)
     setSelectedIds([])
+    lastSelectedId.current = null
   }
 
-  /** A delete is asked about, never assumed: the dialog names the draft before anything is sent. */
+  /** A delete is asked about, never assumed: the dialog names the post before anything is sent. */
   const requestDelete = (id: number) => {
-    setPendingDelete(draftRows.find((row) => row.id === id) ?? null)
+    setPendingDelete(
+      draftRows.find((row) => row.id === id) ??
+        publishedRows.find((row) => row.id === id) ??
+        null
+    )
   }
 
   const filterActive =
@@ -240,45 +246,92 @@ const Content = () => {
   const changeFilters = (next: ContentFiltersState) => {
     setFilters(next)
     setSelectedIds([])
+    lastSelectedId.current = null
     setVisibleCount(PAGE_SIZE)
   }
 
-  const toggleSelected = (id: number) => {
+  const toggleSelected = (id: number, event?: MouseEvent<HTMLButtonElement>) => {
+    if (event?.shiftKey && lastSelectedId.current !== null) {
+      const start = selectableIds.indexOf(lastSelectedId.current)
+      const end = selectableIds.indexOf(id)
+
+      if (start !== -1 && end !== -1) {
+        const range = selectableIds.slice(Math.min(start, end), Math.max(start, end) + 1)
+
+        setSelectedIds((current) => Array.from(new Set([...current, ...range])))
+        lastSelectedId.current = id
+
+        return
+      }
+    }
+
     setSelectedIds((current) =>
       current.includes(id) ? current.filter((entry) => entry !== id) : [...current, id]
     )
+    lastSelectedId.current = id
   }
 
   const toggleSelectAll = () => {
-    setSelectedIds(allSelected ? [] : selectableRows.map((row) => row.id))
+    setSelectedIds(allSelected ? [] : selectableIds)
+    lastSelectedId.current = null
   }
 
   const leaveSelecting = () => {
     setSelecting(false)
     setSelectedIds([])
+    lastSelectedId.current = null
   }
+
+  useEffect(() => {
+    if (!selecting || bulkDelete || pendingDelete !== null) {
+      return
+    }
+
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setSelecting(false)
+        setSelectedIds([])
+        lastSelectedId.current = null
+      }
+    }
+
+    window.addEventListener('keydown', onKeyDown)
+
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [selecting, bulkDelete, pendingDelete])
 
   /**
    * Confirms one deletion or a bulk one. The call answers JSON; the props are reloaded afterwards,
    * so the list can never disagree with what the server kept.
    */
   const confirmDelete = () => {
-    const ids = pendingDelete ? [pendingDelete.id] : selectedDrafts
+    const ids = pendingDelete ? [pendingDelete.id] : selectedItems
 
     setPendingDelete(null)
 
-    deleteDrafts(ids)
-      .then(() => {
+    deleteContents(ids)
+      .then((result) => {
         setSelectedId(null)
         setSelectedIds([])
         setSelecting(false)
         setBulkDelete(false)
+
+        if (result.published_deleted > 0) {
+          toast.success(
+            `Removed ${result.deleted.length} post${result.deleted.length === 1 ? '' : 's'} from Simedia. Remove live posts on Instagram directly if needed.`
+          )
+        } else if (result.deleted.length > 0) {
+          toast.success(`Deleted ${result.deleted.length} draft${result.deleted.length === 1 ? '' : 's'}.`)
+        }
+
         router.reload()
       })
       .catch((error: Error) => toast.error(error.message))
   }
 
   const isEmpty = grid.drafts.length === 0 && grid.published.length === 0
+  const pendingDeleteIsPublished = pendingDelete !== null && publishedIdSet.has(pendingDelete.id)
+  const dialogIncludesPublished = bulkDelete ? selectedPublishedCount > 0 : pendingDeleteIsPublished
 
   return (
     <AppLayout>
@@ -310,11 +363,16 @@ const Content = () => {
               onClear={() => changeFilters(DEFAULT_FILTERS)}
               trailing={
                 selecting ? (
-                  <Button type='button' variant='ghost' size='sm' onClick={leaveSelecting}>
-                    Cancel
+                  <Button type='button' variant='secondary' size='sm' onClick={leaveSelecting}>
+                    Done
                   </Button>
                 ) : (
-                  <Button type='button' variant='outline' size='sm' onClick={() => setSelecting(true)}>
+                  <Button
+                    type='button'
+                    variant='outline'
+                    size='sm'
+                    onClick={() => setSelecting(true)}
+                  >
                     Select
                   </Button>
                 )
@@ -322,26 +380,52 @@ const Content = () => {
             />
 
             {selecting ? (
-              <div className='border-border flex flex-wrap items-center gap-2 rounded-lg border px-3 py-2'>
-                <Button type='button' variant='ghost' size='sm' onClick={toggleSelectAll}>
-                  {allSelected ? 'Clear selection' : 'Select all'}
-                </Button>
-
-                <span className='text-muted-foreground text-sm tabular-nums'>
-                  {selectedOnScreen.length} selected
+              <div
+                role='region'
+                aria-label='Bulk content actions'
+                className='bg-popover/95 border-border/80 sticky top-16 z-30 flex flex-wrap items-center gap-2 rounded-xl border px-3 py-2 shadow-md backdrop-blur-md'
+              >
+                <span className='bg-primary/12 text-foreground inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium tabular-nums'>
+                  <span className='bg-primary size-1.5 rounded-full' aria-hidden='true' />
+                  {selectedItems.length === 0
+                    ? 'Select posts'
+                    : `${selectedItems.length} of ${selectableIds.length} selected`}
                 </span>
 
-                <div className='ml-auto flex items-center gap-2'>
+                <Button
+                  type='button'
+                  variant='ghost'
+                  size='sm'
+                  disabled={selectableIds.length === 0}
+                  onClick={toggleSelectAll}
+                  className='h-8 rounded-full px-3 text-xs'
+                >
+                  {allSelected ? 'Clear selection' : `Select all (${selectableIds.length})`}
+                </Button>
+
+                <div className='ml-auto flex items-center gap-1.5'>
                   <Button
                     type='button'
-                    variant='outline'
-                    size='icon-sm'
-                    aria-label='Delete selected drafts'
-                    disabled={selectedDrafts.length === 0}
+                    variant='destructive'
+                    size='sm'
+                    aria-label='Delete selected posts'
+                    disabled={selectedItems.length === 0}
                     onClick={() => setBulkDelete(true)}
-                    className='text-destructive hover:text-destructive'
+                    className='h-8 rounded-full px-3.5 text-xs'
                   >
-                    <TrashIcon aria-hidden='true' className='size-4' />
+                    <TrashIcon aria-hidden='true' className='size-3.5' />
+                    Delete{selectedItems.length > 0 ? ` (${selectedItems.length})` : ''}
+                  </Button>
+
+                  <Button
+                    type='button'
+                    variant='ghost'
+                    size='icon-sm'
+                    aria-label='Exit selection mode'
+                    onClick={leaveSelecting}
+                    className='text-muted-foreground hover:text-foreground size-8 rounded-full'
+                  >
+                    <XIcon aria-hidden='true' className='size-4' />
                   </Button>
                 </div>
               </div>
@@ -351,7 +435,6 @@ const Content = () => {
               value={activeTab}
               counts={{ published: grid.published.length, drafts: grid.drafts.length }}
               onChange={changeTab}
-              draftsOnly={selecting}
             />
 
             {activeTab === 'all' ? (
@@ -370,6 +453,7 @@ const Content = () => {
                   rows={visiblePublished}
                   visibleCount={visibleCount}
                   onOpen={setSelectedId}
+                  onDelete={selecting ? undefined : requestDelete}
                   selectable={selecting}
                   selectedIds={selectedIds}
                   onSelect={toggleSelected}
@@ -381,11 +465,12 @@ const Content = () => {
                 visibleCount={visibleCount}
                 onOpen={setSelectedId}
                 onEdit={selecting ? undefined : isDraftsTab ? editDraft : undefined}
-                onDelete={selecting ? undefined : isDraftsTab ? requestDelete : undefined}
+                onDelete={selecting ? undefined : requestDelete}
                 selectable={selecting}
                 selectedIds={selectedIds}
                 onSelect={toggleSelected}
                 heading={activeTab === 'drafts' ? 'Drafts' : 'Published'}
+                hideHeading={selecting}
                 emptyTitle={activeTab === 'drafts' ? 'No drafts yet' : undefined}
                 emptyDescription={
                   activeTab === 'drafts' ? 'New drafts wait here until you publish them.' : undefined
@@ -427,17 +512,25 @@ const Content = () => {
           <DialogContent className='w-[26rem]! max-w-[calc(100vw-2rem)]!'>
             <DialogTitle className='font-heading text-xl leading-7 font-semibold'>
               {bulkDelete
-                ? `Delete ${selectedDrafts.length} draft${selectedDrafts.length === 1 ? '' : 's'}?`
-                : 'Delete this draft?'}
+                ? `Delete ${selectedItems.length} ${selectedItems.length === 1 ? 'post' : 'posts'}?`
+                : pendingDeleteIsPublished
+                  ? 'Delete this published post?'
+                  : 'Delete this draft?'}
             </DialogTitle>
             <DialogDescription className='text-muted-foreground -mt-3 text-sm'>
               {bulkDelete
-                ? `The selected draft${selectedDrafts.length === 1 ? '' : 's'} are removed from this list.`
+                ? `The selected ${selectedItems.length === 1 ? 'post is' : 'posts are'} removed from Simedia.`
                 : pendingDelete
-                  ? `"${pendingDelete.title}" is removed from this list.`
+                  ? `"${pendingDelete.title}" is removed from Simedia.`
                   : ''}{' '}
               It cannot be undone.
             </DialogDescription>
+
+            {dialogIncludesPublished ? (
+              <p className='bg-muted/60 text-muted-foreground rounded-lg border px-3 py-2 text-xs leading-relaxed'>
+                Instagram&apos;s official API does not allow deleting live posts remotely. Removing a published post deletes it from Simedia only — delete it directly in the Instagram app or Meta Business Suite if needed.
+              </p>
+            ) : null}
 
             <div className='flex justify-end gap-2'>
               <Button
@@ -448,12 +541,12 @@ const Content = () => {
                   setBulkDelete(false)
                 }}
               >
-                {bulkDelete ? 'Keep drafts' : 'Keep draft'}
+                {bulkDelete ? 'Keep posts' : 'Keep post'}
               </Button>
               <Button type='button' variant='destructive' onClick={confirmDelete}>
                 {bulkDelete
-                  ? `Delete ${selectedDrafts.length} draft${selectedDrafts.length === 1 ? '' : 's'}`
-                  : 'Delete draft'}
+                  ? `Delete ${selectedItems.length} ${selectedItems.length === 1 ? 'post' : 'posts'}`
+                  : 'Delete post'}
               </Button>
             </div>
           </DialogContent>

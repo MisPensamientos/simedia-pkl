@@ -1,4 +1,5 @@
 import type { Platform } from '@/configs/platforms'
+import { relativeTime } from '@/lib/relative-time'
 import type {
   Content,
   InstagramAccount,
@@ -63,6 +64,24 @@ export const STATE_LABEL: Record<PublicationState, string> = {
  */
 export const publishedAt = (publication: Publication): string | null =>
   publication.published_at ?? publication.latest_attempt?.at ?? publication.updated_at
+
+/** The shared published-card rows for Content and Dashboard. */
+export const publishedGridRows = (rows: PublishedRow[]): GridRow[] =>
+  rows.map((row) => {
+    const at = publishedAt(row.publication)
+
+    return {
+      id: row.content.id,
+      title: row.content.title,
+      imageUrl: row.content.media_url ?? row.content.targets?.[0]?.preview_url ?? null,
+      content: row.content,
+      stateLabel: STATE_LABEL[row.publication.state],
+      time: at === null ? '' : relativeTime(at),
+      meta: row.account?.handle ?? 'Unassigned',
+      platform: 'instagram',
+      slideCount: slideUrls(row.content).length
+    }
+  })
 
 /** Trailing empty slots are padding, not slides; a gap in the middle keeps its position. */
 const untilLastFilled = (urls: (string | null)[]): (string | null)[] => {

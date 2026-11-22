@@ -79,18 +79,22 @@ test('a day whose only publications failed still draws a bar', function () {
         ->and($file)->toContain("name='Failed'");
 });
 
-test('the recent list opens the shared post detail', function () {
+test('the recent list is a five-card grid that opens the shared post detail', function () {
     $file = file_get_contents(resource_path('js/components/simedia/dashboard/RecentPublications.tsx'));
 
     expect($file)->toContain('export const RecentPublications')
         ->and($file)->toContain('onOpen')
-        ->and($file)->toContain('STATE_LABEL')
-        ->and($file)->toContain('relativeTime')
-        ->and($file)->toContain('CarouselCards')
+        ->and($file)->toContain('publishedGridRows')
+        ->and($file)->toContain('MediaTile')
         ->and($file)->toContain('ContentPreview')
-        ->and($file)->toContain('RailItem')
-        ->and($file)->toContain('onSelect')
+        ->and($file)->toContain('slice(0, RECENT_PREVIEWS)')
+        ->and($file)->toContain('xl:grid-cols-5')
+        ->and($file)->toContain('Read more')
+        ->and($file)->toContain("/simedia/content")
         ->and($file)->toContain('SimediaEmptyState')
+        ->and($file)->not->toContain('CarouselCards')
+        ->and($file)->not->toContain('RailItem')
+        ->and($file)->not->toContain('onSelect')
         ->and($file)->not->toContain('/api/v1');
 });
 

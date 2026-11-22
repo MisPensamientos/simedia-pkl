@@ -298,7 +298,7 @@ test('every grid card draws the post through its template', function () {
     // the same post, so the row carries its content and the tile renders `ContentPreview`.
     expect($grid)->toContain('ContentPreview')
         ->and($grid)->toContain('preview={row.content')
-        ->and($content)->toContain('content: row.content')
+        ->and($content)->toContain('publishedGridRows(grid.published)')
         ->and($content)->toContain('content,')
         ->and($analytics)->toContain('content: row.content');
 });
@@ -315,7 +315,8 @@ test('one rule decides when a post was published', function () {
         ->and($model)->toContain('publication.published_at ??')
         ->and($dashboard)->toContain('publishedAt(')
         ->and($dashboard)->not->toContain('latest_attempt?.at')
-        ->and($recent)->toContain('publishedAt(')
+        ->and($model)->toContain('export const publishedGridRows')
+        ->and($recent)->toContain('publishedGridRows')
         ->and($recent)->not->toContain('publication.updated_at')
         ->and($page)->toContain('publishedAt(')
         ->and($page)->not->toContain('row.publication.updated_at');
