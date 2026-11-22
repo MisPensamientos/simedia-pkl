@@ -25,6 +25,7 @@ export type GeneratedContent = {
 export const contentRequest = async <T,>(method: string, url: string, body?: unknown, signal?: AbortSignal): Promise<T> => {
   const response = await fetch(url, {
     method,
+    credentials: 'same-origin',
     headers: {
       Accept: 'application/json',
       'X-Requested-With': 'XMLHttpRequest',
@@ -37,6 +38,10 @@ export const contentRequest = async <T,>(method: string, url: string, body?: unk
   })
 
   if (!response.ok) {
+    if (response.status === 401 || response.status === 419) {
+      throw new Error('Your session has expired. Refresh the page and sign in again.')
+    }
+
     const payload = (await response.json().catch(() => null)) as { message?: string } | null
 
     throw new Error(payload?.message ?? `Request failed (HTTP ${response.status}).`)
