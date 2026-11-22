@@ -11,6 +11,7 @@ use App\Models\PublicationAttempt;
 use App\Models\PublicationStateLog;
 use App\Models\Schedule;
 use App\Models\User;
+use App\Services\Cache\SimediaCache;
 use Carbon\Carbon;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
@@ -33,7 +34,10 @@ class PublicationService
         ContentStatus::Published->value,
     ];
 
-    public function __construct(private readonly PublicationGuard $guard) {}
+    public function __construct(
+        private readonly PublicationGuard $guard,
+        private readonly SimediaCache $cache,
+    ) {}
 
     public function assertPublishInput(string $mode, ?string $scheduledAt = null): void
     {
@@ -143,7 +147,10 @@ class PublicationService
             $this->dispatchIfManual($schedule);
         }
 
-        return $schedule->fresh();
+        $fresh = $schedule->fresh();
+        $this->cache->bumpSyncVersion((int) $fresh->user_id);
+
+        return $fresh;
     }
 
     /**
@@ -173,7 +180,10 @@ class PublicationService
             $this->log($schedule, PublicationState::Pending, 'Publication rescheduled.');
         });
 
-        return $schedule->fresh();
+        $fresh = $schedule->fresh();
+        $this->cache->bumpSyncVersion((int) $fresh->user_id);
+
+        return $fresh;
     }
 
     public function cancel(Schedule $schedule): Schedule
@@ -195,7 +205,10 @@ class PublicationService
             $this->log($schedule, PublicationState::Cancelled, 'Cancelled before submission.', PublicationState::Pending);
         });
 
-        return $schedule->fresh();
+        $fresh = $schedule->fresh();
+        $this->cache->bumpSyncVersion((int) $fresh->user_id);
+
+        return $fresh;
     }
 
     public function reconcile(Schedule $schedule, string $resolution, ?string $postId = null, ?string $url = null): Schedule
@@ -237,7 +250,10 @@ class PublicationService
             }
         });
 
-        return $schedule->fresh();
+        $fresh = $schedule->fresh();
+        $this->cache->bumpSyncVersion((int) $fresh->user_id);
+
+        return $fresh;
     }
 
     /**

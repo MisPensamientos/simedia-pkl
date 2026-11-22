@@ -17,6 +17,8 @@ use App\Http\Controllers\Api\V1\TemplateController;
 use App\Http\Controllers\Api\V1\TextRewriteController;
 use App\Http\Controllers\Simedia\AnalyticsController;
 use App\Http\Controllers\Simedia\CreateController;
+use App\Services\Cache\SimediaCache;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -56,6 +58,10 @@ Route::middleware(['web', 'auth', 'throttle:60,1'])->prefix('v1')->name('api.v1.
         ->name('instagram-posts.refresh.status');
 
     Route::get('/create-data', [CreateController::class, 'data'])->name('create.data');
+
+    Route::get('/sync-version', function (Request $request, SimediaCache $cache) {
+        return response()->json(['data' => ['version' => $cache->syncVersion($request->user()->id)]]);
+    })->name('sync-version');
 
     // Insights are fetched only when the Analytics button asks; there is no scheduler.
     Route::post('/analytics/refresh', [AnalyticsController::class, 'refresh'])

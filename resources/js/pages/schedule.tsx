@@ -236,7 +236,7 @@ const Schedule = () => {
       await apiRequest('POST', `/api/v1/contents/${content.id}/schedule`, {
         scheduled_at: new Date(`${moment.date}T${moment.time}`).toISOString()
       })
-      router.reload()
+      router.reload({ only: ['contents', 'publications'] })
     } catch (caught) {
       setPublications((current) => current.filter((entry) => entry.id !== local.id))
       toast.error(caught instanceof Error ? caught.message : 'The draft could not be scheduled.')
@@ -297,12 +297,12 @@ const Schedule = () => {
       setPublications((current) => current.filter((entry) => !rows.includes(entry)))
       toast.error(caught instanceof Error ? caught.message : 'A draft could not be scheduled.')
 
-      router.reload()
+      router.reload({ only: ['contents', 'publications'] })
 
       return
     }
 
-    router.reload()
+    router.reload({ only: ['contents', 'publications'] })
   }
 
   /** Move one placed publication to another hour or day. */
@@ -323,10 +323,10 @@ const Schedule = () => {
 
     try {
       await apiRequest('PATCH', `/api/v1/publications/${publicationId}/schedule`, { scheduled_at: iso })
-      router.reload()
+      router.reload({ only: ['contents', 'publications'] })
     } catch (caught) {
       toast.error(caught instanceof Error ? caught.message : 'The time could not be changed.')
-      router.reload()
+      router.reload({ only: ['contents', 'publications'] })
     }
   }
 
@@ -369,13 +369,13 @@ const Schedule = () => {
 
     try {
       await apiRequest('POST', `/api/v1/publications/${publicationId}/cancel`, {})
-      router.reload()
+      router.reload({ only: ['contents', 'publications'] })
     } catch (caught) {
       setPublications((current) =>
         current.some((entry) => entry.id === publicationId) ? current : [...current, removed]
       )
       toast.error(caught instanceof Error ? caught.message : 'The publication could not be cancelled.')
-      router.reload()
+      router.reload({ only: ['contents', 'publications'] })
     }
   }
 

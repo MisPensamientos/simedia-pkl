@@ -324,7 +324,7 @@ const Content = () => {
           toast.success(`Deleted ${result.deleted.length} draft${result.deleted.length === 1 ? '' : 's'}.`)
         }
 
-        router.reload()
+        router.reload({ only: ['contents', 'publications'] })
       })
       .catch((error: Error) => toast.error(error.message))
   }

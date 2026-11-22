@@ -6,11 +6,10 @@ use App\Http\Controllers\Controller;
 use App\Http\Resources\Api\V1\ContentResource;
 use App\Http\Resources\Api\V1\InstagramAccountResource;
 use App\Http\Resources\Api\V1\PublicationResource;
-use App\Http\Resources\Api\V1\TemplateResource;
 use App\Models\Content;
 use App\Models\InstagramAccount;
 use App\Models\Schedule;
-use App\Models\Template;
+use App\Services\Cache\SimediaCache;
 use App\Services\Templates\DefaultTemplateSeeder;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -29,7 +28,7 @@ use Inertia\Response;
  */
 class ContentController extends Controller
 {
-    public function index(Request $request, DefaultTemplateSeeder $seeder): Response
+    public function index(Request $request, DefaultTemplateSeeder $seeder, SimediaCache $cache): Response
     {
         $seeder->ensureSeededFor($request->user());
         $userId = $request->user()->id;
@@ -61,9 +60,7 @@ class ContentController extends Controller
             // The page's date windows anchor to the server's "today" in WITA, so a range means the
             // same thing here as on Analytics.
             'lastDay' => now('Asia/Makassar')->toDateString(),
-            'customTemplates' => TemplateResource::collection(
-                Template::query()->where('user_id', $userId)->orderBy('name')->get()
-            )->resolve(),
+            'customTemplates' => $cache->templates($userId),
         ]);
     }
 }

@@ -1,6 +1,6 @@
 <?php
 
-test('the publication watcher polls only while a publication is open', function () {
+test('the publication watcher polls a version while a publication is open', function () {
     $hook = file_get_contents(resource_path('js/hooks/use-publication-watch.ts'));
 
     // One list of open states, shared by the predicate and nothing else.
@@ -8,15 +8,15 @@ test('the publication watcher polls only while a publication is open', function 
         // The predicate is exported so a page can reason about it without polling.
         ->and($hook)->toContain('export const needsPolling = (publications: Publication[]): boolean =>')
         ->and($hook)->toContain('publications.some((publication) => OPEN_STATES.includes(publication.state))')
-        // Three seconds, a partial reload, and auto-start decided by the predicate.
-        ->and($hook)->toContain('usePoll(')
+        // Three seconds, a tiny version check, and a partial reload only when it moves.
+        ->and($hook)->toContain("fetch('/api/v1/sync-version'")
         ->and($hook)->toContain('3000')
-        ->and($hook)->toContain('only')
-        ->and($hook)->toContain('autoStart')
-        // The interval stops when nothing is open; a finished workspace must not keep asking.
-        ->and($hook)->toContain('.stop()')
-        ->and($hook)->toContain('.start()')
-        ->and($hook)->not->toContain('/api/v1');
+        ->and($hook)->toContain('lastVersion')
+        ->and($hook)->toContain('router.reload({ only })')
+        // Hidden tabs and cleanup stop spending requests.
+        ->and($hook)->toContain('document.hidden')
+        ->and($hook)->toContain('controller?.abort()')
+        ->and($hook)->not->toContain('usePoll(');
 });
 
 test('the watcher opens and closes with the list it is given', function () {
@@ -25,8 +25,8 @@ test('the watcher opens and closes with the list it is given', function () {
     // The effect is keyed on the boolean, not the array: a reload that returns a new array with the
     // same states must not tear the poll down and rebuild it on every response.
     expect($hook)->toContain('const open = needsPolling(publications)')
-        ->and($hook)->toContain('}, [open])')
-        ->and($hook)->toContain('if (open)');
+        ->and($hook)->toContain('}, [open, onlyKey])')
+        ->and($hook)->toContain('if (!open)');
 });
 
 test('the content page refreshes its publications while one is open', function () {

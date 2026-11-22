@@ -7,6 +7,7 @@ use App\Http\Requests\Api\V1\StoreTemplateRequest;
 use App\Http\Resources\Api\V1\TemplateResource;
 use App\Models\InstagramAccount;
 use App\Models\Template;
+use App\Services\Cache\SimediaCache;
 use App\Services\Logging\JobLogRecorder;
 use App\Services\Templates\DefaultTemplateSeeder;
 use App\Services\Templates\TemplateDesignAnalyzer;
@@ -19,6 +20,8 @@ use Illuminate\Validation\ValidationException;
 
 class TemplateController extends Controller
 {
+    public function __construct(private readonly SimediaCache $cache) {}
+
     private const DEFAULT_CONFIG = [
         'frames' => ['cover' => null, 'content' => null, 'cta' => null],
         'colors' => [
@@ -46,14 +49,20 @@ class TemplateController extends Controller
             'config' => $this->mergeConfig($data['config'] ?? []),
         ])->save();
 
+        $this->cache->forgetTemplates($request->user()->id);
+
         return TemplateResource::make($template)->response()->setStatusCode(201);
     }
 
     public function restoreDefaults(Request $request, DefaultTemplateSeeder $seeder): JsonResponse
     {
-        return response()->json([
-            'data' => ['restored' => $seeder->restoreMissingFor($request->user())],
-        ]);
+        $restored = $seeder->restoreMissingFor($request->user());
+
+        if ($restored > 0) {
+            $this->cache->forgetTemplates($request->user()->id);
+        }
+
+        return response()->json(['data' => ['restored' => $restored]]);
     }
 
     public function update(StoreTemplateRequest $request, Template $template): JsonResponse
@@ -65,6 +74,8 @@ class TemplateController extends Controller
             'content_type' => $data['content_type'] ?? $template->content_type,
             'config' => $this->mergeConfig($data['config'] ?? []),
         ])->save();
+
+        $this->cache->forgetTemplates($template->user_id);
 
         return TemplateResource::make($template->refresh())->response();
     }
@@ -98,7 +109,9 @@ class TemplateController extends Controller
             ->where('template_id', $template->slug)
             ->update(['template_id' => null]);
 
+        $userId = $template->user_id;
         $template->delete();
+        $this->cache->forgetTemplates($userId);
 
         return response()->json(['data' => ['deleted' => true]]);
     }

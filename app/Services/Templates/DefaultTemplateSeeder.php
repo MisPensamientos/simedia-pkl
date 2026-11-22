@@ -3,11 +3,12 @@
 namespace App\Services\Templates;
 
 use App\Models\Template;
+use App\Services\Cache\SimediaCache;
 use App\Models\User;
 
 class DefaultTemplateSeeder
 {
-    public function __construct(private DefaultTemplateCatalog $catalog) {}
+    public function __construct(private DefaultTemplateCatalog $catalog, private SimediaCache $cache) {}
 
     public function ensureSeededFor(User $user): void
     {
@@ -45,6 +46,10 @@ class DefaultTemplateSeeder
                 'config' => $entry['config'],
             ])->save();
             $restored++;
+        }
+
+        if ($restored > 0) {
+            $this->cache->forgetTemplates($user->id);
         }
 
         return $restored;

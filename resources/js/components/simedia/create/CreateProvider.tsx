@@ -1,11 +1,12 @@
-import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
+import { createContext, lazy, Suspense, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 
 import { router } from '@inertiajs/react'
 import { toast } from 'sonner'
 
-import CreateFlow from '@/components/simedia/create/CreateFlow'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
 import type { InstagramAccount, InstagramPost, NarviaTemplate, NewsItem } from '@/types/narvia-types'
+
+const CreateFlow = lazy(() => import('@/components/simedia/create/CreateFlow'))
 
 type CreateData = {
   accounts: InstagramAccount[]
@@ -202,17 +203,19 @@ export const CreateProvider = ({ children }: { children: ReactNode }) => {
 
 
       {open && data ? (
-        <CreateFlow
-          key={draftId ?? 'new'}
-          accounts={data.accounts}
-          news={data.news}
-          instagramPosts={data.instagramPosts}
-          customTemplates={data.customTemplates ?? []}
-          initialDraftId={draftId}
-          onClose={closeCreate}
-          onRefresh={() => void load(true)}
-          onSaved={finishCreate}
-        />
+        <Suspense fallback={null}>
+          <CreateFlow
+            key={draftId ?? 'new'}
+            accounts={data.accounts}
+            news={data.news}
+            instagramPosts={data.instagramPosts}
+            customTemplates={data.customTemplates ?? []}
+            initialDraftId={draftId}
+            onClose={closeCreate}
+            onRefresh={() => void load(true)}
+            onSaved={finishCreate}
+          />
+        </Suspense>
       ) : null}
     </CreateContext.Provider>
   )

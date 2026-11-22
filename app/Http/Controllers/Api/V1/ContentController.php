@@ -13,6 +13,7 @@ use App\Http\Resources\Api\V1\PublicationResource;
 use App\Models\Content;
 use App\Models\InstagramAccount;
 use App\Models\Schedule;
+use App\Services\Cache\SimediaCache;
 use App\Services\Content\ContentDraftReadiness;
 use App\Services\Publishing\PublicationService;
 use Illuminate\Http\JsonResponse;
@@ -31,6 +32,7 @@ class ContentController extends Controller
     public function __construct(
         private readonly ContentDraftReadiness $draftReadiness,
         private readonly PublicationService $publications,
+        private readonly SimediaCache $cache,
     ) {}
 
     /**
@@ -279,6 +281,7 @@ class ContentController extends Controller
             DB::transaction(function () use ($deletedIds): void {
                 Content::query()->whereIn('id', $deletedIds)->delete();
             });
+            $this->cache->bumpSyncVersion((int) $userId);
         }
 
         return response()->json([
@@ -308,6 +311,7 @@ class ContentController extends Controller
         DB::transaction(function () use ($content): void {
             $content->delete();
         });
+        $this->cache->bumpSyncVersion((int) $request->user()->id);
 
         return response()->json([
             'data' => [

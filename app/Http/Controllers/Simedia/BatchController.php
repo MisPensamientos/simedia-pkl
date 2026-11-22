@@ -3,12 +3,11 @@
 namespace App\Http\Controllers\Simedia;
 
 use App\Http\Controllers\Controller;
-use App\Http\Resources\Api\V1\TemplateResource;
 use App\Models\ContentBatch;
 use App\Models\InstagramAccount;
 use App\Models\InstagramPost;
 use App\Models\NewsItem;
-use App\Models\Template;
+use App\Services\Cache\SimediaCache;
 use App\Services\Templates\DefaultTemplateSeeder;
 use App\Support\Provinces;
 use Inertia\Inertia;
@@ -17,7 +16,7 @@ use Inertia\Response;
 /** The Batch module: one reference, one or many connected accounts. */
 class BatchController extends Controller
 {
-    public function index(DefaultTemplateSeeder $seeder): Response
+    public function index(DefaultTemplateSeeder $seeder, SimediaCache $cache): Response
     {
         $user = request()->user();
         $seeder->ensureSeededFor($user);
@@ -72,9 +71,7 @@ class BatchController extends Controller
                 'location' => $post->location,
                 'published_at' => $post->published_at?->toIso8601String(),
             ])->values(),
-            'customTemplates' => TemplateResource::collection(
-                Template::query()->where('user_id', $user->id)->orderBy('name')->get()
-            )->resolve(),
+            'customTemplates' => $cache->templates($user->id),
             'batches' => ContentBatch::query()
                 ->where('user_id', $user->id)
                 ->latest()

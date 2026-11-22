@@ -4,9 +4,8 @@ namespace App\Http\Controllers\Simedia;
 
 use App\Http\Controllers\Controller;
 use App\Http\Resources\Api\V1\AccountRowResource;
-use App\Http\Resources\Api\V1\TemplateResource;
 use App\Models\InstagramAccount;
-use App\Models\Template;
+use App\Services\Cache\SimediaCache;
 use App\Services\Templates\DefaultTemplateSeeder;
 use App\Support\Provinces;
 use Illuminate\Http\Request;
@@ -24,7 +23,7 @@ use Inertia\Response;
  */
 class AccountsController extends Controller
 {
-    public function index(Request $request, DefaultTemplateSeeder $seeder): Response
+    public function index(Request $request, DefaultTemplateSeeder $seeder, SimediaCache $cache): Response
     {
         $seeder->ensureSeededFor($request->user());
 
@@ -36,9 +35,7 @@ class AccountsController extends Controller
         return Inertia::render('accounts', [
             'accounts' => AccountRowResource::collection($accounts)->resolve(),
             'provinces' => Provinces::all(),
-            'customTemplates' => TemplateResource::collection(
-                Template::query()->where('user_id', $request->user()->id)->orderBy('name')->get()
-            )->resolve(),
+            'customTemplates' => $cache->templates($request->user()->id),
         ]);
     }
 }

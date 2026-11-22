@@ -9,6 +9,7 @@ use App\Models\Content;
 use App\Models\PublicationAttempt;
 use App\Models\PublicationStateLog;
 use App\Models\Schedule;
+use App\Services\Cache\SimediaCache;
 use App\Services\Publishing\InstagramPublisher;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
@@ -63,6 +64,8 @@ class PublishPublicationJob implements ShouldQueue
 
             throw $exception;
         }
+
+        app(SimediaCache::class)->bumpSyncVersion((int) $schedule->user_id);
 
         DB::transaction(function () use ($schedule, $attempt, $result): void {
             $schedule->forceFill([
@@ -151,6 +154,7 @@ class PublishPublicationJob implements ShouldQueue
             }
 
             $schedule->forceFill(['state' => PublicationState::Submitting])->save();
+            app(SimediaCache::class)->bumpSyncVersion((int) $schedule->user_id);
             $attempt->forceFill(['state' => PublicationState::Submitting])->save();
 
             PublicationStateLog::query()->create([
@@ -172,6 +176,8 @@ class PublishPublicationJob implements ShouldQueue
             'error' => $this->sanitize($message),
         ])->save();
 
+        app(SimediaCache::class)->bumpSyncVersion((int) $schedule->user_id);
+
         PublicationStateLog::query()->create([
             'schedule_id' => $schedule->id,
             'publication_attempt_id' => $schedule->latestAttempt?->id,
@@ -187,6 +193,8 @@ class PublishPublicationJob implements ShouldQueue
             'state' => PublicationState::Failed,
             'error' => $this->sanitize($message),
         ])->save();
+
+        app(SimediaCache::class)->bumpSyncVersion((int) $schedule->user_id);
 
         PublicationStateLog::query()->create([
             'schedule_id' => $schedule->id,

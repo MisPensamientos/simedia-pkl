@@ -187,6 +187,6 @@ test('bulk selection keeps delete but has no publish action', function () {
         ->and($page)->not->toContain('publishDrafts')
         ->and($page)->not->toContain('Publish ${selectedDrafts.length} draft')
         ->and($page)->toContain("fetch('/api/v1/contents/bulk'")
-        ->and($page)->toContain('router.reload()')
+        ->and($page)->toContain("router.reload({ only: ['contents', 'publications'] })")
         ->and($page)->not->toContain('router.post(');
 });
