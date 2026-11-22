@@ -200,12 +200,13 @@ export const TemplateBuilderDialog = ({
               templateEnabled={Boolean(config.html?.trim()) || template !== null}
               showSource={config.slots.source !== false}
               newsSource='Sumber: Kompas.com'
-              onSlotOffsetChange={(slot, offset) => patchConfig((current) => ({ ...current, slotOffsets: { ...current.slotOffsets, [slot]: offset } }))}
+              onSlotOffsetChange={(target, offset) => patchConfig((current) => ({ ...current, slotOffsets: { ...current.slotOffsets, [target]: offset } }))}
+              onElementStyleChange={(target, patch) => patchConfig((current) => ({ ...current, slotStyles: { ...current.slotStyles, [target]: { ...current.slotStyles?.[target], ...patch } } }))}
               selectedTarget={selectedTarget}
               onSelectTarget={setSelectedTarget}
               className='max-h-[calc(100%-4rem)] w-auto shadow-lg'
             />
-            <p className='text-muted-foreground text-xs'>{config.html?.trim() ? 'Drag any text or badge on the preview to adjust its position.' : 'Upload a reference image and click Generate template.'}</p>
+            <p className='text-muted-foreground text-xs'>{config.html?.trim() ? 'Click any box, badge, ornament, or text to drag, resize, or change its style.' : 'Upload a reference image and click Generate template.'}</p>
             <div className='flex items-center gap-3 text-xs'>
               <Button type='button' size='sm' variant='ghost' onClick={() => setSamplePhoto((current) => !current)}>
                 {samplePhoto ? 'Synthetic backdrop' : 'Sample photo'}
@@ -267,7 +268,7 @@ export const TemplateBuilderDialog = ({
               {selectedTarget !== null ? (
                 <div className='border-border bg-muted/30 flex flex-col gap-3 rounded-lg border p-3'>
                   <div className='flex items-center justify-between gap-2'>
-                    <p className='text-sm font-medium capitalize'>{selectedTarget} color</p>
+                    <p className='text-sm font-medium capitalize'>{selectedTarget.startsWith('ornament-') ? `Ornament ${selectedTarget.replace('ornament-', '')}` : selectedTarget} color</p>
                     <Button
                       type='button'
                       size='sm'
@@ -282,6 +283,24 @@ export const TemplateBuilderDialog = ({
                       Reset
                     </Button>
                   </div>
+                  {(() => {
+                    const style = config.slotStyles?.[selectedTarget] ?? {}
+                    const ornament = selectedTarget === 'ornament' || selectedTarget.startsWith('ornament-')
+                    const hasSize = style.width !== undefined || style.height !== undefined || style.scale !== undefined
+
+                    return (
+                      <div className='flex items-center justify-between gap-2 text-xs'>
+                        <span className='text-muted-foreground'>
+                          {ornament
+                            ? `Scale ${style.scale ?? 1}`
+                            : `Width ${style.width ?? 'auto'} · Height ${style.height ?? 'auto'} cqw`}
+                        </span>
+                        <Button type='button' size='sm' variant='outline' disabled={!hasSize} onClick={() => patchConfig((current) => ({ ...current, slotStyles: { ...current.slotStyles, [selectedTarget]: { ...current.slotStyles?.[selectedTarget], width: null, height: null, scale: null } } }))}>
+                          Reset size
+                        </Button>
+                      </div>
+                    )
+                  })()}
 
                   {(() => {
                     const style = config.slotStyles?.[selectedTarget] ?? {}
@@ -296,7 +315,7 @@ export const TemplateBuilderDialog = ({
                     return (
                       <>
                         <label className='flex items-center justify-between gap-2 text-xs'>
-                          {selectedTarget === 'ornament' ? 'Icon / accent color' : 'Text color'}
+                          {selectedTarget === 'ornament' || selectedTarget.startsWith('ornament-') ? 'Icon / accent color' : 'Text color'}
                           <span className='flex items-center gap-1'>
                             <input type='color' value={color} onChange={(event) => update({ color: event.target.value })} className='h-8 w-10 cursor-pointer rounded border-0 bg-transparent p-0' />
                             <Input className='h-8 w-24 font-mono text-xs' value={style.color ?? ''} placeholder='#FFFFFF' onChange={(event) => { if (/^(?:#[0-9a-fA-F]{3}|#[0-9a-fA-F]{6}|#[0-9a-fA-F]{8}|transparent)$/.test(event.target.value)) update({ color: event.target.value }) }} />

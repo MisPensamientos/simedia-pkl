@@ -11,8 +11,16 @@ export type StyleTargetKey =
   | 'panel'
   | 'card'
   | 'ornament'
+  | `ornament-${number}`
 
-export type ElementColorStyle = { color?: string | null; background?: string | null; fontSize?: number | null }
+export type ElementColorStyle = {
+  color?: string | null
+  background?: string | null
+  fontSize?: number | null
+  width?: number | null
+  height?: number | null
+  scale?: number | null
+}
 
 export type CustomTemplateFrameKey = 'cover' | 'content' | 'cta'
 
@@ -34,7 +42,7 @@ export type CustomTemplateConfig = {
     paddingX: number
     paddingY: number
   }
-  slotOffsets?: Partial<Record<SlotKey, SlotOffset>>
+  slotOffsets?: Partial<Record<StyleTargetKey, SlotOffset>>
   slotStyles?: Partial<Record<StyleTargetKey, ElementColorStyle>>
   slots: {
     category: boolean

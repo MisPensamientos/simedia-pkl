@@ -117,6 +117,11 @@ export const renderCustomTemplateHtml = (
 
   let rendered = promoted
 
+  if ((rendered.match(/data-part="ornament"/g) ?? []).length > 1) {
+    let index = 0
+    rendered = rendered.replace(/data-part="ornament"/g, () => `data-part="ornament-${++index}"`)
+  }
+
   for (const key of SLOT_KEYS) {
     rendered = rendered.replace(new RegExp(`\\{\\{\\s*${key}\\s*\\}\\}`, 'gi'), escapeHtml(values[key]))
   }
