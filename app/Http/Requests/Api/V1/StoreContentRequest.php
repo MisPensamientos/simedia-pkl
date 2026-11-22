@@ -92,6 +92,8 @@ class StoreContentRequest extends FormRequest
             'slide_cover_selected.*' => ['nullable', 'boolean'],
             'slide_template_overlays' => ['sometimes', 'nullable', 'array', 'max:10'],
             'slide_template_overlays.*' => ['nullable', 'string', 'starts_with:https://', 'url', 'max:2048'],
+            'slide_template_enabled' => ['sometimes', 'nullable', 'array', 'max:10'],
+            'slide_template_enabled.*' => ['nullable', 'boolean'],
             'targets' => ['sometimes', 'array', 'max:10'],
             'targets.*.account_id' => [
                 'required', 'integer', 'distinct',
