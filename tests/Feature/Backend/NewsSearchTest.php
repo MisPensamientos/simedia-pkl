@@ -105,17 +105,13 @@ test('the post dialog discovers content generation through the shared pipeline',
         ->and($loader)->toContain('openCreate');
 });
 
-test('article cards stay clean and the article detail stays one column', function () {
+test('article cards stay clean and keep video badges without sentiment pills', function () {
     $card = file_get_contents(resource_path('js/components/simedia/sentiment/SentimentReferenceCard.tsx'));
-    $dialog = file_get_contents(resource_path('js/components/simedia/sentiment/NewsArticleContentDialog.tsx'));
 
     expect($card)->toContain("aria-label='Reels video'")
         ->and($card)->toContain('Article')
         ->and($card)->not->toContain('articleStatus')
-        ->and($card)->not->toContain('SENTIMENT_LABEL')
-        ->and($dialog)->toContain('sm:max-w-2xl')
-        ->and($dialog)->toContain('sentimentReason')
-        ->and($dialog)->not->toContain('lg:grid-cols');
+        ->and($card)->not->toContain('SENTIMENT_LABEL');
 });
 
 test('long post captions use a pager while short ones stay whole', function () {
@@ -158,14 +154,12 @@ test('an article can seed a carousel with the requested slide count', function (
         ->and($content->versions()->first()->slide_bodies)->toHaveCount(4);
 });
 
-test('both detail dialogs offer slides and show the create progress view', function () {
+test('the sentiment detail dialog offers slides and shows the create progress view', function () {
     $post = file_get_contents(resource_path('js/components/simedia/sentiment/SentimentDetailDialog.tsx'));
-    $article = file_get_contents(resource_path('js/components/simedia/sentiment/NewsArticleContentDialog.tsx'));
     $loader = file_get_contents(resource_path('js/components/simedia/sentiment/GenerationDialog.tsx'));
     $pipeline = file_get_contents(resource_path('js/lib/content-generation.ts'));
 
     expect($post)->toContain('sentiment-slides')
-        ->and($article)->toContain('article-slides')
         ->and($loader)->toContain('AiProcessView')
         ->and($loader)->toContain('DialogContent')
         ->and($loader)->toContain('w-[770px]!')

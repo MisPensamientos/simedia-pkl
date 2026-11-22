@@ -90,7 +90,7 @@ test('the recent list is a five-card grid that opens the shared post detail', fu
         ->and($file)->toContain('slice(0, RECENT_PREVIEWS)')
         ->and($file)->toContain('xl:grid-cols-5')
         ->and($file)->toContain('Read more')
-        ->and($file)->toContain("/simedia/content")
+        ->and($file)->toContain('/simedia/content')
         ->and($file)->toContain('SimediaEmptyState')
         ->and($file)->not->toContain('CarouselCards')
         ->and($file)->not->toContain('RailItem')
@@ -117,10 +117,9 @@ test('the dashboard page composes every section from one snapshot', function () 
         ->and($page)->toContain('lastDay');
 });
 
-test('the carousel starts on its middle card', function () {
-    $carousel = file_get_contents(resource_path('js/components/kokonutui/carousel-cards.tsx'));
+test('the dashboard renders recent publications without the legacy carousel component', function () {
+    $page = file_get_contents(resource_path('js/pages/dashboard.tsx'));
 
-    expect($carousel)->toContain('centeredFor')
-        ->and($carousel)->toContain('Math.floor((items.length - 1) / 2)')
-        ->and($carousel)->toContain('goTo(middle)');
+    expect($page)->not->toContain('carousel-cards')
+        ->and(file_exists(resource_path('js/components/kokonutui/carousel-cards.tsx')))->toBeFalse();
 });

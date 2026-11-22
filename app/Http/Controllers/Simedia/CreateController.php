@@ -36,7 +36,7 @@ class CreateController extends Controller
         // Reference posts follow the accounts' provinces: the picker shows what the last refresh
         // stored, and the Apify call happens only when the operator presses Refresh.
         $provinces = $accounts->pluck('location')->filter()->unique()->values()->all();
-        $locationIds = collect(Provinces::all())->whereIn('name', $provinces)->pluck('id')->all();
+        $locationIds = Provinces::idsForNames($provinces);
         $national = NewsItem::query()
             ->where('scope', 'national')
             ->orderByDesc('published_at')

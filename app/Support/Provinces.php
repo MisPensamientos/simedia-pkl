@@ -31,6 +31,47 @@ final class Provinces
         ));
     }
 
+    public static function idForName(?string $name): ?string
+    {
+        if ($name === null || $name === '') {
+            return null;
+        }
+
+        foreach (self::all() as $province) {
+            if ($province['name'] === $name) {
+                return (string) $province['id'];
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * @param  array<int, string|null>  $names
+     * @return list<string>
+     */
+    public static function idsForNames(array $names): array
+    {
+        $lookup = array_flip(array_values(array_filter(
+            $names,
+            static fn (?string $name): bool => is_string($name) && $name !== '',
+        )));
+
+        if ($lookup === []) {
+            return [];
+        }
+
+        $ids = [];
+
+        foreach (self::all() as $province) {
+            if (isset($lookup[$province['name']])) {
+                $ids[] = (string) $province['id'];
+            }
+        }
+
+        return $ids;
+    }
+
     /**
      * The publisher desk that covers this province, when one exists.
      *

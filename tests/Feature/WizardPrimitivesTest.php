@@ -3,7 +3,6 @@
 test('wizard primitives exist with english defaults', function () {
     $files = [
         'js/components/simedia/wizard/WizardTopBar.tsx',
-        'js/components/simedia/wizard/WizardStepNav.tsx',
         'js/components/simedia/wizard/AutoGrowTextarea.tsx',
         'js/components/simedia/wizard/TextField.tsx',
     ];

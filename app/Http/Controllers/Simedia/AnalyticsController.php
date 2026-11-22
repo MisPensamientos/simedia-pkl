@@ -7,16 +7,14 @@ use App\Http\Resources\Api\V1\AccountRowResource;
 use App\Http\Resources\Api\V1\ContentResource;
 use App\Http\Resources\Api\V1\InstagramAccountResource;
 use App\Http\Resources\Api\V1\PublicationResource;
-use App\Models\Content;
-use App\Models\InstagramAccount;
 use App\Models\PostMetric;
-use App\Models\Schedule;
 use App\Services\Analytics\PublicationInsightRefresher;
 use App\Services\Cache\SimediaCache;
+use App\Services\Content\UserWorkspaceQuery;
 use App\Services\Logging\JobLogRecorder;
 use Illuminate\Http\JsonResponse;
-use Illuminate\Support\Facades\Cache;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -51,30 +49,13 @@ class AnalyticsController extends Controller
         }
     }
 
-    public function index(Request $request, SimediaCache $cache): Response
+    public function index(Request $request, SimediaCache $cache, UserWorkspaceQuery $workspace): Response
     {
         $userId = $request->user()->id;
 
-        $contents = Content::query()
-            ->where('user_id', $userId)
-            ->where(function ($query): void {
-                $query->where('status', 'Published')
-                    ->orWhereNotNull('draft_ready_at');
-            })
-            ->with(['versions', 'targets'])
-            ->orderByDesc('created_at')
-            ->get();
-
-        $publications = Schedule::query()
-            ->where('user_id', $userId)
-            ->with(['latestAttempt'])
-            ->orderByDesc('created_at')
-            ->get();
-
-        $accounts = InstagramAccount::query()
-            ->where('user_id', $userId)
-            ->orderBy('id')
-            ->get();
+        $contents = $workspace->contents($userId, readyOrPublishedOnly: true);
+        $publications = $workspace->publications($userId);
+        $accounts = $workspace->accounts($userId);
 
         $today = now('Asia/Makassar');
         $lastDay = $today->toDateString();

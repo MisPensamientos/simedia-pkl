@@ -32,12 +32,12 @@ class BatchController extends Controller
                 'id' => $account->id,
                 'handle' => $account->displayHandle(),
                 'location' => $account->location,
-                'location_id' => collect(Provinces::all())->firstWhere('name', $account->location)['id'] ?? null,
+                'location_id' => Provinces::idForName($account->location),
                 'template_id' => $account->template_id,
                 'profile_picture_url' => $account->profile_picture_url,
             ])->values(),
             'news' => (function () use ($provinces) {
-                $locationIds = collect(Provinces::all())->whereIn('name', $provinces)->pluck('id')->all();
+                $locationIds = Provinces::idsForNames($provinces);
                 $national = NewsItem::query()->where('scope', 'national')->orderByDesc('published_at')->limit(20)->get();
                 $local = $locationIds === []
                     ? collect()

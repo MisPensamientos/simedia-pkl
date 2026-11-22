@@ -7,9 +7,7 @@ use App\Http\Resources\Api\V1\AccountRowResource;
 use App\Http\Resources\Api\V1\ContentResource;
 use App\Http\Resources\Api\V1\InstagramAccountResource;
 use App\Http\Resources\Api\V1\PublicationResource;
-use App\Models\Content;
-use App\Models\InstagramAccount;
-use App\Models\Schedule;
+use App\Services\Content\UserWorkspaceQuery;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -23,30 +21,13 @@ use Inertia\Response;
  */
 class DashboardController extends Controller
 {
-    public function index(Request $request): Response
+    public function index(Request $request, UserWorkspaceQuery $workspace): Response
     {
         $userId = $request->user()->id;
 
-        $contents = Content::query()
-            ->where('user_id', $userId)
-            ->where(function ($query): void {
-                $query->where('status', 'Published')
-                    ->orWhereNotNull('draft_ready_at');
-            })
-            ->with(['versions', 'targets'])
-            ->orderByDesc('created_at')
-            ->get();
-
-        $publications = Schedule::query()
-            ->where('user_id', $userId)
-            ->with(['latestAttempt'])
-            ->orderByDesc('created_at')
-            ->get();
-
-        $accounts = InstagramAccount::query()
-            ->where('user_id', $userId)
-            ->orderBy('id')
-            ->get();
+        $contents = $workspace->contents($userId, readyOrPublishedOnly: true);
+        $publications = $workspace->publications($userId);
+        $accounts = $workspace->accounts($userId);
 
         return Inertia::render('dashboard', [
             'contents' => ContentResource::collection($contents)->resolve(),
