@@ -45,13 +45,20 @@ export const ROLE_SAMPLE_COPY: Record<CustomTemplateFrameKey, { headline: string
   cta: { headline: 'Closing thought', opening: 'A closing call to action for the reader.' }
 }
 
-const topLevelDesign = (config: CustomTemplateConfig): ResolvedRoleTemplateConfig => ({
-  html: config.html ?? '',
-  css: config.css ?? '',
-  slots: config.slots,
-  slotOffsets: config.slotOffsets ?? {},
-  slotStyles: config.slotStyles ?? {}
-})
+const EMPTY_OFFSETS: Partial<Record<string, SlotOffset>> = {}
+const EMPTY_STYLES: Partial<Record<string, ElementColorStyle>> = {}
+
+const topLevelDesign = (config: CustomTemplateConfig, role?: CustomTemplateFrameKey): ResolvedRoleTemplateConfig => {
+  const roleOverride = role !== undefined ? config.roles?.[role] : undefined
+
+  return {
+    html: config.html ?? '',
+    css: config.css ?? '',
+    slots: config.slots,
+    slotOffsets: roleOverride?.slotOffsets ?? config.slotOffsets ?? EMPTY_OFFSETS,
+    slotStyles: roleOverride?.slotStyles ?? config.slotStyles ?? EMPTY_STYLES
+  }
+}
 
 const roleDesign = (config: CustomTemplateConfig, role: CustomTemplateFrameKey): ResolvedRoleTemplateConfig => {
   const design = config.roles?.[role]
@@ -59,20 +66,23 @@ const roleDesign = (config: CustomTemplateConfig, role: CustomTemplateFrameKey):
   const source = design?.html?.trim() ? design : (fallback?.html?.trim() ? fallback : null)
 
   if (source === null) {
-    return topLevelDesign(config)
+    return topLevelDesign(config, role)
   }
 
   return {
     html: source.html ?? '',
     css: source.css ?? '',
-    slots: { ...config.slots, ...source.slots },
-    slotOffsets: source.slotOffsets ?? {},
-    slotStyles: source.slotStyles ?? {}
+    slots: { ...config.slots, ...source.slots, ...design?.slots },
+    slotOffsets: design?.slotOffsets ?? source.slotOffsets ?? config.slotOffsets ?? EMPTY_OFFSETS,
+    slotStyles: design?.slotStyles ?? source.slotStyles ?? config.slotStyles ?? EMPTY_STYLES
   }
 }
 
-export const resolveRoleTemplateConfig = (config: CustomTemplateConfig, role: TemplateRole): ResolvedRoleTemplateConfig =>
-  config.designMode === 'per-role' ? roleDesign(config, toRoleKey(role)) : topLevelDesign(config)
+export const resolveRoleTemplateConfig = (config: CustomTemplateConfig, role: TemplateRole): ResolvedRoleTemplateConfig => {
+  const roleKey = toRoleKey(role)
+
+  return config.designMode === 'per-role' ? roleDesign(config, roleKey) : topLevelDesign(config, roleKey)
+}
 
 export const hasRoleDesign = (config: CustomTemplateConfig, role: CustomTemplateFrameKey): boolean =>
   Boolean(config.roles?.[role]?.html?.trim())
@@ -82,23 +92,37 @@ export const patchRoleTemplateConfig = (
   role: CustomTemplateFrameKey,
   updater: (current: RoleTemplateDesign) => RoleTemplateDesign
 ): CustomTemplateConfig => {
+  const current = resolveRoleTemplateConfig(config, role)
+  const next = updater({
+    html: current.html,
+    css: current.css,
+    slots: current.slots,
+    slotOffsets: current.slotOffsets,
+    slotStyles: current.slotStyles
+  })
+
   if (config.designMode !== 'per-role') {
-    const current = topLevelDesign(config)
-    const next = updater({
-      html: current.html,
-      css: current.css,
-      slots: current.slots,
-      slotOffsets: current.slotOffsets,
-      slotStyles: current.slotStyles
-    })
+    const offsetsChanged = next.slotOffsets !== undefined && next.slotOffsets !== current.slotOffsets
+    const stylesChanged = next.slotStyles !== undefined && next.slotStyles !== current.slotStyles
+    const existingRole = config.roles?.[role]
 
     return {
       ...config,
-      ...(next.html !== undefined ? { html: next.html } : {}),
-      ...(next.css !== undefined ? { css: next.css } : {}),
-      ...(next.slots !== undefined ? { slots: { ...config.slots, ...next.slots } } : {}),
-      ...(next.slotOffsets !== undefined ? { slotOffsets: next.slotOffsets } : {}),
-      ...(next.slotStyles !== undefined ? { slotStyles: next.slotStyles } : {})
+      ...(next.html !== undefined && next.html !== current.html ? { html: next.html } : {}),
+      ...(next.css !== undefined && next.css !== current.css ? { css: next.css } : {}),
+      ...(next.slots !== undefined && next.slots !== current.slots ? { slots: { ...config.slots, ...next.slots } } : {}),
+      ...(offsetsChanged || stylesChanged
+        ? {
+            roles: {
+              ...config.roles,
+              [role]: {
+                ...existingRole,
+                ...(offsetsChanged ? { slotOffsets: next.slotOffsets } : {}),
+                ...(stylesChanged ? { slotStyles: next.slotStyles } : {})
+              }
+            }
+          }
+        : {})
     }
   }
 
@@ -106,7 +130,10 @@ export const patchRoleTemplateConfig = (
     ...config,
     roles: {
       ...config.roles,
-      [role]: updater(config.roles?.[role] ?? {})
+      [role]: {
+        ...config.roles?.[role],
+        ...next
+      }
     }
   }
 }

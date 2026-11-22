@@ -783,14 +783,11 @@ export const TemplateSlide = ({
 
     return `.simedia-tpl-overlay [data-slot="${key}"], .simedia-tpl-overlay [data-part="${key}"] { translate: ${offset.x}cqw ${offset.y}cqw !important; }`
   }).join('\n')
-  const selectionCss = selectedTarget === null
-    ? ''
-    : `.simedia-tpl-overlay [data-slot="${selectedTarget}"], .simedia-tpl-overlay [data-part="${selectedTarget}"] { outline: 2px solid #ffffff !important; outline-offset: 3px; }`
   const scopedCustomCss = useMemo(() => {
-    const raw = `${activeConfig?.css ?? ''}\n${SLOT_CSS}\n${offsetCss}\n${elementCss}\n${selectionCss}`
+    const raw = `${activeConfig?.css ?? ''}\n${SLOT_CSS}\n${offsetCss}\n${elementCss}`
 
     return raw.replaceAll('.simedia-tpl-overlay', scopeSelector)
-  }, [activeConfig?.css, offsetCss, elementCss, selectionCss, scopeSelector])
+  }, [activeConfig?.css, offsetCss, elementCss, scopeSelector])
 
   useLayoutEffect(() => {
     if (onElementStyleChange === undefined || selectedTarget === null || overlayRef.current === null || editorRef.current === null) {
@@ -811,12 +808,17 @@ export const TemplateSlide = ({
       }
       const elementRect = element.getBoundingClientRect()
       const editorRect = editor.getBoundingClientRect()
-      setTargetRect({
+      const next = {
         left: elementRect.left - editorRect.left,
         top: elementRect.top - editorRect.top,
         width: elementRect.width,
         height: elementRect.height
-      })
+      }
+      setTargetRect((prev) =>
+        prev !== null && prev.left === next.left && prev.top === next.top && prev.width === next.width && prev.height === next.height
+          ? prev
+          : next
+      )
     }
 
     measure()
@@ -999,7 +1001,7 @@ export const TemplateSlide = ({
                 data-tpl-scope={scopeId}
                 className={cn(
                   'simedia-tpl-overlay absolute inset-0',
-                  onSlotOffsetChange !== undefined && '[&_[data-slot]]:pointer-events-auto [&_[data-part]]:pointer-events-auto [&_[data-slot]]:cursor-grab [&_[data-part]]:cursor-grab [&_[data-slot]]:touch-none [&_[data-part]]:touch-none [&_[data-slot]]:select-none [&_[data-part]]:select-none [&_[data-slot]:hover]:outline [&_[data-part]:hover]:outline [&_[data-slot]:hover]:outline-2 [&_[data-part]:hover]:outline-2 [&_[data-slot]:hover]:outline-dashed [&_[data-part]:hover]:outline-dashed [&_[data-slot]:hover]:outline-white/80 [&_[data-part]:hover]:outline-white/80'
+                  onSlotOffsetChange !== undefined && '[&_[data-slot]]:pointer-events-auto [&_[data-part]]:pointer-events-auto [&_[data-slot]]:cursor-grab [&_[data-part]]:cursor-grab [&_[data-slot]]:touch-none [&_[data-part]]:touch-none [&_[data-slot]]:select-none [&_[data-part]]:select-none [&_[data-slot]:hover]:outline [&_[data-part]:hover]:outline [&_[data-slot]:hover]:outline-2 [&_[data-part]:hover]:outline-2 [&_[data-slot]:hover]:outline-dashed [&_[data-part]:hover]:outline-dashed [&_[data-slot]:hover]:outline-blue-500/80 [&_[data-part]:hover]:outline-blue-500/80'
                 )}
                 style={{
                   '--simedia-headline-scale': textStyleScale(style, isContent ? 'slide_title' : 'cover_title'),
@@ -1141,13 +1143,13 @@ export const TemplateSlide = ({
                 <div ref={editorRef} className='pointer-events-none absolute inset-0 z-20'>
                   {targetRect !== null ? (
                     <>
-                      <div className='pointer-events-none absolute border border-white/90' style={{ left: targetRect.left, top: targetRect.top, width: targetRect.width, height: targetRect.height }} />
+                      <div className='pointer-events-none absolute border-2 border-blue-500' style={{ left: targetRect.left, top: targetRect.top, width: targetRect.width, height: targetRect.height }} />
                       {resizeHandles.map(([handle, x, y, cursor]) => (
                         <div
                           key={handle}
                           role='button'
                           aria-label={`Resize ${handle}`}
-                          className='pointer-events-auto absolute size-2.5 -translate-x-1/2 -translate-y-1/2 rounded-sm border border-neutral-900 bg-white'
+                          className='pointer-events-auto absolute size-2.5 -translate-x-1/2 -translate-y-1/2 rounded-sm border-2 border-blue-500 bg-white'
                           style={{ left: targetRect.left + (targetRect.width * x) / 100, top: targetRect.top + (targetRect.height * y) / 100, cursor }}
                           onPointerDown={(event) => startResize(handle, event)}
                           onPointerMove={moveResize}

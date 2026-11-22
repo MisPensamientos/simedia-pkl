@@ -33,36 +33,65 @@ class DefaultTemplateCatalog
      */
     private function portal(string $slug, string $name, string $description, string $contentType, string $accent, string $tag, string $footer): array
     {
-        $html = <<<'HTML'
+        $footerLabel = $contentType === 'Carousel' ? 'Geser' : 'Geser';
+        $html = <<<HTML
 <div class="tpl-root">
   <div class="tpl-scrim" aria-hidden="true"></div>
-  <span class="tpl-source" data-slot="source">{{source}}</span>
-  <section class="tpl-panel" data-part="panel">
+  <span class="tpl-source" data-slot="source" data-hide-if-empty="true">{{source}}</span>
+  <div class="tpl-grid">
+    <div class="tpl-spacer" aria-hidden="true"></div>
     <div class="tpl-copy">
-      <span class="tpl-badge" data-slot="category">{{category}}</span>
-      <h1 class="tpl-headline" data-slot="headline">{{headline}}</h1>
-      <p class="tpl-opening" data-slot="opening">{{opening}}</p>
+      <span class="tpl-badge" data-slot="category" data-hide-if-empty="true">{{category}}</span>
+      <p class="tpl-headline" data-slot="headline">{{headline}}</p>
+      <p class="tpl-opening" data-slot="opening" data-hide-if-empty="true">{{opening}}</p>
+      <div class="tpl-cta-bar" data-part="panel">
+        <span class="tpl-cta-label">Simpan &amp; Bagikan</span>
+        <span class="tpl-cta-arrow" aria-hidden="true"><svg viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"></path><path d="m13 6 6 6-6 6"></path></svg></span>
+      </div>
     </div>
-    <div class="tpl-footer" data-part="footer">
-      <span class="tpl-footer-action">Baca selengkapnya</span>
-      <span class="tpl-handle" data-slot="handle">{{handle}}</span>
+    <div class="tpl-footer-row">
+      <div class="tpl-footer-bar" data-part="footer">
+        <span class="tpl-footer-cta">
+          <span class="tpl-footer-label">{$footerLabel}</span>
+          <span class="tpl-footer-arrow" data-part="ornament" aria-hidden="true"><svg viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"></path><path d="m13 6 6 6-6 6"></path></svg></span>
+        </span>
+        <span class="tpl-handle" data-slot="handle" data-hide-if-empty="true">{{handle}}</span>
+      </div>
     </div>
-  </section>
+  </div>
 </div>
 HTML;
 
         $css = <<<CSS
-.tpl-root { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: flex-end; overflow: hidden; color: #ffffff; }
-.tpl-scrim { position: absolute; inset: 0; background: linear-gradient(to top, rgba(0,0,0,0.9) 0%, rgba(0,0,0,0.55) 38%, rgba(0,0,0,0.08) 68%, transparent 82%); }
-.tpl-source { position: absolute; top: 4cqw; right: 5cqw; font-size: 2.1cqw; line-height: 1.2; letter-spacing: 0.05em; text-transform: uppercase; color: rgba(255,255,255,0.78); }
-.tpl-panel { position: relative; box-sizing: border-box; margin: 0 5cqw 5cqw; padding: 5.4cqw 5.4cqw 4.6cqw; border-radius: 3cqw; border-top: 0.7cqw solid {$accent}; background: linear-gradient(180deg, rgba(8,12,16,0.88), rgba(8,12,16,0.74)); }
-.tpl-copy { display: flex; flex-direction: column; gap: 2.3cqw; }
-.tpl-badge { align-self: flex-start; padding: 1cqw 2.2cqw; border-radius: 999px; background: {$tag}; color: #ffffff; font-size: 2.1cqw; line-height: 1.2; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; }
-.tpl-headline { margin: 0; font-size: 6.8cqw; line-height: 1.06; font-weight: 800; color: #ffffff; }
-.tpl-opening { margin: 0; font-size: 2.9cqw; line-height: 1.45; color: rgba(255,255,255,0.8); }
-.tpl-footer { display: flex; align-items: center; justify-content: space-between; gap: 2cqw; margin-top: 3.6cqw; padding-top: 2.4cqw; border-top: 0.3cqw solid rgba(255,255,255,0.22); background: {$footer}; font-size: 2.1cqw; line-height: 1.2; color: rgba(255,255,255,0.78); }
-.tpl-footer-action { font-weight: 600; color: {$accent}; }
-.tpl-handle { font-weight: 700; color: #ffffff; }
+.tpl-root { position: absolute; inset: 0; overflow: hidden; color: #fafafa; box-sizing: border-box; }
+.tpl-scrim { position: absolute; inset: 0; background: linear-gradient(to top, rgba(0,0,0,0.92) 0%, rgba(0,0,0,0.6) 32%, rgba(0,0,0,0.12) 62%, rgba(0,0,0,0) 82%); }
+.tpl-source { position: absolute; top: 2.2%; right: 4%; z-index: 20; max-width: 70%; font-size: 1.65cqw; line-height: 1.2; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; text-align: right; color: rgba(255,255,255,0.85); }
+.tpl-grid { position: relative; z-index: 10; display: grid; grid-template-rows: minmax(0, 1fr) auto 12%; width: 100%; height: 100%; box-sizing: border-box; }
+.tpl-copy { padding: 0 7% 1.2cqw; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; box-sizing: border-box; }
+.tpl-badge { display: inline-flex; width: fit-content; align-items: center; background-color: {$tag}; color: #fafafa; border: 1px solid {$accent}; font-size: 2.1cqw; font-weight: 700; letter-spacing: 0.06em; line-height: 1; padding: 1.3cqw 2.8cqw; border-radius: 999px; white-space: nowrap; text-transform: uppercase; box-sizing: border-box; }
+.tpl-headline { margin: 3.6cqw 0 0 0; width: 100%; font-weight: 800; color: #fafafa; font-size: calc(8.1cqw * var(--simedia-headline-scale, 1)); letter-spacing: -0.02em; line-height: 1.09; overflow-wrap: break-word; text-wrap: balance; }
+.tpl-opening { margin: 1.8cqw 0 0 0; width: 100%; font-weight: 400; color: #ffffff; font-size: calc(2.75cqw * var(--simedia-body-scale, 1)); line-height: 1.42; text-align: justify; overflow-wrap: break-word; text-wrap: pretty; }
+.tpl-cta-bar { display: none; width: 100%; align-items: center; justify-content: space-between; margin-top: 2.2cqw; padding: 1.8cqw 2.4cqw; border-radius: 0.9cqw; background-color: {$accent}; color: #fafafa; box-sizing: border-box; }
+.tpl-cta-label { font-size: 2.2cqw; font-weight: 700; line-height: 1; }
+.tpl-cta-arrow { display: inline-flex; align-items: center; justify-content: center; width: 3.3cqw; height: 3.3cqw; flex-shrink: 0; }
+.tpl-cta-arrow svg { width: 65%; height: 65%; }
+.tpl-footer-row { position: relative; z-index: 10; display: grid; grid-template-rows: 24% 44% 32%; }
+.tpl-footer-bar { grid-row: 2; margin: 0 7%; padding: 0 2.9cqw 0 2.3cqw; display: flex; align-items: center; justify-content: space-between; gap: 1.6cqw; box-sizing: border-box; font-size: 1.95cqw; border: 1px solid {$accent}; background-color: {$footer}; color: #fafafa; }
+.tpl-footer-cta { display: inline-flex; min-width: 0; align-items: center; gap: 1.6cqw; font-weight: 500; white-space: nowrap; line-height: 1; }
+.tpl-footer-arrow { display: inline-flex; flex-shrink: 0; align-items: center; justify-content: center; width: 3.3cqw; height: 3.3cqw; border-radius: 999px; background-color: #ffffff; color: #000000; }
+.tpl-footer-arrow svg { width: 55%; height: 55%; }
+.tpl-handle { font-weight: 600; white-space: nowrap; line-height: 1; color: #fafafa; }
+[data-role="content"] .tpl-badge { display: none; }
+[data-role="content"] .tpl-headline { margin-top: 0; font-size: calc(7cqw * var(--simedia-headline-scale, 1)); letter-spacing: -0.04em; }
+[data-role="content"] .tpl-opening { margin-top: 2.4cqw; }
+[data-role="cta"] .tpl-source { display: none; }
+[data-role="cta"] .tpl-grid { grid-template-rows: minmax(0, 1fr) auto; }
+[data-role="cta"] .tpl-copy { padding: 0 7% 7%; }
+[data-role="cta"] .tpl-badge { display: none; }
+[data-role="cta"] .tpl-footer-row { display: none; }
+[data-role="cta"] .tpl-headline { margin-top: 0; font-size: calc(7cqw * var(--simedia-headline-scale, 1)); line-height: 1.05; letter-spacing: -0.04em; }
+[data-role="cta"] .tpl-opening { margin-top: 1.8cqw; text-align: left; }
+[data-role="cta"] .tpl-cta-bar { display: flex; }
 CSS;
 
         return $this->entry($slug, $name, $description, $contentType, $accent, $tag, $footer, $html, $css);
@@ -75,38 +104,54 @@ CSS;
     {
         $html = <<<'HTML'
 <div class="tpl-root">
-  <div class="tpl-scrim" aria-hidden="true"></div>
-  <span class="tpl-source" data-slot="source">{{source}}</span>
-  <section class="tpl-card" data-part="card">
-    <span class="tpl-badge" data-slot="category">{{category}}</span>
-    <h1 class="tpl-headline" data-slot="headline">{{headline}}</h1>
-    <p class="tpl-opening" data-slot="opening">{{opening}}</p>
-    <div class="tpl-card-footer" data-part="footer">
-      <span class="tpl-handle" data-slot="handle">{{handle}}</span>
+  <span class="tpl-source" data-slot="source" data-hide-if-empty="true">{{source}}</span>
+  <div class="tpl-card" data-part="card">
+    <p class="tpl-headline" data-slot="headline">{{headline}}</p>
+    <p class="tpl-opening" data-slot="opening" data-hide-if-empty="true">{{opening}}</p>
+    <div class="tpl-pills" aria-hidden="true">
+      <span class="tpl-pill"><svg viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"></path></svg>Simpan</span>
+      <span class="tpl-pill"><svg viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 2 11 13"></path><path d="m22 2-7 20-4-9-9-4 20-7z"></path></svg>Bagikan</span>
+      <span class="tpl-pill"><svg viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"></path><path d="M13.73 21a2 2 0 0 1-3.46 0"></path></svg>Notifikasi</span>
     </div>
-  </section>
+    <span class="tpl-handle" data-slot="handle" data-hide-if-empty="true">{{handle}}</span>
+  </div>
 </div>
 HTML;
 
         $css = <<<'CSS'
-.tpl-root { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; overflow: hidden; padding: 6cqw; box-sizing: border-box; }
-.tpl-scrim { position: absolute; inset: 0; background: linear-gradient(to top, rgba(0,0,0,0.62), rgba(0,0,0,0.08)); }
-.tpl-source { position: absolute; top: 4cqw; right: 5cqw; font-size: 2.1cqw; line-height: 1.2; letter-spacing: 0.05em; text-transform: uppercase; color: rgba(255,255,255,0.82); }
-.tpl-card { position: relative; box-sizing: border-box; width: 88%; padding: 7cqw 6.5cqw; border-radius: 1.6cqw; background: #f7f3e8; color: #101010; box-shadow: 0 2.4cqw 6cqw rgba(0,0,0,0.36); }
-.tpl-badge { display: inline-block; padding: 0.9cqw 2.1cqw; background: #101010; color: #ffffff; font-size: 2.1cqw; line-height: 1.2; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; }
-.tpl-headline { margin: 3cqw 0 0; font-size: 6.2cqw; line-height: 1.08; font-weight: 800; color: #101010; }
-.tpl-opening { margin: 2.2cqw 0 0; font-size: 2.9cqw; line-height: 1.45; color: rgba(16,16,16,0.7); }
-.tpl-card-footer { display: flex; justify-content: flex-end; margin-top: 4cqw; padding-top: 2.2cqw; border-top: 0.3cqw solid rgba(16,16,16,0.18); }
-.tpl-handle { font-size: 2.1cqw; line-height: 1.2; font-weight: 700; color: #101010; }
+.tpl-root { position: absolute; inset: 0; z-index: 10; overflow: hidden; box-sizing: border-box; }
+.tpl-source { position: absolute; top: 2.2%; right: 4%; z-index: 20; max-width: 70%; font-size: 1.65cqw; line-height: 1.2; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; text-align: right; color: rgba(255,255,255,0.85); }
+.tpl-card { position: absolute; left: 4%; right: 4%; bottom: 10%; max-height: 78%; display: flex; flex-direction: column; overflow: hidden; background-color: #ffffff; color: #000000; padding: 4.5cqw; box-sizing: border-box; }
+.tpl-headline { margin: 0; font-size: calc(10.2cqw * var(--simedia-headline-scale, 1)); font-weight: 600; line-height: 1.02; letter-spacing: -0.035em; color: #000000; overflow-wrap: break-word; text-wrap: balance; }
+.tpl-opening { display: none; margin: 2.4cqw 0 0 0; font-size: calc(2.75cqw * var(--simedia-body-scale, 1)); line-height: 1.38; color: #000000; overflow-wrap: break-word; text-wrap: pretty; }
+.tpl-pills { display: none; flex-wrap: wrap; gap: 2cqw; margin-top: 3cqw; }
+.tpl-pill { display: inline-flex; align-items: center; justify-content: center; gap: 1.2cqw; border-radius: 999px; border: 1px solid rgba(0,0,0,0.7); padding: 2cqw 3cqw; font-size: 2.35cqw; font-weight: 600; line-height: 1; color: #000000; }
+.tpl-pill svg { width: 3.1cqw; height: 3.1cqw; flex-shrink: 0; }
+.tpl-handle { margin: 3cqw 0 0 auto; font-size: 2.4cqw; font-weight: 800; letter-spacing: -0.02em; line-height: 1; text-transform: uppercase; color: #000000; }
+[data-role="content"] .tpl-card { left: 6%; right: 6%; bottom: 8%; max-height: 58%; }
+[data-role="content"] .tpl-headline { font-size: calc(8.2cqw * var(--simedia-headline-scale, 1)); }
+[data-role="content"] .tpl-opening { display: block; }
+[data-role="cta"] .tpl-source { display: none; }
+[data-role="cta"] .tpl-card { left: 3%; right: 3%; bottom: 9%; max-height: 72%; }
+[data-role="cta"] .tpl-headline { font-size: calc(8.2cqw * var(--simedia-headline-scale, 1)); }
+[data-role="cta"] .tpl-opening { display: none; }
+[data-role="cta"] .tpl-pills { display: flex; }
 CSS;
 
-        return $this->entry('simedia-carousel-instadeck', 'Editorial Card', 'White editorial cards over a full-bleed photo.', 'Carousel', 'oklch(0 0 0)', 'oklch(0 0 0)', 'oklch(0 0 0 / 45%)', $html, $css);
+        return $this->entry('simedia-carousel-instadeck', 'Editorial Card', 'White editorial cards over a full-bleed photo.', 'Carousel', 'oklch(0 0 0)', 'oklch(0 0 0)', 'oklch(0 0 0 / 45%)', $html, $css, [
+            'category' => false,
+            'headline' => true,
+            'opening' => true,
+            'handle' => true,
+            'source' => true,
+        ]);
     }
 
     /**
+     * @param  array<string, bool>|null  $slots
      * @return array{slug: string, name: string, description: string, content_type: string, config: array<string, mixed>}
      */
-    private function entry(string $slug, string $name, string $description, string $contentType, string $accent, string $tag, string $footer, string $html, string $css): array
+    private function entry(string $slug, string $name, string $description, string $contentType, string $accent, string $tag, string $footer, string $html, string $css, ?array $slots = null): array
     {
         return [
             'slug' => $slug,
@@ -124,7 +169,7 @@ CSS;
                     'scrimOpacity' => 80,
                 ],
                 'layout' => ['verticalAlign' => 'bottom', 'textAlign' => 'left', 'paddingX' => 8, 'paddingY' => 12],
-                'slots' => ['category' => true, 'headline' => true, 'opening' => true, 'handle' => true, 'source' => true],
+                'slots' => $slots ?? ['category' => true, 'headline' => true, 'opening' => true, 'handle' => true, 'source' => true],
                 'html' => $this->sanitizer->sanitizeHtml($html),
                 'css' => $this->sanitizer->sanitizeAndScopeCss($css),
             ],
