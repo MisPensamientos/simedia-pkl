@@ -130,3 +130,15 @@ test('an instagram reference names the draft after the post, not Untitled draft'
     expect($hook)->toContain('article?.title ?? post?.headline')
         ->and($hook)->toContain('article?.summary || post?.caption');
 });
+
+test('the wizard receives hashtags as the one string the pipeline already built', function () {
+    $flow = file_get_contents(resource_path('js/components/simedia/create/CreateFlow.tsx'));
+    $pipeline = file_get_contents(resource_path('js/lib/content-generation.ts'));
+
+    // The pipeline flattens the server's array exactly once. A second join in CreateFlow ran on a
+    // string and threw `join is not a function`, failing the whole generation callback after the
+    // draft had already been saved.
+    expect($pipeline)->toContain("hashtags: output.hashtags.join(' ')")
+        ->and($flow)->toContain('hashtags: ai.hashtags ?? seed.hashtags')
+        ->and($flow)->not->toContain('(ai.hashtags ?? [])');
+});
