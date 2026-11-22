@@ -1,5 +1,5 @@
 import type { Icon as PhosphorIcon } from '@phosphor-icons/react'
-import { ChartBarIcon, HouseIcon, PlusIcon, FileTextIcon, CalendarDotsIcon, PulseIcon, StackIcon, TerminalWindowIcon, UsersThreeIcon } from '@phosphor-icons/react'
+import { ChartBarIcon, HouseIcon, PlusIcon, FileTextIcon, CalendarDotsIcon, PulseIcon, StackIcon, SwatchesIcon, TerminalWindowIcon, UsersThreeIcon } from '@phosphor-icons/react'
 
 export type NavItem = {
   icon: PhosphorIcon
@@ -23,7 +23,8 @@ export const navItems: NavItem[] = [
   { icon: UsersThreeIcon, label: 'Accounts', href: '/simedia/accounts' },
   { icon: ChartBarIcon, label: 'Analytics', href: '/simedia/analytics' },
   { icon: PulseIcon, label: 'Sentiment', href: '/simedia/sentiment' },
-  { icon: TerminalWindowIcon, label: 'Logs', href: '/simedia/logs' }
+  { icon: TerminalWindowIcon, label: 'Logs', href: '/simedia/logs' },
+  { icon: SwatchesIcon, label: 'Templates', href: '/simedia/templates' }
 ]
 
 /**

@@ -5,6 +5,7 @@ namespace App\Http\Requests\Api\V1;
 use App\Enums\ContentAspect;
 use App\Enums\ContentType;
 use App\Enums\ImageStyle;
+use App\Services\Templates\TemplateRegistry;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
@@ -101,7 +102,10 @@ class StoreContentRequest extends FormRequest
                     fn ($query) => $query->where('user_id', $this->user()?->id ?? 0)
                 ),
             ],
-            'targets.*.template_id' => ['nullable', 'string', 'max:255'],
+            'targets.*.template_id' => [
+                'nullable', 'string', 'max:255',
+                Rule::in(app(TemplateRegistry::class)->allIdsForUser((int) $this->user()?->id)),
+            ],
             'targets.*.media_urls' => ['sometimes', 'nullable', 'array', 'max:10'],
             'targets.*.media_urls.*' => ['string', 'starts_with:https://', 'url', 'max:2048'],
             // The slides as the template drew them. Same rule as every other media URL: Instagram

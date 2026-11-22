@@ -1,0 +1,51 @@
+<?php
+
+use App\Models\Template;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Str;
+use Inertia\Testing\AssertableInertia as Assert;
+
+uses(RefreshDatabase::class);
+
+test('the templates page lists only the caller custom templates', function () {
+    $user = User::factory()->create();
+    $other = User::factory()->create();
+
+    foreach ([$user, $other] as $owner) {
+        $template = new Template;
+        $template->forceFill([
+            'user_id' => $owner->id,
+            'slug' => 'custom-'.strtolower((string) Str::ulid()),
+            'name' => 'Template '.$owner->id,
+            'content_type' => 'Carousel',
+            'config' => [],
+        ])->save();
+    }
+
+    $this->actingAs($user)->get('/simedia/templates')
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('templates')
+            ->has('customTemplates', 1)
+            ->where('customTemplates.0.name', 'Template '.$user->id));
+});
+
+test('a guest cannot open templates', function () {
+    $this->get('/simedia/templates')->assertRedirect('/login');
+});
+
+test('the templates UI carries the builder and navigation', function () {
+    $page = file_get_contents(resource_path('js/pages/templates.tsx'));
+    $builder = file_get_contents(resource_path('js/components/simedia/templates/TemplateBuilderDialog.tsx'));
+    $nav = file_get_contents(resource_path('js/configs/navConfig.ts'));
+
+    expect($page)->toContain('TemplateBuilderDialog')
+        ->and($page)->toContain('No custom templates yet')
+        ->and($page)->toContain('Built-in templates')
+        ->and($builder)->toContain('/api/v1/templates/analyze')
+        ->and($builder)->toContain('/api/v1/templates/frames')
+        ->and($builder)->toContain('Active slots')
+        ->and($nav)->toContain("label: 'Templates'")
+        ->and($nav)->toContain('/simedia/templates');
+});

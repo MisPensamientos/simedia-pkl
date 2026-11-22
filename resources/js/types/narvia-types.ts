@@ -218,7 +218,9 @@ export type Province = {
   island: string
 }
 
-export type TemplateLayout = 'narvia-default' | 'instadeck-card'
+import type { CustomTemplateConfig } from '@/types/template-config'
+
+export type TemplateLayout = 'narvia-default' | 'instadeck-card' | 'custom-overlay'
 
 /**
  * What stands in for a photo when a template is previewed without one.
@@ -249,6 +251,7 @@ export type NarviaTemplate = {
   footerBackground: string
   /** The substitute picture a preview uses when there is no photo to show. */
   backdrop: TemplateBackdrop
+  customConfig?: CustomTemplateConfig | null
 }
 
 /** Progress of one AI text request, as the server reports it. */

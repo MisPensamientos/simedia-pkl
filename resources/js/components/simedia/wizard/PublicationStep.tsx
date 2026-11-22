@@ -142,6 +142,7 @@ export const PublicationStep = ({
                 key={slides[slideIndex]?.id ?? slideIndex}
                 aspect={draft.aspect}
                 layout={template?.layout}
+                customConfig={template?.customConfig ?? null}
                 slideIndex={safeIndex}
                 slideCount={total}
                           showSource={draft.showSource}

@@ -1,5 +1,7 @@
 import { useRef, useState } from 'react'
 
+import { usePage } from '@inertiajs/react'
+
 import TemplateSlide from '@/components/simedia/wizard/TemplateSlide'
 import { VideoPlayToggle } from '@/components/simedia/VideoPlayToggle'
 import { TEMPLATES } from '@/configs/templates'
@@ -35,8 +37,11 @@ export const ContentPreview = ({
   /** The detail dialog may play a Reel or a video slide; cards stay still. */
   playable?: boolean
 }) => {
+  const { customTemplates = [] } = usePage<{ customTemplates?: import('@/types/narvia-types').NarviaTemplate[] }>().props
   const templateId = content.targets?.[0]?.template_id ?? null
-  const template = templateId === null ? null : (TEMPLATES.find((entry) => entry.id === templateId) ?? null)
+  const template = templateId === null
+    ? null
+    : (TEMPLATES.find((entry) => entry.id === templateId) ?? customTemplates.find((entry) => entry.id === templateId) ?? null)
   const version =
     content.versions?.find((entry) => entry.id === content.selected_version_id) ?? content.versions?.[0]
   const isReel = content.content_type === 'Reels'
@@ -75,6 +80,7 @@ export const ContentPreview = ({
     <TemplateSlide
       aspect={content.aspect as WizardAspect}
       layout={template.layout}
+      customConfig={template.customConfig ?? null}
       slideIndex={slideIndex}
       slideCount={sourceSlides.length}
       showSource={version?.show_source ?? false}

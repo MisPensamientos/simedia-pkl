@@ -5,12 +5,13 @@ import { toast } from 'sonner'
 
 import CreateFlow from '@/components/simedia/create/CreateFlow'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
-import type { InstagramAccount, InstagramPost, NewsItem } from '@/types/narvia-types'
+import type { InstagramAccount, InstagramPost, NarviaTemplate, NewsItem } from '@/types/narvia-types'
 
 type CreateData = {
   accounts: InstagramAccount[]
   news: NewsItem[]
   instagramPosts: InstagramPost[]
+  customTemplates: NarviaTemplate[]
 }
 
 type CreateContextValue = {
@@ -206,6 +207,7 @@ export const CreateProvider = ({ children }: { children: ReactNode }) => {
           accounts={data.accounts}
           news={data.news}
           instagramPosts={data.instagramPosts}
+          customTemplates={data.customTemplates ?? []}
           initialDraftId={draftId}
           onClose={closeCreate}
           onRefresh={() => void load(true)}

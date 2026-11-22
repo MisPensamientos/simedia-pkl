@@ -6,9 +6,11 @@ use App\Http\Controllers\Controller;
 use App\Http\Resources\Api\V1\InstagramAccountResource;
 use App\Http\Resources\Api\V1\InstagramPostResource;
 use App\Http\Resources\Api\V1\NewsItemResource;
+use App\Http\Resources\Api\V1\TemplateResource;
 use App\Models\InstagramAccount;
 use App\Models\InstagramPost;
 use App\Models\NewsItem;
+use App\Models\Template;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -48,6 +50,9 @@ class CreateController extends Controller
                 'accounts' => InstagramAccountResource::collection($accounts)->resolve(),
                 'news' => NewsItemResource::collection($news)->resolve(),
                 'instagramPosts' => InstagramPostResource::collection($posts)->resolve(),
+                'customTemplates' => TemplateResource::collection(
+                    Template::query()->where('user_id', $request->user()->id)->orderBy('name')->get()
+                )->resolve(),
             ],
         ]);
     }

@@ -158,10 +158,11 @@ export const CreateWizard = ({ accounts, account, initialDraft, startAt, templat
   )
 
   // Derived on every render, so a field stops being flagged the moment it is filled.
-  const missing: MissingField[] = noticeVisible ? missingForStep(step, draft) : []
+  const activeTemplate = templates.find((template) => template.id === draft.templateId) ?? templates[0] ?? null
+  const missing: MissingField[] = noticeVisible ? missingForStep(step, draft, activeTemplate) : []
 
   const completed = useMemo(
-    () => [0, 1, 2].map((index) => stepComplete(index as WizardStep, draft)),
+    () => [0, 1, 2].map((index) => stepComplete(index as WizardStep, draft, activeTemplate)),
     [draft]
   )
   const total = carouselSlideCount(draft)

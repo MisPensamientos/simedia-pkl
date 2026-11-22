@@ -157,7 +157,7 @@ test('the wizard save keeps the slide media on the target account', function () 
             ],
             'targets' => [[
                 'account_id' => $account->id,
-                'template_id' => 't',
+                'template_id' => 'simedia-single-portal',
                 'media_urls' => [
                     'https://example.test/1.jpg',
                     'https://example.test/2.jpg',

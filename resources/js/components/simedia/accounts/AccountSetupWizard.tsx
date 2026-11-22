@@ -5,6 +5,7 @@ import AccountLocationStep from '@/components/simedia/accounts/AccountLocationSt
 import AccountTemplateStep from '@/components/simedia/accounts/AccountTemplateStep'
 import WizardTopBar from '@/components/simedia/wizard/WizardTopBar'
 import { PICKABLE_TEMPLATES } from '@/configs/templates'
+import type { NarviaTemplate } from '@/types/narvia-types'
 import { cn } from '@/lib/utils'
 import type { AccountRow } from '@/lib/accounts'
 import type { Province } from '@/types/narvia-types'
@@ -28,10 +29,12 @@ type SetupStep = 0 | 1
 export const AccountSetupWizard = ({
   account,
   provinces,
+  templates = [],
   onSave
 }: {
   account: AccountRow
   provinces: Province[]
+  templates?: NarviaTemplate[]
   onSave: (setup: { location: string; template_id: string }) => Promise<void>
 }) => {
   const [step, setStep] = useState<SetupStep>(0)
@@ -122,7 +125,7 @@ export const AccountSetupWizard = ({
           <AccountLocationStep provinces={provinces} value={location} onChange={setLocation} />
         ) : (
           <AccountTemplateStep
-            templates={PICKABLE_TEMPLATES}
+            templates={[...PICKABLE_TEMPLATES, ...templates]}
             handle={account.handle}
             value={templateId}
             onChange={setTemplateId}

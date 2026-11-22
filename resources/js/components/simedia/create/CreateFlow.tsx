@@ -23,14 +23,17 @@ import {
 import { snapshotSlide, snapshotTemplateOverlay } from '@/lib/slide-snapshot'
 import { useAiGeneration } from '@/lib/use-ai-generation'
 import { TEMPLATES } from '@/configs/templates'
+
+const allTemplates = (custom: NarviaTemplate[]): NarviaTemplate[] => [...TEMPLATES, ...custom]
 import { captureVideoCover } from '@/lib/video'
-import type { InstagramAccount, InstagramPost, NewsItem } from '@/types/narvia-types'
+import type { InstagramAccount, InstagramPost, NarviaTemplate, NewsItem } from '@/types/narvia-types'
 import type { WizardDraft, WizardMedia, WizardReference, WizardSavePayload, WizardStep } from '@/types/wizard'
 
 export type CreateFlowProps = {
   accounts: InstagramAccount[]
   news: NewsItem[]
   instagramPosts: InstagramPost[]
+  customTemplates?: NarviaTemplate[]
   initialDraftId: number | null
   onClose: () => void
   onRefresh: () => void
@@ -197,7 +200,8 @@ const renderSlides = async (
   draft: WizardDraft,
   account: InstagramAccount | null,
   mediaUrls: (string | null)[],
-  newsSource: string | null
+  newsSource: string | null,
+  templates: NarviaTemplate[]
 ): Promise<string[]> => {
   const reel = draft.format === 'Reels'
   const total = reel ? 1 : Math.max(1, draft.media.length)
@@ -262,7 +266,8 @@ const renderSlides = async (
           handle,
           textStyle: draft.textStyle,
           role: closing ? 'cta' : cover ? (draft.format === 'Carousel' ? 'cover' : 'single') : 'content',
-          templateEnabled: isSlideTemplateEnabled(row)
+          templateEnabled: isSlideTemplateEnabled(row),
+          customConfig: (templates.find((entry) => entry.id === draft.templateId) ?? templates[0])?.customConfig ?? null
         })
 
         return uploadBlob(blob, `slide-${index + 1}.png`)
@@ -284,7 +289,8 @@ const renderSlides = async (
 const uploadVideoOverlays = async (
   draft: WizardDraft,
   account: InstagramAccount | null,
-  newsSource: string | null
+  newsSource: string | null,
+  templates: NarviaTemplate[]
 ): Promise<(string | null)[]> => {
   const handle = account?.handle ? `@${account.handle.replace(/^@/, '')}` : ''
 
@@ -309,7 +315,8 @@ const uploadVideoOverlays = async (
         body: cover ? draft.opening : (row?.body ?? ''),
         handle,
         textStyle: draft.textStyle,
-        role: closing ? 'cta' : cover ? (draft.format === 'Carousel' ? 'cover' : 'single') : 'content'
+        role: closing ? 'cta' : cover ? (draft.format === 'Carousel' ? 'cover' : 'single') : 'content',
+        customConfig: (templates.find((entry) => entry.id === draft.templateId) ?? templates[0])?.customConfig ?? null
       })
 
       return uploadBlob(blob, `overlay-${index + 1}.png`)
@@ -401,6 +408,7 @@ export const CreateFlow = ({
   accounts,
   news,
   instagramPosts,
+  customTemplates = [],
   initialDraftId,
   onClose,
   onRefresh,
@@ -634,7 +642,7 @@ export const CreateFlow = ({
               // An edited draft already has its pictures, so it opens on Detail and can step back to
               // Media; a fresh draft starts wherever its seed puts it.
               startAt={generated ? (initialDraft ? (initialStep ?? 1) : 0) : undefined}
-              templates={TEMPLATES}
+              templates={allTemplates(customTemplates)}
               news={news}
               onClose={leave}
               onBack={resumeSetup}
@@ -662,8 +670,8 @@ export const CreateFlow = ({
               const [rendered, overlays, covers] = await Promise.all([
                 reuseRendered
                   ? existingRendered
-                  : renderSlides(draft, account, mediaUrls, newsSource?.source ?? null),
-                reuseRendered ? [] : uploadVideoOverlays(draft, account, newsSource?.source ?? null),
+                  : renderSlides(draft, account, mediaUrls, newsSource?.source ?? null, allTemplates(customTemplates)),
+                reuseRendered ? [] : uploadVideoOverlays(draft, account, newsSource?.source ?? null, allTemplates(customTemplates)),
                 reuseRendered ? [] : uploadVideoCovers(draft)
               ])
 

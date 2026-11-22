@@ -9,6 +9,7 @@ use App\Http\Controllers\Simedia\DashboardController;
 use App\Http\Controllers\Simedia\LogController;
 use App\Http\Controllers\Simedia\ScheduleController;
 use App\Http\Controllers\Simedia\SentimentController;
+use App\Http\Controllers\Simedia\TemplateController;
 use Illuminate\Support\Facades\Route;
 
 Route::redirect('/', '/simedia/home');
@@ -29,4 +30,5 @@ Route::middleware('auth')->prefix('simedia')->name('simedia.')->group(function (
     Route::get('/batch', [BatchController::class, 'index'])->name('batch');
     Route::get('/sentiment', [SentimentController::class, 'index'])->name('sentiment');
     Route::get('/logs', [LogController::class, 'index'])->name('logs');
+    Route::get('/templates', [TemplateController::class, 'index'])->name('templates');
 });

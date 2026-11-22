@@ -1,0 +1,135 @@
+<?php
+
+namespace App\Http\Controllers\Api\V1;
+
+use App\Http\Controllers\Controller;
+use App\Http\Requests\Api\V1\StoreTemplateRequest;
+use App\Http\Resources\Api\V1\TemplateResource;
+use App\Models\InstagramAccount;
+use App\Models\Template;
+use App\Services\Templates\TemplateDesignAnalyzer;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
+
+class TemplateController extends Controller
+{
+    private const DEFAULT_CONFIG = [
+        'frames' => ['cover' => null, 'content' => null, 'cta' => null],
+        'colors' => [
+            'accent' => 'oklch(0.61 0.134 161)',
+            'tag' => 'oklch(0.35 0.09 161)',
+            'ink' => 'oklch(0.98 0 0)',
+            'footer' => 'oklch(0.27 0.06 161 / 55%)',
+            'scrim' => 'linear-gradient(to top, rgba(0,0,0,0.92), rgba(0,0,0,0))',
+            'scrimOpacity' => 80,
+        ],
+        'layout' => ['verticalAlign' => 'bottom', 'textAlign' => 'left', 'paddingX' => 8, 'paddingY' => 12],
+        'slots' => ['category' => true, 'headline' => true, 'opening' => true, 'handle' => true, 'source' => false],
+    ];
+
+    public function store(StoreTemplateRequest $request): JsonResponse
+    {
+        $data = $request->validated();
+        $template = new Template;
+        $template->forceFill([
+            'user_id' => $request->user()->id,
+            'slug' => 'custom-'.strtolower((string) Str::ulid()),
+            'name' => $data['name'],
+            'description' => $data['description'] ?? null,
+            'content_type' => $data['content_type'] ?? 'Carousel',
+            'config' => $this->mergeConfig($data['config'] ?? []),
+        ])->save();
+
+        return TemplateResource::make($template)->response()->setStatusCode(201);
+    }
+
+    public function update(StoreTemplateRequest $request, Template $template): JsonResponse
+    {
+        $data = $request->validated();
+        $template->forceFill([
+            'name' => $data['name'],
+            'description' => $data['description'] ?? null,
+            'content_type' => $data['content_type'] ?? $template->content_type,
+            'config' => $this->mergeConfig($data['config'] ?? []),
+        ])->save();
+
+        return TemplateResource::make($template->refresh())->response();
+    }
+
+    public function destroy(Template $template): JsonResponse
+    {
+        $used = InstagramAccount::query()
+            ->where('user_id', $template->user_id)
+            ->where('template_id', $template->slug)
+            ->where('status', 'connected')
+            ->whereNull('superseded_at')
+            ->exists();
+
+        if ($used) {
+            throw ValidationException::withMessages([
+                'template' => 'This template is still used by a connected Instagram account.',
+            ]);
+        }
+
+        $template->delete();
+
+        return response()->json(['data' => ['deleted' => true]]);
+    }
+
+    public function analyze(Request $request, TemplateDesignAnalyzer $analyzer): JsonResponse
+    {
+        $request->validate([
+            'file' => ['required', 'file', 'image', 'mimes:png,jpg,jpeg,webp', 'max:10240'],
+        ]);
+
+        try {
+            $result = $analyzer->analyze($request->file('file'));
+        } catch (\RuntimeException $exception) {
+            return response()->json(['message' => $exception->getMessage()], 503);
+        }
+
+        return response()->json([
+            'data' => [
+                'suggested_name' => $result['name'],
+                'config' => $result['config'],
+            ],
+        ]);
+    }
+
+    public function uploadFrame(Request $request): JsonResponse
+    {
+        $request->validate([
+            'file' => ['required', 'file', 'image', 'mimes:png,webp', 'max:10240'],
+        ]);
+
+        $file = $request->file('file');
+        $mime = @mime_content_type($file->getRealPath()) ?: '';
+
+        if (! in_array($mime, ['image/png', 'image/webp'], true) || @getimagesize($file->getRealPath()) === false) {
+            throw ValidationException::withMessages(['file' => 'The frame must be a PNG or WebP image.']);
+        }
+
+        $extension = $mime === 'image/webp' ? 'webp' : 'png';
+        $disk = config('filesystems.media_disk', 'public');
+        $disk = is_string($disk) && $disk !== '' ? $disk : 'public';
+        $path = $file->storeAs('media/templates', Str::ulid().'.'.$extension, $disk);
+
+        return response()->json([
+            'data' => [
+                'path' => $path,
+                'url' => '/storage/'.$path,
+            ],
+        ], 201);
+    }
+
+    /**
+     * @param  array<string, mixed>  $config
+     * @return array<string, mixed>
+     */
+    private function mergeConfig(array $config): array
+    {
+        return array_replace_recursive(self::DEFAULT_CONFIG, $config);
+    }
+}

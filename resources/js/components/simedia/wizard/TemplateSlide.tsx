@@ -8,6 +8,7 @@ import { creditLines as creditLinesFor } from '@/lib/photo-credit'
 import { normalizeTextStyle, textStyleCqw, textStyleScale } from '@/lib/text-style'
 import { cn } from '@/lib/utils'
 import type { MediaFraming, TextStyle, WizardAspect } from '@/types/wizard'
+import type { CustomTemplateConfig } from '@/types/template-config'
 import type { TemplateBackdrop, TemplateLayout } from '@/types/narvia-types'
 
 const SIDE_INSET = '7%'
@@ -24,6 +25,7 @@ export type TemplateRole = 'cover' | 'content' | 'cta' | 'single'
 export type TemplateSlideProps = {
   aspect: WizardAspect
   layout?: TemplateLayout
+  customConfig?: CustomTemplateConfig | null
   slideIndex?: number
   slideCount?: number
   showSource?: boolean
@@ -534,6 +536,7 @@ const VideoLayer = ({
 export const TemplateSlide = ({
   aspect,
   layout = 'narvia-default',
+  customConfig = null,
   showSource = false,
   newsSource,
   accent,
@@ -567,6 +570,7 @@ export const TemplateSlide = ({
   const isContent = resolvedRole === 'content'
   const isCta = resolvedRole === 'cta'
   const showTemplate = templateEnabled !== false
+  const custom = showTemplate && layout === 'custom-overlay' && customConfig !== null
   const creditLines = isCta ? [] : creditLinesFor({ showSource, newsSource })
   const style = normalizeTextStyle(textStyle)
   const t = tokens(aspect, style)
@@ -666,14 +670,70 @@ export const TemplateSlide = ({
           onPlayingChange={onVideoPlayingChange}
         />
       ) : (
-        <Photo url={imageUrl} framing={framing} aspect={aspect} backdrop={backdrop} loading={imageLoading} scrim={showTemplate} />
+        <Photo url={imageUrl} framing={framing} aspect={aspect} backdrop={backdrop} loading={imageLoading} scrim={showTemplate && !custom} />
       )}
 
       {transparent && showTemplate && (
         <div aria-hidden='true' className='absolute inset-0' style={{ background: PHOTO_SCRIM }} />
       )}
 
-      {!showTemplate ? null : layout === 'instadeck-card' ? (
+      {custom ? (
+        <>
+          <div
+            aria-hidden='true'
+            className='absolute inset-0'
+            style={{ background: customConfig.colors.scrim, opacity: customConfig.colors.scrimOpacity / 100 }}
+          />
+          {(() => {
+            const frameKey = resolvedRole === 'single' ? 'cover' : resolvedRole
+            const frame = customConfig.frames[frameKey] ?? customConfig.frames.cover
+
+            return frame !== null ? (
+              <img src={frame} alt='' aria-hidden='true' className='pointer-events-none absolute inset-0 size-full object-cover' />
+            ) : null
+          })()}
+          <div
+            className='relative z-10 flex h-full'
+            style={{
+              padding: `${customConfig.layout.paddingY}% ${customConfig.layout.paddingX}%`,
+              alignItems: customConfig.layout.verticalAlign === 'top' ? 'flex-start' : customConfig.layout.verticalAlign === 'center' ? 'center' : 'flex-end',
+              justifyContent: customConfig.layout.textAlign === 'center' ? 'center' : 'flex-start'
+            }}
+          >
+            <div className='flex max-w-[90%] flex-col gap-3' style={{ textAlign: customConfig.layout.textAlign }}>
+              {customConfig.slots.category ? (
+                <span
+                  className='w-fit rounded-full px-3 py-1 text-[1.8cqw] font-bold tracking-[0.08em] uppercase'
+                  style={{ backgroundColor: customConfig.colors.tag, color: customConfig.colors.ink }}
+                >
+                  {category}
+                </span>
+              ) : null}
+              {customConfig.slots.headline ? (
+                <p
+                  className='font-extrabold break-words'
+                  style={{ color: customConfig.colors.ink, fontSize: `calc(${isContent ? t.contentTitleFont : t.titleFont} * var(--copy-fit, 1))`, lineHeight: 1.09 }}
+                >
+                  {title}
+                </p>
+              ) : null}
+              {customConfig.slots.opening && body ? (
+                <p
+                  className='break-words text-white'
+                  style={{ fontSize: `calc(${isContent ? t.contentBodyFont : t.bodyFont} * var(--copy-fit, 1))`, lineHeight: 1.42 }}
+                >
+                  {body}
+                </p>
+              ) : null}
+              {customConfig.slots.handle ? (
+                <p className='text-[1.8cqw] font-medium tracking-[0.08em] uppercase' style={{ color: customConfig.colors.ink }}>
+                  {handle}
+                </p>
+              ) : null}
+            </div>
+          </div>
+        </>
+      ) : !showTemplate ? null : layout === 'instadeck-card' ? (
         <InstaDeckCard
           role={resolvedRole}
           title={title}
@@ -750,7 +810,7 @@ export const TemplateSlide = ({
         </div>
       )}
 
-      {showTemplate && (
+      {showTemplate && !custom && (
         <CreditLines
           lines={creditLines}
           className='absolute top-[2.2%] right-[4%] z-20 max-w-[70%] items-end text-right'

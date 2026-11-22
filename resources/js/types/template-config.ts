@@ -1,0 +1,40 @@
+export type CustomTemplateFrameKey = 'cover' | 'content' | 'cta'
+
+export type CustomTemplateConfig = {
+  frames: Record<CustomTemplateFrameKey, string | null>
+  colors: {
+    accent: string
+    tag: string
+    ink: string
+    footer: string
+    scrim: string
+    scrimOpacity: number
+  }
+  layout: {
+    verticalAlign: 'top' | 'center' | 'bottom'
+    textAlign: 'left' | 'center'
+    paddingX: number
+    paddingY: number
+  }
+  slots: {
+    category: boolean
+    headline: boolean
+    opening: boolean
+    handle: boolean
+    source: boolean
+  }
+}
+
+export const DEFAULT_CUSTOM_TEMPLATE_CONFIG: CustomTemplateConfig = {
+  frames: { cover: null, content: null, cta: null },
+  colors: {
+    accent: 'oklch(0.61 0.134 161)',
+    tag: 'oklch(0.35 0.09 161)',
+    ink: 'oklch(0.98 0 0)',
+    footer: 'oklch(0.27 0.06 161 / 55%)',
+    scrim: 'linear-gradient(to top, rgba(0,0,0,0.92), rgba(0,0,0,0))',
+    scrimOpacity: 80
+  },
+  layout: { verticalAlign: 'bottom', textAlign: 'left', paddingX: 8, paddingY: 12 },
+  slots: { category: true, headline: true, opening: true, handle: true, source: false }
+}

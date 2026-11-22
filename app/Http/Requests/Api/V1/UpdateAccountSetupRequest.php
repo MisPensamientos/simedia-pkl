@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Api\V1;
 
+use App\Services\Templates\TemplateRegistry;
 use App\Support\Provinces;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -28,7 +29,7 @@ class UpdateAccountSetupRequest extends FormRequest
             // The catalogue is the only source of valid names, so a typo or a stale client is
             // refused rather than stored as an unusable location.
             'location' => ['required', 'string', Rule::in(Provinces::names())],
-            'template_id' => ['required', 'string', Rule::in((array) config('templates.ids', []))],
+            'template_id' => ['required', 'string', Rule::in(app(TemplateRegistry::class)->allIdsForUser((int) $this->user()?->id))],
         ];
     }
 }

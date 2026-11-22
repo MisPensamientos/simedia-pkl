@@ -20,7 +20,7 @@ import { TEXT_REWRITE_LIMITS, useTextRewrite, type RewriteField } from '@/hooks/
 import type { ImportedMedia } from '@/hooks/use-media-scrape'
 import { useSlideSwipe } from '@/hooks/use-slide-swipe'
 import { toast } from 'sonner'
-import { carouselSlideCount, displayAccountHandle, isSlideTemplateEnabled } from '@/lib/wizard'
+import { carouselSlideCount, displayAccountHandle, isSlideTemplateEnabled, isTemplateSlotEnabled } from '@/lib/wizard'
 import { videoMaxSeconds } from '@/lib/video-limits'
 import { cn } from '@/lib/utils'
 import type { NarviaTemplate } from '@/types/narvia-types'
@@ -108,6 +108,7 @@ export const DetailStep = ({
   const slide = draft.slides[safeIndex] ?? null
   const activeMedia = draft.media[safeIndex] ?? null
   const slideTemplateEnabled = isSlideTemplateEnabled(slide)
+  const slot = (key: 'category' | 'headline' | 'opening' | 'handle' | 'source'): boolean => isTemplateSlotEnabled(template, key)
   const isVideo = activeMedia?.kind === 'video'
   const videoFrames = useVideoFrames(isVideo ? activeMedia : null)
   const previewVideo = useRef<HTMLVideoElement>(null)
@@ -185,6 +186,7 @@ export const DetailStep = ({
                   <TemplateSlide
                     aspect={draft.aspect}
                     layout={template?.layout}
+                    customConfig={template?.customConfig ?? null}
                     templateEnabled={slideTemplateEnabled}
                     slideIndex={safeIndex}
                     slideCount={total}
@@ -230,6 +232,7 @@ export const DetailStep = ({
                 key={draft.slides[slideIndex]?.id ?? slideIndex}
                 aspect={draft.aspect}
                 layout={template?.layout}
+                customConfig={template?.customConfig ?? null}
                 templateEnabled={slideTemplateEnabled}
                 slideIndex={safeIndex}
                 slideCount={total}
@@ -382,7 +385,7 @@ export const DetailStep = ({
 
                   {slideTemplateEnabled ? (
                     <>
-                  <div className='flex flex-col gap-1.5'>
+                  <div className={cn('flex flex-col gap-1.5', !slot('category') && 'hidden')}>
                     <Label htmlFor='content-category' className='text-sm font-medium'>
                       Category
                     </Label>
@@ -402,6 +405,7 @@ export const DetailStep = ({
                   <TextField
                     {...rewriteActions('cover_title', draft.headline, (value) => onField('headline', value))}
                     fieldKey='cover_title'
+                    className={!slot('headline') ? 'hidden' : undefined}
                     label='Cover title'
                     value={draft.headline}
                     percent={draft.textStyle.cover_title}
@@ -415,6 +419,7 @@ export const DetailStep = ({
                     {...(lockStaticFields ? {} : rewriteActions('opening', draft.opening, (value) => onField('opening', value)))}
                     readOnly={lockStaticFields}
                     fieldKey='cover_opening'
+                    className={!slot('opening') ? 'hidden' : undefined}
                     label='Opening text'
                     value={draft.opening}
                     percent={draft.textStyle.cover_opening}
@@ -424,7 +429,7 @@ export const DetailStep = ({
                     invalid={isInvalid('text-field-cover_opening')}
                   />
 
-                  <label className='flex items-center gap-2 text-xs'>
+                  <label className={cn('flex items-center gap-2 text-xs', !slot('source') && 'hidden')}>
                     <input
                       type='checkbox'
                       checked={draft.showSource}
@@ -445,6 +450,7 @@ export const DetailStep = ({
                         {...rewriteActions('slide_title', slide?.headline ?? '', (value) => slide && onSlideField(slide.id, 'headline', value))}
                         fieldKey='slide_title'
                         label='Conclusion title'
+                        className={!slot('headline') ? 'hidden' : undefined}
                         value={slide?.headline ?? ''}
                         percent={draft.textStyle.slide_title}
                         onChange={(value) => slide && onSlideField(slide.id, 'headline', value)}
@@ -458,6 +464,7 @@ export const DetailStep = ({
                         {...rewriteActions('explanation', slide?.body ?? '', (value) => slide && onSlideField(slide.id, 'body', value))}
                         fieldKey='cta_text'
                         label='Closing text'
+                        className={!slot('opening') ? 'hidden' : undefined}
                         value={slide?.body ?? ''}
                         percent={draft.textStyle.cta_text}
                         onChange={(value) => slide && onSlideField(slide.id, 'body', value)}
@@ -473,6 +480,7 @@ export const DetailStep = ({
                         {...rewriteActions('slide_title', slide?.headline ?? '', (value) => slide && onSlideField(slide.id, 'headline', value))}
                         fieldKey='slide_title'
                         label='Point title'
+                        className={!slot('headline') ? 'hidden' : undefined}
                         value={slide?.headline ?? ''}
                         percent={draft.textStyle.slide_title}
                         onChange={(value) => slide && onSlideField(slide.id, 'headline', value)}
@@ -486,6 +494,7 @@ export const DetailStep = ({
                         {...rewriteActions('explanation', slide?.body ?? '', (value) => slide && onSlideField(slide.id, 'body', value))}
                         fieldKey='slide_body'
                         label='Explanation'
+                        className={!slot('opening') ? 'hidden' : undefined}
                         value={slide?.body ?? ''}
                         percent={draft.textStyle.slide_body}
                         onChange={(value) => slide && onSlideField(slide.id, 'body', value)}

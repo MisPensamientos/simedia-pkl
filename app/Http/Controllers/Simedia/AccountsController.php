@@ -4,7 +4,9 @@ namespace App\Http\Controllers\Simedia;
 
 use App\Http\Controllers\Controller;
 use App\Http\Resources\Api\V1\AccountRowResource;
+use App\Http\Resources\Api\V1\TemplateResource;
 use App\Models\InstagramAccount;
+use App\Models\Template;
 use App\Support\Provinces;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -31,6 +33,9 @@ class AccountsController extends Controller
         return Inertia::render('accounts', [
             'accounts' => AccountRowResource::collection($accounts)->resolve(),
             'provinces' => Provinces::all(),
+            'customTemplates' => TemplateResource::collection(
+                Template::query()->where('user_id', $request->user()->id)->orderBy('name')->get()
+            )->resolve(),
         ]);
     }
 }

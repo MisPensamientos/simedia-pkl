@@ -6,6 +6,7 @@ import { toBlob } from 'html-to-image'
 import TemplateSlide, { type TemplateRole } from '@/components/simedia/wizard/TemplateSlide'
 import { TEMPLATES } from '@/configs/templates'
 import type { MediaFraming, TextStyle, WizardAspect } from '@/types/wizard'
+import type { CustomTemplateConfig } from '@/types/template-config'
 
 /** The design canvas: every template is drawn at this width, so the export is the same size. */
 export const CANVAS_WIDTH = 1080
@@ -15,6 +16,7 @@ export type SlideOverlaySnapshot = Omit<SlideSnapshot, 'imageUrl' | 'framing'>
 export type SlideSnapshot = {
   aspect: WizardAspect
   templateId: string | null
+  customConfig?: CustomTemplateConfig | null
   imageUrl: string | null
   framing: MediaFraming
   headline: string
@@ -145,7 +147,8 @@ export const snapshotSlide = async (slide: SlideSnapshot): Promise<Blob> => {
     root.render(
       createElement(TemplateSlide, {
         aspect: slide.aspect,
-        layout: template?.layout,
+        layout: slide.customConfig ? 'custom-overlay' : template?.layout,
+        customConfig: slide.customConfig ?? null,
         slideIndex: slide.slideIndex,
         slideCount: slide.slideCount,
         showSource: slide.showSource,
@@ -219,7 +222,8 @@ export const snapshotTemplateOverlay = async (slide: SlideOverlaySnapshot): Prom
     root.render(
       createElement(TemplateSlide, {
         aspect: slide.aspect,
-        layout: template?.layout,
+        layout: slide.customConfig ? 'custom-overlay' : template?.layout,
+        customConfig: slide.customConfig ?? null,
         slideIndex: slide.slideIndex,
         slideCount: slide.slideCount,
         showSource: slide.showSource,

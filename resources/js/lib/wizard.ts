@@ -16,7 +16,7 @@ import type {
   WizardSlide,
   WizardStep
 } from '@/types/wizard'
-import type { Content, InstagramPost, NewsItem } from '@/types/narvia-types'
+import type { Content, InstagramPost, NarviaTemplate, NewsItem } from '@/types/narvia-types'
 import { VIDEO_INPUT_MAX_SECONDS, VIDEO_MIN_SECONDS, videoMaxSeconds } from '@/lib/video-limits'
 import { slideUrls } from '@/lib/content-grid'
 import { normalizeTextStyle } from '@/lib/text-style'
@@ -44,6 +44,12 @@ export const DEFAULT_FRAMING: MediaFraming = { fit: 'cover', x: 50, y: 50, zoom:
 /** Older rows have no flag; only an explicit false turns the overlay off. */
 export const isSlideTemplateEnabled = (slide: Pick<WizardSlide, 'templateEnabled'> | null | undefined): boolean =>
   slide?.templateEnabled !== false
+
+/** A custom template may hide a standard slot; built-ins and old drafts keep every slot. */
+export const isTemplateSlotEnabled = (
+  template: NarviaTemplate | null | undefined,
+  key: 'category' | 'headline' | 'opening' | 'handle' | 'source'
+): boolean => template?.customConfig?.slots?.[key] !== false
 
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value))
 
@@ -215,7 +221,7 @@ export const STATIC_FIELDS_LOCKED_TEMPLATE_IDS = new Set(['simedia-carousel-inst
 export const locksStaticFields = (templateId: string | null | undefined): boolean =>
   templateId !== null && templateId !== undefined && STATIC_FIELDS_LOCKED_TEMPLATE_IDS.has(templateId)
 
-export const stepComplete = (step: WizardStep, draft: WizardDraft): boolean => {
+export const stepComplete = (step: WizardStep, draft: WizardDraft, template?: NarviaTemplate | null): boolean => {
   switch (step) {
     case 0: {
       const count = draft.media.length
@@ -244,7 +250,7 @@ export const stepComplete = (step: WizardStep, draft: WizardDraft): boolean => {
         return false
       }
 
-      if (isSlideTemplateEnabled(draft.slides[0]) && !draft.headline.trim()) {
+      if (isTemplateSlotEnabled(template, 'headline') && isSlideTemplateEnabled(draft.slides[0]) && !draft.headline.trim()) {
         return false
       }
 
@@ -261,8 +267,8 @@ export const stepComplete = (step: WizardStep, draft: WizardDraft): boolean => {
 
       // The cover continues its main headline; the closing slide owns both its conclusion title and closing text.
       return (
-        contentSlides.every((slide) => !isSlideTemplateEnabled(slide) || (slide.headline.trim() && slide.body.trim())) &&
-        (!ctaSlide || !isSlideTemplateEnabled(ctaSlide) || (Boolean(ctaSlide?.headline.trim()) && Boolean(ctaSlide?.body.trim())))
+        contentSlides.every((slide) => !isSlideTemplateEnabled(slide) || ((!isTemplateSlotEnabled(template, 'headline') || slide.headline.trim()) && (!isTemplateSlotEnabled(template, 'opening') || slide.body.trim()))) &&
+        (!ctaSlide || !isSlideTemplateEnabled(ctaSlide) || ((!isTemplateSlotEnabled(template, 'headline') || Boolean(ctaSlide?.headline.trim())) && (!isTemplateSlotEnabled(template, 'opening') || Boolean(ctaSlide?.body.trim()))))
       )
     }
 

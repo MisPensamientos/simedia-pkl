@@ -1,0 +1,104 @@
+<?php
+
+use App\Models\InstagramAccount;
+use App\Models\Template;
+use App\Models\User;
+use App\Support\Provinces;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
+
+uses(RefreshDatabase::class);
+
+function templateConfig(): array
+{
+    return [
+        'frames' => ['cover' => null, 'content' => null, 'cta' => null],
+        'colors' => ['accent' => '#22aa88', 'tag' => '#113322', 'ink' => '#ffffff', 'footer' => '#111111', 'scrim' => 'linear-gradient(to top, #000, transparent)', 'scrimOpacity' => 60],
+        'layout' => ['verticalAlign' => 'bottom', 'textAlign' => 'left', 'paddingX' => 8, 'paddingY' => 12],
+        'slots' => ['category' => true, 'headline' => true, 'opening' => true, 'handle' => true, 'source' => false],
+    ];
+}
+
+function makeTemplate(User $user): Template
+{
+    $template = new Template;
+    $template->forceFill([
+        'user_id' => $user->id,
+        'slug' => 'custom-'.strtolower((string) Str::ulid()),
+        'name' => 'My template',
+        'description' => 'A test template',
+        'content_type' => 'Carousel',
+        'config' => templateConfig(),
+    ])->save();
+
+    return $template;
+}
+
+test('a user can create, update, and delete a custom template', function () {
+    $user = User::factory()->create();
+
+    $created = $this->actingAs($user)->postJson('/api/v1/templates', [
+        'name' => 'My template',
+        'description' => 'A test template',
+        'content_type' => 'Carousel',
+        'config' => templateConfig(),
+    ])->assertCreated()->json('data');
+
+    expect($created['id'])->toStartWith('custom-')
+        ->and($created['layout'])->toBe('custom-overlay')
+        ->and($created['customConfig']['colors']['accent'])->toBe('#22aa88');
+
+    $this->actingAs($user)->patchJson('/api/v1/templates/'.$created['id'], [
+        'name' => 'Renamed template',
+        'config' => templateConfig(),
+    ])->assertOk()->assertJsonPath('data.name', 'Renamed template');
+
+    $this->actingAs($user)->deleteJson('/api/v1/templates/'.$created['id'])->assertOk();
+
+    expect(Template::query()->count())->toBe(0);
+});
+
+test('frame upload stores a same-origin png and rejects svg', function () {
+    Storage::fake('public');
+    $user = User::factory()->create();
+
+    $response = $this->actingAs($user)->post('/api/v1/templates/frames', [
+        'file' => UploadedFile::fake()->image('frame.png', 1080, 1080),
+    ], ['Accept' => 'application/json'])->assertCreated();
+
+    expect($response->json('data.url'))->toStartWith('/storage/media/templates/');
+    $this->actingAs($user)->post('/api/v1/templates/frames', [
+        'file' => UploadedFile::fake()->createWithContent('frame.svg', '<svg></svg>'),
+    ], ['Accept' => 'application/json'])->assertUnprocessable();
+});
+
+test('another user cannot update, delete, or select a template they do not own', function () {
+    $owner = User::factory()->create();
+    $other = User::factory()->create();
+    $template = makeTemplate($owner);
+    $account = InstagramAccount::factory()->for($other)->create();
+
+    $this->actingAs($other)->patchJson('/api/v1/templates/'.$template->slug, ['name' => 'Mine'])->assertNotFound();
+    $this->actingAs($other)->deleteJson('/api/v1/templates/'.$template->slug)->assertNotFound();
+
+    $this->actingAs($other)->patchJson("/api/v1/instagram-accounts/{$account->id}/setup", [
+        'location' => Provinces::names()[0],
+        'template_id' => $template->slug,
+    ])->assertUnprocessable();
+});
+
+test('a template used by a connected account cannot be deleted', function () {
+    $user = User::factory()->create();
+    $template = makeTemplate($user);
+    InstagramAccount::factory()->for($user)->create([
+        'template_id' => $template->slug,
+        'status' => 'connected',
+        'superseded_at' => null,
+    ]);
+
+    $this->actingAs($user)->deleteJson('/api/v1/templates/'.$template->slug)
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors('template');
+});

@@ -25,7 +25,7 @@ function slideTemplatePayload(int $accountId, array $enabled = [true, false, tru
         'slide_template_enabled' => $enabled,
         'targets' => [[
             'account_id' => $accountId,
-            'template_id' => 't',
+            'template_id' => 'simedia-single-portal',
             'media_urls' => [
                 'https://example.test/1.jpg',
                 'https://example.test/2.jpg',

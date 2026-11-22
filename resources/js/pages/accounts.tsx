@@ -12,13 +12,14 @@ import { Card, CardDescription, CardHeader } from '@/components/ui/card'
 import { useAccountsWatch } from '@/hooks/use-accounts-watch'
 import AppLayout from '@/layouts/AppLayout'
 import type { AccountRow } from '@/lib/accounts'
-import type { Province } from '@/types/narvia-types'
+import type { NarviaTemplate, Province } from '@/types/narvia-types'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { cn } from '@/lib/utils'
 
 type AccountsPageProps = {
   accounts: AccountRow[]
   provinces: Province[]
+  customTemplates: NarviaTemplate[]
 }
 
 /** What every `/api/v1` call on this page answers: a JSON envelope, never a page. */
@@ -78,7 +79,7 @@ const wait = (ms: number): Promise<void> => new Promise((resolve) => window.setT
  * shortcut: loading and error states are unreachable while the props arrive with the page.
  */
 const Accounts = () => {
-  const { accounts, provinces } = usePage<AccountsPageProps>().props
+  const { accounts, provinces, customTemplates } = usePage<AccountsPageProps>().props
   const [selectedId, setSelectedId] = useState<number | null>(null)
   const [busy, setBusy] = useState(false)
   const [setupAccountId, setSetupAccountId] = useState<number | null>(null)
@@ -343,6 +344,7 @@ const Accounts = () => {
           <AccountSetupWizard
             account={setupAccount}
             provinces={provinces}
+            templates={customTemplates}
             onSave={async (setup) => {
               const payload = await apiRequest(
                 'PATCH',

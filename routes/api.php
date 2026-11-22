@@ -12,6 +12,7 @@ use App\Http\Controllers\Api\V1\MediaScrapeController;
 use App\Http\Controllers\Api\V1\NewsController;
 use App\Http\Controllers\Api\V1\PublicationController;
 use App\Http\Controllers\Api\V1\SentimentController;
+use App\Http\Controllers\Api\V1\TemplateController;
 use App\Http\Controllers\Api\V1\TextRewriteController;
 use App\Http\Controllers\Simedia\AnalyticsController;
 use App\Http\Controllers\Simedia\CreateController;
@@ -81,6 +82,13 @@ Route::middleware(['web', 'auth', 'throttle:60,1'])->prefix('v1')->name('api.v1.
     Route::post('/media/proxy', [MediaController::class, 'proxy'])->name('media.proxy');
 
     // Inspect a pasted URL only when an operator asks; importing is a second, explicit step.
+    Route::post('/templates', [TemplateController::class, 'store'])->name('templates.store');
+    Route::post('/templates/frames', [TemplateController::class, 'uploadFrame'])->name('templates.frames');
+    Route::post('/templates/analyze', [TemplateController::class, 'analyze'])
+        ->middleware('throttle:10,1')
+        ->name('templates.analyze');
+    Route::patch('/templates/{template}', [TemplateController::class, 'update'])->name('templates.update');
+    Route::delete('/templates/{template}', [TemplateController::class, 'destroy'])->name('templates.destroy');
     Route::post('/media/scrape', [MediaScrapeController::class, 'scrape'])
         ->middleware('throttle:20,1')
         ->name('media.scrape');
