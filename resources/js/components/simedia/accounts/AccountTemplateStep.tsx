@@ -4,6 +4,7 @@ import { CheckIcon } from '@phosphor-icons/react'
 
 import TemplateSlide from '@/components/simedia/wizard/TemplateSlide'
 import { ScrollArea } from '@/components/ui/scroll-area'
+import { TEMPLATE_SAMPLE_PHOTO_URL } from '@/configs/templates'
 import { DEFAULT_TEXT_STYLE } from '@/lib/text-style'
 import { DEFAULT_FRAMING, displayAccountHandle } from '@/lib/wizard'
 import { cn } from '@/lib/utils'
@@ -68,7 +69,7 @@ export const AccountTemplateStep = ({
                       tagBackground={template.tagBackground}
                       footerBackground={template.footerBackground}
                       backdrop={template.backdrop}
-                      imageUrl={null}
+                      imageUrl={TEMPLATE_SAMPLE_PHOTO_URL}
                       framing={DEFAULT_FRAMING}
                       headline={template.name}
                       opening={template.description}

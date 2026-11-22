@@ -8,6 +8,7 @@ import TemplateSlide from '@/components/simedia/wizard/TemplateSlide'
 import { SimediaEmptyState, SimediaPageHeader } from '@/components/simedia/SimediaUi'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
+import { TEMPLATE_SAMPLE_PHOTO_URL } from '@/configs/templates'
 import { contentRequest } from '@/lib/content-generation'
 import { DEFAULT_TEXT_STYLE } from '@/lib/text-style'
 import { DEFAULT_FRAMING } from '@/lib/wizard'
@@ -33,7 +34,7 @@ const TemplateCard = ({
         aspect='4/5'
         layout={template.layout}
         customConfig={template.customConfig ?? null}
-        imageUrl={null}
+        imageUrl={TEMPLATE_SAMPLE_PHOTO_URL}
         framing={DEFAULT_FRAMING}
         category='BERITA'
         headline='A headline from your story'

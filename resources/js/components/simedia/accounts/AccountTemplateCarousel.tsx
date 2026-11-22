@@ -4,6 +4,7 @@ import CarouselArrow from '@/components/simedia/CarouselArrow'
 import SlideDots from '@/components/simedia/SlideDots'
 import SlideTrack from '@/components/simedia/SlideTrack'
 import TemplateSlide from '@/components/simedia/wizard/TemplateSlide'
+import { TEMPLATE_SAMPLE_PHOTO_URL } from '@/configs/templates'
 import { useSlideSwipe } from '@/hooks/use-slide-swipe'
 import { DEFAULT_TEXT_STYLE } from '@/lib/text-style'
 import { DEFAULT_FRAMING, displayAccountHandle } from '@/lib/wizard'
@@ -63,9 +64,7 @@ export const AccountTemplateCarousel = ({
             tagBackground={template.tagBackground}
             footerBackground={template.footerBackground}
             backdrop={template.backdrop}
-            // No sample photo: the preview shows the template's own canvas and type, which is what
-            // the operator is choosing between. A stock picture would hide the design behind it.
-            imageUrl={null}
+            imageUrl={TEMPLATE_SAMPLE_PHOTO_URL}
             framing={DEFAULT_FRAMING}
             headline={slide.headline}
             opening={slide.opening}

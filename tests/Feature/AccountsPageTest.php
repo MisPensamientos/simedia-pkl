@@ -237,5 +237,5 @@ test('the template step previews each template on its own backdrop', function ()
         ->and($step)->toContain('ScrollArea')
         ->and($step)->toContain('template.backdrop')
         ->and($step)->toContain('template.accent')
-        ->and($step)->toContain('imageUrl={null}');
+        ->and($step)->toContain('imageUrl={TEMPLATE_SAMPLE_PHOTO_URL}');
 });
