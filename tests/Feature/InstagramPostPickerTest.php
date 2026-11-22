@@ -98,7 +98,7 @@ test('the post refresh uses the queued status endpoint', function () {
 
     expect($picker)->toContain('async: true')
         ->and($picker)->toContain('status_url')
-        ->and($picker)->toContain('60_000')
+        ->and($picker)->toContain('120_000')
         ->and($picker)->toContain('1_500')
         ->and($picker)->toContain("status.status === 'done'");
 });

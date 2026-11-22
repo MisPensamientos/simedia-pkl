@@ -298,7 +298,7 @@ test('the reference step owns the scope radio and filters without a request', fu
 
     // Two radio buttons replace the switch that used to sit a step earlier. Changing one only
     // re-filters rows already on the page; only Refresh asks the server for new ones.
-    expect($pick)->toContain("type='radio'")
+    expect($pick)->toContain('aria-pressed={scope === option.value}')
         ->and($pick)->toContain('onScopeChange')
         ->and($pick)->toContain("activeKind === 'news'")
         ->and($pick)->toContain('item.scope !== scope')
