@@ -67,7 +67,7 @@ class TemplateDesignAnalyzer
                 ],
             ]],
             'generationConfig' => [
-                'temperature' => 0.2,
+                'temperature' => 0.1,
                 'maxOutputTokens' => 4096,
                 'responseMimeType' => 'application/json',
             ],
@@ -288,7 +288,7 @@ class TemplateDesignAnalyzer
         return <<<PROMPT
 Analyze this social-media template reference image. Return ONLY JSON:
 {"name":"short template name","html":"a safe HTML overlay using only div/span/p/h1-h3/header/footer/section/svg/path/rect/circle/polygon/line","css":"CSS scoped inside .simedia-tpl-overlay"}
-Reconstruct the card colors, borders, stacked badges, quote marks (inline SVG), and text positions as closely as possible. The photo area must stay transparent; do not paint a solid background over the whole canvas. Use cqw and % units. Multiply headline text with var(--simedia-headline-scale, 1) and body text with var(--simedia-body-scale, 1). {$placeholders} Put data-hide-if-empty on optional elements. Never use script, external images, external fonts, @import, or url(http...).
+Reconstruct the reference as layered elements: when the image has a dark outer panel AND a separate inner card (for example a navy panel with a royal-blue card and rounded corners), create both layers as separate elements with the exact colors, borders, and radii; never merge them into one block. Match exact element placement (badge above/below the card, quote marks in the correct corners, handle left/center/right). Match exact headline, body, badge, and badge-text contrast. The photo area must stay transparent; do not paint a solid background over the whole canvas. Use cqw and % units. Multiply headline text with var(--simedia-headline-scale, 1) and body text with var(--simedia-body-scale, 1). {$placeholders} Put data-hide-if-empty on optional elements. Wrap every placeholder in its own element and never put pointer-events: none on text elements. Never use script, external images, external fonts, @import, or url(http...).
 PROMPT;
     }
 

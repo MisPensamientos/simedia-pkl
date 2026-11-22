@@ -27,7 +27,6 @@ const placeholders = (inner: string): SlotKey[] =>
 export const renderCustomTemplateHtml = (
   html: string,
   values: CustomTemplateValues,
-  offsets: Partial<Record<SlotKey, SlotOffset>> = {}
 ): string => {
   const withoutEmpty = html.replace(
     /<([a-z][\w-]*)([^>]*\bdata-hide-if-empty\b[^>]*)>(.*?)<\/\1>/gis,
@@ -60,19 +59,10 @@ export const renderCustomTemplateHtml = (
       }
 
       const key = keys[0]
-      const offset = offsets[key]
       let nextAttributes = attributes
 
       if (! /\bdata-slot\s*=/.test(nextAttributes)) {
         nextAttributes += ` data-slot="${key}"`
-      }
-
-      if (offset !== undefined && (offset.x !== 0 || offset.y !== 0)) {
-        const translate = `translate:${offset.x}cqw ${offset.y}cqh;`
-
-        nextAttributes = /\bstyle\s*=/.test(nextAttributes)
-          ? nextAttributes.replace(/\bstyle\s*=\s*"([^"]*)"/i, (_match, style: string) => `style="${style}${translate}"`)
-          : `${nextAttributes} style="${translate}"`
       }
 
       return `<${tag}${nextAttributes}>${inner}</${tag}>`

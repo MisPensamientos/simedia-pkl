@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import type { CSSProperties, RefObject } from 'react'
 
 import { ArrowRightIcon, BellIcon, BookmarkSimpleIcon, PaperPlaneTiltIcon } from '@phosphor-icons/react'
@@ -20,6 +20,8 @@ const COPY_MAX_RATIO = 0.68
 const REELS_BOTTOM_SAFE = '22%'
 const FONT_FAMILY = 'var(--font-template), ui-sans-serif, system-ui, sans-serif'
 const DEFAULT_CONTENT_BODY = 'Penjelasan singkat agar poin ini mudah diikuti.'
+const SLOT_KEYS = ['category', 'headline', 'opening', 'handle', 'source'] as const
+const SLOT_CSS = SLOT_KEYS.map((key) => `.simedia-tpl-overlay [data-slot="${key}"] { translate: var(--slot-${key}-x, 0cqw) var(--slot-${key}-y, 0cqw); }`).join('\n') + '\n.simedia-tpl-overlay span[data-slot] { display: inline-block; }'
 
 export type TemplateRole = 'cover' | 'content' | 'cta' | 'single'
 
@@ -651,9 +653,24 @@ export const TemplateSlide = ({
     ...(footerBackground ? { '--template-footer-bg': footerBackground } : {})
   } as CSSProperties
 
+  const customHtml = useMemo(() => {
+    if (customConfig?.html === undefined) {
+      return ''
+    }
+
+    return renderCustomTemplateHtml(customConfig.html, {
+      category: customConfig.slots.category === false ? '' : category,
+      headline: customConfig.slots.headline === false ? '' : title,
+      opening: customConfig.slots.opening === false ? '' : (body ?? ''),
+      handle: customConfig.slots.handle === false ? '' : handle,
+      source: customConfig.slots.source === false || !showSource ? '' : (newsSource ?? '')
+    })
+  }, [customConfig?.html, customConfig?.slots.category, customConfig?.slots.headline, customConfig?.slots.opening, customConfig?.slots.handle, customConfig?.slots.source, category, title, body, handle, showSource, newsSource])
+
   return (
     <div
       ref={shellRef}
+
       data-template-slide
       data-slide-role={resolvedRole}
       className={cn('relative isolate max-w-full shrink-0 overflow-hidden border-0 text-white ring-0', transparent ? 'bg-transparent' : 'bg-neutral-950', className)}
@@ -686,15 +703,17 @@ export const TemplateSlide = ({
         <>
           {customConfig.html ? (
             <>
-              {customConfig.css ? <style>{customConfig.css}</style> : null}
+              <style>{customConfig.css ?? ''}{SLOT_CSS}</style>
               <div
                 className={cn(
                   'simedia-tpl-overlay absolute inset-0',
-                  onSlotOffsetChange !== undefined && '[&_[data-slot]]:cursor-grab [&_[data-slot]]:touch-none [&_[data-slot]]:select-none [&_[data-slot]:hover]:outline [&_[data-slot]:hover]:outline-2 [&_[data-slot]:hover]:outline-dashed [&_[data-slot]:hover]:outline-white/80'
+                  onSlotOffsetChange !== undefined && '[&_[data-slot]]:pointer-events-auto [&_[data-slot]]:cursor-grab [&_[data-slot]]:touch-none [&_[data-slot]]:select-none [&_[data-slot]:hover]:outline [&_[data-slot]:hover]:outline-2 [&_[data-slot]:hover]:outline-dashed [&_[data-slot]:hover]:outline-white/80'
                 )}
                 style={{
                   '--simedia-headline-scale': textStyleScale(style, isContent ? 'slide_title' : 'cover_title'),
-                  '--simedia-body-scale': textStyleScale(style, isContent ? 'slide_body' : 'cover_opening')
+                  '--simedia-body-scale': textStyleScale(style, isContent ? 'slide_body' : 'cover_opening'),
+                  ...Object.fromEntries(SLOT_KEYS.map((key) => [`--slot-${key}-x`, `${customConfig.slotOffsets?.[key]?.x ?? 0}cqw`])),
+                  ...Object.fromEntries(SLOT_KEYS.map((key) => [`--slot-${key}-y`, `${customConfig.slotOffsets?.[key]?.y ?? 0}cqw`]))
                 } as CSSProperties}
                 onPointerDown={(event) => {
                   if (onSlotOffsetChange === undefined) return
@@ -713,7 +732,7 @@ export const TemplateSlide = ({
                   const clamp = (value: number) => Math.max(-100, Math.min(100, Math.round(value * 10) / 10))
                   onSlotOffsetChange(drag.slot, {
                     x: clamp(drag.originX + ((event.clientX - drag.startX) / drag.width) * 100),
-                    y: clamp(drag.originY + ((event.clientY - drag.startY) / drag.height) * 100)
+                    y: clamp(drag.originY + ((event.clientY - drag.startY) / drag.width) * 100)
                   })
                   event.preventDefault()
                 }}
@@ -724,15 +743,7 @@ export const TemplateSlide = ({
                   }
                 }}
                 onPointerCancel={() => { slotDrag.current = null }}
-                dangerouslySetInnerHTML={{
-                  __html: renderCustomTemplateHtml(customConfig.html, {
-                    category: customConfig.slots.category === false ? '' : category,
-                    headline: customConfig.slots.headline === false ? '' : title,
-                    opening: customConfig.slots.opening === false ? '' : (body ?? ''),
-                    handle: customConfig.slots.handle === false ? '' : handle,
-                    source: customConfig.slots.source === false || !showSource ? '' : (newsSource ?? '')
-                  }, customConfig.slotOffsets)
-                }}
+                dangerouslySetInnerHTML={{ __html: customHtml }}
               />
             </>
           ) : (
