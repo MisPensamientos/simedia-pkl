@@ -30,15 +30,19 @@ export const AccountSetupWizard = ({
   account,
   provinces,
   templates = [],
+  initialStep = 0,
+  onCancel,
   onSave
 }: {
   account: AccountRow
   provinces: Province[]
   templates?: NarviaTemplate[]
+  initialStep?: SetupStep
+  onCancel?: () => void
   onSave: (setup: { location: string; template_id: string }) => Promise<void>
 }) => {
   const availableTemplates = templates.length > 0 ? templates : PICKABLE_TEMPLATES
-  const [step, setStep] = useState<SetupStep>(0)
+  const [step, setStep] = useState<SetupStep>(initialStep)
   const [location, setLocation] = useState<string | null>(account.location || null)
   // The stored id may be the compatibility alias, which is not one of the cards on screen; starting
   // there would leave Save enabled for a template the operator never saw chosen.
@@ -76,9 +80,9 @@ export const AccountSetupWizard = ({
   }
 
   return (
-    <Dialog open disablePointerDismissal onOpenChange={() => undefined}>
+    <Dialog open disablePointerDismissal={onCancel === undefined} onOpenChange={(open) => { if (!open) onCancel?.() }}>
       <DialogContent
-        showCloseButton={false}
+        showCloseButton={onCancel !== undefined}
         className={cn(
           'flex h-[min(52rem,calc(100dvh-2rem))] max-h-[calc(100dvh-2rem)] max-w-[calc(100vw-2rem)]! flex-col gap-0 overflow-hidden rounded-xl p-0',
           step === 0 ? 'w-[510px]!' : 'w-[770px]!'

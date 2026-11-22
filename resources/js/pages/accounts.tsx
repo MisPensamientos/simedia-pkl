@@ -84,15 +84,20 @@ const Accounts = () => {
   const [selectedId, setSelectedId] = useState<number | null>(null)
   const [busy, setBusy] = useState(false)
   const [setupAccountId, setSetupAccountId] = useState<number | null>(null)
+  const [editingTemplateAccountId, setEditingTemplateAccountId] = useState<number | null>(null)
 
   const rows = accounts
   const selected = rows.find((row) => row.id === selectedId) ?? null
+  const editingTemplateAccount = rows.find((row) => row.id === editingTemplateAccountId) ?? null
 
   // An account the wizard ran for, or one that came back from the provider incomplete. `location`
   // is the raw column: empty until step one is saved, so it separates "not set up yet" from
   // "deliberately chose the default template".
   const setupAccount =
-    rows.find((row) => row.id === setupAccountId) ?? rows.find((row) => row.connected && row.location === '') ?? null
+    editingTemplateAccount ??
+    rows.find((row) => row.id === setupAccountId) ??
+    rows.find((row) => row.connected && row.location === '') ??
+    null
 
   // Off while the wizard is open: its fields are local state, and a refresh would rewrite them.
   useAccountsWatch(setupAccount === null)
@@ -321,13 +326,20 @@ const Accounts = () => {
           templates={customTemplates}
           onOpenChange={(open) => !open && setSelectedId(null)}
           onToggleConnection={toggleConnection}
+          onChangeTemplate={(account) => {
+            setSelectedId(null)
+            setEditingTemplateAccountId(account.id)
+          }}
         />
 
         {setupAccount ? (
           <AccountSetupWizard
+            key={`${setupAccount.id}-${editingTemplateAccount ? 'template' : 'setup'}`}
             account={setupAccount}
             provinces={provinces}
             templates={customTemplates}
+            initialStep={editingTemplateAccount ? 1 : 0}
+            onCancel={editingTemplateAccount ? () => setEditingTemplateAccountId(null) : undefined}
             onSave={async (setup) => {
               const payload = await apiRequest(
                 'PATCH',
@@ -342,6 +354,7 @@ const Accounts = () => {
               }
 
               setSetupAccountId(null)
+              setEditingTemplateAccountId(null)
               router.reload()
             }}
           />

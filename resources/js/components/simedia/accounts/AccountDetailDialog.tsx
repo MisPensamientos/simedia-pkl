@@ -34,13 +34,15 @@ export const AccountDetailDialog = ({
   account,
   templates = [],
   onOpenChange,
-  onToggleConnection
+  onToggleConnection,
+  onChangeTemplate
 }: {
   account: AccountRow | null
   templates?: NarviaTemplate[]
   onOpenChange: (open: boolean) => void
   /** Flips the account's connection state; the page owns the value and every read of it. */
   onToggleConnection?: (id: number) => void
+  onChangeTemplate?: (account: AccountRow) => void
 }) => {
   const [flipped, setFlipped] = useState(false)
 
@@ -54,6 +56,7 @@ export const AccountDetailDialog = ({
   }
 
   const platform = platforms.find((entry) => entry.value === account.platform)
+  const hasAssignedTemplate = templates.length === 0 || templates.some((entry) => entry.id === account.templateId)
   const template = templateFor(account, templates.length > 0 ? templates : TEMPLATES)
   const size = detailCardSize('4/5')
 
@@ -103,8 +106,21 @@ export const AccountDetailDialog = ({
       <ScrollArea className='min-h-0 flex-1'>
         <div className='flex flex-col gap-4 px-5 py-5'>
         <div className='text-sm'>
-          <p className='font-medium break-words'>{template.name}</p>
-          <p className='text-muted-foreground text-xs leading-relaxed break-words'>{template.description}</p>
+          <p className='font-medium break-words'>{hasAssignedTemplate ? template.name : 'No template assigned'}</p>
+          <p className={cn('text-xs leading-relaxed break-words', hasAssignedTemplate ? 'text-muted-foreground' : 'text-destructive')}>
+            {hasAssignedTemplate ? template.description : 'The previously assigned template was removed. Choose a new template.'}
+          </p>
+          {onChangeTemplate ? (
+            <Button
+              type='button'
+              size='sm'
+              variant='outline'
+              onClick={() => onChangeTemplate(account)}
+              className='mt-2 w-full'
+            >
+              Change template
+            </Button>
+          ) : null}
         </div>
 
         <dl className='grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1.5 text-xs'>

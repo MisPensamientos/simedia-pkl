@@ -70,18 +70,32 @@ class TemplateController extends Controller
 
     public function destroy(Template $template): JsonResponse
     {
-        $used = InstagramAccount::query()
+        $connectedAccounts = InstagramAccount::query()
             ->where('user_id', $template->user_id)
             ->where('template_id', $template->slug)
-            ->where('status', 'connected')
+            ->where('status', InstagramAccount::STATUS_CONNECTED)
             ->whereNull('superseded_at')
-            ->exists();
+            ->get(['id', 'username']);
 
-        if ($used) {
+        if ($connectedAccounts->isNotEmpty()) {
+            $handles = $connectedAccounts
+                ->pluck('username')
+                ->filter(fn (mixed $name): bool => is_string($name) && trim($name) !== '')
+                ->map(fn (string $name): string => '@'.ltrim(trim($name), '@'))
+                ->values()
+                ->all();
+
+            $who = $handles !== [] ? implode(', ', $handles) : 'a connected Instagram account';
+
             throw ValidationException::withMessages([
-                'template' => 'This template is still used by a connected Instagram account.',
+                'template' => "This template is still used by {$who}. Switch the account template in Accounts first.",
             ]);
         }
+
+        InstagramAccount::query()
+            ->where('user_id', $template->user_id)
+            ->where('template_id', $template->slug)
+            ->update(['template_id' => null]);
 
         $template->delete();
 

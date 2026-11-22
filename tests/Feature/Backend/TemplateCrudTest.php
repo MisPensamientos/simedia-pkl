@@ -95,14 +95,32 @@ test('a template used by a connected account cannot be deleted', function () {
     $user = User::factory()->create();
     $template = makeTemplate($user);
     InstagramAccount::factory()->for($user)->create([
+        'username' => 'narvianews',
         'template_id' => $template->slug,
         'status' => 'connected',
         'superseded_at' => null,
     ]);
 
-    $this->actingAs($user)->deleteJson('/api/v1/templates/'.$template->slug)
+    $response = $this->actingAs($user)->deleteJson('/api/v1/templates/'.$template->slug)
         ->assertUnprocessable()
         ->assertJsonValidationErrors('template');
+
+    expect((string) $response->json('errors.template.0'))->toContain('@narvianews');
+});
+
+test('deleting a template clears template_id on disconnected accounts', function () {
+    $user = User::factory()->create();
+    $template = makeTemplate($user);
+    $disconnected = InstagramAccount::factory()->for($user)->create([
+        'username' => 'old_account',
+        'template_id' => $template->slug,
+        'status' => 'disconnected',
+        'superseded_at' => null,
+    ]);
+
+    $this->actingAs($user)->deleteJson('/api/v1/templates/'.$template->slug)->assertOk();
+
+    expect($disconnected->refresh()->template_id)->toBeNull();
 });
 
 test('slot offsets are persisted and clamped by validation', function () {
