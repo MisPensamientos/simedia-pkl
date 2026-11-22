@@ -151,3 +151,37 @@ test('slot style colors are validated and stored', function () {
     ])->assertUnprocessable()
         ->assertJsonValidationErrors(['config.slotStyles.headline.color', 'config.slotStyles.category.fontSize']);
 });
+
+test('element sizes and offsets are stored for boxes, ornaments, and labels', function () {
+    $user = User::factory()->create();
+    $config = templateConfig();
+    $config['slotOffsets'] = [
+        'card' => ['x' => 0, 'y' => -12],
+        'ornament-1' => ['x' => 4, 'y' => 2],
+        'category' => ['x' => 1, 'y' => 3],
+    ];
+    $config['slotStyles'] = [
+        'category' => ['width' => 28, 'height' => 8],
+        'ornament-1' => ['scale' => 1.6],
+    ];
+
+    $created = $this->actingAs($user)->postJson('/api/v1/templates', [
+        'name' => 'Resizable template',
+        'config' => $config,
+    ])->assertCreated()->json('data');
+
+    expect($created['customConfig']['slotOffsets']['ornament-1'])->toBe(['x' => 4, 'y' => 2])
+        ->and($created['customConfig']['slotStyles']['category']['width'])->toBe(28)
+        ->and($created['customConfig']['slotStyles']['ornament-1']['scale'])->toBe(1.6);
+
+    $config['slotStyles']['category']['width'] = 150;
+    $config['slotStyles']['ornament-1']['scale'] = 10;
+
+    $this->actingAs($user)->postJson('/api/v1/templates', [
+        'name' => 'Invalid sizes',
+        'config' => $config,
+    ])->assertUnprocessable()->assertJsonValidationErrors([
+        'config.slotStyles.category.width',
+        'config.slotStyles.ornament-1.scale',
+    ]);
+});
