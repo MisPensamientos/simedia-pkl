@@ -1,5 +1,6 @@
 import { CheckIcon } from '@phosphor-icons/react'
 
+import { AccountAvatar } from '@/components/simedia/accounts/AccountAvatar'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { cn } from '@/lib/utils'
 import type { InstagramAccount } from '@/types/narvia-types'
@@ -62,18 +63,7 @@ export const CreateAccountDialog = ({
                 disabled ? 'cursor-not-allowed opacity-55' : 'hover:bg-muted/60'
               )}
             >
-              {account.profile_picture_url ? (
-                <img
-                  src={account.profile_picture_url}
-                  alt=''
-                  width={32}
-                  height={32}
-                  decoding='async'
-                  className='size-8 shrink-0 rounded-full object-cover'
-                />
-              ) : (
-                <span aria-hidden='true' className='bg-muted size-8 shrink-0 rounded-full' />
-              )}
+              <AccountAvatar src={account.profile_picture_url} className='size-8' />
 
               <span className='flex min-w-0 flex-1 flex-col'>
                 <span className='text-foreground truncate text-sm font-medium'>{account.handle}</span>

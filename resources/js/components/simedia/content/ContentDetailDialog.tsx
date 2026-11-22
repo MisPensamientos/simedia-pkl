@@ -17,6 +17,7 @@ import CardFlip from '@/components/kokonutui/card-flip'
 import ContentPreview from '@/components/simedia/content/ContentPreview'
 import SlideDots from '@/components/simedia/SlideDots'
 import SlideTrack from '@/components/simedia/SlideTrack'
+import { AccountAvatar } from '@/components/simedia/accounts/AccountAvatar'
 import { Button } from '@/components/ui/button'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
@@ -400,23 +401,7 @@ export const ContentDetailDialog = ({
 /** The account row on the face: identity the reader checks before turning the card. */
 const FlippedAccount = ({ account, handle }: { account: InstagramAccount | null; handle: string }) => (
   <div className='flex min-w-0 items-center gap-2'>
-    {account?.profile_picture_url ? (
-      <img
-        src={account.profile_picture_url}
-        alt=''
-        width={24}
-        height={24}
-        decoding='async'
-        className='size-6 shrink-0 rounded-full object-cover'
-      />
-    ) : (
-      <span
-        aria-hidden='true'
-        className='bg-muted text-muted-foreground flex size-6 shrink-0 items-center justify-center rounded-full text-[10px] font-bold'
-      >
-        {handle.slice(0, 1).toUpperCase()}
-      </span>
-    )}
+    <AccountAvatar src={account?.profile_picture_url} className='size-6' />
 
     <p className='truncate text-xs font-medium'>{handle}</p>
   </div>

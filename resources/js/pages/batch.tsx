@@ -13,6 +13,7 @@ import {
 } from '@phosphor-icons/react'
 import { toast } from 'sonner'
 
+import { AccountAvatar } from '@/components/simedia/accounts/AccountAvatar'
 import ContentPreview from '@/components/simedia/content/ContentPreview'
 import { ContentStatusIcon } from '@/components/simedia/content/ContentStatusIcon'
 import { SimediaPageHeader } from '@/components/simedia/SimediaUi'
@@ -674,7 +675,7 @@ const BatchPage = ({
                         <span className={cn('flex size-5 shrink-0 items-center justify-center rounded border', checked ? 'border-foreground bg-foreground text-background' : 'border-border')}>
                           {checked ? <CheckIcon aria-hidden='true' className='size-3' weight='bold' /> : null}
                         </span>
-                        {account.profile_picture_url ? <img src={account.profile_picture_url} alt='' className='size-8 rounded-full object-cover' loading='lazy' /> : null}
+                        <AccountAvatar src={account.profile_picture_url} className='size-8' />
                         <span className='min-w-0 flex-1'>
                           <span className='block truncate text-sm font-medium'>{account.handle}</span>
                           <span className='text-muted-foreground block truncate text-xs'>{account.location ?? 'No location'}</span>

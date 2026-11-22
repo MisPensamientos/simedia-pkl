@@ -4,6 +4,7 @@ import { UsersThreeIcon } from '@phosphor-icons/react'
 import { router, usePage } from '@inertiajs/react'
 import { toast } from 'sonner'
 
+import { AccountAvatar } from '@/components/simedia/accounts/AccountAvatar'
 import { AccountDetailDialog } from '@/components/simedia/accounts/AccountDetailDialog'
 import { AccountSetupWizard } from '@/components/simedia/accounts/AccountSetupWizard'
 import { SimediaEmptyState, SimediaPageHeader } from '@/components/simedia/SimediaUi'
@@ -289,23 +290,7 @@ const Accounts = () => {
                   >
                     <td className='min-w-0 px-3 py-2 sm:px-4'>
                       <div className='flex min-w-0 items-center gap-2'>
-                        {row.profilePictureUrl ? (
-                          <img
-                            src={row.profilePictureUrl}
-                            alt=''
-                            width={32}
-                            height={32}
-                            decoding='async'
-                            className='size-8 shrink-0 rounded-full object-cover'
-                          />
-                        ) : (
-                          <span
-                            aria-hidden='true'
-                            className='bg-muted text-muted-foreground flex size-8 shrink-0 items-center justify-center rounded-full text-xs font-bold'
-                          >
-                            {row.handle.slice(0, 1).toUpperCase()}
-                          </span>
-                        )}
+                        <AccountAvatar src={row.profilePictureUrl} className='size-8' />
                         <div className='flex min-w-0 flex-col'>
                           <span className='truncate font-medium'>{row.handle}</span>
                           <span className='text-muted-foreground truncate text-xs'>{row.username}</span>

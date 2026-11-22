@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import { FlipHorizontalIcon, XIcon } from '@phosphor-icons/react'
 
 import CardFlip from '@/components/kokonutui/card-flip'
+import { AccountAvatar } from '@/components/simedia/accounts/AccountAvatar'
 import AccountTemplateCarousel from '@/components/simedia/accounts/AccountTemplateCarousel'
 import { Button } from '@/components/ui/button'
 import { ScrollArea } from '@/components/ui/scroll-area'
@@ -54,7 +55,6 @@ export const AccountDetailDialog = ({
 
   const platform = platforms.find((entry) => entry.value === account.platform)
   const template = templateFor(account, templates.length > 0 ? templates : TEMPLATES)
-  const initial = account.handle.slice(0, 1).toUpperCase()
   const size = detailCardSize('4/5')
 
   const front = (
@@ -66,23 +66,7 @@ export const AccountDetailDialog = ({
       {/* The face says it can be turned; the hint is inside the card's click area. */}
       <div className='text-muted-foreground flex items-center justify-between gap-2 px-4 py-2.5'>
         <div className='flex min-w-0 items-center gap-2'>
-          {account.profilePictureUrl ? (
-            <img
-              src={account.profilePictureUrl}
-              alt=''
-              width={24}
-              height={24}
-              decoding='async'
-              className='size-6 shrink-0 rounded-full object-cover'
-            />
-          ) : (
-            <span
-              aria-hidden='true'
-              className='bg-muted text-muted-foreground flex size-6 shrink-0 items-center justify-center rounded-full text-[10px] font-bold'
-            >
-              {initial}
-            </span>
-          )}
+          <AccountAvatar src={account.profilePictureUrl} className='size-6' />
 
           <p className='truncate text-xs font-medium'>{account.handle}</p>
         </div>
@@ -99,23 +83,7 @@ export const AccountDetailDialog = ({
     <div className='flex h-full w-full flex-col'>
       {/* `pr-14` keeps the header text clear of the dialog's close button, which floats over this corner. */}
       <div className='flex items-center gap-3 border-b py-3 pr-14 pl-4'>
-        {account.profilePictureUrl ? (
-          <img
-            src={account.profilePictureUrl}
-            alt=''
-            width={32}
-            height={32}
-            decoding='async'
-            className='size-8 shrink-0 rounded-full object-cover'
-          />
-        ) : (
-          <span
-            aria-hidden='true'
-            className='bg-muted text-muted-foreground flex size-8 shrink-0 items-center justify-center rounded-full text-xs font-bold'
-          >
-            {initial}
-          </span>
-        )}
+        <AccountAvatar src={account.profilePictureUrl} className='size-8' />
 
         <div className='flex min-w-0 flex-1 flex-col'>
           <p className='truncate text-sm font-semibold'>{account.handle}</p>
