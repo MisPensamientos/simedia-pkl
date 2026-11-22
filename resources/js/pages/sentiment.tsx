@@ -1,6 +1,6 @@
 import { useState } from 'react'
 
-import { PulseIcon, TrendDownIcon, TrendUpIcon } from '@phosphor-icons/react'
+import { PulseIcon } from '@phosphor-icons/react'
 import { router, usePage } from '@inertiajs/react'
 
 import { GenerationDialog } from '@/components/simedia/sentiment/GenerationDialog'
@@ -10,7 +10,6 @@ import { SentimentUrlBar } from '@/components/simedia/sentiment/SentimentUrlBar'
 import { SimediaEmptyState, SimediaPageHeader } from '@/components/simedia/SimediaUi'
 import { Skeleton } from '@/components/ui/skeleton'
 import { contentRequest } from '@/lib/content-generation'
-import { SENTIMENT_LABEL } from '@/lib/sentiment'
 import AppLayout from '@/layouts/AppLayout'
 import type { InstagramAccount } from '@/types/narvia-types'
 import type { SentimentGenerationRequest, SentimentPost } from '@/types/sentiment'
@@ -74,15 +73,13 @@ const Sentiment = () => {
   }
 
   const open = posts.find((post) => post.id === openId) ?? null
-  const positive = posts.filter((post) => post.sentiment === 'positive').length
-  const negative = posts.length - positive
 
   return (
     <AppLayout>
       <div className='flex flex-col gap-6'>
         <SimediaPageHeader
           title='Sentiment'
-          description='Paste a post or article link, read its sentiment, and generate a counter or supporting draft.'
+          description='Paste a post or article link, then generate a counter or supporting draft.'
         />
 
         <SentimentUrlBar
@@ -104,7 +101,7 @@ const Sentiment = () => {
           <SimediaEmptyState
             icon={<PulseIcon aria-hidden='true' className='size-5' />}
             title='No posts yet'
-            description='Paste a link above. Each post is classified Positive or Negative with the reason, then kept in your history.'
+            description='Paste a link above. Each post is kept in your history and can seed a Pro or Contra draft.'
           />
         ) : (
           <section aria-labelledby='sentiment-history' className='flex flex-col gap-4'>
@@ -117,22 +114,6 @@ const Sentiment = () => {
                   {posts.length} {posts.length === 1 ? 'post' : 'posts'} scraped
                 </p>
               </div>
-              <dl className='flex items-center gap-4 text-xs'>
-                <div className='flex items-center gap-1.5'>
-                  <dt className='text-muted-foreground inline-flex items-center gap-1'>
-                    <TrendUpIcon aria-hidden='true' className='text-brand size-3.5' weight='bold' />
-                    {SENTIMENT_LABEL.positive}
-                  </dt>
-                  <dd className='font-mono tabular-nums'>{positive}</dd>
-                </div>
-                <div className='flex items-center gap-1.5'>
-                  <dt className='text-muted-foreground inline-flex items-center gap-1'>
-                    <TrendDownIcon aria-hidden='true' className='text-destructive size-3.5' weight='bold' />
-                    {SENTIMENT_LABEL.negative}
-                  </dt>
-                  <dd className='font-mono tabular-nums'>{negative}</dd>
-                </div>
-              </dl>
             </div>
 
             <div className='grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4'>

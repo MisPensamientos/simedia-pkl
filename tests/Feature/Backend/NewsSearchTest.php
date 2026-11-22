@@ -105,13 +105,14 @@ test('the post dialog discovers content generation through the shared pipeline',
         ->and($loader)->toContain('openCreate');
 });
 
-test('article cards carry sentiment and the article detail stays one column', function () {
+test('article cards stay clean and the article detail stays one column', function () {
     $card = file_get_contents(resource_path('js/components/simedia/sentiment/SentimentReferenceCard.tsx'));
     $dialog = file_get_contents(resource_path('js/components/simedia/sentiment/NewsArticleContentDialog.tsx'));
 
-    expect($card)->toContain('articleStatus')
-        ->and($card)->toContain('Unrated')
+    expect($card)->toContain("aria-label='Reels video'")
         ->and($card)->toContain('Article')
+        ->and($card)->not->toContain('articleStatus')
+        ->and($card)->not->toContain('SENTIMENT_LABEL')
         ->and($dialog)->toContain('sm:max-w-2xl')
         ->and($dialog)->toContain('sentimentReason')
         ->and($dialog)->not->toContain('lg:grid-cols');
@@ -129,15 +130,15 @@ test('long post captions use a pager while short ones stay whole', function () {
         ->and($dialog)->toContain('PostCaption');
 });
 
-test('the post detail uses the same one-column shell as the article detail', function () {
+test('the post detail is a flip card with a full preview and interactive back', function () {
     $post = file_get_contents(resource_path('js/components/simedia/sentiment/SentimentDetailDialog.tsx'));
 
-    expect($post)->toContain('sm:max-w-2xl')
-        ->and($post)->not->toContain('sm:max-w-4xl')
-        ->and($post)->not->toContain('lg:grid-cols')
+    expect($post)->toContain('CardFlip')
+        ->and($post)->toContain("detailCardSize('4/5')")
+        ->and($post)->toContain('SlideTrack')
         ->and($post)->toContain('PostCaption')
-        ->and($post)->toContain('h-[min(52rem,calc(100dvh-2rem))]')
-        ->and($post)->toContain('min-h-0 flex-1 overflow-y-auto');
+        ->and($post)->toContain('Custom prompt')
+        ->and($post)->not->toContain('sm:max-w-4xl');
 });
 
 test('an article can seed a carousel with the requested slide count', function () {

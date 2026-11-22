@@ -69,3 +69,19 @@ test('the page keeps the newest forty posts', function () {
         ->assertInertia(fn (Assert $page) => $page
             ->has('posts', 40));
 });
+
+test('the sentiment header and cards do not show positive or negative counters', function () {
+    $page = file_get_contents(resource_path('js/pages/sentiment.tsx'));
+    $card = file_get_contents(resource_path('js/components/simedia/sentiment/SentimentReferenceCard.tsx'));
+    $reference = file_get_contents(resource_path('js/components/simedia/reference/ReferenceCard.tsx'));
+
+    expect($page)->not->toContain('TrendUpIcon')
+        ->and($page)->not->toContain('TrendDownIcon')
+        ->and($page)->not->toContain('SENTIMENT_LABEL')
+        ->and($card)->not->toContain('TrendUpIcon')
+        ->and($card)->not->toContain('TrendDownIcon')
+        ->and($card)->not->toContain('SENTIMENT_LABEL')
+        ->and($card)->toContain('PlayIcon')
+        ->and($reference)->toContain('PlayIcon')
+        ->and($reference)->not->toContain('VideoCameraIcon');
+});

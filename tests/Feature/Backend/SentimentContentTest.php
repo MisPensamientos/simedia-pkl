@@ -193,11 +193,12 @@ test('the post dialog offers automatic and custom prompt generation', function (
     $loader = file_get_contents(resource_path('js/components/simedia/sentiment/GenerationDialog.tsx'));
     $lib = file_get_contents(resource_path('js/lib/sentiment.ts'));
 
-    expect($dialog)->toContain('Automatic')
-        ->and($dialog)->toContain('Custom prompt')
+    expect($dialog)->toContain('Custom prompt')
         ->and($dialog)->toContain('maxLength={800}')
-        ->and($dialog)->toContain('Enter a custom prompt or switch to Automatic.')
+        ->and($dialog)->toContain('Enter a custom prompt before generating.')
         ->and($dialog)->toContain('promptMode')
+        ->and($dialog)->toContain('Generate Contra')
+        ->and($dialog)->toContain('Generate Pro')
         ->and($dialog)->toContain('Open original post')
         ->and($loader)->toContain('request.promptMode')
         ->and($loader)->toContain('request.customPrompt')

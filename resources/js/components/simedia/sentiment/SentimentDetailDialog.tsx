@@ -3,26 +3,33 @@ import { useEffect, useState } from 'react'
 import {
   ArrowSquareOutIcon,
   ChatCircleIcon,
+  FlipHorizontalIcon,
   HeartIcon,
   ImageSquareIcon,
+  PlayIcon,
   SparkleIcon,
-  TrendDownIcon,
-  TrendUpIcon
+  XIcon
 } from '@phosphor-icons/react'
 
+import CardFlip from '@/components/kokonutui/card-flip'
 import { useCreate } from '@/components/simedia/create/CreateProvider'
+import CarouselArrow from '@/components/simedia/CarouselArrow'
+import SlideDots from '@/components/simedia/SlideDots'
+import SlideTrack from '@/components/simedia/SlideTrack'
 import { PostCaption } from '@/components/simedia/sentiment/PostCaption'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
+import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
+import { ScrollArea } from '@/components/ui/scroll-area'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Textarea } from '@/components/ui/textarea'
+import { useSlideSwipe } from '@/hooks/use-slide-swipe'
 import { clampSlideCount } from '@/lib/ai-process'
 import { formatCount } from '@/lib/analytics'
+import { detailCardSize } from '@/lib/detail-card'
 import { relativeTime } from '@/lib/relative-time'
-import { SENTIMENT_LABEL, suggestedStance } from '@/lib/sentiment'
-import { cn } from '@/lib/utils'
+import { suggestedStance } from '@/lib/sentiment'
 import { draftFromContent } from '@/lib/wizard'
 import type { Content, InstagramAccount } from '@/types/narvia-types'
 import type { SentimentGenerationRequest, SentimentPost, SentimentStance } from '@/types/sentiment'
@@ -43,7 +50,7 @@ const STANCE_HINT: Record<SentimentStance, string> = {
   pro: 'Create a full draft supporting this post.'
 }
 
-/** One post, its verdict, and a real Content draft for each stance. */
+/** One post as a flip card: the visual on the front, caption and generation controls on the back. */
 export const SentimentDetailDialog = ({
   post,
   accounts,
@@ -63,9 +70,23 @@ export const SentimentDetailDialog = ({
   const [accountId, setAccountId] = useState<number | null>(accounts[0] === undefined ? null : Number(accounts[0].id))
   const [slides, setSlides] = useState(() => Math.min(5, Math.max(1, post.slide_count)))
   const [error, setError] = useState<string | null>(null)
-  const [promptMode, setPromptMode] = useState<'auto' | 'custom'>('auto')
+  const [flipped, setFlipped] = useState(false)
+  const [activeSlide, setActiveSlide] = useState(0)
+  const [customPromptOpen, setCustomPromptOpen] = useState(false)
   const [customPrompt, setCustomPrompt] = useState('')
   const [promptError, setPromptError] = useState<string | null>(null)
+
+  const isVideo = post.type === 'Reels' || post.type === 'Video'
+  const many = post.image_urls.length > 1
+  const safeSlide = Math.min(activeSlide, Math.max(0, post.image_urls.length - 1))
+  const swipe = useSlideSwipe({ count: post.image_urls.length, index: safeSlide, onChange: setActiveSlide })
+  const size = detailCardSize('4/5')
+
+  useEffect(() => {
+    setActiveSlide(0)
+    setFlipped(false)
+    setContents({ contra: post.contra, pro: post.pro })
+  }, [post.id, post.contra, post.pro])
 
   useEffect(() => {
     const current = contents.contra ?? contents.pro
@@ -83,12 +104,38 @@ export const SentimentDetailDialog = ({
   }, [contents])
 
   useEffect(() => {
-    setContents({ contra: post.contra, pro: post.pro })
-  }, [post.contra, post.pro])
+    if (!many || flipped) {
+      return
+    }
 
-  const startGeneration = (stance: SentimentStance) => {
-    if (promptMode === 'custom' && customPrompt.trim() === '') {
-      setPromptError('Enter a custom prompt or switch to Automatic.')
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.target instanceof HTMLElement && event.target.closest('input, textarea, select, [contenteditable="true"]')) {
+        return
+      }
+
+      if (event.metaKey || event.ctrlKey || event.altKey) {
+        return
+      }
+
+      if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') {
+        return
+      }
+
+      event.preventDefault()
+      setActiveSlide((value) => event.key === 'ArrowLeft' ? Math.max(0, value - 1) : Math.min(post.image_urls.length - 1, value + 1))
+    }
+
+    window.addEventListener('keydown', onKeyDown)
+
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [flipped, many, post.image_urls.length])
+
+  const selectedAccount = accounts.find((entry) => Number(entry.id) === accountId) ?? null
+  const suggested = suggestedStance(post.sentiment)
+
+  const startGeneration = (stance: SentimentStance, useCustomPrompt = false) => {
+    if (useCustomPrompt && customPrompt.trim() === '') {
+      setPromptError('Enter a custom prompt before generating.')
 
       return
     }
@@ -99,6 +146,10 @@ export const SentimentDetailDialog = ({
       return
     }
 
+    if (useCustomPrompt) {
+      setCustomPromptOpen(false)
+    }
+
     onGenerate({
       kind: 'post',
       post,
@@ -106,9 +157,26 @@ export const SentimentDetailDialog = ({
       accountId,
       accountHandle: selectedAccount?.handle ?? '',
       slides,
-      promptMode,
-      customPrompt: promptMode === 'custom' ? customPrompt.trim() : undefined
+      promptMode: useCustomPrompt ? 'custom' : 'auto',
+      customPrompt: useCustomPrompt ? customPrompt.trim() : undefined
     })
+  }
+
+  const generateCustom = (stance: SentimentStance) => {
+    if (customPrompt.trim() === '') {
+      setPromptError('Enter a custom prompt before generating.')
+
+      return
+    }
+
+    if (accountId === null) {
+      setPromptError('Connect an Instagram account before generating a draft.')
+
+      return
+    }
+
+    setPromptError(null)
+    startGeneration(stance, true)
   }
 
   const openDraft = (content: Content) => {
@@ -118,203 +186,136 @@ export const SentimentDetailDialog = ({
     openCreate(content.id)
   }
 
-  const selectedAccount = accounts.find((entry) => Number(entry.id) === accountId) ?? null
-  const positive = post.sentiment === 'positive'
-  const suggested = suggestedStance(post.sentiment)
-  const StatusIcon = positive ? TrendUpIcon : TrendDownIcon
+  const front = (
+    <div className='relative flex h-full w-full flex-col'>
+      <div
+        ref={swipe.viewportRef}
+        role={many ? 'group' : undefined}
+        aria-roledescription={many ? 'carousel' : undefined}
+        aria-label={many ? `Post by ${post.handle ?? 'account'}` : undefined}
+        onTouchStart={swipe.onTouchStart}
+        onTouchEnd={swipe.onTouchEnd}
+        className='bg-muted relative min-h-0 w-full flex-1 overflow-hidden'
+      >
+        {post.image_urls.length > 0 ? (
+          <SlideTrack index={safeSlide}>
+            {post.image_urls.map((image, index) => (
+              <div key={`${image}-${index}`} className='h-full w-full'>
+                <img src={image} alt='' decoding='async' loading='lazy' className='size-full object-cover' />
+              </div>
+            ))}
+          </SlideTrack>
+        ) : (
+          <div className='text-muted-foreground flex h-full w-full items-center justify-center'>
+            <div className='flex flex-col items-center gap-2'>
+              <ImageSquareIcon aria-hidden='true' className='size-8' />
+              <span className='text-xs'>No image</span>
+            </div>
+          </div>
+        )}
 
-  return (
-    <Dialog open onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className='flex h-[min(52rem,calc(100dvh-2rem))] flex-col overflow-hidden p-0 sm:max-w-2xl'>
-        <div className='border-border flex shrink-0 flex-col gap-1 border-b p-6 pr-14'>
-          <DialogTitle className='text-xl leading-7'>{post.handle ?? 'Instagram post'}</DialogTitle>
-          <DialogDescription className='flex flex-wrap items-center gap-2'>
+        {isVideo ? (
+          <span aria-label='Reels video' className='bg-white/95 text-neutral-900 absolute right-2 bottom-2 z-20 flex size-7 items-center justify-center rounded-lg shadow-sm'>
+            <PlayIcon aria-hidden='true' className='size-3.5' weight='fill' />
+          </span>
+        ) : null}
+
+        {many ? (
+          <>
+            <CarouselArrow direction='left' label='Previous slide' disabled={safeSlide === 0} onClick={() => setActiveSlide((value) => Math.max(0, value - 1))} />
+            <CarouselArrow direction='right' label='Next slide' disabled={safeSlide === post.image_urls.length - 1} onClick={() => setActiveSlide((value) => Math.min(post.image_urls.length - 1, value + 1))} />
+            <div aria-live='polite' aria-atomic='true' className='bg-foreground/60 text-background absolute bottom-3 left-1/2 flex -translate-x-1/2 items-center rounded-full px-2.5 py-2 backdrop-blur'>
+              <span className='sr-only'>Slide {safeSlide + 1} of {post.image_urls.length}</span>
+              <SlideDots count={post.image_urls.length} index={safeSlide} className='px-0.5' />
+            </div>
+          </>
+        ) : null}
+      </div>
+
+      <div className='text-muted-foreground flex items-center justify-between gap-2 px-4 py-2.5'>
+        <div className='flex min-w-0 items-center gap-2'>
+          <p className='truncate text-xs font-medium'>{post.handle ?? 'Unknown account'}</p>
+          <Badge variant='outline' className='bg-background text-foreground px-2'>
+            {PLATFORM_LABEL[post.platform] ?? post.platform}
+          </Badge>
+        </div>
+        <span className='flex items-center gap-1.5 text-xs'>
+          Flip for details
+          <FlipHorizontalIcon aria-hidden='true' className='size-3.5' />
+        </span>
+      </div>
+    </div>
+  )
+
+  const back = (
+    <div className='flex h-full w-full flex-col'>
+      <div className='flex items-center gap-3 border-b py-3 pr-14 pl-4'>
+        <div className='flex min-w-0 flex-1 flex-col gap-1'>
+          <div className='flex min-w-0 items-center gap-2'>
+            <p className='truncate text-sm font-semibold'>{post.handle ?? 'Unknown account'}</p>
             <Badge variant='outline' className='bg-background text-foreground px-2'>
               {PLATFORM_LABEL[post.platform] ?? post.platform}
             </Badge>
-            <Badge
-              variant='outline'
-              className={cn(
-                'gap-1 border-0 px-2',
-                positive ? 'bg-brand text-brand-foreground' : 'bg-destructive text-destructive-foreground'
-              )}
-            >
-              <StatusIcon aria-hidden='true' className='size-3.5' weight='bold' />
-              {SENTIMENT_LABEL[post.sentiment]}
-            </Badge>
+          </div>
+          <div className='text-muted-foreground flex flex-wrap items-center gap-2 text-xs'>
             <span>{post.published_at === null ? 'Publication date unknown' : relativeTime(post.published_at)}</span>
             <span aria-hidden='true'>·</span>
             <span>{post.type}</span>
             <span aria-hidden='true'>·</span>
-            <span>
-              {post.slide_count} {post.slide_count === 1 ? 'image' : 'images'}
-            </span>
-          </DialogDescription>
+            <span className='inline-flex items-center gap-1'><HeartIcon aria-hidden='true' className='size-3' />{formatCount(post.likes)}</span>
+            <span className='inline-flex items-center gap-1'><ChatCircleIcon aria-hidden='true' className='size-3' />{formatCount(post.comments)}</span>
+          </div>
         </div>
+        {post.url !== null ? (
+          <a href={post.url} target='_blank' rel='noreferrer noopener' aria-label='Open original post' className='text-muted-foreground hover:text-foreground flex size-8 shrink-0 items-center justify-center rounded-md'>
+            <ArrowSquareOutIcon aria-hidden='true' className='size-4' />
+          </a>
+        ) : null}
+      </div>
 
-        <div className='min-h-0 flex-1 overflow-y-auto p-6'>
-          <div className='flex gap-4'>
-            <div className='bg-muted relative h-24 w-32 shrink-0 overflow-hidden rounded-lg'>
-              {post.image_urls[0] ? (
-                <img
-                  src={post.image_urls[0]}
-                  alt=''
-                  width={960}
-                  height={720}
-                  className='size-full object-cover'
-                />
-              ) : (
-                <span className='text-muted-foreground flex size-full flex-col items-center justify-center gap-1.5 text-xs'>
-                  <ImageSquareIcon aria-hidden='true' className='size-5' />
-                  No image
-                </span>
-              )}
-            </div>
-
-            <div className='flex min-w-0 flex-1 flex-col gap-2'>
-              <PostCaption text={post.caption} />
-              <div className='flex flex-wrap items-center gap-3 text-xs'>
-                <span className='text-muted-foreground inline-flex items-center gap-1'>
-                  <HeartIcon aria-hidden='true' className='size-3.5' />
-                  <span className='font-mono tabular-nums'>{formatCount(post.likes)}</span>
-                  likes
-                </span>
-                <span className='text-muted-foreground inline-flex items-center gap-1'>
-                  <ChatCircleIcon aria-hidden='true' className='size-3.5' />
-                  <span className='font-mono tabular-nums'>{formatCount(post.comments)}</span>
-                  comments
-                </span>
-                {post.url !== null ? (
-                  <a
-                    href={post.url}
-                    target='_blank'
-                    rel='noreferrer noopener'
-                    className='text-muted-foreground hover:text-foreground ml-auto inline-flex items-center gap-1'
-                  >
-                    <ArrowSquareOutIcon aria-hidden='true' className='size-3.5' />
-                    Open original post
-                  </a>
-                ) : null}
-              </div>
-            </div>
-          </div>
-
-          <section aria-labelledby='sentiment-reason' className='bg-muted flex flex-col gap-1.5 rounded-lg p-4'>
-            <h2 id='sentiment-reason' className='text-sm font-medium'>
-              Why {SENTIMENT_LABEL[post.sentiment].toLowerCase()}
-            </h2>
-            <p className='text-muted-foreground text-sm leading-6'>{post.sentiment_reason}</p>
-          </section>
-
-          <div className='grid gap-3 sm:grid-cols-[minmax(0,1fr)_5rem]'>
-            <div className='flex flex-col gap-1.5'>
-              <span className='text-muted-foreground text-xs font-medium'>Create with</span>
-              {accounts.length > 0 ? (
-                <Select
-                  value={accountId === null ? '' : String(accountId)}
-                  onValueChange={(value) => setAccountId(Number(value))}
-                >
-                  <SelectTrigger className='w-full' aria-label='Account for the generated draft'>
-                    <SelectValue placeholder='Choose an account'>
-                      {selectedAccount === null ? 'Choose an account' : `@${selectedAccount.handle}`}
-                    </SelectValue>
-                  </SelectTrigger>
-                  <SelectContent>
-                    {accounts.map((account) => (
-                      <SelectItem key={account.id} value={String(account.id)}>
-                        @{account.handle}
-                        {account.location === null ? '' : ` · ${account.location}`}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              ) : (
-                <p className='text-muted-foreground text-sm'>
-                  Connect an Instagram account before generating a draft.{' '}
-                  <a href='/simedia/accounts' className='text-foreground underline underline-offset-4'>
-                    Open Accounts
-                  </a>
-                </p>
-              )}
-            </div>
-
-            <div className='flex flex-col gap-1.5'>
-              <label htmlFor='sentiment-slides' className='text-muted-foreground text-xs font-medium'>
-                Slides
-              </label>
-              <Input
-                id='sentiment-slides'
-                type='number'
-                min={1}
-                max={5}
-                value={slides}
-                onChange={(event) => setSlides(Number(clampSlideCount(event.target.value)) || 1)}
-                className='w-full tabular-nums'
-              />
-            </div>
-          </div>
-
-          <section aria-labelledby='sentiment-prompt-title' className='border-border flex flex-col gap-2 border-t pt-4'>
-            <h2 id='sentiment-prompt-title' className='text-sm font-medium'>
-              Text generation
-            </h2>
-            <div className='flex gap-2' role='group' aria-label='Text generation mode'>
-              <Button
-                type='button'
-                size='sm'
-                variant={promptMode === 'auto' ? 'default' : 'outline'}
-                aria-pressed={promptMode === 'auto'}
-                onClick={() => {
-                  setPromptMode('auto')
-                  setPromptError(null)
-                }}
-              >
-                Automatic
-              </Button>
-              <Button
-                type='button'
-                size='sm'
-                variant={promptMode === 'custom' ? 'default' : 'outline'}
-                aria-pressed={promptMode === 'custom'}
-                onClick={() => setPromptMode('custom')}
-              >
-                Custom prompt
-              </Button>
-            </div>
-            {promptMode === 'custom' ? (
-              <div className='flex flex-col gap-1.5'>
-                <label htmlFor='sentiment-custom-prompt' className='text-muted-foreground text-xs font-medium'>
-                  Custom prompt
-                </label>
-                <Textarea
-                  id='sentiment-custom-prompt'
-                  value={customPrompt}
-                  maxLength={800}
-                  rows={4}
-                  onChange={(event) => {
-                    setCustomPrompt(event.target.value)
-                    setPromptError(null)
-                  }}
-                  placeholder='Describe the angle, tone, key points, or call-to-action you want the AI to write…'
-                  aria-invalid={promptError !== null}
-                />
-                <p className='text-muted-foreground text-right text-[11px] tabular-nums'>
-                  {customPrompt.length} / 800
-                </p>
-              </div>
-            ) : null}
-            {promptError !== null ? (
-              <p role='alert' className='text-destructive text-sm'>
-                {promptError}
-              </p>
-            ) : null}
-          </section>
-
-          {error !== null ? (
-            <p role='alert' className='text-destructive text-sm'>
-              {error}
-            </p>
+      <ScrollArea className='min-h-0 flex-1'>
+        <div className='flex flex-col gap-4 px-5 py-5'>
+          <PostCaption text={post.caption} />
+          {post.hashtags.length > 0 ? (
+            <p className='text-muted-foreground text-xs leading-relaxed'>{post.hashtags.join(' ')}</p>
           ) : null}
+
+          <section aria-labelledby='sentiment-generation-title' className='border-border flex flex-col gap-3 border-t pt-4'>
+            <h2 id='sentiment-generation-title' className='text-sm font-medium'>Text generation</h2>
+
+            <div className='grid gap-3 sm:grid-cols-[minmax(0,1fr)_5rem]'>
+              <div className='flex flex-col gap-1.5'>
+                <span className='text-muted-foreground text-xs font-medium'>Create with</span>
+                {accounts.length > 0 ? (
+                  <Select value={accountId === null ? '' : String(accountId)} onValueChange={(value) => setAccountId(Number(value))}>
+                    <SelectTrigger className='w-full' aria-label='Account for the generated draft'>
+                      <SelectValue placeholder='Choose an account'>{selectedAccount === null ? 'Choose an account' : `@${selectedAccount.handle}`}</SelectValue>
+                    </SelectTrigger>
+                    <SelectContent>
+                      {accounts.map((account) => (
+                        <SelectItem key={account.id} value={String(account.id)}>
+                          @{account.handle}{account.location === null ? '' : ` · ${account.location}`}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                ) : (
+                  <p className='text-muted-foreground text-sm'>Connect an Instagram account before generating a draft.</p>
+                )}
+              </div>
+
+              <div className='flex flex-col gap-1.5'>
+                <label htmlFor='sentiment-slides' className='text-muted-foreground text-xs font-medium'>Slides</label>
+                <Input id='sentiment-slides' type='number' min={1} max={5} value={slides} onChange={(event) => setSlides(Number(clampSlideCount(event.target.value)) || 1)} className='w-full tabular-nums' />
+              </div>
+            </div>
+
+            {error !== null ? <p role='alert' className='text-destructive text-sm'>{error}</p> : null}
+
+            <Button type='button' size='sm' variant='outline' className='self-start' onClick={() => { setPromptError(null); setCustomPromptOpen(true) }}>
+              <SparkleIcon aria-hidden='true' />
+              Custom prompt
+            </Button>
 
             <div className='grid gap-5 sm:grid-cols-2'>
               {(['contra', 'pro'] as const).map((stance) => {
@@ -322,16 +323,10 @@ export const SentimentDetailDialog = ({
                 const blocked = accountId === null
                 const isSuggested = stance === suggested
                 const version = content?.versions?.find((entry) => entry.id === content.selected_version_id)
-                const contentAccount = content === null
-                  ? null
-                  : accounts.find((entry) => String(entry.id) === String(content.targets?.[0]?.account_id)) ?? null
+                const contentAccount = content === null ? null : accounts.find((entry) => String(entry.id) === String(content.targets?.[0]?.account_id)) ?? null
 
                 return (
-                  <section
-                    key={stance}
-                    aria-label={STANCE_LABEL[stance]}
-                    className='border-border flex min-w-0 flex-col gap-2.5 border-t pt-4'
-                  >
+                  <section key={stance} aria-label={STANCE_LABEL[stance]} className='border-border flex min-w-0 flex-col gap-2.5 border-t pt-4'>
                     <div className='flex items-center justify-between gap-2'>
                       <h3 className='text-sm font-medium'>{STANCE_LABEL[stance]}</h3>
                       {isSuggested ? <span className='text-muted-foreground text-[11px]'>Suggested</span> : null}
@@ -340,14 +335,7 @@ export const SentimentDetailDialog = ({
                     {content === null ? (
                       <>
                         <p className='text-muted-foreground text-xs'>{STANCE_HINT[stance]}</p>
-                        <Button
-                          type='button'
-                          size='sm'
-                          variant={isSuggested ? 'default' : 'outline'}
-                          disabled={blocked}
-                          onClick={() => startGeneration(stance)}
-                          className='self-start'
-                        >
+                        <Button type='button' size='sm' variant={isSuggested ? 'default' : 'outline'} disabled={blocked} onClick={() => startGeneration(stance)} className='self-start'>
                           <SparkleIcon aria-hidden='true' />
                           Generate {STANCE_LABEL[stance].toLowerCase()} content
                         </Button>
@@ -357,43 +345,20 @@ export const SentimentDetailDialog = ({
                         <div className='flex items-start gap-3'>
                           <div className='bg-muted h-20 w-16 shrink-0 overflow-hidden rounded-md'>
                             {content.media_url === null ? (
-                              <span className='text-muted-foreground flex size-full flex-col items-center justify-center gap-1 text-[10px]'>
-                                <ImageSquareIcon aria-hidden='true' className='size-4' />
-                                No image
-                              </span>
+                              <span className='text-muted-foreground flex size-full flex-col items-center justify-center gap-1 text-[10px]'><ImageSquareIcon aria-hidden='true' className='size-4' />No image</span>
                             ) : (
-                              <img
-                                src={content.media_url}
-                                alt=''
-                                loading='lazy'
-                                className='size-full object-cover'
-                              />
+                              <img src={content.media_url} alt='' loading='lazy' className='size-full object-cover' />
                             )}
                           </div>
                           <div className='flex min-w-0 flex-1 flex-col gap-0.5'>
                             <p className='line-clamp-2 text-sm font-medium'>{version?.headline ?? content.title}</p>
-                            <p className='text-muted-foreground text-xs'>
-                              {content.content_type} · Draft · needs review
-                            </p>
-                            <p className='text-muted-foreground text-xs'>
-                              With {contentAccount === null ? 'an unavailable account' : `@${contentAccount.handle}`}
-                            </p>
+                            <p className='text-muted-foreground text-xs'>{content.content_type} · Draft · needs review</p>
+                            <p className='text-muted-foreground text-xs'>With {contentAccount === null ? 'an unavailable account' : `@${contentAccount.handle}`}</p>
                           </div>
                         </div>
                         <div className='flex flex-wrap gap-2'>
-                          <Button type='button' size='sm' onClick={() => openDraft(content)}>
-                            Open in Create
-                          </Button>
-                          <Button
-                            type='button'
-                            size='sm'
-                            variant='ghost'
-                            disabled={blocked}
-                            onClick={() => startGeneration(stance)}
-                          >
-                            <SparkleIcon aria-hidden='true' />
-                            Generate again
-                          </Button>
+                          <Button type='button' size='sm' onClick={() => openDraft(content)}>Open in Create</Button>
+                          <Button type='button' size='sm' variant='ghost' disabled={blocked} onClick={() => startGeneration(stance)}><SparkleIcon aria-hidden='true' />Generate again</Button>
                         </div>
                       </div>
                     )}
@@ -401,8 +366,42 @@ export const SentimentDetailDialog = ({
                 )
               })}
             </div>
+          </section>
         </div>
-      </DialogContent>
-    </Dialog>
+      </ScrollArea>
+    </div>
+  )
+
+  return (
+    <>
+      <Dialog open onOpenChange={(open) => !open && onClose()}>
+        <DialogContent showCloseButton={false} className='gap-0 bg-transparent p-0 ring-0 sm:max-w-none' style={{ width: size.width, maxWidth: 'calc(100vw - 2rem)' }}>
+          <DialogTitle className='sr-only'>{post.handle ?? 'Sentiment post'}</DialogTitle>
+          <DialogDescription className='sr-only'>Post by {post.handle ?? 'an account'}.</DialogDescription>
+          <DialogClose render={<Button type='button' size='icon-sm' variant='secondary' className='bg-background/90 hover:bg-background absolute top-3 right-3 z-30 shadow-sm backdrop-blur' />}>
+            <XIcon aria-hidden='true' />
+            <span className='sr-only'>Close</span>
+          </DialogClose>
+          <CardFlip front={front} back={back} axis='y' flipped={flipped} onFlippedChange={setFlipped} label={`${post.handle ?? 'Post'}, sentiment details`} className='aspect-auto! w-full rounded-xl' style={{ height: size.height }} />
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={customPromptOpen} onOpenChange={setCustomPromptOpen}>
+        <DialogContent className='sm:max-w-lg'>
+          <DialogTitle>Custom prompt</DialogTitle>
+          <DialogDescription>Write custom instructions for the AI, then generate a Pro or Contra draft directly.</DialogDescription>
+          <Textarea id='sentiment-custom-prompt' value={customPrompt} maxLength={800} rows={4} onChange={(event) => { setCustomPrompt(event.target.value); setPromptError(null) }} placeholder='Describe the angle, tone, key points, or call-to-action you want the AI to write…' aria-invalid={promptError !== null} />
+          <p className='text-muted-foreground text-right text-[11px] tabular-nums'>{customPrompt.length} / 800</p>
+          {promptError !== null ? <p role='alert' className='text-destructive text-sm'>{promptError}</p> : null}
+          <div className='flex flex-wrap justify-end gap-2'>
+            <Button type='button' variant='outline' onClick={() => setCustomPromptOpen(false)}>Cancel</Button>
+            <Button type='button' variant='outline' onClick={() => generateCustom('contra')}>Generate Contra</Button>
+            <Button type='button' onClick={() => generateCustom('pro')}>Generate Pro</Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+    </>
   )
 }
+
+export default SentimentDetailDialog

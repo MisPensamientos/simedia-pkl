@@ -3,14 +3,13 @@ import {
   HeartIcon,
   ImageSquareIcon,
   NewspaperClippingIcon,
-  TrendDownIcon,
-  TrendUpIcon
+  PlayIcon
 } from '@phosphor-icons/react'
 
 import { Badge } from '@/components/ui/badge'
 import { formatCount } from '@/lib/analytics'
 import { relativeTime } from '@/lib/relative-time'
-import { SENTIMENT_LABEL, captionHeadline } from '@/lib/sentiment'
+import { captionHeadline } from '@/lib/sentiment'
 import { cn } from '@/lib/utils'
 import type { SentimentReference } from '@/types/sentiment'
 
@@ -42,19 +41,13 @@ export const SentimentReferenceCard = ({
   const post = reference.kind === 'post' ? reference.post : null
   const picture = article?.imageUrl ?? post?.image_urls[0] ?? null
   const title = article?.title ?? (post === null ? '' : captionHeadline(post.caption))
-  const positive = (article === null ? post?.sentiment : article.sentiment) === 'positive'
-  const StatusIcon = positive ? TrendUpIcon : TrendDownIcon
-  const articleStatus = article === null ? null : article.sentiment ?? null
+  const isVideo = post !== null && (post.type === 'Reels' || post.type === 'Video')
 
   return (
     <button
       type='button'
       onClick={onOpen}
-      aria-label={
-        article === null
-          ? `Open ${post?.handle ?? 'this post'}: ${SENTIMENT_LABEL[post?.sentiment ?? 'negative']}. ${title}`
-          : `Open article: ${title}. ${articleStatus === null ? 'Unrated' : SENTIMENT_LABEL[articleStatus]}`
-      }
+      aria-label={`Open ${article === null ? (post?.handle ?? 'this post') : 'article'}: ${title}`}
       className='group bg-card border-border hover:border-foreground/30 focus-visible:ring-ring flex h-full flex-col overflow-hidden rounded-xl border text-left transition-[transform,border-color] duration-200 focus-visible:ring-2 focus-visible:outline-none motion-safe:hover:-translate-y-0.5'
     >
       <div className='bg-muted relative aspect-[4/3] w-full shrink-0 overflow-hidden'>
@@ -75,33 +68,15 @@ export const SentimentReferenceCard = ({
           />
         )}
 
-        {articleStatus === null && article === null ? (
-          <Badge
-            variant='outline'
-            className={cn(
-              'absolute top-2 left-2 gap-1 border-0 px-2',
-              positive ? 'bg-brand text-brand-foreground' : 'bg-destructive text-destructive-foreground'
-            )}
+        {isVideo ? (
+          <span
+            aria-label='Reels video'
+            className='bg-white/95 text-neutral-900 absolute right-2 bottom-2 flex size-7 items-center justify-center rounded-lg shadow-sm'
           >
-            <StatusIcon aria-hidden='true' className='size-3.5' weight='bold' />
-            {SENTIMENT_LABEL[post?.sentiment ?? 'negative']}
-          </Badge>
-        ) : articleStatus === null ? (
-          <Badge variant='outline' className='bg-background text-foreground absolute top-2 left-2 gap-1 px-2'>
-            Unrated
-          </Badge>
-        ) : (
-          <Badge
-            variant='outline'
-            className={cn(
-              'absolute top-2 left-2 gap-1 border-0 px-2',
-              positive ? 'bg-brand text-brand-foreground' : 'bg-destructive text-destructive-foreground'
-            )}
-          >
-            <StatusIcon aria-hidden='true' className='size-3.5' weight='bold' />
-            {SENTIMENT_LABEL[articleStatus]}
-          </Badge>
-        )}
+            <PlayIcon aria-hidden='true' className='size-3.5' weight='fill' />
+          </span>
+        ) : null}
+
         {article !== null ? (
           <Badge variant='outline' className='bg-background text-foreground absolute top-2 right-2 gap-1 px-2'>
             <NewspaperClippingIcon aria-hidden='true' className='size-3.5' />
