@@ -2,11 +2,8 @@
 
 test('list and dialog images decode off the main path', function () {
     $files = [
-        'js/components/simedia/content/ContentDetailDialog.tsx',
-        'js/components/simedia/accounts/AccountDetailDialog.tsx',
-        'js/components/simedia/create/CreateAccountDialog.tsx',
+        'js/components/simedia/accounts/AccountAvatar.tsx',
         'js/components/simedia/reference/ReferenceCard.tsx',
-        'js/pages/accounts.tsx',
     ];
 
     foreach ($files as $file) {

@@ -82,7 +82,8 @@ test('the accounts table keeps account, location and status and opens the detail
         ->and($page)->toContain('AccountDetailDialog')
         ->and($page)->toContain('bg-brand')
         ->and($page)->toContain('bg-destructive')
-        ->and($page)->toContain('slice(0, 1).toUpperCase()');
+        ->and($page)->toContain("<AccountAvatar src={row.profilePictureUrl} className='size-8' />")
+        ->and($page)->not->toContain('{row.username}');
 });
 
 test('the detail dialog shows the account facts with a half hidden secret', function () {
