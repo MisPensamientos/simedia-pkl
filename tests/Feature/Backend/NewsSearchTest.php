@@ -134,7 +134,7 @@ test('the post detail is a flip card with a full preview and interactive back', 
     $post = file_get_contents(resource_path('js/components/simedia/sentiment/SentimentDetailDialog.tsx'));
 
     expect($post)->toContain('CardFlip')
-        ->and($post)->toContain("detailCardSize('4/5')")
+        ->and($post)->toContain('detailCardSize(cardAspect)')
         ->and($post)->toContain('SlideTrack')
         ->and($post)->toContain('PostCaption')
         ->and($post)->toContain('Custom prompt')

@@ -67,6 +67,7 @@ class BatchController extends Controller
                 'source' => 'Instagram',
                 'url' => 'https://www.instagram.com/p/'.$post->short_code.'/',
                 'image_url' => $post->image_urls[0] ?? null,
+                'type' => $post->type,
                 'scope' => 'instagram',
                 'location' => $post->location,
                 'published_at' => $post->published_at?->toIso8601String(),
