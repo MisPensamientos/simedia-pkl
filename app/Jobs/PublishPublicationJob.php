@@ -13,6 +13,7 @@ use App\Services\Cache\SimediaCache;
 use App\Services\Publishing\InstagramPublisher;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use RuntimeException;
@@ -39,58 +40,74 @@ class PublishPublicationJob implements ShouldQueue
 
     public function handle(InstagramPublisher $publisher): void
     {
-        $claimed = $this->claim();
+        $lock = Cache::lock("simedia:publish:{$this->scheduleId}", 120);
 
-        if ($claimed === null) {
+        if (! $lock->get()) {
+            Log::info('PublishPublicationJob: publish lock already held, skipped.', [
+                'schedule_id' => $this->scheduleId,
+            ]);
+
             return;
         }
 
-        [$schedule, $attempt] = $claimed;
-
         try {
-            $result = $publisher->publish($schedule);
-        } catch (ComposioException $exception) {
-            $uncertain = $exception->statusCode === null || $exception->statusCode >= 500;
+            $claimed = $this->claim();
 
-            if ($uncertain) {
-                $this->markUnknown($schedule, $exception->getMessage());
-            } else {
-                $this->markFailed($schedule, $exception->getMessage());
+            if ($claimed === null) {
+                return;
             }
 
-            throw $exception;
-        } catch (Throwable $exception) {
-            $this->markFailed($schedule, $exception->getMessage());
+            [$schedule, $attempt] = $claimed;
 
-            throw $exception;
+            try {
+                $result = $publisher->publish($schedule);
+            } catch (ComposioException $exception) {
+                $uncertain = $exception->statusCode === null || $exception->statusCode >= 500;
+
+                if ($uncertain) {
+                    $this->markUnknown($schedule, $exception->getMessage());
+                } else {
+                    $this->markFailed($schedule, $exception->getMessage());
+                }
+
+                throw $exception;
+            } catch (Throwable $exception) {
+                $this->markFailed($schedule, $exception->getMessage());
+
+                throw $exception;
+            }
+
+            DB::transaction(function () use ($schedule, $attempt, $result): void {
+                $schedule->forceFill([
+                    'state' => PublicationState::Published,
+                    'published_at' => $result->publishedAt ?? now(),
+                ])->save();
+
+                $attempt->forceFill([
+                    'state' => PublicationState::Published,
+                    'external_container_id' => $result->externalContainerId,
+                    'external_post_id' => $result->externalPostId,
+                    'publication_url' => $result->publicationUrl,
+                    'error' => null,
+                ])->save();
+
+                Content::query()->whereKey($schedule->content_id)
+                    ->update(['status' => ContentStatus::Published->value]);
+
+                PublicationStateLog::query()->create([
+                    'schedule_id' => $schedule->id,
+                    'publication_attempt_id' => $attempt->id,
+                    'to_state' => PublicationState::Published->value,
+                    'note' => 'Published: '.$result->externalPostId,
+                ]);
+            });
+
+            $cache = app(SimediaCache::class);
+            $cache->forgetAnalytics((int) $schedule->user_id);
+            $cache->bumpSyncVersion((int) $schedule->user_id);
+        } finally {
+            $lock->release();
         }
-
-        app(SimediaCache::class)->bumpSyncVersion((int) $schedule->user_id);
-
-        DB::transaction(function () use ($schedule, $attempt, $result): void {
-            $schedule->forceFill([
-                'state' => PublicationState::Published,
-                'published_at' => $result->publishedAt ?? now(),
-            ])->save();
-
-            $attempt->forceFill([
-                'state' => PublicationState::Published,
-                'external_container_id' => $result->externalContainerId,
-                'external_post_id' => $result->externalPostId,
-                'publication_url' => $result->publicationUrl,
-                'error' => null,
-            ])->save();
-
-            Content::query()->whereKey($schedule->content_id)
-                ->update(['status' => ContentStatus::Published->value]);
-
-            PublicationStateLog::query()->create([
-                'schedule_id' => $schedule->id,
-                'publication_attempt_id' => $attempt->id,
-                'to_state' => PublicationState::Published->value,
-                'note' => 'Published: '.$result->externalPostId,
-            ]);
-        });
     }
 
     /**
@@ -114,7 +131,7 @@ class PublishPublicationJob implements ShouldQueue
      */
     private function claim(): ?array
     {
-        return DB::transaction(function (): ?array {
+        $claimed = DB::transaction(function (): ?array {
             $schedule = Schedule::query()
                 ->with(['content.selectedVersion', 'content.targets', 'instagramAccount', 'user', 'latestAttempt'])
                 ->lockForUpdate()
@@ -154,7 +171,6 @@ class PublishPublicationJob implements ShouldQueue
             }
 
             $schedule->forceFill(['state' => PublicationState::Submitting])->save();
-            app(SimediaCache::class)->bumpSyncVersion((int) $schedule->user_id);
             $attempt->forceFill(['state' => PublicationState::Submitting])->save();
 
             PublicationStateLog::query()->create([
@@ -166,6 +182,12 @@ class PublishPublicationJob implements ShouldQueue
 
             return [$schedule, $attempt];
         });
+
+        if ($claimed !== null) {
+            app(SimediaCache::class)->bumpSyncVersion((int) $claimed[0]->user_id);
+        }
+
+        return $claimed;
     }
 
     private function markUnknown(Schedule $schedule, string $message): void
