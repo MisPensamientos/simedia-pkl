@@ -11,3 +11,6 @@ Artisan::command('inspire', function () {
 // Scheduled publications are dispatched every minute; the command claims each row under a lock, so
 // two overlapping runs cannot both dispatch the same schedule.
 Schedule::command('publications:process-scheduled')->everyMinute()->withoutOverlapping();
+
+// Detect revoked or expired Instagram tokens before a scheduled publication fails.
+Schedule::command('accounts:verify')->dailyAt('03:00')->withoutOverlapping()->onOneServer();
