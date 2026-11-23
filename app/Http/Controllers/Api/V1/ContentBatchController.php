@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\V1;
 
+use App\Enums\ImageStyle;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\Api\V1\ContentResource;
 use App\Jobs\GenerateContentBatchJob;
@@ -19,6 +20,7 @@ class ContentBatchController extends Controller
             'reference_type' => ['required', Rule::in(['national', 'local', 'instagram'])],
             'format' => ['required', Rule::in(['Single Image', 'Carousel'])],
             'slide_count' => ['nullable', 'integer', 'between:2,5', Rule::requiredIf($request->input('format') === 'Carousel')],
+            'image_style' => ['nullable', 'string', Rule::enum(ImageStyle::class)],
             'assignments' => ['required', 'array', 'min:1', 'max:20'],
             'assignments.*.account_id' => ['required', 'integer', 'distinct'],
             'assignments.*.reference_id' => ['nullable', 'integer'],
@@ -60,6 +62,7 @@ class ContentBatchController extends Controller
             'reference_summary' => $first['reference_summary'] ?? null,
             'format' => $validated['format'],
             'slide_count' => $validated['slide_count'] ?? null,
+            'image_style' => $validated['format'] === 'Carousel' ? ($validated['image_style'] ?? ImageStyle::Photo->value) : null,
             'status' => 'queued',
             'total' => count($validated['assignments']),
         ]);
@@ -113,6 +116,7 @@ class ContentBatchController extends Controller
             'status' => $batch->status,
             'total' => $batch->total,
             'slide_count' => $batch->slide_count,
+            'image_style' => $batch->image_style,
             'completed' => $batch->completed,
             'failed' => $batch->failed,
             'created_at' => $batch->created_at?->toIso8601String(),

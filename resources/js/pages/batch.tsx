@@ -15,6 +15,7 @@ import { BatchProgressView, batchStatusLabel } from '@/components/simedia/batch/
 import { BatchReferenceGrid } from '@/components/simedia/batch/BatchReferenceGrid'
 import { BatchRunSummary } from '@/components/simedia/batch/BatchRunSummary'
 import { BatchStepCard } from '@/components/simedia/batch/BatchStepCard'
+import { ImageStylePopover } from '@/components/simedia/create/ImageStylePicker'
 import { SimediaEmptyState, SimediaPageHeader } from '@/components/simedia/SimediaUi'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -116,6 +117,7 @@ const BatchPage = ({
   const [activeAccountId, setActiveAccountId] = useState<number | null>(null)
   const [format, setFormat] = useState<'Single Image' | 'Carousel'>('Single Image')
   const [slideCount, setSlideCount] = useState(3)
+  const [imageStyle, setImageStyle] = useState('photo')
   const [busy, setBusy] = useState(false)
   const [active, setActive] = useState<BatchRun | null>(null)
   const [history, setHistory] = useState(batches)
@@ -343,6 +345,7 @@ const BatchPage = ({
         reference_type: referenceType,
         format,
         slide_count: format === 'Carousel' ? slideCount : null,
+        image_style: format === 'Carousel' ? imageStyle : null,
         assignments: assignmentPayload
       })
       setActive(batch)
@@ -504,22 +507,29 @@ const BatchPage = ({
                 </div>
 
                 {format === 'Carousel' ? (
-                  <div className='flex flex-wrap items-center gap-2'>
-                    <span className='text-muted-foreground text-xs font-medium'>Slides</span>
-                    {[2, 3, 4, 5].map((count) => (
-                      <button
-                        key={count}
-                        type='button'
-                        aria-pressed={slideCount === count}
-                        onClick={() => setSlideCount(count)}
-                        className={cn(
-                          'size-8 rounded-full text-xs font-medium transition-colors',
-                          slideCount === count ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground hover:text-foreground'
-                        )}
-                      >
-                        {count}
-                      </button>
-                    ))}
+                  <div className='flex flex-wrap items-center justify-between gap-3'>
+                    <div className='flex flex-wrap items-center gap-2'>
+                      <span className='text-muted-foreground text-xs font-medium'>Slides</span>
+                      {[2, 3, 4, 5].map((count) => (
+                        <button
+                          key={count}
+                          type='button'
+                          aria-pressed={slideCount === count}
+                          onClick={() => setSlideCount(count)}
+                          className={cn(
+                            'size-8 rounded-full text-xs font-medium transition-colors',
+                            slideCount === count ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground hover:text-foreground'
+                          )}
+                        >
+                          {count}
+                        </button>
+                      ))}
+                    </div>
+
+                    <div className='flex items-center gap-2'>
+                      <span className='text-muted-foreground text-xs font-medium'>AI image style</span>
+                      <ImageStylePopover value={imageStyle} onChange={setImageStyle} align='end' />
+                    </div>
                   </div>
                 ) : null}
               </BatchStepCard>
