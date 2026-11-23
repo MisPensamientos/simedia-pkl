@@ -245,7 +245,7 @@ const Photo = ({
       {scrim && (
         <div
           aria-hidden='true'
-          className='absolute inset-0'
+          className='absolute -inset-px'
           style={{ background: PHOTO_SCRIM }}
         />
       )}
@@ -493,7 +493,7 @@ const VideoLayer = ({
 
   return (
     <>
-      <div className='absolute inset-[1px] overflow-hidden' style={{ transform: media.wrapper }}>
+      <div className='absolute z-0 inset-[1px] overflow-hidden' style={{ transform: media.wrapper }}>
         <video
           ref={videoRef}
           src={url}
@@ -501,7 +501,7 @@ const VideoLayer = ({
           playsInline
           preload='metadata'
           className={cn('absolute top-1/2 left-1/2 border-0 object-cover outline-none', media.imageClass)}
-          style={{ transform: `translate(-50%, -50%) ${media.image}` }}
+          style={{ transform: `translate(-50%, -50%) ${media.image}`, clipPath: 'inset(1px)' }}
           onLoadedMetadata={(event) => {
             const element = event.currentTarget
             setNaturalAspect(element.videoWidth / element.videoHeight)
@@ -540,12 +540,12 @@ const VideoLayer = ({
           aria-hidden='true'
           loading='lazy'
           decoding='async'
-          className='pointer-events-none absolute inset-0 size-full object-cover'
+          className='pointer-events-none absolute inset-[2px] z-0 size-[calc(100%-4px)] object-cover'
         />
       ) : null}
       <div
         aria-hidden='true'
-        className='absolute inset-0'
+        className='pointer-events-none absolute -inset-[2px] z-[1]'
         style={{
           background:
             'linear-gradient(to top, rgba(0,0,0,0.96) 0%, rgba(0,0,0,0.85) 28%, rgba(0,0,0,0.55) 48%, rgba(0,0,0,0.18) 68%, rgba(0,0,0,0) 82%)'
@@ -858,7 +858,7 @@ export const TemplateSlide = ({
       )}
 
       {transparent && showTemplate && (
-        <div aria-hidden='true' className='absolute inset-0' style={{ background: PHOTO_SCRIM }} />
+        <div aria-hidden='true' className='absolute -inset-px' style={{ background: PHOTO_SCRIM }} />
       )}
 
       {custom ? (
@@ -870,7 +870,7 @@ export const TemplateSlide = ({
                 ref={overlayRef}
                 data-tpl-scope={scopeId}
                 className={cn(
-                  'simedia-tpl-overlay absolute inset-0',
+                  'simedia-tpl-overlay absolute inset-0 z-10',
                   onSlotOffsetChange !== undefined && '[&_[data-slot]]:pointer-events-auto [&_[data-part]]:pointer-events-auto [&_[data-slot]]:cursor-grab [&_[data-part]]:cursor-grab [&_[data-slot]]:touch-none [&_[data-part]]:touch-none [&_[data-slot]]:select-none [&_[data-part]]:select-none [&_[data-slot]:hover]:outline [&_[data-part]:hover]:outline [&_[data-slot]:hover]:outline-2 [&_[data-part]:hover]:outline-2 [&_[data-slot]:hover]:outline-dashed [&_[data-part]:hover]:outline-dashed [&_[data-slot]:hover]:outline-blue-500/80 [&_[data-part]:hover]:outline-blue-500/80'
                 )}
                 style={{
