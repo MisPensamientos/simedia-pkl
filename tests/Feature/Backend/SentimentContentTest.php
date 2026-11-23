@@ -205,3 +205,69 @@ test('the post dialog offers automatic and custom prompt generation', function (
         ->and($lib)->toContain('User instructions:')
         ->and($lib)->toContain('.slice(0, 1000)');
 });
+
+test('seeding a one-slide draft from a scraped sentiment video carries the video as a reel', function () {
+    $user = User::factory()->create();
+    $account = InstagramAccount::factory()->for($user)->create([
+        'status' => InstagramAccount::STATUS_CONNECTED,
+    ]);
+    $post = SentimentPost::factory()->for($user)->create([
+        'type' => 'Video',
+        'aspect' => '9/16',
+        'slide_count' => 1,
+        'image_urls' => ['https://example.test/storage/media/cover.jpg'],
+        'video_url' => 'https://example.test/storage/media/reel.mp4',
+    ]);
+
+    $response = $this->actingAs($user)
+        ->postJson("/api/v1/sentiment-posts/{$post->id}/contents", [
+            'stance' => 'pro',
+            'account_id' => $account->id,
+            'slides' => 1,
+        ])
+        ->assertCreated();
+
+    $content = Content::query()->with(['versions', 'targets'])->findOrFail($response->json('data.content.id'));
+    $version = $content->versions->firstOrFail();
+    $target = $content->targets->firstOrFail();
+
+    expect($content->content_type->value)->toBe('Reels')
+        ->and($content->aspect->value)->toBe('9/16')
+        ->and($content->media_url)->toBe('https://example.test/storage/media/reel.mp4')
+        ->and($version->slide_media_urls)->toBe(['https://example.test/storage/media/reel.mp4'])
+        ->and($version->slide_media_types)->toBe(['video'])
+        ->and($version->slide_covers)->toBe(['https://example.test/storage/media/cover.jpg'])
+        ->and($target->media_urls)->toBe(['https://example.test/storage/media/reel.mp4']);
+});
+
+test('seeding a multi-slide carousel from a scraped sentiment video puts the video on slide 1 with its cover', function () {
+    $user = User::factory()->create();
+    $account = InstagramAccount::factory()->for($user)->create([
+        'status' => InstagramAccount::STATUS_CONNECTED,
+    ]);
+    $post = SentimentPost::factory()->for($user)->create([
+        'type' => 'Video',
+        'aspect' => '9/16',
+        'slide_count' => 1,
+        'image_urls' => ['https://example.test/storage/media/cover.jpg'],
+        'video_url' => 'https://example.test/storage/media/reel.mp4',
+    ]);
+
+    $response = $this->actingAs($user)
+        ->postJson("/api/v1/sentiment-posts/{$post->id}/contents", [
+            'stance' => 'contra',
+            'account_id' => $account->id,
+            'slides' => 3,
+        ])
+        ->assertCreated();
+
+    $content = Content::query()->with(['versions', 'targets'])->findOrFail($response->json('data.content.id'));
+    $version = $content->versions->firstOrFail();
+
+    expect($content->content_type->value)->toBe('Carousel')
+        ->and($content->aspect->value)->toBe('4/5')
+        ->and($content->media_url)->toBe('https://example.test/storage/media/reel.mp4')
+        ->and($version->slide_media_urls)->toBe(['https://example.test/storage/media/reel.mp4', '', ''])
+        ->and($version->slide_media_types)->toBe(['video', 'image', 'image'])
+        ->and($version->slide_covers)->toBe(['https://example.test/storage/media/cover.jpg', null, null]);
+});

@@ -46,8 +46,22 @@ class SentimentContentSeeder
             }
 
             $slides = max(1, min(5, $slides ?? (int) $post->slide_count));
-            $type = $slides > 1 ? ContentType::Carousel : ContentType::SingleImage;
             $cover = $post->image_urls[0] ?? null;
+            $videoUrl = is_string($post->video_url) && trim($post->video_url) !== ''
+                ? trim($post->video_url)
+                : null;
+            $hasVideo = $videoUrl !== null;
+            $primaryMedia = $videoUrl ?? $cover;
+            $type = $slides > 1
+                ? ContentType::Carousel
+                : ($hasVideo ? ContentType::Reels : ContentType::SingleImage);
+            $aspect = $type === ContentType::Reels ? ContentAspect::Reels : ContentAspect::Portrait;
+            $slideMediaTypes = $hasVideo
+                ? ['video', ...array_fill(0, max(0, $slides - 1), 'image')]
+                : null;
+            $slideCovers = $hasVideo && $cover !== null
+                ? [$cover, ...array_fill(0, max(0, $slides - 1), null)]
+                : null;
             $headline = $this->headline($post->caption ?? '');
             $title = $headline;
             $supporting = $post->caption;
@@ -58,9 +72,9 @@ class SentimentContentSeeder
                 'user_id' => $userId,
                 'title' => $title,
                 'content_type' => $type,
-                'aspect' => ContentAspect::Portrait,
+                'aspect' => $aspect,
                 'status' => ContentStatus::Draft,
-                'media_url' => $cover,
+                'media_url' => $primaryMedia,
                 'news_source' => null,
                 'news_url' => null,
                 'text_style' => null,
@@ -78,14 +92,16 @@ class SentimentContentSeeder
                 'cover_handle' => $handle,
                 'slide_headlines' => array_fill(0, $slides, ''),
                 'slide_bodies' => array_fill(0, $slides, ''),
-                'slide_media_urls' => $this->slideMedia($cover, $slides),
+                'slide_media_urls' => $this->slideMedia($primaryMedia, $slides),
+                'slide_media_types' => $slideMediaTypes,
+                'slide_covers' => $slideCovers,
                 'user_edited' => true,
             ]);
 
             $content->targets()->create([
                 'instagram_account_id' => $account->id,
                 'template_id' => $account->template_id,
-                'media_urls' => $cover === null ? [] : [$cover],
+                'media_urls' => $primaryMedia === null ? [] : [$primaryMedia],
                 'rendered_media_urls' => [],
             ]);
 
