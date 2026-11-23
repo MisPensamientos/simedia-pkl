@@ -85,3 +85,15 @@ test('the sentiment header and cards do not show positive or negative counters',
         ->and($reference)->toContain('PlayIcon')
         ->and($reference)->not->toContain('VideoCameraIcon');
 });
+
+test('the sentiment history offers a confirmed clear-all action', function () {
+    $page = file_get_contents(resource_path('js/pages/sentiment.tsx'));
+
+    expect($page)->toContain('TrashIcon')
+        ->and($page)->toContain("aria-label='Clear all scraped sentiment posts'")
+        ->and($page)->toContain('Clear sentiment history')
+        ->and($page)->toContain('Clear history')
+        ->and($page)->toContain("'DELETE', '/api/v1/sentiment-posts'")
+        ->and($page)->toContain("router.reload({ only: ['posts'] })")
+        ->and($page)->not->toContain("'DELETE', '/api/v1/contents");
+});

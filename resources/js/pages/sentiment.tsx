@@ -1,13 +1,16 @@
 import { useState } from 'react'
 
-import { PulseIcon } from '@phosphor-icons/react'
+import { PulseIcon, TrashIcon } from '@phosphor-icons/react'
 import { router, usePage } from '@inertiajs/react'
+import { toast } from 'sonner'
 
 import { GenerationDialog } from '@/components/simedia/sentiment/GenerationDialog'
 import { SentimentDetailDialog } from '@/components/simedia/sentiment/SentimentDetailDialog'
 import { SentimentReferenceCard } from '@/components/simedia/sentiment/SentimentReferenceCard'
 import { SentimentUrlBar } from '@/components/simedia/sentiment/SentimentUrlBar'
 import { SimediaEmptyState, SimediaPageHeader } from '@/components/simedia/SimediaUi'
+import { Button } from '@/components/ui/button'
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
 import { Skeleton } from '@/components/ui/skeleton'
 import { contentRequest } from '@/lib/content-generation'
 import AppLayout from '@/layouts/AppLayout'
@@ -47,6 +50,8 @@ const Sentiment = () => {
   const [error, setError] = useState<string | null>(null)
   const [openId, setOpenId] = useState<number | null>(null)
   const [generation, setGeneration] = useState<SentimentGenerationRequest | null>(null)
+  const [clearOpen, setClearOpen] = useState(false)
+  const [clearing, setClearing] = useState(false)
 
   const scrape = async () => {
     const url = value.trim()
@@ -69,6 +74,23 @@ const Sentiment = () => {
       setError(caught instanceof Error ? caught.message : 'The post could not be scraped.')
     } finally {
       setScraping(false)
+    }
+  }
+
+  const clearHistory = async () => {
+    setClearing(true)
+
+    try {
+      await contentRequest<{ data: { deleted: number } }>('DELETE', '/api/v1/sentiment-posts')
+      setClearOpen(false)
+      setOpenId(null)
+      setGeneration(null)
+      router.reload({ only: ['posts'] })
+      toast.success('Sentiment history cleared.')
+    } catch (caught) {
+      toast.error(caught instanceof Error ? caught.message : 'The sentiment history could not be cleared.')
+    } finally {
+      setClearing(false)
     }
   }
 
@@ -114,6 +136,10 @@ const Sentiment = () => {
                   {posts.length} {posts.length === 1 ? 'post' : 'posts'} scraped
                 </p>
               </div>
+              <Button type='button' variant='outline' size='sm' disabled={clearing} onClick={() => setClearOpen(true)} aria-label='Clear all scraped sentiment posts'>
+                <TrashIcon aria-hidden='true' />
+                {clearing ? 'Clearing…' : 'Clear'}
+              </Button>
             </div>
 
             <div className='grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4'>
@@ -143,6 +169,21 @@ const Sentiment = () => {
         {generation !== null ? (
           <GenerationDialog request={generation} onClose={() => setGeneration(null)} />
         ) : null}
+
+        <Dialog open={clearOpen} onOpenChange={setClearOpen}>
+          <DialogContent className='sm:max-w-md'>
+            <DialogTitle>Clear sentiment history</DialogTitle>
+            <DialogDescription>
+              This removes every scraped post from Sentiment. Generated Content drafts stay in Content.
+            </DialogDescription>
+            <div className='flex justify-end gap-2'>
+              <Button type='button' variant='outline' disabled={clearing} onClick={() => setClearOpen(false)}>Cancel</Button>
+              <Button type='button' variant='destructive' disabled={clearing} onClick={() => void clearHistory()}>
+                {clearing ? 'Clearing…' : 'Clear history'}
+              </Button>
+            </div>
+          </DialogContent>
+        </Dialog>
       </div>
     </AppLayout>
   )

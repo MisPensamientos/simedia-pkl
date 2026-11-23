@@ -44,6 +44,15 @@ class SentimentController extends Controller
         ], $result['existed'] ? 200 : 201);
     }
 
+    public function destroyAll(Request $request): JsonResponse
+    {
+        $deleted = SentimentPost::query()
+            ->where('user_id', $request->user()->id)
+            ->delete();
+
+        return response()->json(['data' => ['deleted' => $deleted]]);
+    }
+
     public function search(StoreSentimentSearchRequest $request, SentimentSearcher $searcher, JobLogRecorder $recorder): JsonResponse
     {
         // One search runs the actor, two model passes, and image downloads synchronously. The

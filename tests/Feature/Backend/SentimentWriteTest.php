@@ -55,3 +55,24 @@ test('a provider outage is a warning on a created answer, and stores nothing', f
 
     expect(SentimentPost::count())->toBe(0);
 });
+
+test('clearing removes only the caller sentiment rows and keeps generated content', function () {
+    $user = User::factory()->create();
+    $other = User::factory()->create();
+    $content = \App\Models\Content::factory()->for($user)->create();
+    SentimentPost::factory()->for($user)->create(['contra_content_id' => $content->id]);
+    SentimentPost::factory()->for($user)->create();
+    SentimentPost::factory()->for($other)->create();
+
+    $this->actingAs($user)->deleteJson('/api/v1/sentiment-posts')
+        ->assertOk()
+        ->assertJsonPath('data.deleted', 2);
+
+    expect(SentimentPost::query()->where('user_id', $user->id)->count())->toBe(0)
+        ->and(SentimentPost::query()->where('user_id', $other->id)->count())->toBe(1)
+        ->and(\App\Models\Content::query()->whereKey($content->id)->exists())->toBeTrue();
+});
+
+test('a guest cannot clear sentiment history', function () {
+    $this->deleteJson('/api/v1/sentiment-posts')->assertUnauthorized();
+});

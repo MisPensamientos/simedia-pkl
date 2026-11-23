@@ -148,6 +148,8 @@ Route::middleware(['web', 'auth', 'throttle:60,1'])->prefix('v1')->name('api.v1.
     Route::post('/sentiment-posts', [SentimentController::class, 'store'])
         ->middleware('throttle:15,1')
         ->name('sentiment-posts.store');
+    Route::delete('/sentiment-posts', [SentimentController::class, 'destroyAll'])
+        ->name('sentiment-posts.destroy-all');
     Route::post('/sentiment-searches', [SentimentController::class, 'search'])
         ->middleware('throttle:6,1')
         ->name('sentiment-searches.store');
