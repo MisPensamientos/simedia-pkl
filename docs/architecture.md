@@ -208,7 +208,7 @@ Pencarian adalah mutasi sinkron. `POST /api/v1/sentiment-searches` menjalankan a
 | Perintah | Tugas |
 | --- | --- |
 | publications:process-scheduled | Menjalankan terbit yang sudah waktunya; dijadwalkan tiap menit dengan `withoutOverlapping` |
-| accounts:verify | Memeriksa ulang koneksi akun Instagram aktif lewat `InstagramAccountLifecycleService::verify`; dijadwalkan harian pukul 03:00 (`withoutOverlapping`, `onOneServer`) untuk mendeteksi token dicabut/kedaluwarsa sebelum publish gagal |
+| accounts:verify | Memeriksa ulang koneksi akun Instagram aktif lewat `InstagramAccountLifecycleService::verify`; dijadwalkan harian pukul 03:00 (`withoutOverlapping`, `onOneServer`) untuk mendeteksi token dicabut/kedaluwarsa sebelum publish gagal; berhenti dan keluar dengan kode 1 saat Composio membalas 429, tanpa mengubah status akun |
 | news:refresh | Mengambil feed penerbit; hanya dari terminal, bukan dari penjadwal |
 | instagram-posts:refresh | Mengambil post referensi setiap provinsi yang punya akun; `--force` melewati jendela segar 6 jam; tidak dijadwalkan |
 
