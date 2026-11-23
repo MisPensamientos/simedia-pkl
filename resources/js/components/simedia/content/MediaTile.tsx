@@ -6,11 +6,12 @@ import {
   HeartIcon,
   ImageSquareIcon,
   PencilSimpleIcon,
-  PlayCircleIcon,
+  PlayIcon,
   TrashIcon
 } from '@phosphor-icons/react'
 import { useEffect, useState, type MouseEvent, type ReactNode } from 'react'
 
+import { CardIconBadge } from '@/components/simedia/CardIconBadge'
 import { Button } from '@/components/ui/button'
 import { ContentStatusIcon } from '@/components/simedia/content/ContentStatusIcon'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -172,26 +173,25 @@ export const MediaTile = ({
       ) : null}
 
       {!stats && !selectable && (
-        <span className='absolute inset-x-0 top-0 z-20 flex items-start justify-between gap-2 p-2'>
-          <span className='bg-background/85 text-foreground inline-flex rounded-full p-1 shadow-sm backdrop-blur'>
-            <ContentStatusIcon state={stateLabel} className='size-6' />
-          </span>
+        <span className='absolute top-2 left-2 z-20'>
+          <CardIconBadge label={stateLabel}>
+            <ContentStatusIcon state={stateLabel} iconClassName='size-4' />
+          </CardIconBadge>
         </span>
       )}
 
       {/* A carousel is marked on the picture itself, always visible: the count is a fact about the
           post, not something a reader should have to hover to discover. */}
       {isCarousel ? (
-        <span className='bg-background/90 text-foreground absolute top-2 right-2 z-20 flex size-6 items-center justify-center rounded-md shadow-sm'>
-          <CardsIcon aria-hidden='true' className='size-3.5' weight='fill' />
-        </span>
+        <CardIconBadge label={`${slideCount} slides`} className='absolute top-2 right-2 z-20'>
+          <CardsIcon aria-hidden='true' className='size-4' weight='fill' />
+        </CardIconBadge>
       ) : null}
 
       {isReel ? (
-        <span className='bg-background/90 text-foreground absolute right-2 bottom-2 z-20 flex items-center gap-1 rounded-full px-2 py-1 text-xs shadow-sm'>
-          <PlayCircleIcon aria-hidden='true' className='size-3.5' weight='fill' />
-          Reel
-        </span>
+        <CardIconBadge label='Reel' className='absolute right-2 bottom-2 z-20'>
+          <PlayIcon aria-hidden='true' className='size-4' weight='fill' />
+        </CardIconBadge>
       ) : null}
 
       {stats ? (
@@ -234,13 +234,13 @@ export const MediaTile = ({
         <span
           aria-hidden='true'
           className={cn(
-            'pointer-events-none absolute top-2.5 left-2.5 z-30 flex size-6 items-center justify-center rounded-full shadow-sm transition-all duration-150',
+            'pointer-events-none absolute top-2 left-2 z-30 flex size-7 items-center justify-center rounded-full shadow-sm transition-all duration-150',
             selected
               ? 'bg-primary text-primary-foreground scale-100 shadow-md'
               : 'border-2 border-white/90 bg-black/35 text-transparent backdrop-blur-xs group-hover:scale-110 group-hover:border-white group-hover:bg-black/50'
           )}
         >
-          <CheckIcon className={cn('size-3.5 transition-transform duration-150', selected ? 'scale-100' : 'scale-50 opacity-0')} weight='bold' />
+          <CheckIcon className={cn('size-4 transition-transform duration-150', selected ? 'scale-100' : 'scale-50 opacity-0')} weight='bold' />
         </span>
       ) : null}
 

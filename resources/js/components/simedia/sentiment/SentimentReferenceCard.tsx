@@ -6,23 +6,12 @@ import {
   PlayIcon
 } from '@phosphor-icons/react'
 
-import { Badge } from '@/components/ui/badge'
+import { CardIconBadge, SourcePlatformIcon, sourcePlatformLabel } from '@/components/simedia/CardIconBadge'
 import { formatCount } from '@/lib/analytics'
 import { relativeTime } from '@/lib/relative-time'
 import { captionHeadline } from '@/lib/sentiment'
 import { cn } from '@/lib/utils'
 import type { SentimentReference } from '@/types/sentiment'
-
-const PLATFORM_LABEL: Record<string, string> = {
-  instagram: 'Instagram',
-  tiktok: 'TikTok',
-  youtube: 'YouTube',
-  x: 'X',
-  facebook: 'Facebook',
-  threads: 'Threads',
-  vimeo: 'Vimeo',
-  web: 'Web'
-}
 
 /**
  * One reference, whether it came from Instagram or from a publisher.
@@ -69,24 +58,17 @@ export const SentimentReferenceCard = ({
         )}
 
         {isVideo ? (
-          <span
-            aria-label='Reels video'
-            className='bg-white/95 text-neutral-900 absolute right-2 bottom-2 flex size-7 items-center justify-center rounded-lg shadow-sm'
-          >
-            <PlayIcon aria-hidden='true' className='size-3.5' weight='fill' />
-          </span>
+          <CardIconBadge label='Video' className='absolute right-2 bottom-2'>
+            <PlayIcon aria-hidden='true' className='size-4' weight='fill' />
+          </CardIconBadge>
         ) : null}
 
-        {article !== null ? (
-          <Badge variant='outline' className='bg-background text-foreground absolute top-2 right-2 gap-1 px-2'>
-            <NewspaperClippingIcon aria-hidden='true' className='size-3.5' />
-            Article
-          </Badge>
-        ) : (
-          <Badge variant='outline' className='bg-background text-foreground absolute top-2 right-2 gap-1 px-2'>
-            {PLATFORM_LABEL[post?.platform ?? 'web'] ?? post?.platform}
-          </Badge>
-        )}
+        <CardIconBadge
+          label={article !== null ? 'Article' : sourcePlatformLabel(post?.platform ?? 'web')}
+          className='absolute top-2 right-2'
+        >
+          <SourcePlatformIcon platform={article !== null ? 'article' : (post?.platform ?? 'web')} className='size-4' />
+        </CardIconBadge>
       </div>
 
       <div className='flex grow flex-col gap-2 p-4'>

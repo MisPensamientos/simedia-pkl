@@ -108,8 +108,9 @@ test('the post dialog discovers content generation through the shared pipeline',
 test('article cards stay clean and keep video badges without sentiment pills', function () {
     $card = file_get_contents(resource_path('js/components/simedia/sentiment/SentimentReferenceCard.tsx'));
 
-    expect($card)->toContain("aria-label='Reels video'")
+    expect($card)->toContain("<CardIconBadge label='Video' className='absolute right-2 bottom-2'>")
         ->and($card)->toContain('Article')
+        ->and($card)->toContain('SourcePlatformIcon')
         ->and($card)->not->toContain('articleStatus')
         ->and($card)->not->toContain('SENTIMENT_LABEL');
 });

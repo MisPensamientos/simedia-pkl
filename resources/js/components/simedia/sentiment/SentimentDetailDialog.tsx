@@ -12,13 +12,13 @@ import {
 } from '@phosphor-icons/react'
 
 import CardFlip from '@/components/kokonutui/card-flip'
+import { CardIconBadge, SourcePlatformIcon } from '@/components/simedia/CardIconBadge'
 import { useCreate } from '@/components/simedia/create/CreateProvider'
 import CarouselArrow from '@/components/simedia/CarouselArrow'
 import SlideDots from '@/components/simedia/SlideDots'
 import SlideTrack from '@/components/simedia/SlideTrack'
 import VideoPlayToggle from '@/components/simedia/VideoPlayToggle'
 import { PostCaption } from '@/components/simedia/sentiment/PostCaption'
-import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
@@ -36,16 +36,6 @@ import type { Content, InstagramAccount } from '@/types/narvia-types'
 import type { SentimentGenerationRequest, SentimentPost, SentimentStance } from '@/types/sentiment'
 
 const STANCE_LABEL: Record<SentimentStance, string> = { contra: 'Contra', pro: 'Pro' }
-const PLATFORM_LABEL: Record<string, string> = {
-  instagram: 'Instagram',
-  tiktok: 'TikTok',
-  youtube: 'YouTube',
-  x: 'X',
-  facebook: 'Facebook',
-  threads: 'Threads',
-  vimeo: 'Vimeo',
-  web: 'Web'
-}
 const STANCE_HINT: Record<SentimentStance, string> = {
   contra: 'Create a full draft arguing against this post.',
   pro: 'Create a full draft supporting this post.'
@@ -267,9 +257,9 @@ export const SentimentDetailDialog = ({
         )}
 
         {isVideo && playableVideoUrl === null ? (
-          <span aria-label='Reels video' className='bg-white/95 text-neutral-900 absolute right-2 bottom-2 z-20 flex size-7 items-center justify-center rounded-lg shadow-sm'>
-            <PlayIcon aria-hidden='true' className='size-3.5' weight='fill' />
-          </span>
+          <CardIconBadge label='Video' className='absolute right-2 bottom-2 z-20'>
+            <PlayIcon aria-hidden='true' className='size-4' weight='fill' />
+          </CardIconBadge>
         ) : null}
 
         {many ? (
@@ -286,10 +276,8 @@ export const SentimentDetailDialog = ({
 
       <div className='text-muted-foreground flex items-center justify-between gap-2 px-4 py-2.5'>
         <div className='flex min-w-0 items-center gap-2'>
+          <SourcePlatformIcon platform={post.platform} className='text-foreground size-4' />
           <p className='truncate text-xs font-medium'>{post.handle ?? 'Unknown account'}</p>
-          <Badge variant='outline' className='bg-background text-foreground px-2'>
-            {PLATFORM_LABEL[post.platform] ?? post.platform}
-          </Badge>
         </div>
         <span className='flex items-center gap-1.5 text-xs'>
           Flip for details
@@ -304,10 +292,8 @@ export const SentimentDetailDialog = ({
       <div className='flex items-center gap-3 border-b py-3 pr-14 pl-4'>
         <div className='flex min-w-0 flex-1 flex-col gap-1'>
           <div className='flex min-w-0 items-center gap-2'>
+            <SourcePlatformIcon platform={post.platform} className='text-foreground size-4' />
             <p className='truncate text-sm font-semibold'>{post.handle ?? 'Unknown account'}</p>
-            <Badge variant='outline' className='bg-background text-foreground px-2'>
-              {PLATFORM_LABEL[post.platform] ?? post.platform}
-            </Badge>
           </div>
           <div className='text-muted-foreground flex flex-wrap items-center gap-2 text-xs'>
             <span>{post.published_at === null ? 'Publication date unknown' : relativeTime(post.published_at)}</span>

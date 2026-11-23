@@ -1,5 +1,6 @@
 import { ArrowSquareOutIcon, CheckCircleIcon, CheckIcon, PlayIcon, WarningCircleIcon } from '@phosphor-icons/react'
 
+import { CardIconBadge } from '@/components/simedia/CardIconBadge'
 import { cn } from '@/lib/utils'
 
 import type { ReferenceKind } from '@/types/wizard'
@@ -64,18 +65,15 @@ export const ReferenceCard = ({
           )}
 
           {active ? (
-            <span className='bg-primary text-primary-foreground absolute top-2 right-2 flex size-6 items-center justify-center rounded-full'>
-              <CheckIcon aria-hidden='true' className='size-3.5' weight='bold' />
+            <span className='bg-primary text-primary-foreground absolute top-2 right-2 flex size-7 items-center justify-center rounded-full shadow-sm'>
+              <CheckIcon aria-hidden='true' className='size-4' weight='bold' />
             </span>
           ) : null}
 
           {isVideo ? (
-            <span
-              aria-label='Reels video'
-              className='bg-white/95 text-neutral-900 absolute right-2 bottom-2 flex size-7 items-center justify-center rounded-lg shadow-sm'
-            >
-              <PlayIcon aria-hidden='true' className='size-3.5' weight='fill' />
-            </span>
+            <CardIconBadge label='Video' className='absolute right-2 bottom-2'>
+              <PlayIcon aria-hidden='true' className='size-4' weight='fill' />
+            </CardIconBadge>
           ) : null}
         </span>
 
@@ -111,7 +109,7 @@ export const ReferenceCard = ({
           target='_blank'
           rel='noopener noreferrer'
           aria-label={kind === 'news' ? 'Open article in a new tab' : 'Open post on Instagram'}
-          className='bg-background text-foreground focus-visible:ring-ring hover:bg-muted absolute top-2 left-2 z-20 flex size-7 items-center justify-center rounded-md border border-border shadow-sm transition-colors focus-visible:ring-2 focus-visible:outline-none'
+          className='bg-background/90 text-foreground focus-visible:ring-ring hover:bg-muted absolute top-2 left-2 z-20 flex size-7 items-center justify-center rounded-full shadow-sm backdrop-blur-xs transition-colors focus-visible:ring-2 focus-visible:outline-none'
         >
           <ArrowSquareOutIcon aria-hidden='true' className='size-4' />
         </a>

@@ -11,6 +11,7 @@ import {
 } from '@phosphor-icons/react'
 
 import { AccountAvatar } from '@/components/simedia/accounts/AccountAvatar'
+import { CardIconBadge } from '@/components/simedia/CardIconBadge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { ScrollArea } from '@/components/ui/scroll-area'
@@ -168,14 +169,14 @@ export const BatchReferenceGrid = ({
                         <img src={item.image_url} alt='' decoding='async' loading='lazy' className='size-full object-cover transition-transform duration-300 group-hover:scale-[1.02]' />
                       )}
                       {active ? (
-                        <span className='bg-primary text-primary-foreground absolute top-2 right-2 flex size-5 items-center justify-center rounded-full'>
-                          <CheckIcon aria-hidden='true' className='size-3' weight='bold' />
+                        <span className='bg-primary text-primary-foreground absolute top-2 right-2 flex size-7 items-center justify-center rounded-full shadow-sm'>
+                          <CheckIcon aria-hidden='true' className='size-4' weight='bold' />
                         </span>
                       ) : null}
                       {isVideo ? (
-                        <span aria-label='Reels video' className='bg-white/95 text-neutral-900 absolute right-2 bottom-2 flex size-6 items-center justify-center rounded-md shadow-sm'>
-                          <PlayIcon aria-hidden='true' className='size-3' weight='fill' />
-                        </span>
+                        <CardIconBadge label='Video' className='absolute right-2 bottom-2'>
+                          <PlayIcon aria-hidden='true' className='size-4' weight='fill' />
+                        </CardIconBadge>
                       ) : null}
                     </span>
                     <span className='flex grow flex-col gap-1 p-2.5'>
@@ -190,11 +191,11 @@ export const BatchReferenceGrid = ({
                     type='button'
                     size='icon-sm'
                     variant='secondary'
-                    className='absolute top-2 left-2 size-6 shadow-sm'
+                    className='bg-background/90 text-foreground absolute top-2 left-2 size-7 rounded-full shadow-sm backdrop-blur-xs'
                     nativeButton={false}
                     render={<a href={item.url} target='_blank' rel='noopener noreferrer' aria-label='Open reference in a new tab' />}
                   >
-                    <ArrowSquareOutIcon aria-hidden='true' className='size-3.5' />
+                    <ArrowSquareOutIcon aria-hidden='true' className='size-4' />
                   </Button>
                 </div>
               )

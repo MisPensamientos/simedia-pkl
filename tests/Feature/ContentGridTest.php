@@ -98,7 +98,7 @@ test('a carousel card is marked even before it is hovered', function () {
         ->and($file)->toContain('absolute top-2 right-2 z-20')
         // No `opacity-0` on this badge: unlike the hover chip, it is visible at rest.
         ->and($file)->toContain(
-            'bg-background/90 text-foreground absolute top-2 right-2 z-20 flex size-6 items-center justify-center rounded-md shadow-sm'
+            "<CardIconBadge label={`\${slideCount} slides`} className='absolute top-2 right-2 z-20'>"
         )
         ->and($model)->toContain('slideCount?:')
         // One definition feeds both the badge and the dialog, so they cannot disagree.

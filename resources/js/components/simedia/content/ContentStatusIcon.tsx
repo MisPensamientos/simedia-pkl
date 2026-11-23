@@ -14,7 +14,7 @@ type Status = 'Draft' | 'Pending' | 'Sending' | 'Published' | 'Failed' | 'Unknow
 
 const STATUS: Record<Status, { icon: typeof CheckCircleIcon; className: string; motion?: string }> = {
   Published: { icon: CheckCircleIcon, className: 'text-brand' },
-  Draft: { icon: FileIcon, className: 'text-white' },
+  Draft: { icon: FileIcon, className: 'text-foreground' },
   Pending: { icon: CircleNotchIcon, className: 'text-foreground', motion: 'animate-spin' },
   Sending: { icon: PaperPlaneTiltIcon, className: 'text-brand', motion: 'animate-pulse' },
   Failed: { icon: XCircleIcon, className: 'text-destructive' },
@@ -23,7 +23,15 @@ const STATUS: Record<Status, { icon: typeof CheckCircleIcon; className: string; 
 }
 
 /** One status glyph. The accessible name carries the words the badge used to show. */
-export const ContentStatusIcon = ({ state, className }: { state: string; className?: string }) => {
+export const ContentStatusIcon = ({
+  state,
+  className,
+  iconClassName = 'size-4'
+}: {
+  state: string
+  className?: string
+  iconClassName?: string
+}) => {
   const entry = STATUS[state as Status] ?? STATUS.Unknown
   const Icon = entry.icon
 
@@ -36,7 +44,7 @@ export const ContentStatusIcon = ({ state, className }: { state: string; classNa
     >
       <Icon
         aria-hidden='true'
-        className={cn('size-6', entry.motion, entry.motion && 'motion-reduce:animate-none')}
+        className={cn(iconClassName, entry.motion, entry.motion && 'motion-reduce:animate-none')}
         weight={state === 'Published' || state === 'Failed' || state === 'Draft' ? 'fill' : 'regular'}
       />
     </span>

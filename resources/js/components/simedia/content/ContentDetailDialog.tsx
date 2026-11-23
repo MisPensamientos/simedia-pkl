@@ -8,10 +8,11 @@ import {
   FlipHorizontalIcon,
   ImageSquareIcon,
   InstagramLogoIcon,
-  PlayCircleIcon,
+  PlayIcon,
   XIcon
 } from '@phosphor-icons/react'
 
+import { CardIconBadge } from '@/components/simedia/CardIconBadge'
 import CarouselArrow from '@/components/simedia/CarouselArrow'
 import CardFlip from '@/components/kokonutui/card-flip'
 import ContentPreview from '@/components/simedia/content/ContentPreview'
@@ -151,10 +152,9 @@ export const ContentDetailDialog = ({
         )}
 
         {content.content_type === 'Reels' ? (
-          <span className='bg-background/90 text-foreground absolute right-3 bottom-3 z-20 flex items-center gap-1 rounded-full px-2 py-1 text-xs shadow-sm'>
-            <PlayCircleIcon aria-hidden='true' className='size-3.5' weight='fill' />
-            Reel
-          </span>
+          <CardIconBadge label='Reel' className='absolute right-2 bottom-2 z-20'>
+            <PlayIcon aria-hidden='true' className='size-4' weight='fill' />
+          </CardIconBadge>
         ) : null}
 
         {many && (
