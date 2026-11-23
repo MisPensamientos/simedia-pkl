@@ -2,6 +2,7 @@
 
 namespace App\Console\Commands;
 
+use App\Exceptions\Publishing\ComposioException;
 use App\Models\InstagramAccount;
 use App\Services\Composio\InstagramAccountLifecycleService;
 use Illuminate\Console\Command;
@@ -57,6 +58,7 @@ class VerifyInstagramAccounts extends Command
         $connected = 0;
         $disconnected = 0;
         $error = 0;
+        $rateLimited = false;
         /** @var list<string> $flagged */
         $flagged = [];
 
@@ -104,6 +106,22 @@ class VerifyInstagramAccounts extends Command
                         $error++;
                         $flagged[] = "{$handle} (error)";
                     }
+                } catch (ComposioException $exception) {
+                    if ($exception->isRateLimited()) {
+                        $rateLimited = true;
+                        $this->warn("Rate limited by Composio after {$checked} account(s); stopping remaining checks.");
+
+                        break 2;
+                    }
+
+                    $error++;
+                    $handle = $account->displayHandle() ?: (string) $account->id;
+                    $flagged[] = "{$handle} (error)";
+
+                    Log::warning('accounts:verify failed for account', [
+                        'account_id' => $account->id,
+                        'message' => $exception->getMessage(),
+                    ]);
                 } catch (Throwable $exception) {
                     $error++;
                     $handle = $account->displayHandle() ?: (string) $account->id;
@@ -131,6 +149,10 @@ class VerifyInstagramAccounts extends Command
             $this->warn('Accounts requiring attention: '.implode(', ', $flagged));
         }
 
-        return self::SUCCESS;
+        if ($rateLimited) {
+            $this->warn('Run stopped early due to Composio rate limiting; remaining accounts were left untouched.');
+        }
+
+        return $rateLimited ? self::FAILURE : self::SUCCESS;
     }
 }

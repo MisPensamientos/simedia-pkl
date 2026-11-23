@@ -204,12 +204,22 @@ class InstagramAccountLifecycleService
 
     /**
      * Re-check an account against the provider.
+     *
+     * Throws `ComposioException` only when Composio rate-limits the call (HTTP 429), leaving the
+     * account untouched so the caller can stop and retry later. Any other provider error is
+     * recorded on the account and the updated row is returned.
+     *
+     * @throws ComposioException
      */
     public function verify(InstagramAccount $account): InstagramAccount
     {
         try {
             $detail = $this->client->getConnectedAccount((string) $account->connected_account_id);
         } catch (ComposioException $exception) {
+            if ($exception->isRateLimited()) {
+                throw $exception;
+            }
+
             return $this->markError($account, $exception->getMessage());
         }
 
@@ -228,6 +238,10 @@ class InstagramAccountLifecycleService
         try {
             $identity = $this->identities->resolve($account);
         } catch (ComposioException $exception) {
+            if ($exception->isRateLimited()) {
+                throw $exception;
+            }
+
             return $this->markError($account, $exception->getMessage(), $externalStatus);
         }
 

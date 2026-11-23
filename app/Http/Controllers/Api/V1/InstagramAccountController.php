@@ -84,9 +84,19 @@ class InstagramAccountController extends Controller
 
     public function verify(InstagramAccount $instagramAccount): JsonResponse
     {
-        return InstagramAccountResource::make($this->lifecycle->verify($instagramAccount))
-            ->response()
-            ->setStatusCode(200);
+        try {
+            $account = $this->lifecycle->verify($instagramAccount);
+        } catch (ComposioException $exception) {
+            if ($exception->isRateLimited()) {
+                return response()->json([
+                    'message' => 'Composio is rate limiting verification. Try again shortly.',
+                ], 429);
+            }
+
+            throw ValidationException::withMessages(['instagram_connection' => $exception->getMessage()]);
+        }
+
+        return InstagramAccountResource::make($account)->response()->setStatusCode(200);
     }
 
     /**

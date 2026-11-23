@@ -21,4 +21,10 @@ class ComposioException extends RuntimeException
     ) {
         parent::__construct($message, 0, $previous);
     }
+
+    /** True when Composio refused the call for rate limiting rather than the account failing. */
+    public function isRateLimited(): bool
+    {
+        return $this->statusCode === 429;
+    }
 }

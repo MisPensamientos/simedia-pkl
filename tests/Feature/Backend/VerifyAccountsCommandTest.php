@@ -171,3 +171,38 @@ test('account and limit options narrow which accounts are verified', function ()
     expect($third->refresh()->status)->toBe(InstagramAccount::STATUS_DISCONNECTED)
         ->and($oldest->refresh()->status)->toBe(InstagramAccount::STATUS_CONNECTED);
 });
+
+test('a 429 stops the run and leaves both accounts untouched', function () {
+    Http::fake([
+        'composio.test/api/v3.1/connected_accounts/ca_first' => Http::response(['message' => 'Too many requests'], 429),
+        'composio.test/api/v3.1/connected_accounts/ca_second' => Http::response([
+            'data' => ['id' => 'ca_second', 'status' => 'ACTIVE'],
+        ]),
+    ]);
+
+    $user = User::factory()->create();
+    $first = InstagramAccount::factory()->for($user)->create([
+        'connected_account_id' => 'ca_first',
+        'status' => InstagramAccount::STATUS_CONNECTED,
+        'last_verified_at' => now()->subDays(3),
+        'last_error' => null,
+    ]);
+    $second = InstagramAccount::factory()->for($user)->create([
+        'connected_account_id' => 'ca_second',
+        'status' => InstagramAccount::STATUS_CONNECTED,
+        'last_verified_at' => now()->subDays(2),
+        'last_error' => null,
+    ]);
+
+    $this->artisan('accounts:verify', ['--sleep' => 0])
+        ->expectsOutputToContain('Rate limited')
+        ->assertExitCode(1);
+
+    expect($first->refresh()->status)->toBe(InstagramAccount::STATUS_CONNECTED)
+        ->and($first->last_error)->toBeNull()
+        ->and($second->refresh()->status)->toBe(InstagramAccount::STATUS_CONNECTED)
+        ->and($second->last_error)->toBeNull();
+
+    Http::assertSent(fn ($request) => str_contains($request->url(), '/connected_accounts/ca_first'));
+    Http::assertNotSent(fn ($request) => str_contains($request->url(), '/connected_accounts/ca_second'));
+});

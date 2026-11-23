@@ -315,3 +315,25 @@ test('disconnecting still works when the provider cannot revoke the token', func
         // The token was not revoked, so the row must not claim it was.
         ->and($account->external_status)->not->toBe('REVOKED');
 });
+
+test('verifying a rate limited account returns 429 and does not change its status', function () {
+    Http::fake([
+        'composio.test/api/v3.1/connected_accounts/ca_123' => Http::response(['message' => 'Too many requests'], 429),
+    ]);
+
+    $user = User::factory()->create();
+    $account = InstagramAccount::factory()->for($user)->create([
+        'connected_account_id' => 'ca_123',
+        'status' => InstagramAccount::STATUS_CONNECTED,
+        'last_error' => null,
+    ]);
+
+    $this->actingAs($user)
+        ->postJson("/api/v1/instagram-accounts/{$account->id}/verify")
+        ->assertStatus(429);
+
+    $account->refresh();
+
+    expect($account->status)->toBe(InstagramAccount::STATUS_CONNECTED)
+        ->and($account->last_error)->toBeNull();
+});
