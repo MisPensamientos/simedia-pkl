@@ -3,6 +3,7 @@ import type { ContentAspect } from '@/types/narvia-types'
 export type DetailCardAspect = ContentAspect | '16/9'
 
 const CARD_MAX_HEIGHT = 'min(640px, calc(100dvh - 8rem))'
+const REELS_MAX_HEIGHT = 'min(820px, calc(100dvh - 3rem))'
 const CARD_FOOTER = 44
 
 /**
@@ -39,8 +40,9 @@ export const classifyDetailAspect = (width: number, height: number): DetailCardA
  */
 export const detailCardSize = (aspect: DetailCardAspect): { width: string; height: string } => {
   const maxWidth = aspect === '16/9' ? 720 : aspect === '1/1' ? 560 : 520
+  const maxHeight = aspect === '9/16' ? REELS_MAX_HEIGHT : CARD_MAX_HEIGHT
   const ratio = aspect === '16/9' ? 16 / 9 : aspect === '1/1' ? 1 : aspect === '9/16' ? 9 / 16 : 4 / 5
-  const width = `min(${maxWidth}px, calc((${CARD_MAX_HEIGHT} - ${CARD_FOOTER}px) * ${ratio}), calc(100vw - 2rem))`
+  const width = `min(${maxWidth}px, calc((${maxHeight} - ${CARD_FOOTER}px) * ${ratio}), calc(100vw - 2rem))`
   const height = `calc(${width} * ${(1 / ratio).toFixed(4)} + ${CARD_FOOTER}px)`
 
   return { width, height }
