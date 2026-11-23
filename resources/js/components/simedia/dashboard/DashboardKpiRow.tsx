@@ -19,12 +19,12 @@ export const DashboardKpiRow = ({ kpis }: { kpis: DashboardKpis }) => {
   ]
 
   return (
-    <div className='flex flex-col gap-3 sm:flex-row'>
+    <div className='grid grid-cols-2 gap-3 lg:grid-cols-4'>
       {cards.map((card) => (
         <Card key={card.label} size='sm' className='flex-1'>
           <CardHeader>
             <CardDescription>{card.label}</CardDescription>
-            <p className='font-mono text-2xl tabular-nums'>{card.value}</p>
+            <p className='font-mono text-xl tabular-nums sm:text-2xl'>{card.value}</p>
           </CardHeader>
         </Card>
       ))}

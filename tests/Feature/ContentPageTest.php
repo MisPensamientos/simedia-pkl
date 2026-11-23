@@ -69,14 +69,15 @@ test('the header carries no publish action and both tab branches open the dialog
         ->and(substr_count($page, 'onOpen={setSelectedId}'))->toBe(3);
 });
 
-test('the bottom nav carries every destination and no overflow menu', function () {
+test('the bottom nav carries four destinations and a More sheet', function () {
     $file = file_get_contents(resource_path('js/components/layout/BottomNav.tsx'));
 
-    // All four fit on a phone, so the More menu only added a second tap to Analytics.
     expect($file)->toContain('bottomNavItems.map')
+        ->and($file)->toContain('moreNavItems.map')
+        ->and($file)->toContain('>More<')
+        ->and($file)->toContain('SheetContent')
         ->and($file)->not->toContain('slice(')
-        ->and($file)->not->toContain('DropdownMenu')
-        ->and($file)->not->toContain("'More'");
+        ->and($file)->not->toContain('DropdownMenu');
 });
 
 test('the tabs carry the counts', function () {

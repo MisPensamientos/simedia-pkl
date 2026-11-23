@@ -14,6 +14,7 @@ import { Switch } from '@/components/ui/switch'
 import { Textarea } from '@/components/ui/textarea'
 import { TEMPLATE_SAMPLE_PHOTO_URL } from '@/configs/templates'
 import { contentRequest } from '@/lib/content-generation'
+import { cn } from '@/lib/utils'
 import { apiHeaders } from '@/lib/http'
 import { DEFAULT_TEXT_STYLE } from '@/lib/text-style'
 import { DEFAULT_FRAMING } from '@/lib/wizard'
@@ -74,6 +75,7 @@ export const TemplateBuilderDialog = ({
   const lastHistoryPush = useRef<number>(0)
   const [role, setRole] = useState<TemplateRole>('cover')
   const [aspect, setAspect] = useState<WizardAspect>('4/5')
+  const [mobilePane, setMobilePane] = useState<'preview' | 'edit'>('preview')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [instruction, setInstruction] = useState('')
@@ -315,8 +317,8 @@ export const TemplateBuilderDialog = ({
 
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className='flex h-[min(56rem,calc(100dvh-2rem))] flex-col overflow-hidden p-0 sm:max-w-5xl'>
-        <div className='border-border flex shrink-0 items-start justify-between border-b p-5 pr-12'>
+      <DialogContent className='flex h-[min(56rem,calc(100dvh-2rem))] flex-col overflow-hidden p-0 max-md:h-dvh max-md:max-h-dvh max-md:w-full max-md:max-w-none max-md:rounded-none sm:max-w-5xl'>
+        <div className='border-border flex shrink-0 items-start justify-between border-b p-4 pr-12 md:p-5'>
           <div className='flex flex-col gap-1'>
             <DialogTitle className='text-xl'>{template !== null ? 'Edit template' : 'Create template'}</DialogTitle>
             <DialogDescription>Upload a reference image, choose the input slots, then generate the overlay with AI Vision.</DialogDescription>
@@ -329,8 +331,13 @@ export const TemplateBuilderDialog = ({
           </div>
         </div>
 
-        <div className='grid min-h-0 flex-1 gap-0 overflow-hidden md:grid-cols-[minmax(0,1fr)_22rem]'>
-          <div className='bg-muted/40 flex min-h-[320px] flex-col items-center justify-center gap-4 overflow-auto p-5'>
+        <div className='border-border flex shrink-0 gap-1 border-b p-2 md:hidden'>
+          <Button type='button' size='sm' variant={mobilePane === 'preview' ? 'secondary' : 'ghost'} onClick={() => setMobilePane('preview')}>Preview</Button>
+          <Button type='button' size='sm' variant={mobilePane === 'edit' ? 'secondary' : 'ghost'} onClick={() => setMobilePane('edit')}>Edit</Button>
+        </div>
+
+        <div className='grid min-h-0 flex-1 gap-0 overflow-hidden md:grid-cols-[minmax(0,1fr)_19rem] lg:grid-cols-[minmax(0,1fr)_22rem]'>
+          <div className={cn('bg-muted/40 flex min-h-[320px] flex-col items-center justify-center gap-4 overflow-auto p-4 md:flex md:p-5', mobilePane === 'edit' && 'hidden')}>
             <div className='flex w-full items-center justify-between gap-3'>
               <div role='group' aria-label='Canvas ratio' className='bg-muted inline-flex items-center gap-1 rounded-full p-1'>
                 {RATIOS.map((item) => (
@@ -419,7 +426,7 @@ export const TemplateBuilderDialog = ({
             </div>
           </div>
 
-          <div className='min-h-0 overflow-y-auto border-l p-4'>
+          <div className={cn('min-h-0 overflow-y-auto border-l p-3 md:block md:p-4', mobilePane === 'preview' && 'hidden')}>
             <div className='flex flex-col gap-4'>
               {error !== null ? <p role='alert' className='text-destructive text-sm'>{error}</p> : null}
 

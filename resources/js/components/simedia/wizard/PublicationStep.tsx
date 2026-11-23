@@ -239,7 +239,7 @@ export const PublicationStep = ({
         )}
       </div>
 
-      <div className='no-scrollbar flex min-h-0 w-full min-w-0 flex-1 flex-col gap-3 overflow-y-auto md:flex-none md:w-[24rem]'>
+      <div className='no-scrollbar flex min-h-0 w-full min-w-0 flex-1 flex-col gap-3 overflow-y-auto md:flex-none md:w-[19.5rem] lg:w-[24rem]'>
         <div className='flex items-center gap-2'>
           {connected ? (
             <CheckCircleIcon aria-hidden='true' className='text-primary size-4 shrink-0' weight='fill' />

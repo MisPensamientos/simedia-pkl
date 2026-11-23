@@ -129,9 +129,9 @@ const Logs = () => {
         />
 
         <section className='border-border bg-card flex flex-col overflow-hidden rounded-xl border'>
-          <div className='border-border flex flex-wrap items-center gap-2 border-b p-3'>
+          <div className='border-border grid grid-cols-2 gap-2 border-b p-3 sm:flex sm:flex-wrap sm:items-center'>
             <Select value={status} onValueChange={(value) => visit(value ?? 'all', job)}>
-              <SelectTrigger size='sm' className='w-36' aria-label='Filter by status'>
+              <SelectTrigger size='sm' className='w-full sm:w-36' aria-label='Filter by status'>
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -144,7 +144,7 @@ const Logs = () => {
             </Select>
 
             <Select value={job} onValueChange={(value) => visit(status, value ?? 'all')}>
-              <SelectTrigger size='sm' className='w-48' aria-label='Filter by job'>
+              <SelectTrigger size='sm' className='w-full sm:w-48' aria-label='Filter by job'>
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -157,24 +157,26 @@ const Logs = () => {
               </SelectContent>
             </Select>
 
-            <span className='text-muted-foreground ml-1 inline-flex items-center gap-1.5 text-xs'>
-              <span className={cn('relative flex size-2', active && 'animate-pulse')}>
-                <span className={cn('absolute inline-flex size-full rounded-full', active ? 'bg-brand' : 'bg-muted-foreground')} />
+            <div className='col-span-2 flex items-center justify-between gap-2 sm:ml-auto sm:justify-end'>
+              <span className='text-muted-foreground inline-flex items-center gap-1.5 text-xs'>
+                <span className={cn('relative flex size-2', active && 'animate-pulse')}>
+                  <span className={cn('absolute inline-flex size-full rounded-full', active ? 'bg-brand' : 'bg-muted-foreground')} />
+                </span>
+                Live
               </span>
-              Live
-            </span>
 
-            <Button
-              type='button'
-              variant='outline'
-              size='sm'
-              className='ml-auto'
-              onClick={() => void clear()}
-              disabled={clearing || logs.length === 0}
-            >
-              <TrashIcon aria-hidden='true' />
-              {clearing ? 'Clearing…' : 'Clear'}
-            </Button>
+              <Button
+                type='button'
+                variant='outline'
+                size='sm'
+                className='h-11 sm:h-8'
+                onClick={() => void clear()}
+                disabled={clearing || logs.length === 0}
+              >
+                <TrashIcon aria-hidden='true' />
+                {clearing ? 'Clearing…' : 'Clear'}
+              </Button>
+            </div>
           </div>
 
           {error !== null ? (

@@ -231,7 +231,8 @@ test('the draft strip scrolls horizontally', function () {
     expect($file)->toContain('overflow-x-auto')
         ->and($file)->toContain('snap-x')
         ->and($file)->toContain('no-scrollbar')
-        ->and($file)->toContain('w-[212px]')
+        ->and($file)->toContain('w-[168px]')
+        ->and($file)->toContain('sm:w-[212px]')
         ->and($file)->toContain('MediaTile')
         ->and($file)->toContain('onOpen')
         ->and($file)->not->toContain("from '@inertiajs/react'");

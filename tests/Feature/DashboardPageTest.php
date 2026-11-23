@@ -39,7 +39,7 @@ test('the attention strip hides itself and the kpi row states four totals', func
         ->and($row)->toContain("label: 'In process'")
         ->and($row)->toContain("label: 'Needs attention'")
         ->and($row)->toContain('of ')
-        ->and($row)->toContain('flex flex-col gap-3 sm:flex-row')
+        ->and($row)->toContain('grid grid-cols-2 gap-3 lg:grid-cols-4')
         ->and($row)->toContain("className='flex-1'")
         ->and($row)->toContain("size='sm'");
 });

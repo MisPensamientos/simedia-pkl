@@ -36,7 +36,7 @@ test('the kpi row states likes, comments, views and posts in one flex row', func
         ->and($file)->toContain("label: 'Views'")
         ->and($file)->toContain("label: 'Total posts'")
         ->and($file)->toContain('formatCount')
-        ->and($file)->toContain('flex flex-col gap-3 sm:flex-row')
+        ->and($file)->toContain('grid grid-cols-2 gap-3 lg:grid-cols-4')
         ->and($file)->toContain("className='flex-1'")
         ->and($file)->toContain("size='sm'")
         // The number must print for zero as well, so a truthiness guard around it is a bug.

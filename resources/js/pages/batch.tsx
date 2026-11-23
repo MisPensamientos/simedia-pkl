@@ -398,7 +398,7 @@ const BatchPage = ({
         />
 
         {!active ? (
-          <div className='grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_320px]'>
+          <div className='grid items-start gap-6 pb-44 lg:grid-cols-[minmax(0,1fr)_320px] lg:pb-0'>
             <div className='flex min-w-0 flex-col gap-4'>
               <BatchStepCard
                 step={1}
@@ -568,7 +568,7 @@ const BatchPage = ({
                     key={batch.id}
                     type='button'
                     onClick={() => void openBatch(batch.id)}
-                    className='border-border bg-card hover:border-foreground/30 focus-visible:ring-ring flex flex-col gap-3 rounded-xl border p-4 text-left transition-colors focus-visible:ring-2 focus-visible:outline-none'
+                    className='border-border bg-card hover:border-foreground/30 focus-visible:ring-ring flex min-w-0 flex-col gap-3 overflow-hidden rounded-xl border p-4 text-left transition-colors focus-visible:ring-2 focus-visible:outline-none'
                   >
                     <div className='flex items-start justify-between gap-2'>
                       <div className='flex min-w-0 flex-col gap-0.5'>

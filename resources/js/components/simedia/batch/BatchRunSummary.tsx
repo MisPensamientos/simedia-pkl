@@ -91,7 +91,7 @@ export const BatchRunSummary = ({
         <div className='mt-4'>{cta}</div>
       </div>
 
-      <div className='bg-background/95 border-border sticky bottom-3 z-20 rounded-xl border p-3 shadow-lg backdrop-blur lg:hidden'>
+      <div className='bg-background/95 border-border fixed inset-x-3 bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-30 rounded-xl border p-3 shadow-lg backdrop-blur md:bottom-3 lg:hidden'>
         <p className='text-muted-foreground mb-2 text-xs'>{ready ? `Ready to generate ${selectedAccounts.length} draft${selectedAccounts.length === 1 ? '' : 's'}` : reason}</p>
         {cta}
       </div>

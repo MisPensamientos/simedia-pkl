@@ -174,7 +174,7 @@ const WeekGrid = ({
   onCancel?: (publicationId: number) => void
   onTimeChange?: (publicationId: number, time: string) => void
 }) => (
-  <div className='hidden grid-cols-7 gap-2.5 lg:grid'>
+  <div className='hidden grid-cols-7 gap-2.5 md:grid'>
     {columns.map((column, index) => {
       const isToday = column.date === today
       const isPast = column.date < today
@@ -299,7 +299,7 @@ const MonthGrid = ({
   const monthOf = month.slice(0, 7)
 
   return (
-    <div className='hidden flex-col gap-1 lg:flex'>
+    <div className='hidden flex-col gap-1 md:flex'>
       <div className='grid grid-cols-7 gap-1'>
         {DAY_SHORT.map((label) => (
           <span key={label} className='text-muted-foreground py-1 text-center text-xs'>
@@ -377,14 +377,14 @@ const ListView = ({
 
   if (filled.length === 0) {
     return (
-      <p className='text-muted-foreground hidden rounded-lg border border-dashed p-6 text-center text-sm lg:block'>
+      <p className='text-muted-foreground hidden rounded-lg border border-dashed p-6 text-center text-sm md:block'>
         Nothing is scheduled yet. Pick a day and add a draft.
       </p>
     )
   }
 
   return (
-    <div className='hidden flex-col gap-6 lg:flex'>
+    <div className='hidden flex-col gap-6 md:flex'>
       {filled.map((column) => (
         <section key={column.date} className='flex flex-col gap-2'>
           <h2 className='text-sm font-medium'>{dayLabel(column.date)}</h2>
@@ -444,7 +444,7 @@ const PhoneDay = ({
   return (
     <section
       aria-label={dayLabel(column.date)}
-      className='border-border flex flex-col gap-2 rounded-lg border p-3 lg:hidden'
+      className='border-border flex flex-col gap-2 rounded-lg border p-3 md:hidden'
       {...dropHandlers(column.date, setOver, onDrop, onMovePublication)}
     >
       <div className='flex items-center justify-between gap-2'>
@@ -633,12 +633,12 @@ export const ScheduleCalendar = ({
             Hide published
           </Button>
 
-          {/* Below `lg` there is no room for a week of columns, so the day panel is the only view. */}
+          {/* Below `md` there is no room for a week of columns, so the day panel is the only view. */}
           <div
             ref={tabs}
             role='tablist'
             aria-label='Calendar view'
-            className='bg-muted hidden items-center gap-0.5 rounded-md p-0.5 lg:flex'
+            className='bg-muted hidden items-center gap-0.5 rounded-md p-0.5 md:flex'
           >
             {VIEWS.map((entry) => (
               <Button
@@ -702,7 +702,7 @@ export const ScheduleCalendar = ({
         />
       ) : null}
 
-      <div className='flex flex-col gap-3 lg:hidden'>
+      <div className='flex flex-col gap-3 md:hidden'>
         <div className='grid grid-cols-7 gap-1'>
           {columns.map((column) => {
             const isToday = column.date === today

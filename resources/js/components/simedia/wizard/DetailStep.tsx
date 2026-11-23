@@ -338,7 +338,7 @@ export const DetailStep = ({
         value={activeTab}
         // Base UI's value is `string | number | null`; the only values rendered here are ours.
         onValueChange={(next) => setTab(next as DetailTabKey)}
-        className='flex min-h-0 w-full min-w-0 flex-1 flex-col gap-2 overflow-hidden md:flex-none md:w-[24rem]'
+        className='flex min-h-0 w-full min-w-0 flex-1 flex-col gap-2 overflow-hidden md:flex-none md:w-[19.5rem] lg:w-[24rem]'
       >
         <TabsList variant='line' aria-label='Detail sections' className='h-auto min-h-14 w-full shrink-0 p-1'>
           {tabs.map((item) => (

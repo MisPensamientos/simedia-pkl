@@ -57,7 +57,7 @@ test('accounts page renders with three kpi cards in a flex row', function () {
     expect($page)->toContain("label: 'Total accounts'")
         ->and($page)->toContain("label: 'Connected'")
         ->and($page)->toContain("label: 'Disconnected'")
-        ->and($page)->toContain("className='flex flex-col gap-3 sm:flex-row'")
+        ->and($page)->toContain("className='grid grid-cols-2 gap-3 lg:grid-cols-4'")
         ->and($page)->toContain("className='flex-1'")
         // Rows arrive with the page now; the sample module no longer supplies them.
         ->and($page)->toContain('usePage<AccountsPageProps>');

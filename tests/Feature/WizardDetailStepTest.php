@@ -3,7 +3,7 @@
 test('detail step splits canvas and a scrolling editor column', function () {
     $file = file_get_contents(resource_path('js/components/simedia/wizard/DetailStep.tsx'));
 
-    expect($file)->toContain('w-[24rem]')
+    expect($file)->toContain('md:w-[19.5rem] lg:w-[24rem]')
         ->and($file)->not->toContain('The copy may be longer than its space')
         ->and($file)->toContain('overflow-y-auto')
         ->and($file)->toContain('TemplateSlide')
@@ -276,10 +276,10 @@ test('the caption field is taller without widening the editor column', function 
     $detail = file_get_contents(resource_path('js/components/simedia/wizard/DetailStep.tsx'));
     $field = file_get_contents(resource_path('js/components/simedia/wizard/TextField.tsx'));
 
-    expect($detail)->toContain('md:w-[24rem]')
+    expect($detail)->toContain('md:w-[19.5rem] lg:w-[24rem]')
         ->and($detail)->not->toContain('md:w-[28rem]')
         ->and($detail)->toContain("className='flex h-full min-h-0 flex-col gap-4'")
         ->and($detail)->toContain("scrollAreaClassName='h-auto min-h-[16rem] flex-1'")
         ->and($field)->toContain('scrollAreaClassName')
-        ->and($field)->toContain("h-[10rem]");
+        ->and($field)->toContain('h-[10rem]');
 });

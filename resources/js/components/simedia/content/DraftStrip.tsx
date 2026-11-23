@@ -123,7 +123,7 @@ export const DraftStrip = ({
             const handle = accounts.find((entry) => entry.id === content.targets?.[0]?.account_id)?.handle ?? null
 
             return (
-            <li key={content.id} className='w-[212px] shrink-0 snap-start'>
+            <li key={content.id} className='w-[168px] shrink-0 snap-start sm:w-[212px]'>
               <MediaTile
                 title={content.title}
                 imageUrl={content.media_url ?? content.targets?.[0]?.preview_url ?? null}

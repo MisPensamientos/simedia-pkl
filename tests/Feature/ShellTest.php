@@ -41,9 +41,10 @@ test('nav config puts create in the header on mobile', function () {
     $bottomNav = file_get_contents(resource_path('js/components/layout/BottomNav.tsx'));
     $header = file_get_contents(resource_path('js/components/layout/Header.tsx'));
 
-    // On a phone the bottom bar holds four destinations; Create moved up into the header.
+    // On a phone the bottom bar holds four destinations plus More; Create moved up into the header.
     expect($nav)->toContain('export const bottomNavItems')
-        ->and($nav)->toContain("item.href !== '/simedia/content/create'")
+        ->and($nav)->toContain('MOBILE_PRIMARY')
+        ->and($nav)->toContain('moreNavItems')
         ->and($nav)->toContain('PlusIcon')
         ->and($nav)->toContain('export const createIconWeight')
         ->and($bottomNav)->toContain('bottomNavItems')

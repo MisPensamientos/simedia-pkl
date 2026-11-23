@@ -32,12 +32,13 @@ export const navItems: NavItem[] = [
  * the bottom bar holds the other four. Both bars read this list rather than slicing `navItems`, so removing a
  * destination from one never silently moves it into the other.
  */
-export const bottomNavItems: NavItem[] = navItems.filter(
-  (item) =>
-    item.href !== '/simedia/content/create' &&
-    item.href !== '/simedia/analytics' &&
-    item.href !== '/simedia/sentiment'
-)
+const MOBILE_PRIMARY = ['/simedia/home', '/simedia/content', '/simedia/schedule', '/simedia/accounts']
+const MOBILE_MORE = ['/simedia/batch', '/simedia/analytics', '/simedia/sentiment', '/simedia/templates', '/simedia/logs']
+
+export const bottomNavItems: NavItem[] = navItems.filter((item) => MOBILE_PRIMARY.includes(item.href))
+
+/** The destinations that do not fit in the five-slot phone bar. */
+export const moreNavItems: NavItem[] = navItems.filter((item) => MOBILE_MORE.includes(item.href))
 
 /**
  * Create draws a `+`, a stroke glyph with nothing to fill: the filled weight other destinations use

@@ -237,12 +237,12 @@ const Accounts = () => {
         }
         />
 
-        <div className='flex flex-col gap-3 sm:flex-row'>
+        <div className='grid grid-cols-2 gap-3 lg:grid-cols-4'>
           {kpis.map((kpi) => (
             <Card key={kpi.label} size='sm' className='flex-1'>
               <CardHeader>
                 <CardDescription>{kpi.label}</CardDescription>
-                <p className='font-mono text-2xl tabular-nums'>{kpi.value}</p>
+                <p className='font-mono text-xl tabular-nums sm:text-2xl'>{kpi.value}</p>
               </CardHeader>
             </Card>
           ))}
@@ -257,7 +257,30 @@ const Accounts = () => {
             />
           </div>
         ) : (
-          <ScrollArea orientation='horizontal' className='border-border rounded-lg border'>
+          <>
+            <div className='flex flex-col gap-2 sm:hidden'>
+              {rows.map((row) => (
+                <button
+                  key={row.id}
+                  type='button'
+                  onClick={() => setSelectedId(row.id)}
+                  aria-label={`View ${row.handle} details`}
+                  className='border-border hover:bg-muted/40 focus-visible:bg-muted/40 flex min-h-16 w-full items-center gap-3 rounded-xl border p-3 text-left outline-none'
+                >
+                  <AccountAvatar src={row.profilePictureUrl} className='size-9' />
+                  <span className='flex min-w-0 flex-1 flex-col gap-0.5'>
+                    <span className='truncate text-sm font-medium'>{row.handle}</span>
+                    <span className='text-muted-foreground truncate text-xs'>{row.location}</span>
+                  </span>
+                  <span className='flex shrink-0 items-center gap-1.5 text-xs'>
+                    <span aria-hidden='true' className={cn('size-1.5 rounded-full', row.connected ? 'bg-brand' : 'bg-destructive')} />
+                    {row.connected ? 'Connected' : 'Disconnected'}
+                  </span>
+                </button>
+              ))}
+            </div>
+
+            <ScrollArea orientation='horizontal' className='border-border hidden rounded-lg border sm:block'>
             {/* Fixed layout: the handle is `truncate`, so auto layout would size the column to the
                 longest name. On `sm` the columns split 48/32/20, so Location has room for
                 `Kepulauan Bangka Belitung` and Account stops taking half the table; the phone
@@ -311,7 +334,8 @@ const Accounts = () => {
                 ))}
               </tbody>
             </table>
-          </ScrollArea>
+            </ScrollArea>
+          </>
         )}
 
         <AccountDetailDialog

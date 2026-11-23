@@ -38,7 +38,7 @@ const Shell = ({ children, sidebarPinned, onToggleSidebar }: { children: ReactNo
         <SidebarNav pathname={pathname} pinned={sidebarPinned} />
 
         <SidebarInset className='flex min-w-0 flex-1 flex-col'>
-          <div id='main-content' tabIndex={-1} className='size-full flex-1 px-4 py-6 sm:px-6'>
+          <div id='main-content' tabIndex={-1} className='size-full flex-1 px-4 pt-6 pb-24 sm:px-6 md:pb-6'>
             <div className='mx-auto w-full max-w-6xl'>{children}</div>
           </div>
           <Footer />

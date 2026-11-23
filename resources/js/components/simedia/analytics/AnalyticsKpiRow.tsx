@@ -23,12 +23,12 @@ export const AnalyticsKpiRow = ({
   ]
 
   return (
-    <div className='flex flex-col gap-3 sm:flex-row'>
+    <div className='grid grid-cols-2 gap-3 lg:grid-cols-4'>
       {kpis.map((kpi) => (
         <Card key={kpi.label} size='sm' className='flex-1'>
           <CardHeader>
             <CardDescription>{kpi.label}</CardDescription>
-            <p className='font-mono text-2xl tabular-nums'>{formatCount(kpi.value)}</p>
+            <p className='font-mono text-xl tabular-nums sm:text-2xl'>{formatCount(kpi.value)}</p>
           </CardHeader>
         </Card>
       ))}
