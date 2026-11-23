@@ -572,7 +572,7 @@ export const DetailStep = ({
           </TabsContent>
 
           <TabsContent value='caption'>
-            <div className='flex flex-col gap-4'>
+            <div className='flex h-full min-h-0 flex-col gap-4'>
               <TextField
                 fieldKey='slide_body'
                 label='Caption'
@@ -586,6 +586,8 @@ export const DetailStep = ({
                 showSize={false}
                 idPrefix='text-field-caption'
                 invalid={isInvalid('text-field-caption')}
+                className='min-h-0 flex-1'
+                scrollAreaClassName='h-auto min-h-[16rem] flex-1'
               />
 
               <label className='flex items-center gap-2 text-xs'>

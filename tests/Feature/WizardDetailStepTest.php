@@ -259,8 +259,27 @@ test('draw this slide receives selectedVersionId from edited and AI-generated dr
     $wizardLib = file_get_contents(resource_path('js/lib/wizard.ts'));
     $generation = file_get_contents(resource_path('js/lib/content-generation.ts'));
     $flow = file_get_contents(resource_path('js/components/simedia/create/CreateFlow.tsx'));
+    $mediaTab = file_get_contents(resource_path('js/components/simedia/wizard/DetailMediaTab.tsx'));
+    $detail = file_get_contents(resource_path('js/components/simedia/wizard/DetailStep.tsx'));
 
     expect($wizardLib)->toContain('selectedVersionId:')
         ->and($generation)->toContain('versionId: aiVersionId')
-        ->and($flow)->toContain('selectedVersionId: ai.versionId !== undefined ? String(ai.versionId) : null');
+        ->and($generation)->toContain("'/api/v1/images/generate'")
+        ->and($flow)->toContain('selectedVersionId: ai.versionId !== undefined ? String(ai.versionId) : null')
+        ->and($detail)->toContain('manualMode={')
+        ->and($mediaTab)->toContain('Visual prompt')
+        ->and($mediaTab)->toContain('generateSlideImage')
+        ->and($mediaTab)->not->toContain('Save the draft first, then this slide can be drawn.');
+});
+
+test('the caption field is taller without widening the editor column', function () {
+    $detail = file_get_contents(resource_path('js/components/simedia/wizard/DetailStep.tsx'));
+    $field = file_get_contents(resource_path('js/components/simedia/wizard/TextField.tsx'));
+
+    expect($detail)->toContain('md:w-[24rem]')
+        ->and($detail)->not->toContain('md:w-[28rem]')
+        ->and($detail)->toContain("className='flex h-full min-h-0 flex-col gap-4'")
+        ->and($detail)->toContain("scrollAreaClassName='h-auto min-h-[16rem] flex-1'")
+        ->and($field)->toContain('scrollAreaClassName')
+        ->and($field)->toContain("h-[10rem]");
 });

@@ -23,6 +23,7 @@ export const TextField = ({
   onPercentChange,
   maxRows = 6,
   scrollable = false,
+  scrollAreaClassName,
   placeholder,
   showSize = true,
   hint,
@@ -48,6 +49,8 @@ export const TextField = ({
   maxRows?: number
   /** Put the textarea in the shadcn ScrollArea once it reaches its visible height. */
   scrollable?: boolean
+  /** Extra height/overflow classes for the scrollable textarea wrapper. */
+  scrollAreaClassName?: string
   placeholder?: string
   showSize?: boolean
   /** Small trailing note beside the label, e.g. "(optional)". */
@@ -140,7 +143,7 @@ export const TextField = ({
         ) : null}
       </div>
 
-      {scrollable ? <ScrollArea className='h-[10rem]'>{textarea}</ScrollArea> : textarea}
+      {scrollable ? <ScrollArea className={cn('h-[10rem]', scrollAreaClassName)}>{textarea}</ScrollArea> : textarea}
 
       {showSize && (
         <div className='flex flex-col gap-1.5'>
