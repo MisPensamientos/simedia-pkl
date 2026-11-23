@@ -140,8 +140,7 @@ test('analytics filters through the same single control as content', function ()
     expect($page)->toContain('<ContentFilters')
         ->and($page)->toContain('setFilters(DEFAULT_FILTERS)')
         ->and($page)->toContain('filterActive')
-        // Filtering by platform needs the handle-to-platform map the account rows carry.
-        ->and($page)->toContain('accountRows')
+        ->and($page)->toContain('serverAccounts')
         // One trigger on the page; the three axes are groups inside its panel.
         ->and($filters)->toContain('PopoverTrigger')
         ->and($filters)->toContain('All accounts')

@@ -34,7 +34,6 @@ test('analytics sends the collections and one metric row per published content',
             ->has('contents')
             ->has('publications')
             ->has('accounts')
-            ->has('accountRows')
             ->has('metrics', 1)
             ->where('metrics.0.content_id', $content->id)
             ->where('metrics.0.likes', 12)

@@ -28,7 +28,6 @@ test('the dashboard receives the same collections the content page builds from',
             ->has('contents', 1)
             ->has('publications', 1)
             ->has('accounts', 1)
-            ->has('accountRows', 1)
         );
 });
 
@@ -42,6 +41,5 @@ test('the dashboard never counts another users rows', function () {
         ->assertInertia(fn (Assert $page) => $page
             ->has('contents', 0)
             ->has('accounts', 0)
-            ->has('accountRows', 0)
         );
 });

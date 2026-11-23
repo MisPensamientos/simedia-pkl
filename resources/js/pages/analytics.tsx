@@ -23,8 +23,8 @@ import { STATE_LABEL, buildPublicationGrid, findPublicationRow, publishedAt, sli
 import { relativeTime } from '@/lib/relative-time'
 import { cn } from '@/lib/utils'
 import AppLayout from '@/layouts/AppLayout'
+import { apiHeaders } from '@/lib/http'
 import type { Platform } from '@/configs/platforms'
-import type { AccountRow } from '@/lib/accounts'
 import type { Content, InstagramAccount, MetricPoint, PostMetric, Publication } from '@/types/narvia-types'
 
 /** Everything the page plots, sent with the page. */
@@ -32,7 +32,6 @@ type AnalyticsPageProps = {
   contents: Content[]
   publications: Publication[]
   accounts: InstagramAccount[]
-  accountRows: AccountRow[]
   metrics: PostMetric[]
   series: Record<string, MetricPoint[]>
   lastDay: string
@@ -49,7 +48,7 @@ type AnalyticsPageProps = {
  * shortcut: loading and error states are unreachable without the API, add them with the fetch.
  */
 const Analytics = () => {
-  const { contents, publications, accounts: serverAccounts, accountRows, metrics, series, lastDay } =
+  const { contents, publications, accounts: serverAccounts, metrics, series, lastDay } =
     usePage<AnalyticsPageProps>().props
 
   useDayRollover(lastDay)
@@ -61,7 +60,7 @@ const Analytics = () => {
   const metricsById = new Map(metrics.map((row) => [row.content_id, row]))
 
   // Series and metrics travel with the poll, or both charts blank on the first refresh.
-  usePublicationWatch(publications, ['contents', 'publications', 'accounts', 'accountRows', 'metrics', 'series'])
+  usePublicationWatch(publications, ['contents', 'publications', 'accounts', 'metrics', 'series'])
 
   const days = TIME_RANGES.find((range) => range.value === filters.days)?.days ?? null
   // The charts always have a window: they plot a fixed number of days, so "all time" would either
@@ -75,12 +74,12 @@ const Analytics = () => {
   const selectedPlatform =
     filters.platform === 'all'
       ? null
-      : (accountRows.find((row) => row.handle === selectedHandle)?.platform ?? 'instagram')
+      : ((serverAccounts.find((row) => row.handle === selectedHandle)?.platform ?? 'instagram') as Platform['value'])
 
   const accountHandle = (accountId: string | null): string | null =>
     serverAccounts.find((account) => account.id === accountId)?.handle ?? null
   const handlePlatform = (handle: string | null): Platform['value'] =>
-    accountRows.find((row) => row.handle === handle)?.platform ?? 'instagram'
+    (serverAccounts.find((row) => row.handle === handle)?.platform ?? 'instagram') as Platform['value']
 
   const rows = grid.published.filter((row) => {
     // The heading says "Published posts", and All time removes the only other bound: without this,
@@ -154,7 +153,13 @@ const Analytics = () => {
   // the card says "the last 90 days" rather than "all time" because that is what it is drawing.
   const rangeLabel = `the last ${chartDays} days`
 
-  const accounts = accountRows.filter((account) => account.platform === 'instagram')
+  const accounts = serverAccounts
+    .filter((account) => (account.platform ?? 'instagram') === 'instagram')
+    .map((account) => ({
+      id: account.id,
+      handle: account.handle,
+      platform: (account.platform ?? 'instagram') as Platform['value']
+    }))
   const filterActive =
     filters.accountId !== 'all' || filters.platform !== 'all' || filters.days !== 'all'
 
@@ -168,13 +173,7 @@ const Analytics = () => {
     try {
       const response = await fetch('/api/v1/analytics/refresh', {
         method: 'POST',
-        headers: {
-          Accept: 'application/json',
-          'Content-Type': 'application/json',
-          'X-Requested-With': 'XMLHttpRequest',
-          // `(?:^|;\s*)` anchors the name so the logout cookie `XSRF-TOKEN-DELETED` is not read.
-          'X-XSRF-TOKEN': decodeURIComponent(document.cookie.match(/(?:^|;\s*)XSRF-TOKEN=([^;]+)/)?.[1] ?? '')
-        },
+        headers: apiHeaders(),
         body: JSON.stringify({})
       })
 

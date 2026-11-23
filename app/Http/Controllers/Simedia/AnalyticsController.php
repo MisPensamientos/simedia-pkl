@@ -3,7 +3,6 @@
 namespace App\Http\Controllers\Simedia;
 
 use App\Http\Controllers\Controller;
-use App\Http\Resources\Api\V1\AccountRowResource;
 use App\Http\Resources\Api\V1\ContentResource;
 use App\Http\Resources\Api\V1\InstagramAccountResource;
 use App\Http\Resources\Api\V1\PublicationResource;
@@ -12,6 +11,7 @@ use App\Services\Analytics\PublicationInsightRefresher;
 use App\Services\Cache\SimediaCache;
 use App\Services\Content\UserWorkspaceQuery;
 use App\Services\Logging\JobLogRecorder;
+use App\Support\AppTimezone;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
@@ -57,7 +57,7 @@ class AnalyticsController extends Controller
         $publications = $workspace->publications($userId);
         $accounts = $workspace->accounts($userId);
 
-        $today = now('Asia/Makassar');
+        $today = AppTimezone::now();
         $lastDay = $today->toDateString();
         $analytics = Cache::remember($cache->analyticsKey($userId, $lastDay), now()->addMinutes(5), function () use ($userId, $lastDay, $today): array {
             $days = [];
@@ -133,7 +133,6 @@ class AnalyticsController extends Controller
             'contents' => ContentResource::collection($contents)->resolve(),
             'publications' => PublicationResource::collection($publications)->resolve(),
             'accounts' => InstagramAccountResource::collection($accounts)->resolve(),
-            'accountRows' => AccountRowResource::collection($accounts)->resolve(),
             'metrics' => $analytics['metrics'],
             'series' => $analytics['series'],
             'lastDay' => $lastDay,

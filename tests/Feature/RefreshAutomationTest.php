@@ -50,13 +50,12 @@ test('every page that shows a publication status keeps it fresh', function () {
     expect($schedule)->toContain("from '@/hooks/use-publication-watch'")
         ->and($schedule)->toContain('usePublicationWatch(propPublications')
         ->and($schedule)->toContain("['contents', 'publications']")
-        // Dashboard composes accountRows, so its partial reload must carry them as well.
         ->and($dashboard)->toContain('usePublicationWatch(')
-        ->and($dashboard)->toContain("['contents', 'publications', 'accounts', 'accountRows']")
+        ->and($dashboard)->toContain("['contents', 'publications', 'accounts']")
         // Analytics plots series and metrics; a reload that drops them blanks both charts.
         ->and($analytics)->toContain('usePublicationWatch(')
         ->and($analytics)->toContain(
-            "['contents', 'publications', 'accounts', 'accountRows', 'metrics', 'series']"
+            "['contents', 'publications', 'accounts', 'metrics', 'series']"
         );
 });
 

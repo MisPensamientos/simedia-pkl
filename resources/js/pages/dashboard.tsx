@@ -17,7 +17,6 @@ import { useDayRollover } from '@/hooks/use-day-rollover'
 import { usePublicationWatch } from '@/hooks/use-publication-watch'
 import { buildPublicationGrid, findPublicationRow } from '@/lib/content-grid'
 import { dashboardSnapshot } from '@/lib/dashboard'
-import type { AccountRow } from '@/lib/accounts'
 import type { Content, InstagramAccount, Publication } from '@/types/narvia-types'
 
 /** The collections the dashboard summarises, sent with the page. */
@@ -25,7 +24,6 @@ type DashboardPageProps = {
   contents: Content[]
   publications: Publication[]
   accounts: InstagramAccount[]
-  accountRows: AccountRow[]
   lastDay: string
 }
 
@@ -40,19 +38,19 @@ type DashboardPageProps = {
  */
 const Dashboard = () => {
   const { openCreate } = useCreate()
-  const { contents, publications, accounts: serverAccounts, accountRows, lastDay } = usePage<DashboardPageProps>().props
+  const { contents, publications, accounts: serverAccounts, lastDay } = usePage<DashboardPageProps>().props
 
   useDayRollover(lastDay)
   const [selectedId, setSelectedId] = useState<number | null>(null)
 
   const grid = buildPublicationGrid(contents, publications, serverAccounts)
   const accounts = {
-    total: accountRows.length,
-    connected: accountRows.filter((row) => row.connected).length
+    total: serverAccounts.length,
+    connected: serverAccounts.filter((row) => row.connected).length
   }
   const snapshot = dashboardSnapshot(grid, accounts, lastDay)
 
-  usePublicationWatch(publications, ['contents', 'publications', 'accounts', 'accountRows'])
+  usePublicationWatch(publications, ['contents', 'publications', 'accounts'])
 
   const selected = selectedId === null ? null : findPublicationRow(grid, String(selectedId))
   const selectedAccount =
