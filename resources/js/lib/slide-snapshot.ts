@@ -34,7 +34,7 @@ export type SlideSnapshot = {
 
 /** The design canvas' height, derived from the ratio the draft chose. */
 const slideHeight = (aspect: WizardAspect): number =>
-  Math.round(CANVAS_WIDTH * (aspect === '9/16' ? 16 / 9 : aspect === '1/1' ? 1 : aspect === '16/9' ? 9 / 16 : 5 / 4))
+  Math.round(CANVAS_WIDTH * (aspect === '9/16' ? 16 / 9 : aspect === '1/1' ? 1 : 5 / 4))
 
 /**
  * Draw one slide off-screen and answer it as a PNG.

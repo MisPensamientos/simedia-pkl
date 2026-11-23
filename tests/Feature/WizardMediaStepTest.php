@@ -196,7 +196,8 @@ test('all media use one flexible ratio catalogue with square defaults', function
     $wizard = file_get_contents(resource_path('js/components/simedia/wizard/CreateWizard.tsx'));
 
     expect($crop)->toContain('ratiosFor(format)')
-        ->and($crop)->toContain("aspect === '16/9'")
+        ->and($crop)->not->toContain("aspect === '16/9'")
+        ->and($lib)->not->toContain("value: '16/9'")
         ->and($crop)->toContain('Reels are native 9:16')
         ->and($crop)->not->toContain('ratioLocked')
         ->and($wizard)->toContain("aspect: '1/1'")

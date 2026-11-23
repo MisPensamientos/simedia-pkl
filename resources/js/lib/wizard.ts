@@ -163,7 +163,6 @@ export const formatForMediaCount = (count: number): WizardFormat => (count <= 1 
 export const RATIOS = [
   { value: '1/1', label: '1:1' },
   { value: '4/5', label: '4:5' },
-  { value: '16/9', label: '16:9' },
   { value: '9/16', label: '9:16' }
 ] as const
 
@@ -322,8 +321,6 @@ export const canvasContainClass = (aspect: WizardAspect): string => {
       return 'h-[min(100cqh,calc(100cqw*5/4))]! w-[min(100cqw,calc(100cqh*4/5))]!'
     case '9/16':
       return 'h-[min(100cqh,calc(100cqw*16/9))]! w-[min(100cqw,calc(100cqh*9/16))]!'
-    case '16/9':
-      return 'h-[min(100cqh,calc(100cqw*9/16))]! w-[min(100cqw,calc(100cqh*16/9))]!'
   }
 }
 

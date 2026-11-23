@@ -1,7 +1,7 @@
 import type { WizardAspect } from '@/types/wizard'
 
 const aspectRatio = (aspect: WizardAspect): number =>
-  aspect === '1/1' ? 1 : aspect === '9/16' ? 9 / 16 : aspect === '16/9' ? 16 / 9 : 4 / 5
+  aspect === '1/1' ? 1 : aspect === '9/16' ? 9 / 16 : 4 / 5
 
 /**
  * One frame of a local video as a full-resolution data URL.

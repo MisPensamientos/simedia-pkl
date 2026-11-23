@@ -132,7 +132,6 @@ class VideoRenderer
         return match ($aspect) {
             '4/5' => [self::CANVAS_WIDTH, 1350],
             '9/16' => [self::CANVAS_WIDTH, 1920],
-            '16/9' => [self::CANVAS_WIDTH, 608],
             default => [self::CANVAS_WIDTH, 1080],
         };
     }

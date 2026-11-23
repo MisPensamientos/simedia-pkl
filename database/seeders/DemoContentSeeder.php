@@ -85,7 +85,7 @@ class DemoContentSeeder extends Seeder
             // Two days between posts: the 90-day chart has a shape, and the Content page has
             // enough history to paginate.
             $at = now()->subDays(1 + $index * 2)->startOfHour();
-            $aspect = [ContentAspect::Portrait, ContentAspect::Square, ContentAspect::Wide][$index % 3];
+            $aspect = [ContentAspect::Portrait, ContentAspect::Square][$index % 2];
             $content = $this->content($user, $account, $title, $type, $slides, $at, ContentStatus::Published, $aspect);
 
             $schedule = new Schedule;
@@ -183,7 +183,6 @@ class DemoContentSeeder extends Seeder
         $seed = strtolower(preg_replace('/[^a-z0-9]+/i', '-', $title));
         [$width, $height] = match ($aspect) {
             ContentAspect::Square => [1080, 1080],
-            ContentAspect::Wide => [1600, 900],
             ContentAspect::Reels => [1080, 1920],
             ContentAspect::Portrait => [1080, 1350],
         };

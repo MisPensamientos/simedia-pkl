@@ -322,3 +322,14 @@ test('a ready reel refuses a second video', function () {
     ])->assertStatus(422)
         ->assertJsonValidationErrors('slide_media_urls');
 });
+
+test('wide 16:9 aspect is rejected when saving content', function () {
+    $user = User::factory()->create();
+
+    $this->actingAs($user)->postJson('/api/v1/contents', [
+        'title' => 'Wide attempt',
+        'content_type' => 'Single Image',
+        'aspect' => '16/9',
+    ])->assertStatus(422)
+        ->assertJsonValidationErrors(['aspect']);
+});

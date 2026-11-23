@@ -100,7 +100,7 @@ export type WizardVersion = {
 
 export type WizardFormat = 'Single Image' | 'Carousel' | 'Reels'
 
-export type WizardAspect = '1/1' | '4/5' | '16/9' | '9/16'
+export type WizardAspect = '1/1' | '4/5' | '9/16'
 
 export type TextStyleKey = 'cover_title' | 'cover_opening' | 'slide_title' | 'slide_body' | 'cta_text'
 

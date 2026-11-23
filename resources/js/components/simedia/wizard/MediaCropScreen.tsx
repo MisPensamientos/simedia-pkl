@@ -162,7 +162,7 @@ export const MediaCropScreen = ({
   }, [active?.id, active?.url])
 
   const frame = active?.framing ?? DEFAULT_FRAMING
-  const frameAspect = aspect === '1/1' ? 1 : aspect === '9/16' ? 9 / 16 : aspect === '16/9' ? 16 / 9 : 4 / 5
+  const frameAspect = aspect === '1/1' ? 1 : aspect === '9/16' ? 9 / 16 : 4 / 5
   const frameWidth = canvasSize ? Math.min(canvasSize.width, canvasSize.height * frameAspect) : undefined
   const frameHeight = frameWidth === undefined ? undefined : frameWidth / frameAspect
 
@@ -504,11 +504,9 @@ export const MediaCropScreen = ({
                       'block rounded-[2px] border',
                       item.value === '4/5'
                         ? 'h-4 w-3'
-                        : item.value === '16/9'
-                          ? 'h-2.5 w-4'
-                          : item.value === '9/16'
-                            ? 'h-4 w-2.5'
-                            : 'size-4'
+                        : item.value === '9/16'
+                          ? 'h-4 w-2.5'
+                          : 'size-4'
                     )}
                     style={{ borderColor: 'currentColor' }}
                   />

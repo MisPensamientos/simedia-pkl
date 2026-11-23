@@ -32,7 +32,7 @@ test('the demo seed carries a version for every caption and both statuses', func
         ->and(Content::query()->where('status', 'Published')->count())->toBe(50)
         ->and(Content::query()->where('status', 'Draft')->count())->toBe(10)
         ->and(Schedule::query()->where('state', 'PUBLISHED')->count())->toBe(50)
-        ->and(Content::query()->where('status', 'Published')->distinct()->count('aspect'))->toBeGreaterThanOrEqual(3)
+        ->and(Content::query()->where('status', 'Published')->distinct()->count('aspect'))->toBeGreaterThanOrEqual(2)
         // The date the grid buckets on; without it every post falls back to `updated_at`.
         ->and(Schedule::query()->whereNull('published_at')->count())->toBe(0)
         // A draft never holds a publication, or the Schedule page would show it twice.
