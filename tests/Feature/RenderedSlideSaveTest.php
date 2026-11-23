@@ -2,6 +2,7 @@
 
 test('the create page renders every slide and uploads the PNGs before saving', function () {
     $page = file_get_contents(resource_path('js/components/simedia/create/CreateFlow.tsx'));
+    $export = file_get_contents(resource_path('js/lib/draft-export.ts'));
     $snapshot = file_get_contents(resource_path('js/lib/slide-snapshot.ts'));
     $generation = file_get_contents(resource_path('js/lib/content-generation.ts'));
 
@@ -16,12 +17,12 @@ test('the create page renders every slide and uploads the PNGs before saving', f
         ->and($snapshot)->toContain("imageLoading: 'eager'")
         ->and($snapshot)->toContain('makeImagesReadable')
         ->and($snapshot)->toContain('isReadableByCanvas')
-        ->and($page)->toContain("media?.kind === 'video'")
-        ->and($page)->toContain('media.coverUrl')
+        ->and($export)->toContain("media?.kind === 'video'")
+        ->and($export)->toContain('media.coverUrl')
         ->and($generation)->toContain('imageError');
 
-    expect($page)->toContain("from '@/lib/slide-snapshot'")
-        ->and($page)->toContain('snapshotSlide(')
+    expect($export)->toContain("from '@/lib/slide-snapshot'")
+        ->and($export)->toContain('snapshotSlide(')
         // Every save carries the rendered URLs and the fingerprint they were rendered from.
         ->and($page)->toContain('rendered_media_urls')
         ->and($page)->toContain('rendered_fingerprint')
@@ -45,10 +46,10 @@ test('saving a draft renders when needed and lands on all in place', function ()
 });
 
 test('an external photo is proxied before it enters the export canvas', function () {
-    $page = file_get_contents(resource_path('js/components/simedia/create/CreateFlow.tsx'));
+    $export = file_get_contents(resource_path('js/lib/draft-export.ts'));
 
     // A picture from another host without CORS headers taints the canvas and the export throws.
-    expect($page)->toContain('/api/v1/media/proxy')
+    expect($export)->toContain('/api/v1/media/proxy')
         // Only hosts other than this one need the detour; a stored picture is already local.
-        ->and($page)->toMatch('/startsWith\([^)]*window\.location\.origin/');
+        ->and($export)->toMatch('/startsWith\([^)]*window\.location\.origin/');
 });

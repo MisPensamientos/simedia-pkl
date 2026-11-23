@@ -132,7 +132,7 @@ test('create flow saves through the api with the server accounts', function () {
         ->and($file)->toContain('onSaved(contentId)')
         ->and($file)->not->toContain("router.post('/api/v1/contents', body")
         ->and($file)->not->toContain('router.patch(`/api/v1/contents/${draftContentId}`')
-        ->and($file)->toContain("'/api/v1/media'")
+        ->and(file_get_contents(resource_path('js/lib/draft-export.ts')))->toContain("'/api/v1/media'")
         ->and($file)->toContain('targets: account')
         ->and($file)->not->toContain('MOCK_ACCOUNTS')
         ->and($file)->not->toContain('/api/v1/contents/generate');

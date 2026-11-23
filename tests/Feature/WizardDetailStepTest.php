@@ -236,7 +236,7 @@ test('detail exposes a per-slide template toggle and order controls', function (
 test('renderers and validation honor disabled slide templates', function () {
     $template = file_get_contents(resource_path('js/components/simedia/wizard/TemplateSlide.tsx'));
     $snapshot = file_get_contents(resource_path('js/lib/slide-snapshot.ts'));
-    $flow = file_get_contents(resource_path('js/components/simedia/create/CreateFlow.tsx'));
+    $export = file_get_contents(resource_path('js/lib/draft-export.ts'));
     $publication = file_get_contents(resource_path('js/components/simedia/wizard/PublicationStep.tsx'));
     $preview = file_get_contents(resource_path('js/components/simedia/content/ContentPreview.tsx'));
     $notice = file_get_contents(resource_path('js/components/simedia/wizard/WizardValidationNotice.tsx'));
@@ -245,8 +245,8 @@ test('renderers and validation honor disabled slide templates', function () {
     expect($template)->toContain('templateEnabled?: boolean')
         ->and($template)->toContain('showTemplate')
         ->and($snapshot)->toContain('templateEnabled')
-        ->and($flow)->toContain('isSlideTemplateEnabled(draft.slides[index])')
-        ->and($flow)->toContain('templateEnabled: isSlideTemplateEnabled(row)')
+        ->and($export)->toContain('isSlideTemplateEnabled(draft.slides[index])')
+        ->and($export)->toContain('templateEnabled: isSlideTemplateEnabled(row)')
         ->and($publication)->toContain('templateEnabled={isSlideTemplateEnabled(row)}')
         ->and($preview)->toContain('slide_template_enabled')
         ->and($notice)->toContain('isSlideTemplateEnabled')

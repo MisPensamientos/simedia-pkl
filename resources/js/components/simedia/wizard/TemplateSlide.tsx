@@ -5,6 +5,20 @@ import { ArrowRightIcon, BellIcon, BookmarkSimpleIcon, PaperPlaneTiltIcon } from
 
 import { renderCustomTemplateHtml, type SlotOffset } from '@/lib/custom-template-render'
 import { resolveRoleTemplateConfig } from '@/lib/template-role-config'
+import {
+  TEXT_LABEL_TARGETS,
+  buildCustomElementCss,
+  buildCustomOffsetCss,
+  buildSnapCandidates,
+  computeResizeUpdate,
+  isOrnamentTarget,
+  resizeHandlesForTarget,
+  resolveSnappedOffset,
+  type ActiveSnapGuides,
+  type ResizeDragState,
+  type SlotDragState
+} from '@/lib/template-snap'
+import { TemplateSlideEditorOverlay, type TargetBoxRect } from '@/components/simedia/wizard/TemplateSlideEditorOverlay'
 import { framingStyle } from '@/lib/wizard'
 import { creditLines as creditLinesFor } from '@/lib/photo-credit'
 import { normalizeTextStyle, textStyleCqw, textStyleScale } from '@/lib/text-style'
@@ -22,21 +36,6 @@ const REELS_BOTTOM_SAFE = '22%'
 const FONT_FAMILY = 'var(--font-template), ui-sans-serif, system-ui, sans-serif'
 const DEFAULT_CONTENT_BODY = 'Penjelasan singkat agar poin ini mudah diikuti.'
 const SLOT_KEYS = ['category', 'headline', 'opening', 'handle', 'source'] as const
-const TEXT_LABEL_TARGETS = new Set<string>(['headline', 'opening', 'handle', 'source'])
-const isOrnamentTarget = (target: string): boolean => target === 'ornament' || /^ornament-\d+$/.test(target)
-const ALL_RESIZE_HANDLES = [
-  ['nw', 0, 0, 'nwse-resize'], ['n', 50, 0, 'ns-resize'], ['ne', 100, 0, 'nesw-resize'],
-  ['e', 100, 50, 'ew-resize'], ['se', 100, 100, 'nwse-resize'], ['s', 50, 100, 'ns-resize'],
-  ['sw', 0, 100, 'nesw-resize'], ['w', 0, 50, 'ew-resize']
-] as const
-const SNAP_THRESHOLD_CQW = 1.2
-
-type SnapCandidate = {
-  offset: number
-  linePos: number
-  spanStart: number
-  spanLength: number
-}
 const SLOT_CSS = '.simedia-tpl-overlay { background: transparent !important; border: none !important; padding: 0 !important; font-size: 1cqw; line-height: 1; }\n' + SLOT_KEYS.map((key) => `.simedia-tpl-overlay [data-slot="${key}"] { translate: var(--slot-${key}-x, 0cqw) var(--slot-${key}-y, 0cqw) !important; }`).join('\n') + '\n.simedia-tpl-overlay span[data-slot] { display: inline-block; }\n.simedia-tpl-overlay [data-slot-hidden="true"] { visibility: hidden; pointer-events: none; }'
 
 export type TemplateRole = 'cover' | 'content' | 'cta' | 'single'
@@ -616,36 +615,13 @@ export const TemplateSlide = ({
   const shellRef = useRef<HTMLDivElement>(null)
   const overlayRef = useRef<HTMLDivElement>(null)
   const editorRef = useRef<HTMLDivElement>(null)
-  const slotDrag = useRef<{
-    target: StyleTargetKey
-    startX: number
-    startY: number
-    originX: number
-    originY: number
-    width: number
-    snapX: SnapCandidate[]
-    snapY: SnapCandidate[]
-  } | null>(null)
-  const [activeGuides, setActiveGuides] = useState<{ vertical: SnapCandidate | null; horizontal: SnapCandidate | null }>({
+  const slotDrag = useRef<SlotDragState | null>(null)
+  const [activeGuides, setActiveGuides] = useState<ActiveSnapGuides>({
     vertical: null,
     horizontal: null
   })
-  const resizeDrag = useRef<{
-    target: StyleTargetKey
-    handle: string
-    mode: 'ornament' | 'text' | 'box'
-    startX: number
-    startY: number
-    originW: number
-    originH: number
-    originX: number
-    originY: number
-    editorWidth: number
-    originScale: number
-    originFontSize: number
-    minContentHeight: number
-  } | null>(null)
-  const [targetRect, setTargetRect] = useState<{ left: number; top: number; width: number; height: number } | null>(null)
+  const resizeDrag = useRef<ResizeDragState | null>(null)
+  const [targetRect, setTargetRect] = useState<TargetBoxRect | null>(null)
   const fitScale = measuredScale ?? estimatedScale
   const copyFitKey = `${aspect}|${title}|${body ?? ''}|${titleScale}|${bodyScale}`
 
@@ -726,63 +702,8 @@ export const TemplateSlide = ({
     ])
   }, [activeConfig?.html, activeConfig?.slots.category, activeConfig?.slots.headline, activeConfig?.slots.opening, activeConfig?.slots.handle, activeConfig?.slots.source, category, title, body, handle, showSource, newsSource])
 
-  const elementCss = Object.entries(activeConfig?.slotStyles ?? {}).flatMap(([key, style]) => {
-    const rules: string[] = []
-    const textDeclarations: string[] = []
-    const boxDeclarations: string[] = []
-
-    if (typeof style?.fontSize === 'number' && style.fontSize >= 8 && style.fontSize <= 120) {
-      const cqw = Number(((style.fontSize * 4) / 3 / 10.8).toFixed(3))
-      const scaled = key === 'headline'
-        ? `calc(${cqw}cqw * var(--simedia-headline-scale, 1))`
-        : key === 'opening'
-          ? `calc(${cqw}cqw * var(--simedia-body-scale, 1))`
-          : `${cqw}cqw`
-      textDeclarations.push(`font-size: ${scaled} !important;`)
-    }
-    if (typeof style?.color === 'string' && style.color !== '') {
-      textDeclarations.push(`color: ${style.color} !important;`)
-      if (key === 'ornament' || key.startsWith('ornament-')) textDeclarations.push(`fill: ${style.color} !important;`)
-    }
-    if (typeof style?.background === 'string' && style.background !== '') {
-      boxDeclarations.push(`background-color: ${style.background} !important;`)
-    }
-    const isTextLabel = TEXT_LABEL_TARGETS.has(key)
-    if (typeof style?.width === 'number' && style.width >= 5 && style.width <= 100) {
-      boxDeclarations.push(`width: ${style.width}cqw !important; max-width: none !important; box-sizing: border-box !important;`)
-      if (isTextLabel) {
-        boxDeclarations.push('height: auto !important;')
-      }
-    }
-    if (!isTextLabel && typeof style?.height === 'number' && style.height >= 3 && style.height <= 180) {
-      boxDeclarations.push(`min-height: ${style.height}cqw !important; height: auto !important; box-sizing: border-box !important;`)
-    }
-    if (typeof style?.scale === 'number' && style.scale >= 0.25 && style.scale <= 4) {
-      boxDeclarations.push(`scale: ${style.scale} !important; transform-origin: center !important;`)
-    }
-    if (key === 'category' && (typeof style?.width === 'number' || typeof style?.height === 'number')) {
-      boxDeclarations.push('display: flex !important; align-items: center !important; justify-content: center !important;')
-    }
-
-    if (textDeclarations.length > 0) {
-      rules.push(
-        `.simedia-tpl-overlay [data-slot="${key}"], .simedia-tpl-overlay [data-slot="${key}"] *, .simedia-tpl-overlay [data-part="${key}"]${key === 'ornament' || key.startsWith('ornament-') ? `, .simedia-tpl-overlay [data-part="${key}"] *` : ''} { ${textDeclarations.join(' ')} }`
-      )
-    }
-
-    if (boxDeclarations.length > 0) {
-      rules.push(
-        `.simedia-tpl-overlay [data-slot="${key}"], .simedia-tpl-overlay [data-part="${key}"] { ${boxDeclarations.join(' ')} }`
-      )
-    }
-
-    return rules
-  }).join('\n')
-  const offsetCss = Object.entries(activeConfig?.slotOffsets ?? {}).flatMap(([key, offset]) => {
-    if (offset === undefined) return []
-
-    return `.simedia-tpl-overlay [data-slot="${key}"], .simedia-tpl-overlay [data-part="${key}"] { translate: ${offset.x}cqw ${offset.y}cqw !important; }`
-  }).join('\n')
+  const elementCss = buildCustomElementCss(activeConfig?.slotStyles)
+  const offsetCss = buildCustomOffsetCss(activeConfig?.slotOffsets)
   const scopedCustomCss = useMemo(() => {
     const raw = `${activeConfig?.css ?? ''}\n${SLOT_CSS}\n${offsetCss}\n${elementCss}`
 
@@ -894,55 +815,10 @@ export const TemplateSlide = ({
     if (drag === null || onElementStyleChange === undefined) return
     event.stopPropagation()
     event.preventDefault()
-    const dx = ((event.clientX - drag.startX) / drag.editorWidth) * 100
-    const dy = ((event.clientY - drag.startY) / drag.editorWidth) * 100
 
-    if (drag.mode === 'ornament') {
-      const sx = drag.handle.includes('e') ? 1 : drag.handle.includes('w') ? -1 : 0
-      const sy = drag.handle.includes('s') ? 1 : drag.handle.includes('n') ? -1 : 0
-      const factor = 1 + (dx * sx + dy * sy) / Math.max(1, (drag.originW + drag.originH) / 2)
-      const scale = Math.round(Math.max(0.25, Math.min(4, drag.originScale * factor)) * 100) / 100
-      onElementStyleChange(drag.target, { scale })
-      return
-    }
-
-    if (drag.mode === 'text') {
-      if (drag.handle === 'e' || drag.handle === 'w') {
-        const rawWidth = drag.handle === 'e' ? drag.originW + dx : drag.originW - dx
-        const width = Math.round(Math.max(12, Math.min(96, rawWidth)) * 10) / 10
-        const x = drag.handle === 'w'
-          ? Math.round(Math.max(-150, Math.min(150, drag.originX + (drag.originW - width))) * 10) / 10
-          : drag.originX
-        onElementStyleChange(drag.target, { width, height: null })
-        if (x !== drag.originX) onSlotOffsetChange?.(drag.target, { x, y: drag.originY })
-        return
-      }
-
-      const sx = drag.handle.includes('e') ? 1 : -1
-      const sy = drag.handle.includes('s') ? 1 : -1
-      const base = Math.max(8, (drag.originW + drag.originH) / 2)
-      const factor = 1 + (dx * sx + dy * sy) / base
-      const fontSize = Math.round(Math.max(8, Math.min(120, drag.originFontSize * factor)))
-      onElementStyleChange(drag.target, { fontSize, height: null })
-      return
-    }
-
-    let width = drag.originW
-    let height = drag.originH
-    let x = drag.originX
-    let y = drag.originY
-    if (drag.handle.includes('e')) width = drag.originW + dx
-    if (drag.handle.includes('w')) width = drag.originW - dx
-    if (drag.handle.includes('s')) height = drag.originH + dy
-    if (drag.handle.includes('n')) height = drag.originH - dy
-    width = Math.round(Math.max(10, Math.min(100, width)) * 10) / 10
-    height = Math.round(Math.max(drag.minContentHeight, Math.min(180, height)) * 10) / 10
-    if (drag.handle.includes('w')) x = drag.originX + (drag.originW - width)
-    if (drag.handle.includes('n')) y = drag.originY + (drag.originH - height)
-    x = Math.round(Math.max(-150, Math.min(150, x)) * 10) / 10
-    y = Math.round(Math.max(-200, Math.min(200, y)) * 10) / 10
-    onElementStyleChange(drag.target, { width, height })
-    if (x !== drag.originX || y !== drag.originY) onSlotOffsetChange?.(drag.target, { x, y })
+    const { stylePatch, offsetPatch } = computeResizeUpdate(drag, event.clientX, event.clientY)
+    onElementStyleChange(drag.target, stylePatch)
+    if (offsetPatch !== null) onSlotOffsetChange?.(drag.target, offsetPatch)
   }
 
   const finishResize = (event: React.PointerEvent<HTMLDivElement>) => {
@@ -950,13 +826,7 @@ export const TemplateSlide = ({
     if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId)
   }
 
-  const resizeHandles = selectedTarget === null
-    ? []
-    : isOrnamentTarget(selectedTarget)
-      ? ALL_RESIZE_HANDLES.filter(([h]) => h.length === 2)
-      : TEXT_LABEL_TARGETS.has(selectedTarget)
-        ? ALL_RESIZE_HANDLES.filter(([h]) => h !== 'n' && h !== 's')
-        : ALL_RESIZE_HANDLES
+  const resizeHandles = resizeHandlesForTarget(selectedTarget)
 
   return (
     <div
@@ -1016,41 +886,14 @@ export const TemplateSlide = ({
                   const canvasRect = event.currentTarget.getBoundingClientRect()
                   const canvasWidth = Math.max(1, canvasRect.width)
                   const elRect = element.getBoundingClientRect()
-                  const elCx = elRect.left + elRect.width / 2
-                  const elCy = elRect.top + elRect.height / 2
                   const origin = activeConfig?.slotOffsets?.[key] ?? { x: 0, y: 0 }
-
-                  const snapX: SnapCandidate[] = [{
-                    offset: origin.x + ((canvasRect.left + canvasWidth / 2 - elCx) / canvasWidth) * 100,
-                    linePos: canvasWidth / 2,
-                    spanStart: 0,
-                    spanLength: canvasRect.height
-                  }]
-                  const snapY: SnapCandidate[] = [{
-                    offset: origin.y + ((canvasRect.top + canvasRect.height / 2 - elCy) / canvasWidth) * 100,
-                    linePos: canvasRect.height / 2,
-                    spanStart: 0,
-                    spanLength: canvasWidth
-                  }]
-
                   const parentCard = element.parentElement?.closest<HTMLElement>('[data-part="card"]') ?? null
-                  if (parentCard !== null) {
-                    const cardRect = parentCard.getBoundingClientRect()
-                    const cardCx = cardRect.left + cardRect.width / 2
-                    const cardCy = cardRect.top + cardRect.height / 2
-                    snapX.push({
-                      offset: origin.x + ((cardCx - elCx) / canvasWidth) * 100,
-                      linePos: cardCx - canvasRect.left,
-                      spanStart: cardRect.top - canvasRect.top,
-                      spanLength: cardRect.height
-                    })
-                    snapY.push({
-                      offset: origin.y + ((cardCy - elCy) / canvasWidth) * 100,
-                      linePos: cardCy - canvasRect.top,
-                      spanStart: cardRect.left - canvasRect.left,
-                      spanLength: cardRect.width
-                    })
-                  }
+                  const { snapX, snapY } = buildSnapCandidates(
+                    canvasRect,
+                    elRect,
+                    parentCard !== null ? parentCard.getBoundingClientRect() : null,
+                    origin
+                  )
 
                   slotDrag.current = {
                     target: key,
@@ -1068,37 +911,10 @@ export const TemplateSlide = ({
                 onPointerMove={(event) => {
                   const drag = slotDrag.current
                   if (drag === null || onSlotOffsetChange === undefined) return
-                  let nextX = drag.originX + ((event.clientX - drag.startX) / drag.width) * 100
-                  let nextY = drag.originY + ((event.clientY - drag.startY) / drag.width) * 100
-                  let vertical: SnapCandidate | null = null
-                  let horizontal: SnapCandidate | null = null
-
-                  if (!event.altKey) {
-                    for (const candidate of drag.snapX) {
-                      if (
-                        Math.abs(nextX - candidate.offset) <= SNAP_THRESHOLD_CQW &&
-                        (vertical === null || Math.abs(nextX - candidate.offset) < Math.abs(nextX - vertical.offset))
-                      ) {
-                        vertical = candidate
-                      }
-                    }
-                    for (const candidate of drag.snapY) {
-                      if (
-                        Math.abs(nextY - candidate.offset) <= SNAP_THRESHOLD_CQW &&
-                        (horizontal === null || Math.abs(nextY - candidate.offset) < Math.abs(nextY - horizontal.offset))
-                      ) {
-                        horizontal = candidate
-                      }
-                    }
-                    if (vertical !== null) nextX = vertical.offset
-                    if (horizontal !== null) nextY = horizontal.offset
-                  }
+                  const { x, y, vertical, horizontal } = resolveSnappedOffset(drag, event.clientX, event.clientY, event.altKey)
 
                   setActiveGuides((prev) => (prev.vertical === vertical && prev.horizontal === horizontal ? prev : { vertical, horizontal }))
-                  onSlotOffsetChange(drag.target, {
-                    x: Math.max(-150, Math.min(150, Math.round(nextX * 10) / 10)),
-                    y: Math.max(-200, Math.min(200, Math.round(nextY * 10) / 10))
-                  })
+                  onSlotOffsetChange(drag.target, { x, y })
                   event.preventDefault()
                 }}
                 onPointerUp={(event) => {
@@ -1115,52 +931,16 @@ export const TemplateSlide = ({
               >
                 <div className='relative size-full' data-role={resolvedRole} dangerouslySetInnerHTML={{ __html: customHtml }} />
               </div>
-              {activeGuides.vertical !== null || activeGuides.horizontal !== null ? (
-                <div aria-hidden='true' className='pointer-events-none absolute inset-0 z-20'>
-                  {activeGuides.vertical !== null ? (
-                    <div
-                      className='pointer-events-none absolute w-0 border-l border-dashed border-pink-500'
-                      style={{
-                        left: activeGuides.vertical.linePos,
-                        top: activeGuides.vertical.spanStart,
-                        height: activeGuides.vertical.spanLength
-                      }}
-                    />
-                  ) : null}
-                  {activeGuides.horizontal !== null ? (
-                    <div
-                      className='pointer-events-none absolute h-0 border-t border-dashed border-pink-500'
-                      style={{
-                        top: activeGuides.horizontal.linePos,
-                        left: activeGuides.horizontal.spanStart,
-                        width: activeGuides.horizontal.spanLength
-                      }}
-                    />
-                  ) : null}
-                </div>
-              ) : null}
-              {onElementStyleChange !== undefined && selectedTarget !== null ? (
-                <div ref={editorRef} className='pointer-events-none absolute inset-0 z-20'>
-                  {targetRect !== null ? (
-                    <>
-                      <div className='pointer-events-none absolute border-2 border-blue-500' style={{ left: targetRect.left, top: targetRect.top, width: targetRect.width, height: targetRect.height }} />
-                      {resizeHandles.map(([handle, x, y, cursor]) => (
-                        <div
-                          key={handle}
-                          role='button'
-                          aria-label={`Resize ${handle}`}
-                          className='pointer-events-auto absolute size-2.5 -translate-x-1/2 -translate-y-1/2 rounded-sm border-2 border-blue-500 bg-white'
-                          style={{ left: targetRect.left + (targetRect.width * x) / 100, top: targetRect.top + (targetRect.height * y) / 100, cursor }}
-                          onPointerDown={(event) => startResize(handle, event)}
-                          onPointerMove={moveResize}
-                          onPointerUp={finishResize}
-                          onPointerCancel={finishResize}
-                        />
-                      ))}
-                    </>
-                  ) : null}
-                </div>
-              ) : null}
+              <TemplateSlideEditorOverlay
+                activeGuides={activeGuides}
+                showResizeEditor={onElementStyleChange !== undefined && selectedTarget !== null}
+                editorRef={editorRef}
+                targetRect={targetRect}
+                resizeHandles={resizeHandles}
+                onStartResize={startResize}
+                onMoveResize={moveResize}
+                onFinishResize={finishResize}
+              />
             </>
           ) : (
         <>

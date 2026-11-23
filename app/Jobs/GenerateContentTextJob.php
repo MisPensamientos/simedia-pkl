@@ -10,9 +10,9 @@ use App\Models\Content;
 use App\Models\ContentGeneration;
 use App\Models\ContentVersion;
 use App\Services\Ai\GoogleAiTextGenerator;
-use App\Services\Content\BannedPhrases;
 use App\Services\Content\CtaCopy;
-use App\Services\Content\TextUniqueness;
+use App\Services\Content\GeneratedCopyNormalizer;
+use App\Services\Content\GeneratedCopyValidator;
 use App\Services\Sentiment\StancePrompt;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
@@ -38,8 +38,14 @@ class GenerateContentTextJob implements ShouldQueue
 
     public function __construct(public readonly int $generationId) {}
 
-    public function handle(GoogleAiTextGenerator $generator): void
-    {
+    public function handle(
+        GoogleAiTextGenerator $generator,
+        ?GeneratedCopyNormalizer $normalizer = null,
+        ?GeneratedCopyValidator $validator = null,
+    ): void {
+        $normalizer ??= app(GeneratedCopyNormalizer::class);
+        $validator ??= app(GeneratedCopyValidator::class);
+
         $generation = ContentGeneration::query()
             ->with(['content'])
             ->find($this->generationId);
@@ -60,20 +66,22 @@ class GenerateContentTextJob implements ShouldQueue
 
         try {
             $source = $this->sourceVersion($generation);
-
+            $lockedStaticFields = $this->locksStaticFields($generation->content);
+            $expectedSlides = $this->slideCount($source);
             $stance = StancePrompt::fromInput($generation->input['stance'] ?? null);
+
             $output = $generator->generate(
-                $this->context($generation, $source),
+                $this->context($generation, $source, $validator),
                 $stance === null ? null : StancePrompt::system($stance),
             );
-            $fields = $this->normalizeOutput($generation, $source, $output);
-            $violations = $this->uniquenessViolations($generation, $source, $fields);
-            $quality = $this->qualityViolations($generation, $source, $fields);
-            $this->warnOnWeakCopy($generation, $fields);
+            $fields = $normalizer->normalize($generation, $source, $output, $lockedStaticFields, $expectedSlides);
+            $violations = $validator->uniquenessViolations($generation, $source, $fields);
+            $quality = $validator->qualityViolations($generation, $source, $fields, $lockedStaticFields);
+            $validator->warnOnWeakCopy($generation, $fields);
 
             if ($violations !== [] || $quality !== []) {
                 // One corrective pass: the model gets the offending fields and the rule it broke.
-                $repairContext = $this->context($generation, $source);
+                $repairContext = $this->context($generation, $source, $validator);
                 $repairContext['repair'] = [
                     'violations' => [...$violations, ...$quality],
                     'previous' => $fields,
@@ -82,9 +90,9 @@ class GenerateContentTextJob implements ShouldQueue
                     $repairContext,
                     $stance === null ? null : StancePrompt::system($stance),
                 );
-                $fields = $this->normalizeOutput($generation, $source, $output);
-                $violations = $this->uniquenessViolations($generation, $source, $fields);
-                $quality = $this->qualityViolations($generation, $source, $fields);
+                $fields = $normalizer->normalize($generation, $source, $output, $lockedStaticFields, $expectedSlides);
+                $violations = $validator->uniquenessViolations($generation, $source, $fields);
+                $quality = $validator->qualityViolations($generation, $source, $fields, $lockedStaticFields);
             }
 
             if ($violations !== []) {
@@ -168,8 +176,12 @@ class GenerateContentTextJob implements ShouldQueue
     /**
      * @return array<string, mixed>
      */
-    protected function context(ContentGeneration $generation, ContentVersion $source): array
-    {
+    protected function context(
+        ContentGeneration $generation,
+        ContentVersion $source,
+        ?GeneratedCopyValidator $validator = null,
+    ): array {
+        $validator ??= app(GeneratedCopyValidator::class);
         $content = $generation->content;
         $slideCount = $this->slideCount($source);
         $stance = StancePrompt::fromInput($generation->input['stance'] ?? null);
@@ -196,7 +208,7 @@ class GenerateContentTextJob implements ShouldQueue
                 'title' => $content->title,
                 'summary' => $source->supporting_text,
                 // The one sentence both stances argue about; without it the copy opened side topics.
-                'claim' => $this->claim($source),
+                'claim' => $validator->claim($source),
                 'source' => $content->news_source,
                 'url' => $content->news_url,
             ],
@@ -217,116 +229,6 @@ class GenerateContentTextJob implements ShouldQueue
     }
 
     /**
-     * @param  array<string, mixed>  $fields
-     * @return list<string>
-     */
-    private function uniquenessViolations(ContentGeneration $generation, ContentVersion $source, array $fields): array
-    {
-        if ($generation->content->content_type !== ContentType::Carousel) {
-            return [];
-        }
-
-        if ($generation->scope === 'caption') {
-            return (new TextUniqueness)->captionViolations(
-                (string) ($fields['caption'] ?? ''),
-                array_map('strval', [...($source->slide_headlines ?? []), ...($source->slide_bodies ?? [])]),
-            );
-        }
-
-        if (! in_array($generation->scope, ['all', 'slides'], true)) {
-            return [];
-        }
-
-        $uniqueness = new TextUniqueness;
-
-        return array_values(array_unique($uniqueness->violations(
-            array_values(array_map('strval', $fields['slide_headlines'] ?? [])),
-            array_values(array_map('strval', $fields['slide_bodies'] ?? [])),
-            (string) ($fields['caption'] ?? ''),
-            array_values(array_map('strval', $fields['hashtags'] ?? [])),
-        )));
-    }
-
-    /**
-     * Style rules the prompt asks for and the model still breaks: stock phrases, an empty cover
-     * body, and slide bodies that run long. Kept separate from the repetition check because these
-     * are chances to improve the draft, not reasons to throw it away.
-     *
-     * @param  array<string, mixed>  $fields
-     * @return list<string>
-     */
-    private function qualityViolations(ContentGeneration $generation, ContentVersion $source, array $fields): array
-    {
-        return [
-            ...$this->styleViolations($generation, $source, $fields),
-            ...$this->driftViolations($generation, $source, $fields),
-        ];
-    }
-
-    /**
-     * @param  array<string, mixed>  $fields
-     * @return list<string>
-     */
-    private function styleViolations(ContentGeneration $generation, ContentVersion $source, array $fields): array
-    {
-        $headlines = array_values(array_map('strval', $fields['slide_headlines'] ?? []));
-        $bodies = array_values(array_map('strval', $fields['slide_bodies'] ?? []));
-
-        $violations = (new BannedPhrases)->violations([
-            'headline' => (string) ($fields['headline'] ?? ''),
-            'opening' => $this->locksStaticFields($generation->content) ? '' : (string) ($fields['supporting_text'] ?? ''),
-            'slide' => [...$headlines, ...$bodies],
-            'caption' => (string) ($fields['caption'] ?? ''),
-        ]);
-
-        if ($generation->content->content_type !== ContentType::Carousel || $generation->scope === 'caption') {
-            return $violations;
-        }
-
-        if (in_array($generation->scope, ['all', 'slides'], true) && trim($bodies[0] ?? '') === '') {
-            $violations[] = 'The cover slide has no body. Write one complete sentence for it.';
-        }
-
-        foreach ($bodies as $index => $body) {
-            $words = array_values(array_filter(preg_split('/\s+/u', trim($body)) ?: []));
-
-            if (count($words) > 35) {
-                $violations[] = 'Slide '.($index + 1).' runs to '.count($words).' words. Keep a slide body under 35 words.';
-            }
-        }
-
-        return $violations;
-    }
-
-    /**
-     * Slides that stopped naming anyone the source names. Only stance drafts carry a claim to keep
-     * to; a news draft is free to widen out.
-     *
-     * @param  array<string, mixed>  $fields
-     * @return list<string>
-     */
-    private function driftViolations(ContentGeneration $generation, ContentVersion $source, array $fields): array
-    {
-        if (StancePrompt::fromInput($generation->input['stance'] ?? null) === null) {
-            return [];
-        }
-
-        if ($generation->content->content_type !== ContentType::Carousel || $generation->scope === 'caption') {
-            return [];
-        }
-
-        return (new TextUniqueness)->driftViolations(
-            array_values(array_map('strval', $fields['slide_bodies'] ?? [])),
-            $this->claim($source).' '.(string) $source->supporting_text,
-        );
-    }
-
-    /**
-     * The slide plan, which changes with the stance.
-     *
-     * Two stances given the same plan produce the same narrative with a different verb; giving each
-     * its own questions is what makes the pair readable side by side.
-     *
      * @return array<int, array{index: int, role: string, focus: string}>
      */
     private function slideContexts(ContentType $type, int $count, ?Stance $stance = null): array
@@ -357,8 +259,6 @@ class GenerateContentTextJob implements ShouldQueue
     }
 
     /**
-     * Cover, two content angles, closing — per stance.
-     *
      * @return array{0: string, 1: string, 2: string, 3: string}
      */
     private function focusPlan(?Stance $stance): array
@@ -385,23 +285,7 @@ class GenerateContentTextJob implements ShouldQueue
         };
     }
 
-    /** The one sentence both stances argue about. */
-    private function claim(ContentVersion $source): string
-    {
-        $text = trim((string) ($source->supporting_text ?? ''));
-
-        if ($text === '') {
-            $text = trim((string) $source->headline);
-        }
-
-        $first = trim((string) (preg_split('/(?<=[.!?])\s+/u', $text)[0] ?? $text));
-
-        return mb_substr($first !== '' ? $first : $text, 0, 240);
-    }
-
     /**
-     * The slide roles the model has to preserve.
-     *
      * @return array<int, string>
      */
     protected function slideRoles(ContentType $type, int $count): array
@@ -417,264 +301,8 @@ class GenerateContentTextJob implements ShouldQueue
         ];
     }
 
-    /**
-     * @param  array<string, mixed>  $output
-     * @return array<string, mixed>
-     */
-    protected function normalizeOutput(ContentGeneration $generation, ContentVersion $source, array $output): array
-    {
-        $scope = $generation->scope;
-        $isCarousel = $generation->content->content_type === ContentType::Carousel;
-        $lockedStaticFields = $this->locksStaticFields($generation->content);
-
-        $fields = [
-            'headline' => $source->headline,
-            'caption' => $source->caption,
-            'hashtags' => $source->hashtags ?? [],
-            'supporting_text' => $source->supporting_text,
-            'cover_category' => $source->cover_category,
-            'slide_headlines' => $source->slide_headlines,
-            'slide_bodies' => $source->slide_bodies,
-            'slide_visual_briefs' => $source->slide_visual_briefs,
-        ];
-
-        if ($scope === 'all' || $scope === 'caption') {
-            if (! isset($output['caption']) || ! is_string($output['caption'])) {
-                throw new RuntimeException('The AI returned no caption.');
-            }
-
-            if (mb_strlen($output['caption']) > 2200) {
-                throw new RuntimeException('The AI caption exceeds 2200 characters.');
-            }
-
-            $fields['caption'] = $output['caption'];
-
-            if (array_key_exists('hashtags', $output)) {
-                $fields['hashtags'] = $this->normalizeHashtags($this->stringArray($output['hashtags'], 'hashtags'));
-            }
-        }
-
-        if ($scope === 'all') {
-            if (! isset($output['headline']) || ! is_string($output['headline']) || trim($output['headline']) === '') {
-                throw new RuntimeException('The AI returned no headline.');
-            }
-
-            $fields['headline'] = $output['headline'];
-
-            if (! $lockedStaticFields) {
-                if (! isset($output['supporting_text']) || ! is_string($output['supporting_text']) || trim($output['supporting_text']) === '') {
-                    throw new RuntimeException('The AI returned no opening text.');
-                }
-
-                $fields['supporting_text'] = $output['supporting_text'];
-            }
-
-            if (! array_key_exists('hashtags', $output)) {
-                throw new RuntimeException('The AI returned no hashtags.');
-            }
-
-            $fields['hashtags'] = $this->normalizeHashtags($this->stringArray($output['hashtags'], 'hashtags'));
-
-            if ($fields['hashtags'] === []) {
-                throw new RuntimeException('The AI returned no hashtags.');
-            }
-
-            if (! $lockedStaticFields && array_key_exists('cover_category', $output) && $output['cover_category'] !== null) {
-                if (! is_string($output['cover_category']) || mb_strlen($output['cover_category']) > 24) {
-                    throw new RuntimeException('The AI category label is invalid.');
-                }
-
-                $fields['cover_category'] = $output['cover_category'];
-            }
-        }
-
-        if (($scope === 'all' || $scope === 'slides') && $isCarousel) {
-            $expected = $this->slideCount($source);
-
-            if ($expected < 1) {
-                throw new RuntimeException('This content has no slides to generate.');
-            }
-
-            $headlines = $this->stringArray($output['slide_headlines'] ?? null, 'slide_headlines');
-            $bodies = $this->stringArray($output['slide_bodies'] ?? null, 'slide_bodies');
-
-            if (count($headlines) !== $expected || count($bodies) !== $expected) {
-                throw new RuntimeException('The AI slide count does not match the content.');
-            }
-
-            // The cover title is the shared headline and the CTA has no title of its own, so only the
-            // slides that always carry copy are checked. A blank CTA body would block the Detail step.
-            for ($index = 1; $index < $expected - 1; $index++) {
-                if (trim($headlines[$index]) === '' || trim($bodies[$index]) === '') {
-                    throw new RuntimeException('The AI left a content slide empty.');
-                }
-            }
-
-            if (trim($headlines[$expected - 1]) === '') {
-                throw new RuntimeException('The AI left the closing title empty.');
-            }
-
-            if (trim($bodies[$expected - 1]) === '') {
-                throw new RuntimeException('The AI left the closing slide empty.');
-            }
-
-            CtaCopy::validate($bodies[$expected - 1], $generation->content->news_source);
-
-            $fields['slide_headlines'] = $headlines;
-            $fields['slide_bodies'] = $bodies;
-
-            // Keep the previous briefs when the model returns none: losing them would silently
-            // push the image prompt back to the Indonesian copy.
-            $briefs = $this->visualBriefs($output['slide_visual_briefs'] ?? null, $expected);
-
-            if ($briefs !== null) {
-                $fields['slide_visual_briefs'] = $briefs;
-            }
-        }
-
-        return $fields;
-    }
-
-    /**
-     * The copy brief asks for a structured caption and complete sentences. Nothing fails when the
-     * model ignores it — the draft is still usable — but the log records it so the prompt can be
-     * judged on real output instead of on hope.
-     *
-     * @param  array<string, mixed>  $fields
-     */
-    private function warnOnWeakCopy(ContentGeneration $generation, array $fields): void
-    {
-        $caption = $fields['caption'] ?? null;
-
-        if (is_string($caption) && trim($caption) !== '') {
-            $caption = trim($caption);
-            $length = mb_strlen($caption);
-            $blocks = count(array_filter(
-                preg_split('/\R{2,}/u', $caption) ?: [],
-                static fn (string $block): bool => trim($block) !== '',
-            ));
-
-            if ($length < 500 || $blocks < 3) {
-                Log::warning('GenerateContentTextJob: the caption is thinner than the brief asks for.', [
-                    'generation_id' => $generation->id,
-                    'length' => $length,
-                    'blocks' => $blocks,
-                ]);
-            }
-        }
-
-        $dangling = [];
-
-        foreach ((array) ($fields['slide_bodies'] ?? []) as $index => $body) {
-            if (is_string($body) && preg_match('/\b(yang|untuk|dalam|dengan|pada|dari|terkait|sepanjang|agar|supaya|karena|sehingga|maupun|serta)\s*[.!?]*$/u', mb_strtolower(trim($body))) === 1) {
-                $dangling[] = $index;
-            }
-        }
-
-        if ($dangling !== []) {
-            Log::warning('GenerateContentTextJob: a slide ends on a hanging clause.', [
-                'generation_id' => $generation->id,
-                'slides' => $dangling,
-            ]);
-        }
-    }
-
-    /**
-     * The English visual briefs the image builder prefers over the Indonesian story copy.
-     *
-     * A missing, short, or malformed list is not a failure: the builder falls back to the copy, so
-     * a text generation that predates the field still produces a usable draft.
-     *
-     * @return list<string>|null
-     */
-    private function visualBriefs(mixed $value, int $expected): ?array
-    {
-        if (! is_array($value) || count($value) !== $expected) {
-            return null;
-        }
-
-        $briefs = [];
-
-        foreach ($value as $entry) {
-            if (! is_string($entry)) {
-                return null;
-            }
-
-            $briefs[] = Str::limit(trim((string) preg_replace('/\s+/', ' ', $entry)), 400, '');
-        }
-
-        return $briefs;
-    }
-
-    /**
-     * @return array<int, string>
-     */
-    protected function stringArray(mixed $value, string $field): array
-    {
-        if (! is_array($value)) {
-            throw new RuntimeException("The AI field {$field} is invalid.");
-        }
-
-        $result = [];
-
-        foreach ($value as $entry) {
-            if (! is_string($entry)) {
-                throw new RuntimeException("The AI field {$field} is invalid.");
-            }
-
-            $result[] = $entry;
-        }
-
-        return $result;
-    }
-
-    /**
-     * Hashtags have to leave the job as `#PascalCase`, without spaces, no matter what the model
-     * returns. The model drops the `#` often enough (temperature 0.7) that the format is fixed here
-     * instead of being trusted to the prompt.
-     *
-     * @param  list<string>  $tags
-     * @return list<string>
-     */
-    protected function normalizeHashtags(array $tags): array
-    {
-        $normalized = [];
-
-        foreach ($tags as $tag) {
-            $words = array_values(array_filter(
-                preg_split('/\s+/u', trim((string) preg_replace('/[^\p{L}\p{N}\s]+/u', ' ', $tag))) ?: [],
-                static fn (string $word): bool => $word !== '',
-            ));
-
-            if ($words === []) {
-                continue;
-            }
-
-            // A single word keeps the model's casing (`#harbour` stays lowercase); several words are
-            // joined into one PascalCase tag so a space cannot split a hashtag in half.
-            $clean = count($words) === 1
-                ? $words[0]
-                : implode('', array_map(
-                    static fn (string $word): string => mb_strtoupper(mb_substr($word, 0, 1)).mb_substr($word, 1),
-                    $words,
-                ));
-
-            $key = mb_strtolower($clean);
-
-            if (mb_strlen($clean) < 3 || isset($normalized[$key])) {
-                continue;
-            }
-
-            $normalized[$key] = '#'.$clean;
-        }
-
-        return array_slice(array_values($normalized), 0, 8);
-    }
-
     protected function slideCount(ContentVersion $source): int
     {
-        // `slide_bodies` is positional and keeps the CTA slot. The frontend omits an empty CTA
-        // headline, so counting headlines first would under-count a valid carousel.
         if (is_array($source->slide_bodies)) {
             return count($source->slide_bodies);
         }

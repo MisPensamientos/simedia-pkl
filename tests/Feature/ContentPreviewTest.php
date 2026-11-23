@@ -48,6 +48,7 @@ test('the template overlay is exported transparently for video rendering', funct
     $lib = file_get_contents(resource_path('js/lib/slide-snapshot.ts'));
     $slide = file_get_contents(resource_path('js/components/simedia/wizard/TemplateSlide.tsx'));
     $create = file_get_contents(resource_path('js/components/simedia/create/CreateFlow.tsx'));
+    $export = file_get_contents(resource_path('js/lib/draft-export.ts'));
 
     expect($lib)->toContain('snapshotTemplateOverlay')
         ->and($lib)->toContain('backgroundColor: \'transparent\'')
@@ -61,7 +62,7 @@ test('the template overlay is exported transparently for video rendering', funct
         ->and($slide)->toContain("transparent && aspect === '9/16'")
         ->and($create)->toContain('uploadVideoCovers')
         ->and($create)->toContain('slide_covers: covers')
-        ->and($create)->toContain('aspect: draft.aspect');
+        ->and($export)->toContain('aspect: draft.aspect');
 });
 
 test('video previews can be played and paused in every surface', function () {
@@ -98,7 +99,6 @@ test('the selected cover is used in detail, publication, and the detail card', f
         ->and($preview)->toContain('const videoUrl = isVideoSlide && playable ? videoSource : null')
         ->and($preview)->toContain('isVideoSlide && !playable ? rawCover : null');
 });
-
 
 test('stored media is served from the app origin', function () {
     $helper = file_get_contents(resource_path('js/lib/media-preview.ts'));
