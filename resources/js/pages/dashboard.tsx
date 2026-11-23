@@ -67,8 +67,7 @@ const Dashboard = () => {
         <SimediaPageHeader
           title='Dashboard'
           description='A summary of your content, publishing activity, and latest posts.'
-          actions={<Button onClick={() => openCreate()}>Create content</Button>}
-        />
+         />
 
         {isBlank ? (
           <div className='border-border rounded-lg border border-dashed'>
