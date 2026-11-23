@@ -223,7 +223,7 @@ Berlaku untuk semua pekerjaan, termasuk agen.
 | Fondasi | [x] | Autentikasi sesi, limiter, rute terlindungi, binding milik pengguna (404, bukan 403) |
 | Content | [x] | Store, update, hapus, hapus massal, pilih versi, publish |
 | Create | [x] | Draf disimpan lewat API; media diunggah ke `POST /api/v1/media` |
-| Accounts | [x] | Composio: connect, complete, verify, reconnect, setup, disconnect; balasan 409 saat provider belum ACTIVE dan sesi tidak dibuang |
+| Accounts | [x] | Composio: connect, complete, verify, reconnect, setup, disconnect; balasan 409 saat provider belum ACTIVE dan sesi tidak dibuang; identitas Composio stabil antar-environment via `users.composio_user_id` (UUID untuk user baru, backfill `(string) id` untuk user lama; test `ComposioUserIdTest`); verifikasi akun terjadwal harian via `accounts:verify` (03:00, `VerifyAccountsCommandTest`) |
 | Berita | [x] | `NewsRefresher` menulis `news_items`; dipakai `news:refresh` dan `POST /api/v1/news/refresh` dari tombol picker |
 | Post referensi Instagram | [x] | `PostRefresher`, `ApifyInstagramClient`, `PostClassifier`, `PostImageStore`; `instagram-posts:refresh` dan `POST /api/v1/instagram-posts/refresh`; jendela segar 6 jam dan `--force` |
 | Jadwal | [x] | `POST /contents/{id}/schedule` dan `PATCH /publications/{id}/schedule` (hanya `PENDING`); `reschedule()` menolak waktu lampau; test `a pending publication can be moved to another time`, `a changed hour goes through the reschedule endpoint` |
@@ -315,7 +315,7 @@ Diurutkan dari yang paling menghalangi.
 | Cache | [x] | Redis 8.2.10 lewat compose simedia (`simedia-redis`, 127.0.0.1:6379), `CACHE_STORE=redis`; sesi dan antrean tetap `database` |
 | Test backend | [x] | `php artisan test --compact`: 715 lulus, 3.848 assertion. `phpunit.xml` memaksa SQLite `:memory:` dan `APP_ENV=testing` lewat `<server>`, sehingga `DB_CONNECTION=pgsql` dari shell tidak menyentuh database pengembangan |
 | Worker antrean | [ ] | Tidak ada proses `queue:work`/`queue:listen` |
-| Penjadwal | [ ] | `schedule:run` tidak berjalan. `routes/console.php` hanya menjadwalkan `publications:process-scheduled`. `artisan dev` menyalakan `queue:listen` tetapi **tidak** `schedule:work`, jadi jadwal `Auto Schedule` tidak pernah terkirim tanpa proses terpisah |
+| Penjadwal | [ ] | `schedule:run` tidak berjalan. `routes/console.php` menjadwalkan `publications:process-scheduled` (tiap menit) dan `accounts:verify` (harian 03:00). `artisan dev` menyalakan `queue:listen` tetapi **tidak** `schedule:work`, jadi jadwal `Auto Schedule` dan verifikasi akun harian tidak berjalan tanpa proses terpisah |
 | Gateway AI | [x] | 9router di `http://localhost:20128/v1`, 44 model, generasi ±1 detik |
 | Image provider | [x] | Cloudflare `flux-2-dev`, keluaran 1024×1024 (persegi; template yang memotong), reference image multipart maksimal 10 MB |
 | Terowongan media publik | [ ] | Instagram menarik media dari URL publik |

@@ -57,7 +57,7 @@ app/
   Providers/              konfigurasi limiter
   Services/               logika domain
     Ai/                   teks AI lewat gateway OpenAI-compatible
-    Composio/             akun Instagram, identitas, dan siklus hidup koneksi
+    Composio/             akun Instagram, identitas (`users.composio_user_id`), dan siklus hidup koneksi
     Content/              kesiapan draft
     ImageGeneration/      panggilan Cloudflare, prompt, penyimpanan, batas laju
     Instagram/            klien Apify, normalizer, klasifikasi, re-host gambar, penyegar post
@@ -208,6 +208,7 @@ Pencarian adalah mutasi sinkron. `POST /api/v1/sentiment-searches` menjalankan a
 | Perintah | Tugas |
 | --- | --- |
 | publications:process-scheduled | Menjalankan terbit yang sudah waktunya; dijadwalkan tiap menit dengan `withoutOverlapping` |
+| accounts:verify | Memeriksa ulang koneksi akun Instagram aktif lewat `InstagramAccountLifecycleService::verify`; dijadwalkan harian pukul 03:00 (`withoutOverlapping`, `onOneServer`) untuk mendeteksi token dicabut/kedaluwarsa sebelum publish gagal |
 | news:refresh | Mengambil feed penerbit; hanya dari terminal, bukan dari penjadwal |
 | instagram-posts:refresh | Mengambil post referensi setiap provinsi yang punya akun; `--force` melewati jendela segar 6 jam; tidak dijadwalkan |
 
@@ -359,7 +360,7 @@ Satu pekerja antrean saja yang boleh berjalan untuk publikasi, agar tidak ada te
 | Redis | REDIS_CLIENT, REDIS_HOST, REDIS_PORT, REDIS_PASSWORD |
 | Media | FILESYSTEM_DISK. Disk media dibaca lewat `filesystems.media_disk` yang jatuh ke `public`; `MEDIA_DISK`, `MEDIA_PUBLIC_URL`, dan `NEWS_IMAGE_HOSTS` belum dibaca kode |
 | Berita | NEWS_FETCH_TIMEOUT, NEWS_FETCH_MAX_BYTES |
-| Composio | COMPOSIO_API_KEY, COMPOSIO_BASE_URL, COMPOSIO_AUTH_CONFIG_ID, COMPOSIO_TOOL_VERSION, COMPOSIO_TIMEOUT |
+| Composio | COMPOSIO_API_KEY, COMPOSIO_BASE_URL, COMPOSIO_AUTH_CONFIG_ID, COMPOSIO_TOOL_VERSION, COMPOSIO_TIMEOUT (identitas pengguna stabil disimpan di kolom `users.composio_user_id`, bukan env) |
 | Apify | APIFY_TOKEN, APIFY_BASE_URL, APIFY_INSTAGRAM_ACTOR, APIFY_TIMEOUT, APIFY_POSTS_NEWER_THAN |
 | Copy AI | GOOGLE_AI_API_KEY, GOOGLE_AI_BASE_URL=https://generativelanguage.googleapis.com/v1beta, GOOGLE_AI_MODEL, GOOGLE_AI_TIMEOUT, GOOGLE_AI_CONNECT_TIMEOUT, GOOGLE_AI_RETRY_ATTEMPTS, GOOGLE_AI_RETRY_DELAY_MS |
 | Teks AI lain | RIVER_API_KEY, RIVER_BASE_URL=https://api.river.ai/v1, RIVER_MODEL, RIVER_CONNECT_TIMEOUT, RIVER_TIMEOUT, RIVER_RETRY_ATTEMPTS, RIVER_RETRY_DELAY_MS |
