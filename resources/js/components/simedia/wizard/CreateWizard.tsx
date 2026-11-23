@@ -47,7 +47,7 @@ import type {
  * the width. Media stays narrow because it holds one image and its controls.
  */
 const STEP_WIDTH: Record<WizardStep, string> = {
-  0: 'w-[680px]!',
+  0: 'w-[min(39rem,calc((min(56rem,100dvh-2rem)-3.5rem)*4/5))]!',
   1: 'w-[64rem]!',
   2: 'w-[64rem]!'
 }
@@ -704,7 +704,12 @@ export const CreateWizard = ({ accounts, account, initialDraft, contentId = null
         </div>
       </div>
 
-      <div className='min-h-0 flex-1 overflow-hidden p-2 md:p-3 md:pt-2'>
+      <div
+        className={cn(
+          'min-h-0 flex-1 overflow-hidden',
+          step === 0 && mediaStage === 'crop' && draft.media.length > 0 ? 'p-0' : 'p-2 md:p-3 md:pt-2'
+        )}
+      >
         {step === 0 && (
           <MediaStep
             draft={draft}

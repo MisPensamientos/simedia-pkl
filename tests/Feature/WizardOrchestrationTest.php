@@ -3,7 +3,7 @@
 test('create wizard changes width per step', function () {
     $file = file_get_contents(resource_path('js/components/simedia/wizard/CreateWizard.tsx'));
 
-    expect($file)->toContain("0: 'w-[680px]!'")
+    expect($file)->toContain("0: 'w-[min(39rem,calc((min(56rem,100dvh-2rem)-3.5rem)*4/5))]!'")
         ->and($file)->toContain("1: 'w-[64rem]!'")
         ->and($file)->toContain("2: 'w-[64rem]!'")
         ->and($file)->toContain('h-[min(56rem,calc(100dvh-2rem))]');

@@ -312,7 +312,7 @@ export const MediaCropScreen = ({
     )
 
   return (
-    <div className='relative flex h-full min-h-0 flex-col overflow-hidden rounded-lg'>
+    <div className='relative flex h-full min-h-0 flex-col overflow-hidden'>
       <div ref={canvasRef} className='bg-background relative flex min-h-0 flex-1 items-center justify-center overflow-hidden [container-type:size]'>
         {blocked ? (
           <div role='alert' aria-live='assertive' className='bg-muted absolute inset-0 z-30 flex flex-col items-center justify-center gap-3 rounded-lg px-6 text-center'>
