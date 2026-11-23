@@ -9,6 +9,7 @@ use App\Http\Resources\Api\V1\PublicationResource;
 use App\Services\Cache\SimediaCache;
 use App\Services\Content\UserWorkspaceQuery;
 use App\Services\Templates\DefaultTemplateSeeder;
+use App\Support\AppTimezone;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -41,7 +42,7 @@ class ContentController extends Controller
             'accounts' => InstagramAccountResource::collection($accounts)->resolve(),
             // The page's date windows anchor to the server's "today" in WITA, so a range means the
             // same thing here as on Analytics.
-            'lastDay' => now('Asia/Makassar')->toDateString(),
+            'lastDay' => AppTimezone::todayString(),
             'customTemplates' => $cache->templates($userId),
         ]);
     }

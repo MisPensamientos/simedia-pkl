@@ -15,6 +15,7 @@ import AppLayout from '@/layouts/AppLayout'
 import type { AccountRow } from '@/lib/accounts'
 import type { NarviaTemplate, Province } from '@/types/narvia-types'
 import { ScrollArea } from '@/components/ui/scroll-area'
+import { apiHeaders } from '@/lib/http'
 import { cn } from '@/lib/utils'
 
 type AccountsPageProps = {
@@ -41,15 +42,7 @@ type ApiPayload = {
 const apiRequest = async (method: string, url: string, body?: unknown): Promise<ApiPayload> => {
   const response = await fetch(url, {
     method,
-    headers: {
-      Accept: 'application/json',
-      'X-Requested-With': 'XMLHttpRequest',
-      // `(?:^|;\s*)` anchors the name: without it the pattern also matches the clearing cookie the
-      // server sets at logout (`XSRF-TOKEN-DELETED`), which would send a stale token and turn every
-      // call into a 419.
-      'X-XSRF-TOKEN': decodeURIComponent(document.cookie.match(/(?:^|;\s*)XSRF-TOKEN=([^;]+)/)?.[1] ?? ''),
-      ...(body === undefined ? {} : { 'Content-Type': 'application/json' })
-    },
+    headers: apiHeaders(body !== undefined),
     ...(body === undefined ? {} : { body: JSON.stringify(body) })
   })
 

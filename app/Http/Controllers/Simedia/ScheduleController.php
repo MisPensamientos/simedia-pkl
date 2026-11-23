@@ -7,6 +7,7 @@ use App\Http\Resources\Api\V1\ContentResource;
 use App\Http\Resources\Api\V1\InstagramAccountResource;
 use App\Http\Resources\Api\V1\PublicationResource;
 use App\Services\Content\UserWorkspaceQuery;
+use App\Support\AppTimezone;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -32,7 +33,7 @@ class ScheduleController extends Controller
             'contents' => ContentResource::collection($contents)->resolve(),
             'publications' => PublicationResource::collection($publications)->resolve(),
             'accounts' => InstagramAccountResource::collection($accounts)->resolve(),
-            'lastDay' => now('Asia/Makassar')->toDateString(),
+            'lastDay' => AppTimezone::todayString(),
         ]);
     }
 }

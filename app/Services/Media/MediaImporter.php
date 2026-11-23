@@ -2,6 +2,7 @@
 
 namespace App\Services\Media;
 
+use App\Support\HttpUserAgent;
 use GuzzleHttp\Psr7\Uri;
 use GuzzleHttp\Psr7\UriResolver;
 use Illuminate\Http\Client\Response;
@@ -92,7 +93,7 @@ final class MediaImporter
         $limit = $kind === 'image' ? self::IMAGE_MAX_BYTES : self::VIDEO_MAX_BYTES;
         $this->guard->assertPublic($url);
         $headers = [
-            'User-Agent' => 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
+            'User-Agent' => HttpUserAgent::BROWSER,
             'Accept' => 'image/avif,image/webp,image/apng,image/*,video/*,*/*;q=0.8',
         ];
 

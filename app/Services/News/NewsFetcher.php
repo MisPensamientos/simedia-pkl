@@ -2,6 +2,7 @@
 
 namespace App\Services\News;
 
+use App\Support\HttpUserAgent;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Pool;
 use Illuminate\Http\Client\Response;
@@ -21,7 +22,7 @@ final class NewsFetcher
     {
         try {
             $response = Http::withHeaders([
-                'User-Agent' => 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36',
+                'User-Agent' => HttpUserAgent::BROWSER,
                 'Accept' => 'application/rss+xml, application/atom+xml, application/xml, text/xml, */*',
             ])
                 ->timeout((int) config('news.source_timeout', 8))
@@ -65,7 +66,7 @@ final class NewsFetcher
             fn (Pool $pool): array => array_map(
                 fn (string $url) => $pool->as($url)
                     ->withHeaders([
-                        'User-Agent' => 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36',
+                        'User-Agent' => HttpUserAgent::BROWSER,
                         'Accept' => 'application/rss+xml, application/atom+xml, application/xml, text/xml, text/html, */*',
                     ])
                     ->timeout((int) config('news.source_timeout', 8))

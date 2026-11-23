@@ -38,6 +38,8 @@ export const templateFor = (row: AccountRow, templates: NarviaTemplate[]): Narvi
 /** The whole value is hidden; one bullet per character, nothing readable. */
 export const maskSecret = (value: string): string => '•'.repeat(value.length)
 
+export const DISPLAY_TIMEZONE = 'Asia/Makassar'
+
 /** WITA date; a missing or malformed timestamp reads as an em dash, not "Invalid Date". */
 export const formatDate = (iso: string | null): string => {
   if (!iso) {
@@ -50,7 +52,7 @@ export const formatDate = (iso: string | null): string => {
     return '—'
   }
 
-  return new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeZone: 'Asia/Makassar' }).format(
+  return new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeZone: DISPLAY_TIMEZONE }).format(
     date
   )
 }

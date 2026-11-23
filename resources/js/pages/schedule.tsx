@@ -10,6 +10,7 @@ import ScheduleDaySheet from '@/components/simedia/schedule/ScheduleDaySheet'
 import { SimediaEmptyState, SimediaPageHeader } from '@/components/simedia/SimediaUi'
 import { Button } from '@/components/ui/button'
 import AppLayout from '@/layouts/AppLayout'
+import { apiHeaders } from '@/lib/http'
 import { useDayRollover } from '@/hooks/use-day-rollover'
 import { usePublicationWatch } from '@/hooks/use-publication-watch'
 import {
@@ -40,13 +41,7 @@ type SchedulePageProps = {
 const apiRequest = async (method: string, url: string, body: unknown): Promise<void> => {
   const response = await fetch(url, {
     method,
-    headers: {
-      Accept: 'application/json',
-      'Content-Type': 'application/json',
-      'X-Requested-With': 'XMLHttpRequest',
-      // `(?:^|;\s*)` anchors the name so the logout cookie `XSRF-TOKEN-DELETED` is not read.
-      'X-XSRF-TOKEN': decodeURIComponent(document.cookie.match(/(?:^|;\s*)XSRF-TOKEN=([^;]+)/)?.[1] ?? '')
-    },
+    headers: apiHeaders(),
     body: JSON.stringify(body)
   })
 

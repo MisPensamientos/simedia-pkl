@@ -24,6 +24,7 @@ import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } fr
 import { useSlideSwipe } from '@/hooks/use-slide-swipe'
 import { formatCount } from '@/lib/analytics'
 import { detailCardSize } from '@/lib/detail-card'
+import { apiHeaders } from '@/lib/http'
 import { STATE_LABEL, slideUrls } from '@/lib/content-grid'
 import { relativeTime } from '@/lib/relative-time'
 import { cn } from '@/lib/utils'
@@ -94,13 +95,7 @@ export const ContentDetailDialog = ({
     try {
       const response = await fetch('/api/v1/contents/publish', {
         method: 'POST',
-        headers: {
-          Accept: 'application/json',
-          'Content-Type': 'application/json',
-          'X-Requested-With': 'XMLHttpRequest',
-          // `(?:^|;\s*)` anchors the name so the logout cookie `XSRF-TOKEN-DELETED` is not read instead.
-          'X-XSRF-TOKEN': decodeURIComponent(document.cookie.match(/(?:^|;\s*)XSRF-TOKEN=([^;]+)/)?.[1] ?? '')
-        },
+        headers: apiHeaders(),
         body: JSON.stringify({ ids: [content.id] })
       })
 

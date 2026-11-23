@@ -4,6 +4,7 @@ namespace App\Services\Cache;
 
 use App\Http\Resources\Api\V1\TemplateResource;
 use App\Models\Template;
+use App\Support\AppTimezone;
 use Illuminate\Support\Facades\Cache;
 
 class SimediaCache
@@ -35,7 +36,7 @@ class SimediaCache
 
     public function forgetAnalytics(int $userId): void
     {
-        Cache::forget($this->analyticsKey($userId, now('Asia/Makassar')->toDateString()));
+        Cache::forget($this->analyticsKey($userId, AppTimezone::todayString()));
     }
 
     /**

@@ -8,10 +8,9 @@ use App\Http\Resources\Api\V1\InstagramPostResource;
 use App\Http\Resources\Api\V1\NewsItemResource;
 use App\Models\InstagramAccount;
 use App\Models\InstagramPost;
-use App\Models\NewsItem;
 use App\Services\Cache\SimediaCache;
+use App\Services\News\NewsFeedQuery;
 use App\Services\Templates\DefaultTemplateSeeder;
-use App\Support\Provinces;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -23,7 +22,7 @@ use Illuminate\Http\Request;
  */
 class CreateController extends Controller
 {
-    public function data(Request $request, DefaultTemplateSeeder $seeder, SimediaCache $cache): JsonResponse
+    public function data(Request $request, DefaultTemplateSeeder $seeder, SimediaCache $cache, NewsFeedQuery $newsFeed): JsonResponse
     {
         $seeder->ensureSeededFor($request->user());
 
@@ -36,22 +35,7 @@ class CreateController extends Controller
         // Reference posts follow the accounts' provinces: the picker shows what the last refresh
         // stored, and the Apify call happens only when the operator presses Refresh.
         $provinces = $accounts->pluck('location')->filter()->unique()->values()->all();
-        $locationIds = Provinces::idsForNames($provinces);
-        $national = NewsItem::query()
-            ->where('scope', 'national')
-            ->orderByDesc('published_at')
-            ->limit(20)
-            ->get();
-        $local = $locationIds === []
-            ? collect()
-            : NewsItem::query()
-                ->where('scope', 'local')
-                ->whereIn('location_id', $locationIds)
-                ->orderByDesc('published_at')
-                ->get()
-                ->groupBy('location_id')
-                ->flatMap(fn ($items) => $items->take(20));
-        $news = $national->concat($local)->sortByDesc('published_at')->values();
+        $news = $newsFeed->forProvinces($provinces);
 
         $posts = InstagramPost::query()
             ->whereIn('location', $provinces)

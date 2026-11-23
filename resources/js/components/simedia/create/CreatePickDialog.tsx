@@ -11,6 +11,7 @@ import { Input } from '@/components/ui/input'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { MAX_SLIDES, clampSlideCount } from '@/lib/ai-process'
+import { apiHeaders } from '@/lib/http'
 import { relativeTime } from '@/lib/relative-time'
 import { cn } from '@/lib/utils'
 import type { InstagramPost, NewsItem } from '@/types/narvia-types'
@@ -150,12 +151,7 @@ export const CreatePickDialog = ({
     try {
       const response = await fetch(isPost ? '/api/v1/instagram-posts/refresh' : '/api/v1/news/refresh', {
         method: 'POST',
-        headers: {
-          Accept: 'application/json',
-          'Content-Type': 'application/json',
-          'X-Requested-With': 'XMLHttpRequest',
-          'X-XSRF-TOKEN': decodeURIComponent(document.cookie.match(/(?:^|;\s*)XSRF-TOKEN=([^;]+)/)?.[1] ?? '')
-        },
+        headers: apiHeaders(),
         body: isPost
           ? JSON.stringify({ force: true, ...(location ? { location, async: true } : {}) })
           : scope === 'local' && location

@@ -8,6 +8,7 @@ use App\Models\Schedule;
 use App\Models\User;
 use App\Services\Composio\ComposioClient;
 use App\Services\Composio\ComposioUserIdResolver;
+use App\Support\AppTimezone;
 use Illuminate\Support\Facades\Cache;
 use Throwable;
 
@@ -130,7 +131,7 @@ class PublicationInsightRefresher
      */
     private function store(User $user, Schedule $schedule, array $totals): void
     {
-        $today = now('Asia/Makassar')->toDateString();
+        $today = AppTimezone::todayString();
 
         $row = PostMetric::query()
             ->where('content_id', $schedule->content_id)

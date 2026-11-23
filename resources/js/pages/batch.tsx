@@ -23,6 +23,7 @@ import { normalizeTextStyle } from '@/lib/text-style'
 import { relativeTime } from '@/lib/relative-time'
 import { snapshotSlide } from '@/lib/slide-snapshot'
 import AppLayout from '@/layouts/AppLayout'
+import { apiHeaders, uploadMediaBlob } from '@/lib/http'
 import { cn } from '@/lib/utils'
 import type { Content, NarviaTemplate } from '@/types/narvia-types'
 import type { BatchAccount, BatchReference, BatchReferenceType, BatchRun } from '@/components/simedia/batch/types'
@@ -30,12 +31,7 @@ import type { BatchAccount, BatchReference, BatchReferenceType, BatchRun } from 
 const api = async <T,>(method: string, url: string, body?: unknown): Promise<T> => {
   const response = await fetch(url, {
     method,
-    headers: {
-      Accept: 'application/json',
-      'Content-Type': 'application/json',
-      'X-Requested-With': 'XMLHttpRequest',
-      'X-XSRF-TOKEN': decodeURIComponent(document.cookie.match(/(?:^|;\s*)XSRF-TOKEN=([^;]+)/)?.[1] ?? '')
-    },
+    headers: apiHeaders(),
     body: body === undefined ? undefined : JSON.stringify(body)
   })
 
@@ -48,28 +44,8 @@ const api = async <T,>(method: string, url: string, body?: unknown): Promise<T> 
   return payload?.data as T
 }
 
-const csrf = (): string =>
-  decodeURIComponent(document.cookie.match(/(?:^|;\s*)XSRF-TOKEN=([^;]+)/)?.[1] ?? '')
-
-const uploadRendered = async (blob: Blob, name: string): Promise<string> => {
-  const body = new FormData()
-  body.append('file', blob, name)
-  const response = await fetch('/api/v1/media', {
-    method: 'POST',
-    headers: {
-      Accept: 'application/json',
-      'X-Requested-With': 'XMLHttpRequest',
-      'X-XSRF-TOKEN': csrf()
-    },
-    body
-  })
-
-  if (!response.ok) {
-    throw new Error('A rendered slide could not be uploaded.')
-  }
-
-  return ((await response.json()) as { data: { url: string } }).data.url
-}
+const uploadRendered = (blob: Blob, name: string): Promise<string> =>
+  uploadMediaBlob(blob, name, 'A rendered slide could not be uploaded.')
 
 const proxied = async (url: string | null): Promise<string | null> => {
   if (url === null || !url.startsWith('https://') || url.startsWith(window.location.origin)) {
@@ -78,12 +54,7 @@ const proxied = async (url: string | null): Promise<string | null> => {
 
   const response = await fetch('/api/v1/media/proxy', {
     method: 'POST',
-    headers: {
-      Accept: 'application/json',
-      'Content-Type': 'application/json',
-      'X-Requested-With': 'XMLHttpRequest',
-      'X-XSRF-TOKEN': csrf()
-    },
+    headers: apiHeaders(),
     body: JSON.stringify({ url })
   })
 

@@ -14,6 +14,7 @@ import { Switch } from '@/components/ui/switch'
 import { Textarea } from '@/components/ui/textarea'
 import { TEMPLATE_SAMPLE_PHOTO_URL } from '@/configs/templates'
 import { contentRequest } from '@/lib/content-generation'
+import { apiHeaders } from '@/lib/http'
 import { DEFAULT_TEXT_STYLE } from '@/lib/text-style'
 import { DEFAULT_FRAMING } from '@/lib/wizard'
 import { ROLE_SAMPLE_COPY, ROLE_SLOT_DEFINITIONS, hasRoleDesign, patchRoleTemplateConfig, resolveRoleTemplateConfig, toRoleKey } from '@/lib/template-role-config'
@@ -37,11 +38,7 @@ const upload = async (url: string, file: File, fields: Record<string, string> = 
   }
   const response = await fetch(url, {
     method: 'POST',
-    headers: {
-      Accept: 'application/json',
-      'X-Requested-With': 'XMLHttpRequest',
-      'X-XSRF-TOKEN': decodeURIComponent(document.cookie.match(/(?:^|;\s*)XSRF-TOKEN=([^;]+)/)?.[1] ?? '')
-    },
+    headers: apiHeaders(false),
     body
   })
   const payload = (await response.json().catch(() => null)) as { data?: Record<string, unknown>; message?: string } | null

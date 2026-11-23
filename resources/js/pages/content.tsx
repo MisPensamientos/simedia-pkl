@@ -18,6 +18,7 @@ import AppLayout from '@/layouts/AppLayout'
 import { useCreate } from '@/components/simedia/create/CreateProvider'
 import { buildPublicationGrid, findPublicationRow, publishedGridRows, slideUrls, type GridRow } from '@/lib/content-grid'
 import { activityWindow, witaDate } from '@/lib/dashboard'
+import { apiHeaders } from '@/lib/http'
 import { relativeTime } from '@/lib/relative-time'
 import { draftFromContent } from '@/lib/wizard'
 import type { Platform } from '@/configs/platforms'
@@ -45,13 +46,7 @@ const ago = (iso: string | null | undefined): string => (iso ? relativeTime(iso)
 const deleteContents = async (ids: number[]): Promise<{ deleted: number[]; published_deleted: number }> => {
   const response = await fetch('/api/v1/contents/bulk', {
     method: 'DELETE',
-    headers: {
-      Accept: 'application/json',
-      'Content-Type': 'application/json',
-      'X-Requested-With': 'XMLHttpRequest',
-      // `(?:^|;\s*)` anchors the name so the logout cookie `XSRF-TOKEN-DELETED` is not read instead.
-      'X-XSRF-TOKEN': decodeURIComponent(document.cookie.match(/(?:^|;\s*)XSRF-TOKEN=([^;]+)/)?.[1] ?? '')
-    },
+    headers: apiHeaders(),
     body: JSON.stringify({ ids })
   })
 

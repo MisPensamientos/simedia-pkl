@@ -8,6 +8,7 @@ use App\Models\InstagramAccount;
 use App\Models\InstagramPost;
 use App\Models\NewsItem;
 use App\Services\Cache\SimediaCache;
+use App\Services\News\NewsFeedQuery;
 use App\Services\Templates\DefaultTemplateSeeder;
 use App\Support\Provinces;
 use Inertia\Inertia;
@@ -16,7 +17,7 @@ use Inertia\Response;
 /** The Batch module: one reference, one or many connected accounts. */
 class BatchController extends Controller
 {
-    public function index(DefaultTemplateSeeder $seeder, SimediaCache $cache): Response
+    public function index(DefaultTemplateSeeder $seeder, SimediaCache $cache, NewsFeedQuery $newsFeed): Response
     {
         $user = request()->user();
         $seeder->ensureSeededFor($user);
@@ -36,21 +37,7 @@ class BatchController extends Controller
                 'template_id' => $account->template_id,
                 'profile_picture_url' => $account->profile_picture_url,
             ])->values(),
-            'news' => (function () use ($provinces) {
-                $locationIds = Provinces::idsForNames($provinces);
-                $national = NewsItem::query()->where('scope', 'national')->orderByDesc('published_at')->limit(20)->get();
-                $local = $locationIds === []
-                    ? collect()
-                    : NewsItem::query()
-                        ->where('scope', 'local')
-                        ->whereIn('location_id', $locationIds)
-                        ->orderByDesc('published_at')
-                        ->get()
-                        ->groupBy('location_id')
-                        ->flatMap(fn ($items) => $items->take(20));
-
-                return $national->concat($local)->sortByDesc('published_at')->values();
-            })()->map(fn (NewsItem $item): array => [
+            'news' => $newsFeed->forProvinces($provinces)->map(fn (NewsItem $item): array => [
                 'id' => $item->id,
                 'title' => $item->title,
                 'source' => $item->source,

@@ -21,18 +21,14 @@ export type GeneratedContent = {
   imageError: string | null
 }
 
+import { apiHeaders } from '@/lib/http'
+
 /** One JSON call, tagged so Laravel's CSRF middleware accepts it. */
 export const contentRequest = async <T,>(method: string, url: string, body?: unknown, signal?: AbortSignal): Promise<T> => {
   const response = await fetch(url, {
     method,
     credentials: 'same-origin',
-    headers: {
-      Accept: 'application/json',
-      'X-Requested-With': 'XMLHttpRequest',
-      // `(?:^|;\s*)` anchors the name so the logout cookie `XSRF-TOKEN-DELETED` is not read instead.
-      'X-XSRF-TOKEN': decodeURIComponent(document.cookie.match(/(?:^|;\s*)XSRF-TOKEN=([^;]+)/)?.[1] ?? ''),
-      ...(body === undefined ? {} : { 'Content-Type': 'application/json' })
-    },
+    headers: apiHeaders(body !== undefined),
     ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     ...(signal === undefined ? {} : { signal })
   })

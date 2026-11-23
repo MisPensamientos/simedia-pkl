@@ -2,6 +2,7 @@
 
 namespace App\Services\Media;
 
+use App\Support\HttpUserAgent;
 use DOMDocument;
 use DOMElement;
 use DOMXPath;
@@ -31,7 +32,7 @@ final class HtmlMediaExtractor
     public function extract(string $url): array
     {
         $response = $this->guard->getFollowingSafeRedirects($url, 15, 5, [
-            'User-Agent' => 'Mozilla/5.0 (compatible; SimediaMediaScraper/1.0)',
+            'User-Agent' => HttpUserAgent::MEDIA_SCRAPER,
             'Accept' => 'text/html,application/xhtml+xml',
         ]);
 
