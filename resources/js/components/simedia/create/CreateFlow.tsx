@@ -219,6 +219,7 @@ export const CreateFlow = ({
     onGenerated: (draft) => {
       const seed = draftSeedForReference(reference, news, instagramPosts)
       const ai = draft as {
+        versionId?: number
         headline?: string
         opening?: string
         caption?: string
@@ -257,7 +258,8 @@ export const CreateFlow = ({
         // The pipeline already joined the server's array into one space-separated string; joining
         // again here threw `join is not a function` and killed the whole generation callback.
         hashtags: ai.hashtags ?? seed.hashtags,
-        category: ai.category ?? seed.category
+        category: ai.category ?? seed.category,
+        selectedVersionId: ai.versionId !== undefined ? String(ai.versionId) : null
       })
     }
   })

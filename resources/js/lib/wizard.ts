@@ -518,7 +518,13 @@ export const draftFromContent = (content: Content, accountHandle: string): Parti
     })),
     templateId: content.targets?.[0]?.template_id ?? null,
     textStyle: normalizeTextStyle(content.text_style),
-    imageStyle: content.image_style
+    imageStyle: content.image_style,
+    selectedVersionId:
+      version !== undefined
+        ? String(version.id)
+        : content.selected_version_id !== null
+          ? String(content.selected_version_id)
+          : null
   }
 }
 

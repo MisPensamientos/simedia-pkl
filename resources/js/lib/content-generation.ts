@@ -7,6 +7,7 @@ export const GENERATION_POLL_MS = 1500
 export const GENERATION_WAIT_MS = 3 * 60 * 1000
 
 export type GeneratedContent = {
+  versionId: number
   title: string
   headline: string
   opening: string
@@ -213,6 +214,7 @@ export const generateContent = async ({
   const output = generation.output
 
   return {
+    versionId: aiVersionId,
     title: output.headline,
     headline: output.headline,
     opening: output.supporting_text ?? '',

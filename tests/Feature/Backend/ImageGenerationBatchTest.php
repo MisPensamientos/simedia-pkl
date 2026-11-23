@@ -401,3 +401,22 @@ test('the provider payload carries only a prompt and a step count', function () 
         ->and($payloads[0]['prompt'])->toContain('Indonesian setting')
         ->and($payloads[0]['steps'])->toBeInt();
 });
+
+test('a single-slide redraw honors the requested style override', function () {
+    Queue::fake();
+
+    $user = User::factory()->create();
+    $content = batchContent($user);
+
+    $response = $this->actingAs($user)->postJson("/api/v1/contents/{$content->id}/image-generations/batches", [
+        'version_id' => $content->selected_version_id,
+        'slide_indexes' => [0],
+        'replace' => true,
+        'style' => ImageStyle::FilmNoir->value,
+    ])->assertStatus(202);
+
+    $batch = ImageGenerationBatch::query()->findOrFail($response->json('data.id'));
+    $prompt = $batch->images()->where('slide_index', 0)->value('prompt');
+
+    expect($prompt)->toContain('film noir still');
+});

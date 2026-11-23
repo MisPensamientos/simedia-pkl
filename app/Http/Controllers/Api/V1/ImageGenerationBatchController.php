@@ -95,7 +95,9 @@ class ImageGenerationBatchController extends Controller
 
         abort_unless($generator->isConfigured(), 503, 'The image provider is not configured.');
 
-        $style = $content->image_style ?? ImageStyle::Photo;
+        $style = ImageStyle::tryFrom((string) ($validated['style'] ?? ''))
+            ?? $content->image_style
+            ?? ImageStyle::Photo;
         $styles = (array) ($validated['styles'] ?? []);
 
         $prompts = [];

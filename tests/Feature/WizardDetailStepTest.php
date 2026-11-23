@@ -254,3 +254,13 @@ test('renderers and validation honor disabled slide templates', function () {
         ->and($lib)->toContain('templateEnabled: isSlideTemplateEnabled(slide)')
         ->and($lib)->toContain('slide_template_enabled: slides.map');
 });
+
+test('draw this slide receives selectedVersionId from edited and AI-generated drafts', function () {
+    $wizardLib = file_get_contents(resource_path('js/lib/wizard.ts'));
+    $generation = file_get_contents(resource_path('js/lib/content-generation.ts'));
+    $flow = file_get_contents(resource_path('js/components/simedia/create/CreateFlow.tsx'));
+
+    expect($wizardLib)->toContain('selectedVersionId:')
+        ->and($generation)->toContain('versionId: aiVersionId')
+        ->and($flow)->toContain('selectedVersionId: ai.versionId !== undefined ? String(ai.versionId) : null');
+});
