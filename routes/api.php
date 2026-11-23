@@ -13,6 +13,7 @@ use App\Http\Controllers\Api\V1\MediaScrapeController;
 use App\Http\Controllers\Api\V1\NewsController;
 use App\Http\Controllers\Api\V1\PublicationController;
 use App\Http\Controllers\Api\V1\SentimentController;
+use App\Http\Controllers\Api\V1\SlideImageGenerationController;
 use App\Http\Controllers\Api\V1\TemplateController;
 use App\Http\Controllers\Api\V1\TextRewriteController;
 use App\Http\Controllers\Simedia\AnalyticsController;
@@ -85,6 +86,9 @@ Route::middleware(['web', 'auth', 'throttle:60,1'])->prefix('v1')->name('api.v1.
     Route::post('/text/rewrite', [TextRewriteController::class, 'rewrite'])
         ->middleware('throttle:20,1')
         ->name('text.rewrite');
+    Route::post('/images/generate', [SlideImageGenerationController::class, 'store'])
+        ->middleware('throttle:20,1')
+        ->name('images.generate');
     // Same-origin copies of pictures from other hosts, so the export canvas can read them.
     Route::post('/media/proxy', [MediaController::class, 'proxy'])->name('media.proxy');
 

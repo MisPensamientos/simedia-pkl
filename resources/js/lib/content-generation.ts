@@ -104,6 +104,48 @@ export const drawSlideImage = async ({
 }
 
 /**
+ * Draw one slide image directly from the wizard's live text/prompt, without requiring a saved draft.
+ *
+ * Works for manual mode, Single Image posts, and unsaved Carousel slides alike.
+ */
+export const generateSlideImage = async ({
+  prompt,
+  headline,
+  body,
+  caption,
+  aspect,
+  style,
+  role,
+  slideIndex
+}: {
+  prompt?: string
+  headline?: string
+  body?: string
+  caption?: string
+  aspect: string
+  style?: string
+  role: 'single' | 'cover' | 'content' | 'cta'
+  slideIndex: number
+}): Promise<string> => {
+  const response = await contentRequest<{ data: { url: string } }>(
+    'POST',
+    '/api/v1/images/generate',
+    {
+      ...(prompt !== undefined && prompt.trim() !== '' ? { prompt: prompt.trim() } : {}),
+      ...(headline !== undefined && headline.trim() !== '' ? { headline: headline.trim() } : {}),
+      ...(body !== undefined && body.trim() !== '' ? { body: body.trim() } : {}),
+      ...(caption !== undefined && caption.trim() !== '' ? { caption: caption.trim() } : {}),
+      aspect,
+      role,
+      slide_index: slideIndex,
+      ...(style === undefined ? {} : { style })
+    }
+  )
+
+  return response.data.url
+}
+
+/**
  * The expensive half of Create: ask the model for a full version, select it, then draw the slides
  * that have no picture. Shared with Sentiment so both surfaces spend the same calls and obey the
  * same timeout.

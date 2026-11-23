@@ -565,6 +565,12 @@ export const DetailStep = ({
               slideIndex={safeIndex}
               contentId={contentId}
               versionId={draft.selectedVersionId}
+              manualMode={draft.sourceMode === 'manual' && draft.newsId === null && !draft.newsSource}
+              headline={isCoverSlide ? draft.headline : (slide?.headline ?? '')}
+              body={isCoverSlide ? draft.opening : (slide?.body ?? '')}
+              caption={draft.caption}
+              aspect={draft.aspect}
+              role={draft.format === 'Carousel' ? activeRole : 'single'}
               style={imageStyle}
               onStyleChange={onImageStyleChange}
               onGenerated={(url) => onSlideImageGenerated?.(safeIndex, url)}

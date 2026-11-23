@@ -15,7 +15,8 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { Skeleton } from '@/components/ui/skeleton'
-import { drawSlideImage } from '@/lib/content-generation'
+import { Textarea } from '@/components/ui/textarea'
+import { generateSlideImage } from '@/lib/content-generation'
 import { useMediaScrape, type ImportedMedia, type ScrapedMediaItem } from '@/hooks/use-media-scrape'
 import { cn } from '@/lib/utils'
 
@@ -43,8 +44,12 @@ const formatDimensions = (item: ScrapedMediaItem): string => {
 export const DetailMediaTab = ({
   onImported,
   slideIndex = 0,
-  contentId = null,
-  versionId = null,
+  manualMode = false,
+  headline = '',
+  body = '',
+  caption = '',
+  aspect = '4/5',
+  role = 'single',
   style = 'photo',
   onStyleChange,
   onGenerated
@@ -53,25 +58,31 @@ export const DetailMediaTab = ({
   slideIndex?: number
   contentId?: number | null
   versionId?: string | null
+  manualMode?: boolean
+  headline?: string
+  body?: string
+  caption?: string
+  aspect?: string
+  role?: 'single' | 'cover' | 'content' | 'cta'
   style?: string
   onStyleChange?: (value: string) => void
   onGenerated?: (url: string) => void
 }) => {
   const [url, setUrl] = useState('')
+  const [visualPrompt, setVisualPrompt] = useState('')
   const [failedPreviews, setFailedPreviews] = useState<string[]>([])
   const [drawing, setDrawing] = useState(false)
   const [drawError, setDrawError] = useState<string | null>(null)
   const media = useMediaScrape()
-  const canDraw = contentId !== null && versionId !== null && onGenerated !== undefined
+  const hasContext =
+    (manualMode && visualPrompt.trim() !== '') ||
+    headline.trim() !== '' ||
+    body.trim() !== '' ||
+    caption.trim() !== ''
+  const canDraw = onGenerated !== undefined && hasContext
 
   const draw = async () => {
     if (!canDraw || drawing) {
-      return
-    }
-
-    const numericVersion = Number(versionId)
-
-    if (!Number.isFinite(numericVersion)) {
       return
     }
 
@@ -79,11 +90,15 @@ export const DetailMediaTab = ({
     setDrawError(null)
 
     try {
-      const drawn = await drawSlideImage({
-        contentId: contentId as number,
-        versionId: numericVersion,
-        slideIndex,
-        style
+      const drawn = await generateSlideImage({
+        prompt: manualMode ? visualPrompt : undefined,
+        headline,
+        body,
+        caption,
+        aspect,
+        style,
+        role,
+        slideIndex
       })
 
       onGenerated?.(drawn)
@@ -134,6 +149,23 @@ export const DetailMediaTab = ({
           {onStyleChange && <ImageStylePopover value={style} onChange={onStyleChange} align='end' disabled={drawing} />}
         </div>
 
+        {manualMode && (
+          <div className='flex flex-col gap-1'>
+            <label htmlFor='detail-media-visual-prompt' className='text-xs font-medium'>
+              Visual prompt
+            </label>
+            <Textarea
+              id='detail-media-visual-prompt'
+              rows={2}
+              value={visualPrompt}
+              onChange={(event) => setVisualPrompt(event.target.value)}
+              disabled={drawing}
+              placeholder='Describe the image you want to generate for this slide...'
+              className='min-h-14 resize-none text-xs leading-5'
+            />
+          </div>
+        )}
+
         <Button
           type='button'
           size='sm'
@@ -151,7 +183,9 @@ export const DetailMediaTab = ({
 
         {!canDraw && (
           <p className='text-muted-foreground text-[11px] leading-4'>
-            Save the draft first, then this slide can be drawn.
+            {manualMode
+              ? 'Describe the visual above or add a headline first, then this slide can be drawn.'
+              : 'Add a headline or slide text first, then this slide can be drawn.'}
           </p>
         )}
 
