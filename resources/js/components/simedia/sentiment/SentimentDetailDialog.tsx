@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
 import {
   ArrowSquareOutIcon,
@@ -16,6 +16,7 @@ import { useCreate } from '@/components/simedia/create/CreateProvider'
 import CarouselArrow from '@/components/simedia/CarouselArrow'
 import SlideDots from '@/components/simedia/SlideDots'
 import SlideTrack from '@/components/simedia/SlideTrack'
+import VideoPlayToggle from '@/components/simedia/VideoPlayToggle'
 import { PostCaption } from '@/components/simedia/sentiment/PostCaption'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -76,9 +77,12 @@ export const SentimentDetailDialog = ({
   const [customPrompt, setCustomPrompt] = useState('')
   const [promptError, setPromptError] = useState<string | null>(null)
   const [detectedAspect, setDetectedAspect] = useState<DetailCardAspect | null>(null)
+  const [playing, setPlaying] = useState(false)
+  const videoRef = useRef<HTMLVideoElement | null>(null)
 
   const isVideo = post.type === 'Reels' || post.type === 'Video'
-  const many = post.image_urls.length > 1
+  const playableVideoUrl = typeof post.video_url === 'string' && post.video_url !== '' ? post.video_url : null
+  const many = playableVideoUrl === null && post.image_urls.length > 1
   const safeSlide = Math.min(activeSlide, Math.max(0, post.image_urls.length - 1))
   const swipe = useSlideSwipe({ count: post.image_urls.length, index: safeSlide, onChange: setActiveSlide, keyboard: many && !flipped })
   const cardAspect: DetailCardAspect = post.aspect ?? detectedAspect ?? (isVideo ? '9/16' : '4/5')
@@ -87,9 +91,33 @@ export const SentimentDetailDialog = ({
   useEffect(() => {
     setActiveSlide(0)
     setFlipped(false)
+    setPlaying(false)
     setDetectedAspect(null)
     setContents({ contra: post.contra, pro: post.pro })
   }, [post.id, post.contra, post.pro])
+
+  useEffect(() => {
+    const video = videoRef.current
+
+    if (flipped && video !== null && !video.paused) {
+      video.pause()
+      setPlaying(false)
+    }
+  }, [flipped])
+
+  const toggleVideoPlayback = () => {
+    const video = videoRef.current
+
+    if (video === null) {
+      return
+    }
+
+    if (video.paused) {
+      void video.play().catch(() => setPlaying(false))
+    } else {
+      video.pause()
+    }
+  }
 
   useEffect(() => {
     const current = contents.contra ?? contents.pro
@@ -178,7 +206,33 @@ export const SentimentDetailDialog = ({
         onClickCapture={swipe.onClickCapture}
         className={`bg-muted relative min-h-0 w-full flex-1 overflow-hidden ${swipe.cursorClass}`}
       >
-        {post.image_urls.length > 0 ? (
+        {playableVideoUrl !== null ? (
+          <div className='relative size-full'>
+            <video
+              ref={videoRef}
+              src={playableVideoUrl}
+              poster={post.image_urls[0] ?? undefined}
+              playsInline
+              preload='metadata'
+              onLoadedMetadata={(event) => {
+                if (post.aspect !== null && post.aspect !== undefined) {
+                  return
+                }
+
+                const { videoWidth, videoHeight } = event.currentTarget
+
+                if (videoWidth > 0 && videoHeight > 0) {
+                  setDetectedAspect(classifyDetailAspect(videoWidth, videoHeight))
+                }
+              }}
+              onPlay={() => setPlaying(true)}
+              onPause={() => setPlaying(false)}
+              onEnded={() => setPlaying(false)}
+              className='size-full object-contain'
+            />
+            <VideoPlayToggle playing={playing} onToggle={toggleVideoPlayback} />
+          </div>
+        ) : post.image_urls.length > 0 ? (
           <SlideTrack index={safeSlide} dragOffset={swipe.dragOffset} dragging={swipe.dragging}>
             {post.image_urls.map((image, index) => (
               <div key={`${image}-${index}`} className='h-full w-full'>
@@ -212,7 +266,7 @@ export const SentimentDetailDialog = ({
           </div>
         )}
 
-        {isVideo ? (
+        {isVideo && playableVideoUrl === null ? (
           <span aria-label='Reels video' className='bg-white/95 text-neutral-900 absolute right-2 bottom-2 z-20 flex size-7 items-center justify-center rounded-lg shadow-sm'>
             <PlayIcon aria-hidden='true' className='size-3.5' weight='fill' />
           </span>
@@ -246,7 +300,7 @@ export const SentimentDetailDialog = ({
   )
 
   const back = (
-    <div className='flex h-full w-full flex-col'>
+    <div className='@container flex h-full w-full flex-col'>
       <div className='flex items-center gap-3 border-b py-3 pr-14 pl-4'>
         <div className='flex min-w-0 flex-1 flex-col gap-1'>
           <div className='flex min-w-0 items-center gap-2'>
@@ -272,7 +326,7 @@ export const SentimentDetailDialog = ({
       </div>
 
       <ScrollArea className='min-h-0 flex-1'>
-        <div className='flex flex-col gap-4 px-5 py-5'>
+        <div className='flex flex-col gap-4 px-4 py-4 @md:px-5 @md:py-5'>
           <PostCaption text={post.caption} />
           {post.hashtags.length > 0 ? (
             <p className='text-muted-foreground text-xs leading-relaxed'>{post.hashtags.join(' ')}</p>
@@ -281,7 +335,7 @@ export const SentimentDetailDialog = ({
           <section aria-labelledby='sentiment-generation-title' className='border-border flex flex-col gap-3 border-t pt-4'>
             <h2 id='sentiment-generation-title' className='text-sm font-medium'>Text generation</h2>
 
-            <div className='grid gap-3 sm:grid-cols-[minmax(0,1fr)_5rem]'>
+            <div className='grid grid-cols-[minmax(0,1fr)_4.5rem] gap-3 @md:grid-cols-[minmax(0,1fr)_5rem]'>
               <div className='flex flex-col gap-1.5'>
                 <span className='text-muted-foreground text-xs font-medium'>Create with</span>
                 {accounts.length > 0 ? (
@@ -315,7 +369,7 @@ export const SentimentDetailDialog = ({
               Custom prompt
             </Button>
 
-            <div className='grid gap-5 sm:grid-cols-2'>
+            <div className='grid grid-cols-1 gap-4 @md:grid-cols-2 @md:gap-5'>
               {(['contra', 'pro'] as const).map((stance) => {
                 const content = contents[stance]
                 const blocked = accountId === null
@@ -333,7 +387,7 @@ export const SentimentDetailDialog = ({
                     {content === null ? (
                       <>
                         <p className='text-muted-foreground text-xs'>{STANCE_HINT[stance]}</p>
-                        <Button type='button' size='sm' variant={isSuggested ? 'default' : 'outline'} disabled={blocked} onClick={() => startGeneration(stance)} className='self-start'>
+                        <Button type='button' size='sm' variant={isSuggested ? 'default' : 'outline'} disabled={blocked} onClick={() => startGeneration(stance)} className='w-full @md:w-auto @md:self-start'>
                           <SparkleIcon aria-hidden='true' />
                           Generate {STANCE_LABEL[stance].toLowerCase()} content
                         </Button>

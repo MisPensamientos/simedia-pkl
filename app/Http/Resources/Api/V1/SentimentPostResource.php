@@ -40,6 +40,7 @@ class SentimentPostResource extends JsonResource
             'slide_count' => (int) $this->slide_count,
             'aspect' => $this->aspect,
             'image_urls' => $this->image_urls ?? [],
+            'video_url' => $this->video_url,
             'published_at' => $this->published_at?->toIso8601String(),
             'sentiment' => $this->sentiment->value,
             'sentiment_reason' => $this->sentiment_reason,

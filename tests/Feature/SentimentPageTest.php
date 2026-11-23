@@ -97,3 +97,25 @@ test('the sentiment history offers a confirmed clear-all action', function () {
         ->and($page)->toContain("router.reload({ only: ['posts'] })")
         ->and($page)->not->toContain("'DELETE', '/api/v1/contents");
 });
+
+test('the sentiment detail card uses container queries for narrow 9:16 cards and plays scraped videos', function () {
+    $dialog = file_get_contents(resource_path('js/components/simedia/sentiment/SentimentDetailDialog.tsx'));
+
+    expect($dialog)->toContain('@container flex h-full w-full flex-col')
+        ->and($dialog)->toContain('@md:grid-cols-2')
+        ->and($dialog)->not->toContain('sm:grid-cols-2')
+        ->and($dialog)->toContain('VideoPlayToggle')
+        ->and($dialog)->toContain('playableVideoUrl')
+        ->and($dialog)->toContain('<video');
+
+    $user = User::factory()->create();
+    SentimentPost::factory()->for($user)->create([
+        'type' => 'Video',
+        'aspect' => '9/16',
+        'video_url' => 'https://example.test/storage/media/reel.mp4',
+    ]);
+
+    $this->actingAs($user)->get('/simedia/sentiment')
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('posts.0.video_url', 'https://example.test/storage/media/reel.mp4'));
+});

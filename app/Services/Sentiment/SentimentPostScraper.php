@@ -103,6 +103,10 @@ final class SentimentPostScraper
         $displayUrl = $this->text($item['displayUrl'] ?? null);
         $type = $this->text($item['type'] ?? null) ?: 'Image';
         $cover = $displayUrl === '' ? ['urls' => [], 'width' => null, 'height' => null] : $this->cover($displayUrl, $url);
+        $directVideoUrl = $this->text($item['videoUrl'] ?? null);
+        $videoUrl = ($type === 'Video' || $type === 'Reels') && $directVideoUrl !== ''
+            ? $this->video($directVideoUrl, $url, 'http')
+            : null;
         $firstChild = is_array($item['childPosts'][0] ?? null) ? $item['childPosts'][0] : [];
         $aspect = self::classifyAspect(
             $cover['width'] ?? $this->positiveInt($item['dimensionsWidth'] ?? $firstChild['dimensionsWidth'] ?? null),
@@ -124,6 +128,7 @@ final class SentimentPostScraper
             imageUrls: $cover['urls'],
             publishedAt: $this->timestamp($item['timestamp'] ?? null),
             aspect: $aspect,
+            videoUrl: $videoUrl,
         );
     }
 
@@ -270,6 +275,7 @@ final class SentimentPostScraper
         $ext = strtolower($this->text($entry['ext'] ?? null));
         $type = in_array($ext, ['mp4', 'mov', 'webm', 'mkv'], true) ? 'Video' : 'Image';
         $cover = $this->cover($thumbnail, $pageUrl);
+        $videoUrl = $type === 'Video' ? $this->video($pageUrl, $pageUrl, 'yt_dlp') : null;
         $aspect = self::classifyAspect(
             $cover['width'] ?? $this->positiveInt($entry['width'] ?? null),
             $cover['height'] ?? $this->positiveInt($entry['height'] ?? null),
@@ -291,6 +297,7 @@ final class SentimentPostScraper
             imageUrls: $cover['urls'],
             publishedAt: $this->timestamp($entry['timestamp'] ?? $entry['upload_date'] ?? null),
             aspect: $aspect,
+            videoUrl: $videoUrl,
         );
     }
 
@@ -409,6 +416,26 @@ final class SentimentPostScraper
             ];
         } catch (Throwable) {
             return ['urls' => [], 'width' => null, 'height' => null];
+        }
+    }
+
+    /**
+     * Best-effort local copy of a scraped video so the detail preview can play without expired
+     * signed CDN links or CORS blocks. A failed or oversized download falls back to the cover.
+     */
+    private function video(?string $url, string $sourceUrl, string $importMode): ?string
+    {
+        if ($url === null || $url === '') {
+            return null;
+        }
+
+        try {
+            $imported = $this->importer->import($url, $sourceUrl, 'video', $importMode);
+            $stored = $imported['public_url'] ?: $imported['url'];
+
+            return is_string($stored) && $stored !== '' ? $stored : null;
+        } catch (Throwable) {
+            return null;
         }
     }
 

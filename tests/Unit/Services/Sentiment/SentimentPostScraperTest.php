@@ -253,3 +253,38 @@ test('an Instagram post scraped via Apify returns aspect from dimensions metadat
     expect($post->aspect)->toBe('1/1')
         ->and($post->shortCode)->toBe('SQ12345');
 });
+
+test('scraping an instagram video via Apify saves its local video_url when available', function () {
+    Storage::fake('public');
+    config(['filesystems.media_disk' => 'public']);
+
+    // Minimal valid ISO Base Media (MP4) ftyp box recognized by finfo as video/mp4.
+    $mp4 = "\x00\x00\x00\x18ftypmp42\x00\x00\x00\x00mp42isom";
+
+    Http::fake([
+        'https://cdn.example.com/reel-thumb.jpg' => Http::response(sentimentPng(), 200, ['Content-Type' => 'image/png']),
+        'https://cdn.example.com/reel.mp4' => Http::response($mp4, 200, ['Content-Type' => 'video/mp4']),
+    ]);
+
+    $apify = Mockery::mock(ApifyInstagramClient::class);
+    $apify->shouldReceive('fetchPostByUrl')
+        ->once()
+        ->andReturn([
+            'shortCode' => 'VID12345',
+            'caption' => 'Video post caption about local Wi-Fi.',
+            'ownerUsername' => 'youhadmeatllm',
+            'displayUrl' => 'https://cdn.example.com/reel-thumb.jpg',
+            'videoUrl' => 'https://cdn.example.com/reel.mp4',
+            'type' => 'Video',
+            'dimensionsWidth' => 1080,
+            'dimensionsHeight' => 1920,
+        ]);
+
+    $post = sentimentScraper($apify)->scrape('https://www.instagram.com/p/VID12345/');
+
+    expect($post->type)->toBe('Video')
+        ->and($post->imageUrls)->toHaveCount(1)
+        ->and($post->videoUrl)->not->toBeNull()
+        ->and($post->videoUrl)->toContain('/storage/media/')
+        ->and($post->videoUrl)->toEndWith('.mp4');
+});

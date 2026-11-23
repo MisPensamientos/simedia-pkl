@@ -7,6 +7,7 @@ use App\Models\User;
 use App\Services\Instagram\ApifyInstagramClient;
 use App\Services\Instagram\PostImageStore;
 use App\Services\Instagram\PostNormalizer;
+use App\Services\Instagram\PostVideoStore;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Throwable;
@@ -37,6 +38,7 @@ class SentimentSearcher
         private readonly KeywordGate $gate,
         private readonly NewsGate $news,
         private readonly SentimentClassifier $classifier,
+        private readonly ?PostVideoStore $videos = null,
     ) {}
 
     /**
@@ -140,7 +142,30 @@ class SentimentSearcher
             $images[$post['short_code']] = $downloads[$index] ?? [];
         }
 
-        DB::transaction(function () use ($user, $keyword, $top, $verdicts, $existing, $images, $topCodes): void {
+        $videoSources = [];
+        foreach ($top as $index => $post) {
+            $code = $post['short_code'];
+            $storedRow = $existing->get($code);
+
+            if ($storedRow instanceof SentimentPost && is_string($storedRow->video_url) && $storedRow->video_url !== '') {
+                continue;
+            }
+
+            $sourceVideo = $post['video_url'] ?? null;
+            if (is_string($sourceVideo) && $sourceVideo !== '') {
+                $videoSources[$index] = $sourceVideo;
+            }
+        }
+
+        $downloadedVideos = $videoSources === []
+            ? []
+            : ($this->videos ?? app(PostVideoStore::class))->downloadMany($videoSources);
+        $videos = [];
+        foreach ($downloadedVideos as $index => $storedUrl) {
+            $videos[$top[$index]['short_code']] = $storedUrl;
+        }
+
+        DB::transaction(function () use ($user, $keyword, $top, $verdicts, $existing, $images, $videos, $topCodes): void {
             foreach ($top as $position => $post) {
                 $code = $post['short_code'];
                 $rank = $position + 1;
@@ -161,6 +186,10 @@ class SentimentSearcher
                     'ranked_at' => now(),
                 ];
 
+                if (isset($videos[$code])) {
+                    $facts['video_url'] = $videos[$code];
+                }
+
                 $stored = $existing->get($code);
 
                 if ($stored instanceof SentimentPost) {
@@ -177,6 +206,7 @@ class SentimentSearcher
                     'short_code' => $code,
                     'url' => 'https://www.instagram.com/p/'.$code.'/',
                     'image_urls' => $images[$code] ?? [],
+                    'video_url' => $videos[$code] ?? null,
                     'sentiment' => $verdicts[$code]['sentiment'],
                     'sentiment_reason' => $verdicts[$code]['reason'],
                     'sentiment_at' => now(),

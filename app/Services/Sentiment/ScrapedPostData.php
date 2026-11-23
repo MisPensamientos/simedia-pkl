@@ -23,5 +23,6 @@ final readonly class ScrapedPostData
         public array $imageUrls,
         public ?string $publishedAt,
         public ?string $aspect = null,
+        public ?string $videoUrl = null,
     ) {}
 }

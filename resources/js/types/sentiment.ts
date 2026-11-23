@@ -22,6 +22,7 @@ export type SentimentPost = {
   slide_count: number
   aspect?: SentimentPostAspect | null
   image_urls: string[]
+  video_url?: string | null
   published_at: string | null
   sentiment: SentimentClass
   sentiment_reason: string
