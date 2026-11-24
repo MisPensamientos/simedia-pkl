@@ -25,7 +25,7 @@ class DashboardController extends Controller
     {
         $userId = $request->user()->id;
 
-        $contents = $workspace->contents($userId, readyOrPublishedOnly: true);
+        $contents = $workspace->contents($userId);
         $publications = $workspace->publications($userId);
         $accounts = $workspace->accounts($userId);
 

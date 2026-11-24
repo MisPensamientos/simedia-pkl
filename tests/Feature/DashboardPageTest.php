@@ -1,5 +1,11 @@
 <?php
 
+use App\Models\Content;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+
+uses(RefreshDatabase::class);
+
 test('the dashboard rules derive every number from the shared grid', function () {
     $lib = file_get_contents(resource_path('js/lib/dashboard.ts'));
 
@@ -120,4 +126,20 @@ test('the dashboard renders recent publications without the legacy carousel comp
 
     expect($page)->not->toContain('carousel-cards')
         ->and(file_exists(resource_path('js/components/kokonutui/carousel-cards.tsx')))->toBeFalse();
+});
+
+test('the dashboard returns the same content count as the content page including drafts without draft_ready_at', function () {
+    $user = User::factory()->create();
+    Content::factory()->for($user)->create(['draft_ready_at' => null]);
+    Content::factory()->for($user)->create(['draft_ready_at' => now()]);
+
+    $this->actingAs($user)
+        ->get('/simedia/home')
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page->has('contents', 2));
+
+    $this->actingAs($user)
+        ->get('/simedia/content')
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page->has('contents', 2));
 });

@@ -81,19 +81,21 @@ export const dashboardSnapshot = (
     }
   }
 
+  const publishedCount = grid.published.filter((row) => row.publication.state === 'PUBLISHED').length
+
   return {
     kpis: {
       connected: accounts.connected,
       total: accounts.total,
-      published: grid.published.length,
+      published: publishedCount,
       inProcess: grid.published.filter((row) =>
         ['PENDING', 'SUBMITTING', 'UNKNOWN'].includes(row.publication.state)
       ).length,
       needsAttention: grid.published.filter((row) => row.publication.state === 'FAILED').length
     },
     breakdown: {
-      draft: grid.drafts.length,
-      published: grid.published.length,
+      draft: grid.drafts.length + (grid.published.length - publishedCount),
+      published: publishedCount,
       total: grid.drafts.length + grid.published.length
     },
     activity: window.map((date) => byDate.get(date) ?? { date, published: 0, failed: 0 }),

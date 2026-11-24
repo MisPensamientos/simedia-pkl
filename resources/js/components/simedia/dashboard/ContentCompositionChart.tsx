@@ -52,7 +52,7 @@ export const ContentCompositionChart = ({
       ) : (
         <CardContent className='flex items-center justify-center pb-0'>
           <ChartContainer config={chartConfig} className='mx-auto aspect-square w-full max-w-40'>
-            <PieChart>
+            <PieChart accessibilityLayer={false}>
               <ChartTooltip cursor={false} content={<ChartTooltipContent hideLabel />} />
               <Pie
                 data={slices}

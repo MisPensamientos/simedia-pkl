@@ -14,13 +14,13 @@ export const ContentTabs = ({
   draftsOnly = false
 }: {
   value: ContentTab
-  counts: { published: number; drafts: number }
+  counts: { all?: number; published: number; drafts: number }
   onChange: (tab: ContentTab) => void
   /** Bulk selection is on: only drafts can be chosen, so the other two tabs are not offered. */
   draftsOnly?: boolean
 }) => {
   const tabs = ([
-    { value: 'all', label: 'All', count: counts.published + counts.drafts },
+    { value: 'all', label: 'All', count: counts.all ?? counts.published + counts.drafts },
     { value: 'published', label: 'Published', count: counts.published },
     { value: 'drafts', label: 'Drafts', count: counts.drafts }
   ] satisfies { value: ContentTab; label: string; count: number }[]).filter(

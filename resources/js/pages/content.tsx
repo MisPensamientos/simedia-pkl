@@ -199,11 +199,17 @@ const Content = () => {
         )
       : true
   })
+  const visiblePublishedOnly = visiblePublished.filter((row) => {
+    const entry = grid.published.find((candidate) => candidate.content.id === row.id)
+
+    return entry?.publication.state === 'PUBLISHED'
+  })
+  const publishedTotalCount = grid.published.filter((entry) => entry.publication.state === 'PUBLISHED').length
   const visibleDraftRows = draftRows.filter((row) =>
     visibleDrafts.some((content) => content.id === row.id)
   )
   const activeTab: ContentTab = tab
-  const visibleRows = activeTab === 'drafts' ? visibleDraftRows : visiblePublished
+  const visibleRows = activeTab === 'drafts' ? visibleDraftRows : visiblePublishedOnly
   const isDraftsTab = activeTab === 'drafts'
 
   // "Select all" selects every post matching the active filter on this tab, including rows behind `Load more`.
@@ -211,7 +217,7 @@ const Content = () => {
     activeTab === 'drafts'
       ? visibleDraftRows.map((row) => row.id)
       : activeTab === 'published'
-        ? visiblePublished.map((row) => row.id)
+        ? visiblePublishedOnly.map((row) => row.id)
         : [...visibleDraftRows.map((row) => row.id), ...visiblePublished.map((row) => row.id)]
   const selectedItems = selectedIds.filter((id) => selectableIds.includes(id))
   const publishedIdSet = new Set(publishedRows.map((row) => row.id))
@@ -428,7 +434,11 @@ const Content = () => {
 
             <ContentTabs
               value={activeTab}
-              counts={{ published: grid.published.length, drafts: grid.drafts.length }}
+              counts={{
+                all: grid.published.length + grid.drafts.length,
+                published: publishedTotalCount,
+                drafts: grid.drafts.length
+              }}
               onChange={changeTab}
             />
 

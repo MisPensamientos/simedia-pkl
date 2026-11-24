@@ -106,7 +106,7 @@ export const AnalyticsChart = ({
             height='100%'
             initialDimension={{ width: 320, height: 160 }}
           >
-            <AreaChart data={points} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
+            <AreaChart accessibilityLayer={false} data={points} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
               <defs>
                 <linearGradient id='analytics-views' x1='0' y1='0' x2='0' y2='1'>
                   <stop offset='0%' stopColor='var(--chart-views)' stopOpacity={0.34} />
