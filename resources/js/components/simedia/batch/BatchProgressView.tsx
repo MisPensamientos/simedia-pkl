@@ -7,6 +7,7 @@ import {
 } from '@phosphor-icons/react'
 
 import ContentPreview from '@/components/simedia/content/ContentPreview'
+import { useLocale } from '@/components/LocaleProvider'
 import { AccountAvatar } from '@/components/simedia/accounts/AccountAvatar'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -50,6 +51,7 @@ export const BatchProgressView = ({
   onRetry: () => void
   onReset: () => void
 }) => {
+  const { t, tText } = useLocale()
   const percentage = batch.total === 0 ? 0 : Math.round(((batch.completed + batch.failed) / batch.total) * 100)
   const status = rendering ? 'Rendering previews…' : batchStatusLabel(batch.status)
 
@@ -59,12 +61,12 @@ export const BatchProgressView = ({
         <div className='flex flex-wrap items-start justify-between gap-3'>
           <div className='flex min-w-0 flex-col gap-1'>
             <h2 className='truncate text-sm font-medium'>{batch.title}</h2>
-            <p className='text-muted-foreground text-xs'>{batch.completed} completed · {batch.failed} failed · {batch.total} total</p>
+            <p className='text-muted-foreground text-xs'>{t('{completed} completed · {failed} failed · {total} total', { completed: batch.completed, failed: batch.failed, total: batch.total })}</p>
           </div>
           <div className='flex flex-wrap items-center gap-2'>
             <Badge variant={batch.status === 'failed' ? 'destructive' : 'outline'}>{status}</Badge>
-            {batch.failed > 0 ? <Button size='sm' variant='outline' onClick={onRetry}>Retry failed</Button> : null}
-            <Button size='sm' variant='outline' onClick={onReset}><PlusIcon aria-hidden='true' />New batch</Button>
+            {batch.failed > 0 ? <Button size='sm' variant='outline' onClick={onRetry}>{t('Retry failed')}</Button> : null}
+            <Button size='sm' variant='outline' onClick={onReset}><PlusIcon aria-hidden='true' />{t('New batch')}</Button>
           </div>
         </div>
 
@@ -96,7 +98,7 @@ export const BatchProgressView = ({
                   <span className='truncate text-sm font-medium'>{item.account.handle ?? 'account'}</span>
                   <span className={cn('inline-flex items-center gap-1 text-xs', itemTone(item.status))}>
                     <ItemIcon status={item.status} />
-                    {item.status === 'completed' ? 'Draft ready' : batchStatusLabel(item.status)}
+                    {item.status === 'completed' ? t('Draft ready') : tText(batchStatusLabel(item.status))}
                   </span>
                 </div>
               </div>

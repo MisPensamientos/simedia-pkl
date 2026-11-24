@@ -1,3 +1,4 @@
+import { useLocale } from '@/components/LocaleProvider'
 import { Card, CardDescription, CardHeader } from '@/components/ui/card'
 import { formatCount } from '@/lib/analytics'
 
@@ -15,6 +16,7 @@ export const AnalyticsKpiRow = ({
 }: {
   summary: { likes: number; comments: number; views: number; posts: number }
 }) => {
+  const { tText } = useLocale()
   const kpis = [
     { label: 'Likes', value: summary.likes },
     { label: 'Comments', value: summary.comments },
@@ -27,7 +29,7 @@ export const AnalyticsKpiRow = ({
       {kpis.map((kpi) => (
         <Card key={kpi.label} size='sm' className='flex-1'>
           <CardHeader>
-            <CardDescription>{kpi.label}</CardDescription>
+            <CardDescription>{tText(kpi.label)}</CardDescription>
             <p className='font-mono text-xl tabular-nums sm:text-2xl'>{formatCount(kpi.value)}</p>
           </CardHeader>
         </Card>

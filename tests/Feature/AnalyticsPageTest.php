@@ -67,9 +67,9 @@ test('the engagement chart draws likes and comments as monochrome token series',
         ->and($file)->toContain('axisDate')
         ->and($file)->toContain('tooltipDate')
         // Both rows stay in the tooltip even when one series is zero.
-        ->and($file)->toContain("name='Views'")
-        ->and($file)->toContain("name='Likes'")
-        ->and($file)->toContain("name='Comments'")
+        ->and($file)->toContain("name={t('Views')}")
+        ->and($file)->toContain("name={t('Likes')}")
+        ->and($file)->toContain("name={t('Comments')}")
         ->and($file)->toContain('min-w-[20rem]');
 });
 

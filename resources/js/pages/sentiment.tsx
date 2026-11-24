@@ -4,6 +4,7 @@ import { PulseIcon, TrashIcon } from '@phosphor-icons/react'
 import { router, usePage } from '@inertiajs/react'
 import { toast } from 'sonner'
 
+import { useLocale } from '@/components/LocaleProvider'
 import { GenerationDialog } from '@/components/simedia/sentiment/GenerationDialog'
 import { SentimentDetailDialog } from '@/components/simedia/sentiment/SentimentDetailDialog'
 import { SentimentReferenceCard } from '@/components/simedia/sentiment/SentimentReferenceCard'
@@ -44,6 +45,7 @@ const HistorySkeleton = () => (
  * opening the page never spends provider credit.
  */
 const Sentiment = () => {
+  const { t } = useLocale()
   const { posts, accounts } = usePage<SentimentPageProps>().props
   const [value, setValue] = useState('')
   const [scraping, setScraping] = useState(false)
@@ -57,7 +59,7 @@ const Sentiment = () => {
     const url = value.trim()
 
     if (url === '') {
-      setError('Paste a post or article URL first.')
+      setError(t('Paste a post or article URL first.'))
 
       return
     }
@@ -67,13 +69,13 @@ const Sentiment = () => {
     try {
       parsed = new URL(url)
     } catch {
-      setError('Enter a valid http or https URL.')
+      setError(t('Enter a valid http or https URL.'))
 
       return
     }
 
     if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
-      setError('Enter a valid http or https URL.')
+      setError(t('Enter a valid http or https URL.'))
 
       return
     }
@@ -87,7 +89,7 @@ const Sentiment = () => {
       setOpenId(response.data.id)
       router.reload({ only: ['posts'] })
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : 'The post could not be scraped.')
+      setError(caught instanceof Error ? caught.message : t('The post could not be scraped.'))
     } finally {
       setScraping(false)
     }
@@ -102,9 +104,9 @@ const Sentiment = () => {
       setOpenId(null)
       setGeneration(null)
       router.reload({ only: ['posts'] })
-      toast.success('Sentiment history cleared.')
+      toast.success(t('Sentiment history cleared.'))
     } catch (caught) {
-      toast.error(caught instanceof Error ? caught.message : 'The sentiment history could not be cleared.')
+      toast.error(caught instanceof Error ? caught.message : t('The sentiment history could not be cleared.'))
     } finally {
       setClearing(false)
     }
@@ -116,8 +118,8 @@ const Sentiment = () => {
     <AppLayout>
       <div className='flex flex-col gap-6'>
         <SimediaPageHeader
-          title='Sentiment'
-          description='Paste a post or article link, then generate a counter or supporting draft.'
+          title={t('Sentiment')}
+          description={t('Paste a post or article link, then generate a counter or supporting draft.')}
         />
 
         <SentimentUrlBar
@@ -138,23 +140,23 @@ const Sentiment = () => {
         ) : posts.length === 0 ? (
           <SimediaEmptyState
             icon={<PulseIcon aria-hidden='true' className='size-5' />}
-            title='No posts yet'
-            description='Paste a link above. Each post is kept in your history and can seed a Pro or Contra draft.'
+            title={t('No posts yet')}
+            description={t('Paste a link above. Each post is kept in your history and can seed a Pro or Contra draft.')}
           />
         ) : (
           <section aria-labelledby='sentiment-history' className='flex flex-col gap-4'>
             <div className='border-border flex flex-wrap items-end justify-between gap-x-6 gap-y-2 border-b pb-3'>
               <div className='flex min-w-0 flex-col gap-0.5'>
                 <h2 id='sentiment-history' className='font-heading text-lg font-medium'>
-                  Recent posts
+                  {t('Recent posts')}
                 </h2>
                 <p className='text-muted-foreground text-xs'>
-                  {posts.length} {posts.length === 1 ? 'post' : 'posts'} scraped
+                  {t('{count} posts scraped', { count: posts.length })}
                 </p>
               </div>
-              <Button type='button' variant='outline' size='sm' disabled={clearing} onClick={() => setClearOpen(true)} aria-label='Clear all scraped sentiment posts'>
+              <Button type='button' variant='outline' size='sm' disabled={clearing} onClick={() => setClearOpen(true)} aria-label={t('Clear all scraped sentiment posts')}>
                 <TrashIcon aria-hidden='true' />
-                {clearing ? 'Clearing…' : 'Clear'}
+                {clearing ? t('Clearing…') : t('Clear')}
               </Button>
             </div>
 
@@ -188,14 +190,14 @@ const Sentiment = () => {
 
         <Dialog open={clearOpen} onOpenChange={setClearOpen}>
           <DialogContent className='sm:max-w-md'>
-            <DialogTitle>Clear sentiment history</DialogTitle>
+            <DialogTitle>{t('Clear sentiment history')}</DialogTitle>
             <DialogDescription>
-              This removes every scraped post from Sentiment. Generated Content drafts stay in Content.
+              {t('This removes every scraped post from Sentiment. Generated Content drafts stay in Content.')}
             </DialogDescription>
             <div className='flex justify-end gap-2'>
-              <Button type='button' variant='outline' disabled={clearing} onClick={() => setClearOpen(false)}>Cancel</Button>
+              <Button type='button' variant='outline' disabled={clearing} onClick={() => setClearOpen(false)}>{t('Cancel')}</Button>
               <Button type='button' variant='destructive' disabled={clearing} onClick={() => void clearHistory()}>
-                {clearing ? 'Clearing…' : 'Clear history'}
+                {clearing ? t('Clearing…') : t('Clear history')}
               </Button>
             </div>
           </DialogContent>

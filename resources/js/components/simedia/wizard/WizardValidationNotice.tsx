@@ -1,6 +1,7 @@
 import { CaretDownIcon } from '@phosphor-icons/react'
 
 import { isSlideTemplateEnabled, isTemplateSlotEnabled } from '@/lib/wizard'
+import { useLocale } from '@/components/LocaleProvider'
 import { cn } from '@/lib/utils'
 import type { WizardDraft, WizardStep } from '@/types/wizard'
 
@@ -124,6 +125,13 @@ export const WizardValidationNotice = ({
   onDismiss: () => void
   onFocusField: (field: MissingField) => void
 }) => {
+  const { t, tText } = useLocale()
+  const labelText = (label: string): string => {
+    const match = label.match(/^Slide (\d+) (title|explanation)$/)
+
+    return match ? t(match[2] === 'title' ? 'Slide {number} title' : 'Slide {number} explanation', { number: match[1] }) : tText(label)
+  }
+
   if (missing.length === 0) {
     return null
   }
@@ -134,12 +142,12 @@ export const WizardValidationNotice = ({
       className='bg-popover text-popover-foreground ring-foreground/10 fixed top-6 left-1/2 z-[60] flex max-w-[calc(100vw-2rem)] -translate-x-1/2 items-start gap-3 rounded-lg px-3 py-2 text-sm shadow-lg ring-1'
     >
       <div className='flex min-w-0 flex-col gap-1.5'>
-        <span className='font-medium'>Finish this step first</span>
+        <span className='font-medium'>{t('Finish this step first')}</span>
 
         <div className='flex flex-wrap gap-1.5'>
           {missing.map((field) => (
             <button
-              key={`${field.label}-${field.fieldId}`}
+              key={`${labelText(field.label)}-${field.fieldId}`}
               type='button'
               onClick={() => onFocusField(field)}
               className={cn(
@@ -147,7 +155,7 @@ export const WizardValidationNotice = ({
                 'focus-visible:ring-destructive/40 focus-visible:ring-2 focus-visible:outline-none'
               )}
             >
-              {field.label}
+              {labelText(field.label)}
             </button>
           ))}
         </div>
@@ -155,7 +163,7 @@ export const WizardValidationNotice = ({
 
       <button
         type='button'
-        aria-label='Dismiss'
+        aria-label={t('Dismiss')}
         onClick={onDismiss}
         className='text-muted-foreground hover:text-foreground mt-0.5 shrink-0 transition-colors'
       >

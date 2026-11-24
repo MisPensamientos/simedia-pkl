@@ -6,9 +6,9 @@ test('publication step leads with the canvas and states facts as label value pai
     expect($file)->toContain('TemplateSlide')
         ->and($file)->toContain('md:w-[19.5rem] lg:w-[24rem]')
         ->and($file)->toContain('DetailRow')
-        ->and($file)->toContain("label='Format'")
-        ->and($file)->toContain("label='Slides'")
-        ->and($file)->toContain("label='News source'");
+        ->and($file)->toContain("label={t('Format')}")
+        ->and($file)->toContain("label={t('Slides')}")
+        ->and($file)->toContain("label={t('News source')}");
 });
 
 test('the slide track lets the parent clip every slide', function () {

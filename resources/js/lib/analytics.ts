@@ -21,7 +21,13 @@ export const analyticsSummary = (
   posts: rows.length
 })
 
-export const formatCount = (value: number): string => new Intl.NumberFormat('en-US').format(value)
+const currentLocale = (): string =>
+  typeof window !== 'undefined' && window.localStorage.getItem('simedia.locale') === 'id' ? 'id-ID' : 'en-US'
+
+const formatEnglish = (value: number): string => new Intl.NumberFormat('en-US').format(value)
+
+export const formatCount = (value: number): string =>
+  currentLocale() === 'id-ID' ? new Intl.NumberFormat('id-ID').format(value) : formatEnglish(value)
 
 /**
  * `yyyy-mm-dd` parsed at local midnight: a bare `new Date('2026-11-01')` is UTC, so west of
@@ -29,8 +35,12 @@ export const formatCount = (value: number): string => new Intl.NumberFormat('en-
  */
 const asLocalDate = (iso: string): Date => new Date(`${iso}T00:00:00`)
 
-const dayFormat = new Intl.DateTimeFormat('en-GB', { month: 'short', day: 'numeric' })
+const dayFormat = (): Intl.DateTimeFormat =>
+  new Intl.DateTimeFormat(currentLocale() === 'id-ID' ? 'id-ID' : 'en-GB', {
+    month: 'short',
+    day: 'numeric'
+  })
 
-export const axisDate = (iso: string): string => dayFormat.format(asLocalDate(iso))
+export const axisDate = (iso: string): string => dayFormat().format(asLocalDate(iso))
 
-export const tooltipDate = (iso: string): string => dayFormat.format(asLocalDate(iso))
+export const tooltipDate = (iso: string): string => dayFormat().format(asLocalDate(iso))

@@ -1,5 +1,6 @@
 import { memo, useRef } from 'react'
 
+import { useLocale } from '@/components/LocaleProvider'
 import { VIDEO_MIN_SECONDS } from '@/lib/video-limits'
 
 const clamp = (value: number, min: number, max: number): number => Math.min(max, Math.max(min, value))
@@ -50,6 +51,7 @@ export const VideoTimeline = ({
   onScrubEnd?: (time: number) => void
   onChange: (range: { clipStart: number; clipEnd: number }) => void
 }) => {
+  const { t } = useLocale()
   const timeline = useRef<HTMLDivElement>(null)
   const drag = useRef<
     | { kind: 'start' | 'end'; pointerId: number }
@@ -242,7 +244,7 @@ export const VideoTimeline = ({
         <div
           role='slider'
           tabIndex={0}
-          aria-label='Move clip'
+          aria-label={t('Move clip')}
           aria-valuemin={0}
           aria-valuemax={Math.max(0, Math.min(duration, maxSeconds) - (end - start))}
           aria-valuenow={start}
@@ -266,7 +268,7 @@ export const VideoTimeline = ({
         <div
           role='slider'
           tabIndex={0}
-          aria-label='Clip start'
+          aria-label={t('Clip start')}
           aria-valuemin={0}
           aria-valuemax={Math.max(0, end - VIDEO_MIN_SECONDS)}
           aria-valuenow={start}
@@ -283,7 +285,7 @@ export const VideoTimeline = ({
         <div
           role='slider'
           tabIndex={0}
-          aria-label='Clip end'
+          aria-label={t('Clip end')}
           aria-valuemin={start + VIDEO_MIN_SECONDS}
           aria-valuemax={Math.min(duration, maxSeconds)}
           aria-valuenow={end}

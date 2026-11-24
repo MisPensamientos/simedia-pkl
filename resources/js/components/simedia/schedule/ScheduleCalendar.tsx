@@ -12,6 +12,7 @@ import {
 } from '@phosphor-icons/react'
 
 import ScheduleCard from '@/components/simedia/schedule/ScheduleCard'
+import { useLocale } from '@/components/LocaleProvider'
 import { Button } from '@/components/ui/button'
 import {
   Select,
@@ -121,10 +122,11 @@ const EmptyDay = ({
   isPast: boolean
   onOpen: () => void
 }) => {
+  const { t } = useLocale()
   if (isPast) {
     return (
       <div className='text-muted-foreground/60 flex flex-1 items-center justify-center rounded-md border border-dashed border-border/50 text-xs'>
-        No posts
+        {t('No posts')}
       </div>
     )
   }
@@ -140,7 +142,7 @@ const EmptyDay = ({
       )}
     >
       <PlusIcon aria-hidden='true' className='size-3.5' />
-      Add
+      {t('Add')}
     </button>
   )
 }
@@ -173,7 +175,10 @@ const WeekGrid = ({
   onOpenItem: (contentId: number) => void
   onCancel?: (publicationId: number) => void
   onTimeChange?: (publicationId: number, time: string) => void
-}) => (
+}) => {
+  const { tText } = useLocale()
+
+  return (
   <div className='hidden grid-cols-7 gap-2.5 md:grid'>
     {columns.map((column, index) => {
       const isToday = column.date === today
@@ -185,7 +190,7 @@ const WeekGrid = ({
         <section
           key={column.date}
           data-date={column.date}
-          aria-label={`${DAY_LABEL[index % 7]} ${column.date}`}
+          aria-label={`${tText(DAY_LABEL[index % 7])} ${column.date}`}
           className={cn(
             'border-border flex h-[28rem] min-w-0 flex-col gap-2 overflow-hidden rounded-xl border p-2.5 transition-colors',
             isToday && 'border-foreground',
@@ -196,7 +201,7 @@ const WeekGrid = ({
         >
           <div className='flex items-start justify-between gap-1'>
             <div className='flex min-w-0 flex-col'>
-              <span className='text-muted-foreground truncate text-xs'>{DAY_LABEL[index % 7]}</span>
+              <span className='text-muted-foreground truncate text-xs'>{tText(DAY_LABEL[index % 7])}</span>
               <div className='flex items-center gap-1.5'>
                 <span className='text-lg font-semibold tabular-nums'>
                   {Number(column.date.slice(-2))}
@@ -263,7 +268,8 @@ const WeekGrid = ({
       )
     })}
   </div>
-)
+  )
+}
 
 /**
  * The month: six rows of seven days. Clicking a day with posts inspects that day; clicking an
@@ -373,12 +379,13 @@ const ListView = ({
   onCancel?: (publicationId: number) => void
   onTimeChange?: (publicationId: number, time: string) => void
 }) => {
+  const { t } = useLocale()
   const filled = columns.filter((column) => column.items.length > 0)
 
   if (filled.length === 0) {
     return (
       <p className='text-muted-foreground hidden rounded-lg border border-dashed p-6 text-center text-sm md:block'>
-        Nothing is scheduled yet. Pick a day and add a draft.
+        {t('Nothing is scheduled yet. Pick a day and add a draft.')}
       </p>
     )
   }
@@ -439,6 +446,7 @@ const PhoneDay = ({
   onCancel?: (publicationId: number) => void
   onTimeChange?: (publicationId: number, time: string) => void
 }) => {
+  const { t } = useLocale()
   const isPast = column.date < today
 
   return (
@@ -452,14 +460,14 @@ const PhoneDay = ({
           {dayLabel(column.date)}
           <span className='text-muted-foreground font-normal'>
             {' · '}
-            {column.items.length} {column.items.length === 1 ? 'post' : 'posts'}
+            {t('{count} posts', { count: column.items.length })}
           </span>
         </h2>
 
         {!isPast ? (
           <Button type='button' variant='ghost' size='sm' onClick={() => onOpenDay(column.date)}>
             <PlusIcon aria-hidden='true' className='size-4' />
-            Add
+            {t('Add')}
           </Button>
         ) : null}
       </div>
@@ -556,6 +564,7 @@ export const ScheduleCalendar = ({
   onTimeChange?: (publicationId: number, time: string) => void
 }) => {
   const [over, setOver] = useState<string | null>(null)
+  const { t, tText } = useLocale()
   const selected = columns.find((column) => column.date === selectedDate) ?? columns[0]
   const tabs = useRef<HTMLDivElement>(null)
   const selectedAccount = accounts.find((entry) => String(entry.id) === accountFilter) ?? null
@@ -566,7 +575,7 @@ export const ScheduleCalendar = ({
         role='alert'
         className='border-border text-muted-foreground rounded-lg border border-dashed p-6 text-sm'
       >
-        The calendar could not be loaded. Check your connection and try again.
+        {t('The calendar could not be loaded. Check your connection and try again.')}
       </div>
     )
   }
@@ -598,20 +607,20 @@ export const ScheduleCalendar = ({
           </Button>
 
           <Button type='button' variant='outline' size='sm' className='ml-1' onClick={onToday}>
-            Today
+            {t('Today')}
           </Button>
         </div>
 
         <div className='flex flex-wrap items-center gap-2'>
           {accounts.length > 1 ? (
             <Select value={accountFilter} onValueChange={(value) => onAccountFilterChange(value ?? 'all')}>
-              <SelectTrigger aria-label='Filter by account' className='h-8 w-40 text-xs'>
-                <SelectValue placeholder='All accounts'>
-                  {selectedAccount ? `@${selectedAccount.handle}` : 'All accounts'}
+              <SelectTrigger aria-label={t('Filter by account')} className='h-8 w-40 text-xs'>
+                <SelectValue placeholder={t('All accounts')}>
+                  {selectedAccount ? `@${selectedAccount.handle}` : t('All accounts')}
                 </SelectValue>
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value='all'>All accounts</SelectItem>
+                <SelectItem value='all'>{t('All accounts')}</SelectItem>
                 {accounts.map((account) => (
                   <SelectItem key={account.id} value={String(account.id)}>
                     @{account.handle}
@@ -630,14 +639,14 @@ export const ScheduleCalendar = ({
             className='gap-1.5 text-xs'
           >
             <EyeSlashIcon aria-hidden='true' className='size-3.5' />
-            Hide published
+            {t('Hide published')}
           </Button>
 
           {/* Below `md` there is no room for a week of columns, so the day panel is the only view. */}
           <div
             ref={tabs}
             role='tablist'
-            aria-label='Calendar view'
+            aria-label={t('Calendar view')}
             className='bg-muted hidden items-center gap-0.5 rounded-md p-0.5 md:flex'
           >
             {VIEWS.map((entry) => (
@@ -652,7 +661,7 @@ export const ScheduleCalendar = ({
                 className='gap-1.5'
               >
                 <entry.icon aria-hidden='true' className='size-3.5' />
-                {entry.label}
+                {tText(entry.label)}
               </Button>
             ))}
           </div>

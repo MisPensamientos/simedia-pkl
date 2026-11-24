@@ -236,12 +236,14 @@ resources/
     pages/        komponen halaman per rute
     layouts/      shell, sidebar, header, navigasi bawah
     components/
+      LocaleProvider.tsx  provider bahasa global (`en`/`id`)
       layout/     header, sidebar, bottom nav, footer, palet perintah
       simedia/    komposisi antarmuka simedia
       ui/         primitif shadcn
     configs/      navigasi, tema, daftar platform, dan fallback katalog template
     hooks/        hook React lintas halaman
     lib/          logika murni dan pemanggil API
+      i18n/       tipe locale, helper terjemahan, dan kamus `id`
     types/        tipe data mengikuti props halaman
   css/
     app.css       token Tailwind dan tema
@@ -250,6 +252,12 @@ resources/
 ```
 
 Tidak ada folder `actions/`: pemanggil API untuk mutasi berada di `lib/` dan di halaman yang memakainya.
+
+### Bahasa antarmuka
+
+`LocaleProvider` dipasang di `app.tsx` di atas `CreateProvider` dan `PageLoadingBoundary`, sehingga dialog Create dan toast ikut berganti bahasa. `useLocale()` mengembalikan `{ locale, setLocale, toggleLocale, t, tText }`. `t` memakai kunci teks Inggris yang bertipe `TranslationKey` dari `lib/i18n/id.ts`; `tText` menerjemahkan teks dinamis yang sudah berbentuk string. Pilihan bahasa disimpan di `localStorage` dengan kunci `simedia.locale`, default `en`, dan `document.documentElement.lang` mengikuti locale. Tombol `ID / EN` berada di `components/layout/Header.tsx`, tepat di kiri `CommandPalette`.
+
+Formatter tanggal dan angka memilih locale dari `simedia.locale`: `Intl.DateTimeFormat` dan `Intl.NumberFormat` memakai `id-ID` saat bahasa Indonesia aktif. Nama merek, `@handle`, data konten, dan teks kanvas template tidak diterjemahkan.
 
 | Rute | Modul |
 | --- | --- |

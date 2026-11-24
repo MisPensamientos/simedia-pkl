@@ -1,3 +1,4 @@
+import { useLocale } from '@/components/LocaleProvider'
 import { useEffect } from 'react'
 
 import { CheckIcon, SpinnerIcon, WarningCircleIcon } from '@phosphor-icons/react'
@@ -35,6 +36,7 @@ export const AiProcessView = ({
   /** Optional server-driven stage override; Sentiment knows when drawing starts. */
   activeStage?: number
 }) => {
+  const { t, tText } = useLocale()
   const failed = status === 'failed'
   const finished = status === 'completed'
 
@@ -56,20 +58,20 @@ export const AiProcessView = ({
   return (
     <>
       <div className='border-border flex flex-col gap-2 border-t px-5 py-4'>
-        <p className='text-sm font-medium'>Generate with AI</p>
-        <p className='text-muted-foreground text-sm'>Writing the draft from “{sourceTitle}”.</p>
+        <p className='text-sm font-medium'>{t('Generate with AI')}</p>
+        <p className='text-muted-foreground text-sm'>{t('Writing the draft from “{title}”.', { title: sourceTitle })}</p>
       </div>
 
       {failed ? (
         <div className='border-border flex items-start gap-3 border-t px-5 py-4'>
           <WarningCircleIcon aria-hidden='true' className='text-destructive mt-0.5 size-5 shrink-0' />
           <div className='flex flex-col gap-1'>
-            <p className='text-sm font-medium'>The draft could not be generated</p>
-            <p className='text-muted-foreground text-sm'>{error ?? 'The provider did not answer. Try again.'}</p>
+            <p className='text-sm font-medium'>{t('The draft could not be generated')}</p>
+            <p className='text-muted-foreground text-sm'>{error ?? t('The provider did not answer. Try again.')}</p>
           </div>
         </div>
       ) : (
-        <ol className='border-border flex flex-col border-t' aria-label='Generation stages'>
+        <ol className='border-border flex flex-col border-t' aria-label={t('Generation stages')}>
           {AI_PROCESS_STAGES.map((stage, index) => {
             const complete = finished || index < stageIndex
             const current = !finished && index === stageIndex
@@ -98,11 +100,11 @@ export const AiProcessView = ({
                 </span>
 
                 <span className={cn('min-w-0 flex-1 text-sm', !complete && !current && 'text-muted-foreground')}>
-                  {stage.label}
+                  {tText(stage.label)}
                 </span>
 
                 <span className='text-muted-foreground shrink-0 text-xs'>
-                  {complete ? 'Done' : current ? 'In progress' : null}
+                  {complete ? t('Done') : current ? t('In progress') : null}
                 </span>
               </li>
             )
@@ -116,8 +118,8 @@ export const AiProcessView = ({
           aria-valuemin={0}
           aria-valuemax={AI_PROCESS_STAGES.length}
           aria-valuenow={Math.min(failed ? 0 : stageIndex, AI_PROCESS_STAGES.length)}
-          aria-valuetext={`${Math.min(stageIndex, AI_PROCESS_STAGES.length)} of ${AI_PROCESS_STAGES.length} stages`}
-          aria-label='Draft generation progress'
+          aria-valuetext={t('{current} of {total} stages', { current: Math.min(stageIndex, AI_PROCESS_STAGES.length), total: AI_PROCESS_STAGES.length })}
+          aria-label={t('Draft generation progress')}
           className='bg-muted h-1.5 overflow-hidden rounded-full'
         >
           <div
@@ -127,18 +129,18 @@ export const AiProcessView = ({
         </div>
 
         <span className='text-muted-foreground text-xs'>
-          {Math.min(stageIndex, AI_PROCESS_STAGES.length)} of {AI_PROCESS_STAGES.length} stages
+          {t('{current} of {total} stages', { current: Math.min(stageIndex, AI_PROCESS_STAGES.length), total: AI_PROCESS_STAGES.length })}
         </span>
       </div>
 
       <div className='border-border flex items-center justify-between border-t px-5 py-3'>
         <Button type='button' variant='ghost' size='sm' className='h-8 px-2 text-sm' onClick={onCancel}>
-          Cancel
+          {t('Cancel')}
         </Button>
 
         {failed ? (
           <Button type='button' size='sm' className='h-8 px-3 text-sm' onClick={onRetry}>
-            Try again
+            {t('Try again')}
           </Button>
         ) : null}
       </div>

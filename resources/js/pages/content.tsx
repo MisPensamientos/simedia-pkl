@@ -15,6 +15,7 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/compone
 import { useDayRollover } from '@/hooks/use-day-rollover'
 import { usePublicationWatch } from '@/hooks/use-publication-watch'
 import AppLayout from '@/layouts/AppLayout'
+import { useLocale } from '@/components/LocaleProvider'
 import { useCreate } from '@/components/simedia/create/CreateProvider'
 import { buildPublicationGrid, findPublicationRow, publishedGridRows, slideUrls, type GridRow } from '@/lib/content-grid'
 import { activityWindow, witaDate } from '@/lib/dashboard'
@@ -78,6 +79,7 @@ const deleteContents = async (ids: number[]): Promise<{ deleted: number[]; publi
  */
 const Content = () => {
   const { openCreate } = useCreate()
+  const { t } = useLocale()
   const { contents, publications, accounts, lastDay } = usePage<ContentPageProps>().props
 
   useDayRollover(lastDay)
@@ -338,16 +340,16 @@ const Content = () => {
     <AppLayout>
       <div className='flex flex-col gap-6'>
         <SimediaPageHeader
-          title='Content'
-          description='Every draft you are working on and every post already live.'
+          title={t('Content')}
+          description={t('Every draft you are working on and every post already live.')}
         />
 
         {isEmpty ? (
           <div className='border-border rounded-lg border border-dashed'>
             <SimediaEmptyState
               icon={<FileTextIcon aria-hidden='true' className='size-5' />}
-              title='Nothing here yet'
-              description='New content appears here until you publish it.'
+              title={t('Nothing here yet')}
+              description={t('New content appears here until you publish it.')}
             />
           </div>
         ) : (
@@ -365,7 +367,7 @@ const Content = () => {
               trailing={
                 selecting ? (
                   <Button type='button' variant='secondary' size='sm' onClick={leaveSelecting}>
-                    Done
+                    {t('Done')}
                   </Button>
                 ) : (
                   <Button
@@ -374,7 +376,7 @@ const Content = () => {
                     size='sm'
                     onClick={() => setSelecting(true)}
                   >
-                    Select
+                    {t('Select')}
                   </Button>
                 )
               }
@@ -383,14 +385,14 @@ const Content = () => {
             {selecting ? (
               <div
                 role='region'
-                aria-label='Bulk content actions'
+                aria-label={t('Bulk content actions')}
                 className='bg-popover/95 border-border/80 sticky top-16 z-30 flex flex-wrap items-center gap-2 rounded-xl border px-3 py-2 shadow-md backdrop-blur-md'
               >
                 <span className='bg-primary/12 text-foreground inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium tabular-nums'>
                   <span className='bg-primary size-1.5 rounded-full' aria-hidden='true' />
                   {selectedItems.length === 0
-                    ? 'Select posts'
-                    : `${selectedItems.length} of ${selectableIds.length} selected`}
+                    ? t('Select posts')
+                    : t('{selected} of {total} selected', { selected: selectedItems.length, total: selectableIds.length })}
                 </span>
 
                 <Button
@@ -401,7 +403,7 @@ const Content = () => {
                   onClick={toggleSelectAll}
                   className='h-8 rounded-full px-3 text-xs'
                 >
-                  {allSelected ? 'Clear selection' : `Select all (${selectableIds.length})`}
+                  {allSelected ? t('Clear selection') : t('Select all ({count})', { count: selectableIds.length })}
                 </Button>
 
                 <div className='ml-auto flex items-center gap-1.5'>
@@ -409,7 +411,7 @@ const Content = () => {
                     type='button'
                     variant='destructive'
                     size='sm'
-                    aria-label='Delete selected posts'
+                    aria-label={t('Delete selected posts')}
                     disabled={selectedItems.length === 0}
                     onClick={() => setBulkDelete(true)}
                     className='h-8 rounded-full px-3.5 text-xs'
@@ -422,7 +424,7 @@ const Content = () => {
                     type='button'
                     variant='ghost'
                     size='icon-sm'
-                    aria-label='Exit selection mode'
+                    aria-label={t('Exit selection mode')}
                     onClick={leaveSelecting}
                     className='text-muted-foreground hover:text-foreground size-8 rounded-full'
                   >
@@ -474,11 +476,11 @@ const Content = () => {
                 selectable={selecting}
                 selectedIds={selectedIds}
                 onSelect={toggleSelected}
-                heading={activeTab === 'drafts' ? 'Drafts' : 'Published'}
+                heading={activeTab === 'drafts' ? t('Drafts') : t('Published')}
                 hideHeading={selecting}
-                emptyTitle={activeTab === 'drafts' ? 'No drafts yet' : undefined}
+                emptyTitle={activeTab === 'drafts' ? t('No drafts yet') : undefined}
                 emptyDescription={
-                  activeTab === 'drafts' ? 'New drafts wait here until you publish them.' : undefined
+                  activeTab === 'drafts' ? t('New drafts wait here until you publish them.') : undefined
                 }
               />
             )}
@@ -491,7 +493,7 @@ const Content = () => {
                   size='sm'
                   onClick={() => setVisibleCount((count) => count + PAGE_SIZE)}
                 >
-                  Load more
+                  {t('Load more')}
                 </Button>
               </div>
             )}
@@ -517,23 +519,23 @@ const Content = () => {
           <DialogContent className='w-[26rem]! max-w-[calc(100vw-2rem)]!'>
             <DialogTitle className='font-heading text-xl leading-7 font-semibold'>
               {bulkDelete
-                ? `Delete ${selectedItems.length} ${selectedItems.length === 1 ? 'post' : 'posts'}?`
+                ? t('Delete {count} posts?', { count: selectedItems.length })
                 : pendingDeleteIsPublished
-                  ? 'Delete this published post?'
-                  : 'Delete this draft?'}
+                  ? t('Delete this published post?')
+                  : t('Delete this draft?')}
             </DialogTitle>
             <DialogDescription className='text-muted-foreground -mt-3 text-sm'>
               {bulkDelete
-                ? `The selected ${selectedItems.length === 1 ? 'post is' : 'posts are'} removed from Simedia.`
+                ? t('The selected {count} posts are removed from Simedia.', { count: selectedItems.length })
                 : pendingDelete
                   ? `"${pendingDelete.title}" is removed from Simedia.`
                   : ''}{' '}
-              It cannot be undone.
+              {t('It cannot be undone.')}
             </DialogDescription>
 
             {dialogIncludesPublished ? (
               <p className='bg-muted/60 text-muted-foreground rounded-lg border px-3 py-2 text-xs leading-relaxed'>
-                Instagram&apos;s official API does not allow deleting live posts remotely. Removing a published post deletes it from Simedia only — delete it directly in the Instagram app or Meta Business Suite if needed.
+                {t('Instagram\'s official API does not allow deleting live posts remotely. Removing a published post deletes it from Simedia only — delete it directly in the Instagram app or Meta Business Suite if needed.')}
               </p>
             ) : null}
 
@@ -546,12 +548,12 @@ const Content = () => {
                   setBulkDelete(false)
                 }}
               >
-                {bulkDelete ? 'Keep posts' : 'Keep post'}
+                {bulkDelete ? t('Keep posts') : t('Keep post')}
               </Button>
               <Button type='button' variant='destructive' onClick={confirmDelete}>
                 {bulkDelete
-                  ? `Delete ${selectedItems.length} ${selectedItems.length === 1 ? 'post' : 'posts'}`
-                  : 'Delete post'}
+                  ? t('Delete {count} posts', { count: selectedItems.length })
+                  : t('Delete post')}
               </Button>
             </div>
           </DialogContent>

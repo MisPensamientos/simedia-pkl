@@ -5,6 +5,7 @@ import { router, usePage } from '@inertiajs/react'
 import { toast } from 'sonner'
 
 import AnalyticsChart from '@/components/simedia/analytics/AnalyticsChart'
+import { useLocale } from '@/components/LocaleProvider'
 import AnalyticsKpiRow from '@/components/simedia/analytics/AnalyticsKpiRow'
 import ContentDetailDialog from '@/components/simedia/content/ContentDetailDialog'
 import ContentFilters, {
@@ -48,6 +49,7 @@ type AnalyticsPageProps = {
  * shortcut: loading and error states are unreachable without the API, add them with the fetch.
  */
 const Analytics = () => {
+  const { t } = useLocale()
   const { contents, publications, accounts: serverAccounts, metrics, series, lastDay } =
     usePage<AnalyticsPageProps>().props
 
@@ -192,9 +194,9 @@ const Analytics = () => {
         toast.warning(warnings[0])
       } else if ((data?.refreshed ?? 0) === 0) {
         if ((data?.cooldown ?? 0) > 0) {
-          toast.info('Metrics were refreshed recently. Try again in a minute.')
+          toast.info(t('Metrics were refreshed recently. Try again in a minute.'))
         } else {
-          toast.info('No provider metrics to refresh yet.')
+          toast.info(t('No provider metrics to refresh yet.'))
         }
       } else {
         toast.success(`Refreshed metrics for ${data?.refreshed} post${data?.refreshed === 1 ? '' : 's'}.`)
@@ -202,7 +204,7 @@ const Analytics = () => {
 
       router.reload({ only: ['metrics', 'series'] })
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Metrics could not be refreshed.')
+      toast.error(error instanceof Error ? error.message : t('Metrics could not be refreshed.'))
     } finally {
       setRefreshingMetrics(false)
     }
@@ -212,8 +214,8 @@ const Analytics = () => {
     <AppLayout>
       <div className='flex flex-col gap-6'>
         <SimediaPageHeader
-          title='Analytics'
-          description='How your published posts performed over a chosen period.'
+          title={t('Analytics')}
+          description={t('How your published posts performed over a chosen period.')}
           actions={
             <Button
               variant='outline'
@@ -226,7 +228,7 @@ const Analytics = () => {
                 aria-hidden='true'
                 className={cn('size-4', refreshingMetrics && 'animate-spin motion-reduce:animate-none')}
               />
-              {refreshingMetrics ? 'Refreshing…' : 'Refresh metrics'}
+              {refreshingMetrics ? t('Refreshing…') : t('Refresh metrics')}
             </Button>
           }
         />
@@ -246,14 +248,14 @@ const Analytics = () => {
         {rows.length === 0 ? (
           <SimediaEmptyState
             icon={<ChartBarIcon aria-hidden='true' className='size-5' />}
-            title='No posts in this period'
-            description='Nothing was published in this range. Pick a longer period or another account.'
+            title={t('No posts in this period')}
+            description={t('Nothing was published in this range. Pick a longer period or another account.')}
           />
         ) : (
           <ContentGrid
             rows={postRows}
             visibleCount={postRows.length}
-            heading='Published posts'
+            heading={t('Published posts')}
             onOpen={setSelectedId}
           />
         )}

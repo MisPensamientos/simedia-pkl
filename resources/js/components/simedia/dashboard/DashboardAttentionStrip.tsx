@@ -1,5 +1,6 @@
 import { WarningIcon } from '@phosphor-icons/react'
 
+import { useLocale } from '@/components/LocaleProvider'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 
 /**
@@ -10,6 +11,7 @@ import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
  * filter yet, and a link that lands on an unfiltered grid is a dead end.
  */
 export const DashboardAttentionStrip = ({ count }: { count: number }) => {
+  const { t } = useLocale()
   if (count === 0) {
     return null
   }
@@ -19,11 +21,11 @@ export const DashboardAttentionStrip = ({ count }: { count: number }) => {
       <WarningIcon />
 
       <AlertTitle>
-        {count === 1 ? '1 publication needs attention' : `${count} publications need attention`}
+        {count === 1 ? t('1 publication needs attention') : t('{count} publications need attention', { count })}
       </AlertTitle>
 
       <AlertDescription>
-        A publication failed and stays here until it is retried. Review it on the Content page.
+        {t('A publication failed and stays here until it is retried. Review it on the Content page.')}
       </AlertDescription>
     </Alert>
   )

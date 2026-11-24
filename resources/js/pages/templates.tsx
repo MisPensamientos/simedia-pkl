@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { PencilSimpleIcon, PlusIcon, SwatchesIcon, TrashIcon } from '@phosphor-icons/react'
 import { router, usePage } from '@inertiajs/react'
 
+import { useLocale } from '@/components/LocaleProvider'
 import { TemplateBuilderDialog } from '@/components/simedia/templates/TemplateBuilderDialog'
 import TemplateSlide from '@/components/simedia/wizard/TemplateSlide'
 import { SimediaEmptyState, SimediaPageHeader } from '@/components/simedia/SimediaUi'
@@ -27,7 +28,10 @@ const TemplateCard = ({
   template: NarviaTemplate
   onEdit?: () => void
   onDelete?: () => void
-}) => (
+}) => {
+  const { t } = useLocale()
+
+  return (
   <article className='border-border bg-card flex flex-col overflow-hidden rounded-xl border'>
     <div className='bg-muted relative aspect-[4/5] overflow-hidden'>
       <TemplateSlide
@@ -53,25 +57,27 @@ const TemplateCard = ({
           <h2 className='truncate text-sm font-medium'>{template.name}</h2>
           <p className='text-muted-foreground line-clamp-2 text-xs'>{template.description}</p>
         </div>
-        <span className='text-muted-foreground shrink-0 text-[10px] uppercase'>{template.id.startsWith('custom-') ? 'Custom' : 'Default'}</span>
+        <span className='text-muted-foreground shrink-0 text-[10px] uppercase'>{template.id.startsWith('custom-') ? t('Custom') : t('Default')}</span>
       </div>
       <div className='flex gap-1'>
         {onEdit ? (
           <Button type='button' size='sm' variant='outline' onClick={onEdit}>
-            <PencilSimpleIcon aria-hidden='true' /> Edit
+            <PencilSimpleIcon aria-hidden='true' /> {t('Edit')}
           </Button>
         ) : null}
         {onDelete ? (
           <Button type='button' size='sm' variant='ghost' className='text-destructive ml-auto' onClick={onDelete}>
-            <TrashIcon aria-hidden='true' /> Delete
+            <TrashIcon aria-hidden='true' /> {t('Delete')}
           </Button>
         ) : null}
       </div>
     </div>
   </article>
-)
+  )
+}
 
 const Templates = () => {
+  const { t } = useLocale()
   const { customTemplates } = usePage<TemplatesPageProps>().props
   const [editing, setEditing] = useState<NarviaTemplate | null>(null)
   const [creating, setCreating] = useState(false)
@@ -86,7 +92,7 @@ const Templates = () => {
       await contentRequest<{ data: { deleted: boolean } }>('DELETE', `/api/v1/templates/${template.id}`)
       router.reload({ only: ['customTemplates'], onFinish: () => setLoading(false) })
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : 'The template could not be deleted.')
+      setError(caught instanceof Error ? caught.message : t('The template could not be deleted.'))
       setLoading(false)
     }
   }
@@ -105,7 +111,7 @@ const Templates = () => {
       await contentRequest<{ data: { restored: number } }>('POST', '/api/v1/templates/restore-defaults')
       router.reload({ only: ['customTemplates'], onFinish: () => setLoading(false) })
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : 'The default templates could not be restored.')
+      setError(caught instanceof Error ? caught.message : t('The default templates could not be restored.'))
       setLoading(false)
     }
   }
@@ -115,15 +121,15 @@ const Templates = () => {
       <div className='flex flex-col gap-8'>
         <div className='flex flex-wrap items-start justify-between gap-4'>
           <SimediaPageHeader
-            title='Templates'
-            description='Preview available templates or create a new one from a reference image with AI Vision.'
+            title={t('Templates')}
+            description={t('Preview available templates or create a new one from a reference image with AI Vision.')}
           />
           <div className='flex flex-wrap items-center gap-2'>
             <Button type='button' variant='outline' onClick={() => void restoreDefaults()} disabled={loading}>
-              Restore defaults
+              {t('Restore defaults')}
             </Button>
             <Button type='button' onClick={() => setCreating(true)}>
-              <PlusIcon aria-hidden='true' /> Create template
+              <PlusIcon aria-hidden='true' /> {t('Create template')}
             </Button>
           </div>
         </div>
@@ -132,23 +138,23 @@ const Templates = () => {
 
         <section className='flex flex-col gap-4'>
           <div>
-            <h2 className='font-heading text-lg font-medium'>Templates</h2>
-            <p className='text-muted-foreground text-xs'>Default and custom designs owned by your account. Every template can be edited.</p>
+            <h2 className='font-heading text-lg font-medium'>{t('Templates')}</h2>
+            <p className='text-muted-foreground text-xs'>{t('Default and custom designs owned by your account. Every template can be edited.')}</p>
           </div>
 
           {loading ? (
-            <div className='grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4' aria-label='Loading templates'>
+            <div className='grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4' aria-label={t('Loading templates')}>
               {Array.from({ length: 4 }, (_, index) => <Skeleton key={index} className='aspect-[4/5] rounded-xl' />)}
             </div>
           ) : customTemplates.length === 0 ? (
             <SimediaEmptyState
               icon={<SwatchesIcon aria-hidden='true' className='size-5' />}
-              title='No templates yet'
-              description='Restore the default designs, or create one from a reference image with AI Vision.'
+              title={t('No templates yet')}
+              description={t('Restore the default designs, or create one from a reference image with AI Vision.')}
               action={
                 <div className='flex flex-wrap items-center justify-center gap-2'>
-                  <Button type='button' variant='outline' onClick={() => void restoreDefaults()}>Restore defaults</Button>
-                  <Button type='button' onClick={() => setCreating(true)}><PlusIcon aria-hidden='true' /> Create template</Button>
+                  <Button type='button' variant='outline' onClick={() => void restoreDefaults()}>{t('Restore defaults')}</Button>
+                  <Button type='button' onClick={() => setCreating(true)}><PlusIcon aria-hidden='true' /> {t('Create template')}</Button>
                 </div>
               }
             />

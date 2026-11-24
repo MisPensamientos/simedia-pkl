@@ -10,6 +10,7 @@ import {
   PlayIcon
 } from '@phosphor-icons/react'
 
+import { useLocale } from '@/components/LocaleProvider'
 import { AccountAvatar } from '@/components/simedia/accounts/AccountAvatar'
 import { CardIconBadge } from '@/components/simedia/CardIconBadge'
 import { Button } from '@/components/ui/button'
@@ -52,6 +53,7 @@ export const BatchReferenceGrid = ({
   onActiveAccount: (id: number) => void
   onSelect: (item: BatchReference) => void
 }) => {
+  const { t, tText } = useLocale()
   const [query, setQuery] = useState('')
   const selected = accounts.filter((account) => selectedIds.includes(account.id))
   const filtered = useMemo(() => {
@@ -65,7 +67,7 @@ export const BatchReferenceGrid = ({
   return (
     <div className='flex flex-col gap-3'>
       <div className='flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between'>
-        <div role='group' aria-label='Reference source' className='flex flex-wrap gap-1.5'>
+        <div role='group' aria-label={t('Reference source')} className='flex flex-wrap gap-1.5'>
           {SOURCES.map(({ value, label, icon: Icon }) => (
             <button
               key={value}
@@ -80,19 +82,19 @@ export const BatchReferenceGrid = ({
               )}
             >
               <Icon aria-hidden='true' className='size-3.5' />
-              {label}
+              {tText(label)}
             </button>
           ))}
         </div>
         <div className='relative min-w-0 sm:w-56'>
           <MagnifyingGlassIcon aria-hidden='true' className='text-muted-foreground pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2' />
-          <Input value={query} onChange={(event) => setQuery(event.target.value)} placeholder='Search references…' className='h-8 pl-8 text-xs' aria-label='Search references' />
+          <Input value={query} onChange={(event) => setQuery(event.target.value)} placeholder={t('Search references…')} className='h-8 pl-8 text-xs' aria-label={t('Search references')} />
         </div>
       </div>
 
       {referenceType !== 'national' ? (
         selected.length === 0 ? (
-          <p className='text-muted-foreground rounded-lg bg-muted px-3 py-2 text-xs'>Select at least one account in step 1 to assign references.</p>
+          <p className='text-muted-foreground rounded-lg bg-muted px-3 py-2 text-xs'>{t('Select at least one account in step 1 to assign references.')}</p>
         ) : (
           <div className='flex flex-col gap-2'>
             <div className='flex items-center justify-between gap-2 text-xs'>
@@ -129,13 +131,13 @@ export const BatchReferenceGrid = ({
       ) : null}
 
       {refreshing ? (
-        <div className='grid gap-3 sm:grid-cols-2 xl:grid-cols-3' aria-label='Refreshing references'>
+        <div className='grid gap-3 sm:grid-cols-2 xl:grid-cols-3' aria-label={t('Refreshing references')}>
           {Array.from({ length: 6 }, (_, index) => <Skeleton key={index} className='h-44 rounded-xl' />)}
         </div>
       ) : items.length === 0 ? (
         <div className='border-border text-muted-foreground flex min-h-44 flex-col items-center justify-center gap-2 rounded-xl border border-dashed px-4 text-center text-sm'>
           {referenceType !== 'national' && selected.length === 0
-            ? 'Select accounts first, then choose their province references.'
+            ? t('Select accounts first, then choose their province references.')
             : 'No references for this source yet. Refresh to fetch the latest stories.'}
         </div>
       ) : filtered.length === 0 ? (
@@ -193,7 +195,7 @@ export const BatchReferenceGrid = ({
                     variant='secondary'
                     className='bg-background/90 text-foreground absolute top-2 left-2 size-7 rounded-full shadow-sm backdrop-blur-xs'
                     nativeButton={false}
-                    render={<a href={item.url} target='_blank' rel='noopener noreferrer' aria-label='Open reference in a new tab' />}
+                    render={<a href={item.url} target='_blank' rel='noopener noreferrer' aria-label={t('Open reference in a new tab')} />}
                   >
                     <ArrowSquareOutIcon aria-hidden='true' className='size-4' />
                   </Button>

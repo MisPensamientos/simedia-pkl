@@ -10,8 +10,9 @@ Terakhir diperbarui: 2026-11-24.
 
 | Hal | Keadaan |
 | --- | --- |
-| Test | `php artisan test --compact`: **918 lulus**, 4.972 assertion |
+| Test | `php artisan test --compact`: **926 lulus**, 5.008 assertion |
 | Type check, lint, build | `npm run typecheck`, `npx eslint resources/js`, `npm run build` — bersih |
+| Bahasa antarmuka | `en` default dan `id` lewat tombol `ID / EN` di header; tanpa dependensi baru |
 | Berkas test / berkas frontend | 75 berkas test, 108 berkas `.ts`/`.tsx` |
 | Halaman | Lima: Dashboard, Content, Schedule, Accounts, Analytics; Create adalah modal di halaman mana pun |
 | Rute API | 30 rute `api/v1`, semuanya di balik `auth` |
@@ -25,7 +26,7 @@ Terakhir diperbarui: 2026-11-24.
 
 Berlaku untuk semua pekerjaan, termasuk agen.
 
-- Teks UI bahasa Inggris. Komentar kode bahasa Inggris. Dokumen dan commit message bahasa Indonesia.
+- Teks UI dwibahasa Inggris (`en`, default) dan Indonesia (`id`) lewat tombol `ID / EN`; pengecualian ini disetujui Product Owner. Komentar kode bahasa Inggris. Dokumen dan commit message bahasa Indonesia.
 - Commit memakai Conventional Commits, diakhiri `Co-Authored-By: Claude Code <noreply@anthropic.com>`.
 - Hanya primitif shadcn di `resources/js/components/ui`; primitif baru butuh persetujuan Product Owner.
 - Hanya ikon Phosphor (`@phosphor-icons/react`).
@@ -47,6 +48,7 @@ Berlaku untuk semua pekerjaan, termasuk agen.
 | Accounts | [x] | Tabel, KPI, dialog detail, wizard setup |
 | Analytics | [x] | Empat KPI, satu grafik gabungan, kisi pos terverifikasi |
 | Sentiment | [x] | Tempel URL (`SentimentUrlBar`) untuk scrape post/artikel, kisi riwayat, dialog dua stance `Contra`/`Pro` dengan pipeline AI Create; test `SentimentPageTest`, `SentimentContentTest` |
+| Terjemahan `ID / EN` | [x] | `LocaleProvider`, kamus `resources/js/lib/i18n/id.ts`, tombol header, shell, semua halaman, dialog, toast, tanggal dan angka; default `en`, persistensi `localStorage` |
 | Audit PO per modul | [!] | Menunggu Product Owner, termasuk Sentiment |
 
 ### 3a. Create

@@ -7,6 +7,7 @@ import CarouselArrow from '@/components/simedia/CarouselArrow'
 import SlideDots from '@/components/simedia/SlideDots'
 import TemplateSlide, { type TemplateRole } from '@/components/simedia/wizard/TemplateSlide'
 import { Button } from '@/components/ui/button'
+import { useLocale } from '@/components/LocaleProvider'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -60,7 +61,8 @@ export const TemplateBuilderDialog = ({
   onClose: () => void
   onSaved: () => void
 }) => {
-  const [name, setName] = useState(template?.name ?? 'Custom template')
+  const { t, tText } = useLocale()
+  const [name, setName] = useState(template?.name ?? t('Custom template'))
   const [description, setDescription] = useState(template?.description ?? '')
   const [history, setHistory] = useState<{
     present: CustomTemplateConfig
@@ -208,7 +210,7 @@ export const TemplateBuilderDialog = ({
 
   const analyze = async () => {
     if (activeReference.file === null) {
-      setError('Choose a reference image first.')
+      setError(t('Choose a reference image first.'))
 
       return
     }
@@ -234,7 +236,7 @@ export const TemplateBuilderDialog = ({
       const next = data.config as CustomTemplateConfig | undefined
 
       if (next === undefined) {
-        throw new Error('The reference returned no layout.')
+        throw new Error(t('The reference returned no layout.'))
       }
 
       setName(suggested)
@@ -250,7 +252,7 @@ export const TemplateBuilderDialog = ({
         commitConfig(() => ({ ...DEFAULT_CUSTOM_TEMPLATE_CONFIG, ...next }))
       }
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : 'The reference could not be analyzed.')
+      setError(caught instanceof Error ? caught.message : t('The reference could not be analyzed.'))
     } finally {
       setBusy(false)
     }
@@ -258,7 +260,7 @@ export const TemplateBuilderDialog = ({
 
   const refine = async () => {
     if (instruction.trim() === '' || !activeConfig.html || !activeConfig.css) {
-      setError('Enter an instruction and analyze a reference first.')
+      setError(t('Enter an instruction and analyze a reference first.'))
 
       return
     }
@@ -281,7 +283,7 @@ export const TemplateBuilderDialog = ({
       patchActive((current) => ({ ...current, html: response.data.html, css: response.data.css, slots: response.data.slots }))
       setInstruction('')
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : 'The template could not be refined.')
+      setError(caught instanceof Error ? caught.message : t('The template could not be refined.'))
     } finally {
       setRefining(false)
     }
@@ -301,13 +303,13 @@ export const TemplateBuilderDialog = ({
       )
 
       if (response.data === undefined) {
-        throw new Error('The template could not be saved.')
+        throw new Error(t('The template could not be saved.'))
       }
 
       onSaved()
       router.reload()
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : 'The template could not be saved.')
+      setError(caught instanceof Error ? caught.message : t('The template could not be saved.'))
     } finally {
       setBusy(false)
     }
@@ -320,26 +322,26 @@ export const TemplateBuilderDialog = ({
       <DialogContent className='flex h-[min(56rem,calc(100dvh-2rem))] flex-col overflow-hidden p-0 max-md:h-dvh max-md:max-h-dvh max-md:w-full max-md:max-w-none max-md:rounded-none sm:max-w-5xl'>
         <div className='border-border flex shrink-0 items-start justify-between border-b p-4 pr-12 md:p-5'>
           <div className='flex flex-col gap-1'>
-            <DialogTitle className='text-xl'>{template !== null ? 'Edit template' : 'Create template'}</DialogTitle>
-            <DialogDescription>Upload a reference image, choose the input slots, then generate the overlay with AI Vision.</DialogDescription>
+            <DialogTitle className='text-xl'>{template !== null ? t('Edit template') : t('Create template')}</DialogTitle>
+            <DialogDescription>{t('Upload a reference image, choose the input slots, then generate the overlay with AI Vision.')}</DialogDescription>
           </div>
           <div className='flex items-center gap-1.5'>
             <Button type='button' size='sm' onClick={() => void save()} disabled={busy || name.trim() === '' || (template === null && !hasAnyDesign)}>
               {busy ? <SpinnerGapIcon aria-hidden='true' className='animate-spin' /> : null}
-              Save template
+              {t('Save template')}
             </Button>
           </div>
         </div>
 
         <div className='border-border flex shrink-0 gap-1 border-b p-2 md:hidden'>
-          <Button type='button' size='sm' variant={mobilePane === 'preview' ? 'secondary' : 'ghost'} onClick={() => setMobilePane('preview')}>Preview</Button>
-          <Button type='button' size='sm' variant={mobilePane === 'edit' ? 'secondary' : 'ghost'} onClick={() => setMobilePane('edit')}>Edit</Button>
+          <Button type='button' size='sm' variant={mobilePane === 'preview' ? 'secondary' : 'ghost'} onClick={() => setMobilePane('preview')}>{t('Preview')}</Button>
+          <Button type='button' size='sm' variant={mobilePane === 'edit' ? 'secondary' : 'ghost'} onClick={() => setMobilePane('edit')}>{t('Edit')}</Button>
         </div>
 
         <div className='grid min-h-0 flex-1 gap-0 overflow-hidden md:grid-cols-[minmax(0,1fr)_19rem] lg:grid-cols-[minmax(0,1fr)_22rem]'>
           <div className={cn('bg-muted/40 flex min-h-[320px] flex-col items-center justify-center gap-4 overflow-auto p-4 md:flex md:p-5', mobilePane === 'edit' && 'hidden')}>
             <div className='flex w-full items-center justify-between gap-3'>
-              <div role='group' aria-label='Canvas ratio' className='bg-muted inline-flex items-center gap-1 rounded-full p-1'>
+              <div role='group' aria-label={t('Canvas ratio')} className='bg-muted inline-flex items-center gap-1 rounded-full p-1'>
                 {RATIOS.map((item) => (
                   <button
                     key={item}
@@ -355,10 +357,10 @@ export const TemplateBuilderDialog = ({
                 ))}
               </div>
               <div className='flex items-center gap-1.5'>
-                <Button type='button' size='icon-sm' variant='outline' onClick={undo} disabled={history.past.length === 0} aria-label='Undo' title='Undo (Ctrl+Z)'>
+                <Button type='button' size='icon-sm' variant='outline' onClick={undo} disabled={history.past.length === 0} aria-label={t('Undo')} title={t('Undo (Ctrl+Z)')}>
                   <ArrowCounterClockwiseIcon aria-hidden='true' />
                 </Button>
-                <Button type='button' size='icon-sm' variant='outline' onClick={redo} disabled={history.future.length === 0} aria-label='Redo' title='Redo (Ctrl+Y)'>
+                <Button type='button' size='icon-sm' variant='outline' onClick={redo} disabled={history.future.length === 0} aria-label={t('Redo')} title={t('Redo (Ctrl+Y)')}>
                   <ArrowClockwiseIcon aria-hidden='true' />
                 </Button>
               </div>
@@ -389,14 +391,14 @@ export const TemplateBuilderDialog = ({
               />
               <CarouselArrow
                 direction='left'
-                label='Previous slide'
+                label={t('Previous slide')}
                 variant='compact'
                 disabled={roleIndex === 0}
                 onClick={() => selectRole(ROLES[roleIndex - 1].id)}
               />
               <CarouselArrow
                 direction='right'
-                label='Next slide'
+                label={t('Next slide')}
                 variant='compact'
                 disabled={roleIndex >= ROLES.length - 1}
                 onClick={() => selectRole(ROLES[roleIndex + 1].id)}
@@ -431,20 +433,20 @@ export const TemplateBuilderDialog = ({
               {error !== null ? <p role='alert' className='text-destructive text-sm'>{error}</p> : null}
 
               <div className='flex flex-col gap-1.5'>
-                <Label htmlFor='template-name'>Name</Label>
+                <Label htmlFor='template-name'>{t('Name')}</Label>
                 <Input id='template-name' value={name} onChange={(event) => setName(event.target.value)} maxLength={80} />
-                <Label htmlFor='template-description'>Description</Label>
+                <Label htmlFor='template-description'>{t('Description')}</Label>
                 <Textarea id='template-description' value={description} onChange={(event) => setDescription(event.target.value)} maxLength={200} rows={2} />
               </div>
 
               <div className='border-border flex flex-col gap-2 border-t pt-4'>
-                <p className='text-sm font-medium'>Design mode</p>
+                <p className='text-sm font-medium'>{t('Design mode')}</p>
                 <div className='grid grid-cols-2 gap-1 rounded-lg bg-muted p-1'>
-                  <Button type='button' size='sm' variant={config.designMode === 'per-role' ? 'ghost' : 'secondary'} onClick={() => setDesignMode('shared')}>Single reference</Button>
-                  <Button type='button' size='sm' variant={config.designMode === 'per-role' ? 'secondary' : 'ghost'} onClick={() => setDesignMode('per-role')}>Per-slide references</Button>
+                  <Button type='button' size='sm' variant={config.designMode === 'per-role' ? 'ghost' : 'secondary'} onClick={() => setDesignMode('shared')}>{t('Single reference')}</Button>
+                  <Button type='button' size='sm' variant={config.designMode === 'per-role' ? 'secondary' : 'ghost'} onClick={() => setDesignMode('per-role')}>{t('Per-slide references')}</Button>
                 </div>
                 <p className='text-muted-foreground text-xs'>
-                  {config.designMode === 'per-role' ? 'Each slide role keeps its own reference, layout, and slot settings.' : 'One design applies to Cover, Content, and Closing.'}
+                  {config.designMode === 'per-role' ? t('Each slide role keeps its own reference, layout, and slot settings.') : t('One design applies to Cover, Content, and Closing.')}
                 </p>
                 {config.designMode === 'per-role' ? (
                   <div className='flex flex-wrap gap-1.5'>
@@ -452,7 +454,7 @@ export const TemplateBuilderDialog = ({
                       const key = item.id === 'single' ? 'cover' : item.id
                       return (
                         <button key={item.id} type='button' onClick={() => selectRole(item.id)} className={`flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs ${role === item.id ? 'border-primary bg-primary text-primary-foreground' : 'border-border text-muted-foreground'}`}>
-                          {item.label}
+                          {tText(item.label)}
                           <span aria-hidden='true' className={hasRoleDesign(config, key) ? 'size-1.5 rounded-full bg-primary' : 'size-1.5 rounded-full bg-muted-foreground/40'} />
                         </button>
                       )
@@ -462,8 +464,8 @@ export const TemplateBuilderDialog = ({
               </div>
 
               <div className='border-border flex flex-col gap-2 border-t pt-4'>
-                <p className='text-sm font-medium'>{config.designMode === 'per-role' ? `Reference for ${ROLES.find((item) => item.id === role)?.label} slide` : 'Auto-fill from reference'}</p>
-                <p className='text-muted-foreground text-xs'>PNG, JPG, or WebP screenshot of a design.</p>
+                <p className='text-sm font-medium'>{config.designMode === 'per-role' ? t('Reference for {role} slide', { role: ROLES.find((item) => item.id === role)?.label ?? '' }) : t('Auto-fill from reference')}</p>
+                <p className='text-muted-foreground text-xs'>{t('PNG, JPG, or WebP screenshot of a design.')}</p>
                 <input
                   ref={referenceInput}
                   type='file'
@@ -478,26 +480,26 @@ export const TemplateBuilderDialog = ({
                   <MagicWandIcon aria-hidden='true' />
                   Choose reference image
                 </Button>
-                {activeReference.preview !== null ? <img src={activeReference.preview} alt='Reference design' className='border-border mt-1 max-h-32 w-full rounded-md border object-contain' /> : null}
+                {activeReference.preview !== null ? <img src={activeReference.preview} alt={t('Reference design')} className='border-border mt-1 max-h-32 w-full rounded-md border object-contain' /> : null}
                 <Button type='button' size='sm' disabled={busy || activeReference.file === null} onClick={() => void analyze()}>
                   {busy ? <SpinnerGapIcon aria-hidden='true' className='animate-spin' /> : <MagicWandIcon aria-hidden='true' />}
                   Generate template
                 </Button>
                 {config.designMode === 'per-role' && activeRoleKey !== 'cover' && hasRoleDesign(config, 'cover') ? (
-                  <Button type='button' size='sm' variant='outline' onClick={copyFromCover}>Copy from Cover</Button>
+                  <Button type='button' size='sm' variant='outline' onClick={copyFromCover}>{t('Copy from Cover')}</Button>
                 ) : null}
               </div>
 
               <div className='border-border flex flex-col gap-2 border-t pt-4'>
                 <div className='flex items-center justify-between gap-2'>
-                  <p className='text-sm font-medium'>Active slots</p>
+                  <p className='text-sm font-medium'>{t('Active slots')}</p>
                   <Button type='button' size='sm' variant='ghost' disabled={Object.keys(activeConfig.slotOffsets).length === 0} onClick={() => patchActive((current) => ({ ...current, slotOffsets: {} }))}>
                     Reset positions
                   </Button>
                 </div>
                 {activeSlotDefinitions.map(({ key, label }) => (
                   <label key={key} className='flex items-center justify-between gap-2 text-xs capitalize'>
-                    {label}
+                    {tText(label)}
                     <Switch checked={activeConfig.slots[key] !== false} onCheckedChange={(checked) => patchActive((current) => ({ ...current, slots: { ...current.slots, [key]: checked } }))} />
                   </label>
                 ))}
@@ -574,8 +576,8 @@ export const TemplateBuilderDialog = ({
                           </span>
                         </label>
                         <div className='flex gap-1'>
-                          <Button type='button' size='sm' variant='outline' onClick={() => update({ background: 'transparent' })}>Transparent</Button>
-                          <Button type='button' size='sm' variant='outline' onClick={() => update({ background: null })}>Default</Button>
+                          <Button type='button' size='sm' variant='outline' onClick={() => update({ background: 'transparent' })}>{t('Transparent')}</Button>
+                          <Button type='button' size='sm' variant='outline' onClick={() => update({ background: null })}>{t('Default')}</Button>
                         </div>
                         {['category', 'headline', 'opening', 'handle', 'source'].includes(selectedTarget) ? (
                           <label className='flex flex-col gap-1 text-xs'>
@@ -612,8 +614,8 @@ export const TemplateBuilderDialog = ({
               ) : null}
 
               <div className='border-border flex flex-col gap-2 border-t pt-4'>
-                <p className='text-sm font-medium'>Refine with AI</p>
-                <Textarea value={instruction} onChange={(event) => setInstruction(event.target.value)} rows={2} placeholder='e.g. Make the blue card taller and move the badge up' maxLength={500} />
+                <p className='text-sm font-medium'>{t('Refine with AI')}</p>
+                <Textarea value={instruction} onChange={(event) => setInstruction(event.target.value)} rows={2} placeholder={t('e.g. Make the blue card taller and move the badge up')} maxLength={500} />
                 <Button type='button' size='sm' variant='outline' disabled={refining || busy} onClick={() => void refine()}>
                   {refining ? <SpinnerGapIcon aria-hidden='true' className='animate-spin' /> : <MagicWandIcon aria-hidden='true' />}
                   Refine
@@ -621,7 +623,7 @@ export const TemplateBuilderDialog = ({
               </div>
 
               <details className='border-border border-t pt-4'>
-                <summary className='cursor-pointer text-sm font-medium'>Advanced: Edit HTML / CSS</summary>
+                <summary className='cursor-pointer text-sm font-medium'>{t('Advanced: Edit HTML / CSS')}</summary>
                 <div className='mt-2 flex flex-col gap-2'>
                   <label className='text-muted-foreground text-xs'>HTML</label>
                   <Textarea value={activeConfig.html} onChange={(event) => patchActive((current) => ({ ...current, html: event.target.value }))} rows={6} className='font-mono text-xs' />

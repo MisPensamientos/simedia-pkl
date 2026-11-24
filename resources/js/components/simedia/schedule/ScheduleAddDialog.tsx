@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { CheckIcon, MagnifyingGlassIcon } from '@phosphor-icons/react'
 
 import ContentPreview from '@/components/simedia/content/ContentPreview'
+import { useLocale } from '@/components/LocaleProvider'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -62,6 +63,7 @@ const ScheduleAddDialog = ({
     moments: { date: string; time: string }[]
   ) => void
 }) => {
+  const { t, tText } = useLocale()
   const safeInitialDate = date < today ? today : date
   const [targetDate, setTargetDate] = useState(safeInitialDate)
   const [picked, setPicked] = useState<number[]>([])
@@ -166,12 +168,12 @@ const ScheduleAddDialog = ({
       <DialogContent className='flex max-h-[88svh] flex-col gap-0 p-0 sm:max-w-xl'>
         <DialogHeader className='border-border shrink-0 gap-2 border-b p-4'>
           <div className='flex flex-wrap items-center justify-between gap-2 pr-6'>
-            <DialogTitle>Schedule for {dayLabel(targetDate)}</DialogTitle>
+            <DialogTitle>{t('Schedule for {date}', { date: dayLabel(targetDate) })}</DialogTitle>
             <input
               type='date'
               min={today}
               value={targetDate}
-              aria-label='Schedule date'
+              aria-label={t('Schedule date')}
               onChange={(event) => {
                 if (event.target.value) {
                   setTargetDate(event.target.value)
@@ -181,7 +183,7 @@ const ScheduleAddDialog = ({
             />
           </div>
           <DialogDescription>
-            Pick the drafts, set the first hour, and review each scheduled slot before confirming.
+            {t('Pick the drafts, set the first hour, and review each scheduled slot before confirming.')}
           </DialogDescription>
         </DialogHeader>
 
@@ -197,8 +199,8 @@ const ScheduleAddDialog = ({
                   type='search'
                   value={query}
                   onChange={(event) => setQuery(event.target.value)}
-                  placeholder='Search drafts...'
-                  aria-label='Search drafts'
+                  placeholder={t('Search drafts...')}
+                  aria-label={t('Search drafts')}
                   className='h-8 pl-8 text-xs'
                 />
               </div>
@@ -211,7 +213,7 @@ const ScheduleAddDialog = ({
                 onClick={toggleSelectAll}
                 className='h-8 shrink-0 text-xs'
               >
-                {allFilteredPicked ? 'Clear' : `Select all (${selectableFilteredIds.length})`}
+                {allFilteredPicked ? t('Clear') : t('Select all ({count})', { count: selectableFilteredIds.length })}
               </Button>
             </div>
 
@@ -227,7 +229,7 @@ const ScheduleAddDialog = ({
                       : 'bg-muted text-muted-foreground hover:text-foreground'
                   )}
                 >
-                  All accounts
+                  {t('All accounts')}
                 </button>
                 {accounts.map((account) => (
                   <button
@@ -288,7 +290,7 @@ const ScheduleAddDialog = ({
                         <span className='min-w-0 flex-1'>
                           <span className='block truncate text-sm font-medium'>{content.title}</span>
                           <span className='text-muted-foreground block truncate text-xs'>
-                            {blocked ?? (handle ? `@${handle}` : 'No account yet')}
+                            {blocked ?? (handle ? `@${handle}` : t('No account yet'))}
                           </span>
                         </span>
 
@@ -340,7 +342,7 @@ const ScheduleAddDialog = ({
 
           <div className='flex flex-wrap items-end gap-3'>
             <label className='flex flex-col gap-1 text-xs'>
-              <span className='text-muted-foreground'>Starts</span>
+              <span className='text-muted-foreground'>{t('Starts')}</span>
               <input
                 type='time'
                 value={start}
@@ -350,7 +352,7 @@ const ScheduleAddDialog = ({
             </label>
 
             <label className='flex flex-col gap-1 text-xs'>
-              <span className='text-muted-foreground'>Spacing</span>
+              <span className='text-muted-foreground'>{t('Spacing')}</span>
               <select
                 value={spacing}
                 onChange={(event) => setSpacing(Number(event.target.value))}
@@ -358,7 +360,7 @@ const ScheduleAddDialog = ({
               >
                 {SPACING_CHOICES.map((choice) => (
                   <option key={choice.minutes} value={choice.minutes}>
-                    {choice.label}
+                    {tText(choice.label)}
                   </option>
                 ))}
               </select>
@@ -366,12 +368,12 @@ const ScheduleAddDialog = ({
 
             <label className='ml-auto flex cursor-pointer items-center gap-2 pb-1 text-xs'>
               <Switch checked={spread} onCheckedChange={setSpread} />
-              <span className='font-medium'>Spread across days</span>
+              <span className='font-medium'>{t('Spread across days')}</span>
             </label>
 
             {spread ? (
               <label className='flex flex-col gap-1 text-xs'>
-                <span className='text-muted-foreground'>Per day</span>
+                <span className='text-muted-foreground'>{t('Per day')}</span>
                 <select
                   value={perDay}
                   onChange={(event) => setPerDay(Number(event.target.value))}
@@ -379,7 +381,7 @@ const ScheduleAddDialog = ({
                 >
                   {PER_DAY_CHOICES.map((count) => (
                     <option key={count} value={count}>
-                      {count} / day
+                      {t('{count} / day', { count })}
                     </option>
                   ))}
                 </select>
@@ -399,7 +401,7 @@ const ScheduleAddDialog = ({
                 onOpenChange(false)
               }}
             >
-              {picked.length === 1 ? 'Schedule 1 draft' : `Schedule ${picked.length} drafts`}
+              {t('Schedule {count} drafts', { count: picked.length })}
             </Button>
           </DialogFooter>
         </div>

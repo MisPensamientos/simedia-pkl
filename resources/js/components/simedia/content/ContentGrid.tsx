@@ -4,6 +4,7 @@ import { PaperPlaneTiltIcon } from '@phosphor-icons/react'
 
 import MediaTile from '@/components/simedia/content/MediaTile'
 import ContentPreview from '@/components/simedia/content/ContentPreview'
+import { useLocale } from '@/components/LocaleProvider'
 import { SimediaEmptyState } from '@/components/simedia/SimediaUi'
 import { cn } from '@/lib/utils'
 import type { GridRow } from '@/lib/content-grid'
@@ -46,6 +47,7 @@ export const ContentGrid = ({
   emptyTitle?: string
   emptyDescription?: string
 }) => {
+  const { tText } = useLocale()
   // Few items in four columns read as holes; use only the columns the first page can fill.
   const visible = rows.slice(0, visibleCount)
   const columns =
@@ -65,7 +67,7 @@ export const ContentGrid = ({
       {!hideHeading ? (
         <div className='flex items-baseline justify-between gap-3'>
           <h2 id={headingId} className='font-heading text-lg font-medium'>
-            {heading}
+            {tText(heading)}
           </h2>
         </div>
       ) : null}
@@ -73,8 +75,8 @@ export const ContentGrid = ({
       {rows.length === 0 ? (
         <SimediaEmptyState
           icon={<PaperPlaneTiltIcon aria-hidden='true' className='size-5' />}
-          title={emptyTitle}
-          description={emptyDescription}
+          title={tText(emptyTitle)}
+          description={tText(emptyDescription)}
         />
       ) : (
         <ul className={cn(selectable ? 'gap-3' : 'gap-0', columns)}>

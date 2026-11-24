@@ -20,6 +20,8 @@ const usable = (account: InstagramAccount) => account.connected && account.statu
  * Nothing is preselected: publishing is irreversible, so the operator has to name the account
  * themselves rather than accept one the flow guessed.
  */
+import { useLocale } from '@/components/LocaleProvider'
+
 export const CreateAccountDialog = ({
   accounts,
   selectedId,
@@ -30,6 +32,7 @@ export const CreateAccountDialog = ({
   selectedId: string | null
   onSelect: (account: InstagramAccount) => void
 }) => {
+  const { t } = useLocale()
   const activeId = selectedId
 
   if (accounts.length === 0) {
@@ -42,7 +45,7 @@ export const CreateAccountDialog = ({
 
   return (
     <ScrollArea className='my-auto max-h-full min-h-0 w-full overflow-hidden'>
-      <ul role='listbox' aria-label='Accounts' className='pr-3'>
+      <ul role='listbox' aria-label={t('Accounts')} className='pr-3'>
       {accounts.map((account) => {
         const active = account.id === activeId
         const disabled = !usable(account)
@@ -68,9 +71,9 @@ export const CreateAccountDialog = ({
               <span className='flex min-w-0 flex-1 flex-col'>
                 <span className='text-foreground truncate text-sm font-medium'>{account.handle}</span>
                 <span className='text-muted-foreground truncate text-xs'>
-                  {location ? location : 'No location set'}
+                  {location ? location : t('No location set')}
                   {' · '}
-                  {disabled ? 'Needs reconnect' : 'Connected'}
+                  {disabled ? t('Needs reconnect') : t('Connected')}
                 </span>
               </span>
 

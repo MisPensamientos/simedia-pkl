@@ -7,6 +7,8 @@ import TemplateSlide from '@/components/simedia/wizard/TemplateSlide'
 import { VideoPlayToggle } from '@/components/simedia/VideoPlayToggle'
 import SlideDots from '@/components/simedia/SlideDots'
 import SlideTrack from '@/components/simedia/SlideTrack'
+import { useLocale } from '@/components/LocaleProvider'
+import type { TranslationKey, TranslationParams } from '@/lib/i18n'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -18,20 +20,20 @@ import { cn } from '@/lib/utils'
 import type { InstagramAccount, NarviaTemplate } from '@/types/narvia-types'
 import type { WizardDraft, WizardSchedule } from '@/types/wizard'
 
-const slideLabel = (draft: WizardDraft, index: number, total: number): string => {
+const slideLabel = (draft: WizardDraft, index: number, total: number, t: (key: TranslationKey, params?: TranslationParams) => string): string => {
   if (draft.format === 'Single Image') {
-    return 'Image'
+    return t('Image')
   }
 
   if (index === 0) {
-    return 'Cover'
+    return t('Cover')
   }
 
   if (index === total - 1) {
-    return 'Closing'
+    return t('Closing')
   }
 
-  return `Slide ${index + 1}`
+  return t('Slide {number}', { number: index + 1 })
 }
 
 const DetailRow = ({ label, value }: { label: string; value: string }) => (
@@ -69,6 +71,7 @@ export const PublicationStep = ({
   publishDisabled?: boolean
   onPublishNow: () => void
 }) => {
+  const { t } = useLocale()
   const [activeSlide, setActiveSlide] = useState(0)
   const previewVideo = useRef<HTMLVideoElement>(null)
   const viewportEl = useRef<HTMLDivElement>(null)
@@ -109,8 +112,8 @@ export const PublicationStep = ({
           <CircleDashedIcon aria-hidden='true' className='size-5' />
         </span>
         <div className='flex flex-col gap-1'>
-          <p className='text-sm font-medium'>No target account yet</p>
-          <p className='text-muted-foreground text-sm'>Choose an account before publishing.</p>
+          <p className='text-sm font-medium'>{t('No target account yet')}</p>
+          <p className='text-muted-foreground text-sm'>{t('Choose an account before publishing.')}</p>
         </div>
       </div>
     )
@@ -211,7 +214,7 @@ export const PublicationStep = ({
           <>
             <CarouselArrow
               direction='left'
-              label='Previous slide'
+              label={t('Previous slide')}
               variant='compact'
               disabled={safeIndex === 0}
               onClick={() => setActiveSlide(safeIndex - 1)}
@@ -219,7 +222,7 @@ export const PublicationStep = ({
 
             <CarouselArrow
               direction='right'
-              label='Next slide'
+              label={t('Next slide')}
               variant='compact'
               disabled={safeIndex >= total - 1}
               onClick={() => setActiveSlide(safeIndex + 1)}
@@ -245,24 +248,24 @@ export const PublicationStep = ({
             <CheckCircleIcon aria-hidden='true' className='text-primary size-4 shrink-0' weight='fill' />
           ) : null}
           <span className='truncate text-sm font-medium'>{accountLabel}</span>
-          <span className='text-muted-foreground shrink-0 text-xs'>{connected ? 'Connected' : 'Not connected'}</span>
+          <span className='text-muted-foreground shrink-0 text-xs'>{connected ? t('Connected') : t('Not connected')}</span>
         </div>
 
         <Separator />
 
         <div className='grid grid-cols-2 gap-3'>
-          <DetailRow label='Format' value={draft.format === 'Single Image' ? 'Single image' : 'Carousel'} />
-          <DetailRow label='Ratio' value={draft.aspect} />
-          <DetailRow label='Slides' value={String(total)} />
-          <DetailRow label='Template' value={template?.name ?? 'Default'} />
+          <DetailRow label={t('Format')} value={draft.format === 'Single Image' ? t('Single image') : t('Carousel')} />
+          <DetailRow label={t('Ratio')} value={draft.aspect} />
+          <DetailRow label={t('Slides')} value={String(total)} />
+          <DetailRow label={t('Template')} value={template?.name ?? t('Default')} />
         </div>
 
         <Separator />
 
-        <DetailRow label='News source' value={news ? `${news.source} — ${news.title}` : 'No news source (manual)'} />
+        <DetailRow label={t('News source')} value={news ? `${news.source} — ${news.title}` : t('No news source (manual)')} />
 
         <div className='flex flex-col gap-1'>
-          <span className='text-muted-foreground text-xs'>Slides in this post</span>
+          <span className='text-muted-foreground text-xs'>{t('Slides in this post')}</span>
           <div className='flex flex-wrap gap-1'>
             {Array.from({ length: total }, (_, index) => (
               <span
@@ -272,7 +275,7 @@ export const PublicationStep = ({
                   index === safeIndex ? 'border-primary text-foreground' : 'border-border text-muted-foreground'
                 )}
               >
-                {slideLabel(draft, index, total)}
+                {slideLabel(draft, index, total, t)}
               </span>
             ))}
           </div>
@@ -300,7 +303,7 @@ export const PublicationStep = ({
             <div id='publication-schedule-fields' className='flex flex-col gap-3'>
               <div className='flex flex-col gap-1.5'>
                 <Label htmlFor='publication-schedule-date' className='text-muted-foreground text-xs font-normal'>
-                  Date
+                  {t('Date')}
                 </Label>
                 <Input
                   id='publication-schedule-date'
@@ -313,7 +316,7 @@ export const PublicationStep = ({
 
               <div className='flex flex-col gap-1.5'>
                 <Label htmlFor='publication-schedule-time' className='text-muted-foreground text-xs font-normal'>
-                  Time
+                  {t('Time')}
                 </Label>
                 <Input
                   id='publication-schedule-time'
@@ -331,7 +334,7 @@ export const PublicationStep = ({
               disabled={publishDisabled || !canPublish}
               onClick={onPublishNow}
             >
-              Publish now
+              {t('Publish now')}
             </Button>
           )}
         </div>
@@ -339,10 +342,10 @@ export const PublicationStep = ({
         {/* The reason sits where the action would be, so a disabled control is never a dead end. */}
         <p className='text-muted-foreground mt-auto text-xs'>
           {!canPublish
-            ? 'This account cannot publish yet. Connect it through Instagram first; you can still save the post as a draft.'
+            ? t('This account cannot publish yet. Connect it through Instagram first; you can still save the post as a draft.')
             : schedule.enabled
-              ? 'This post is published at the date and time above. Save it as a draft first if the copy is not final.'
-              : 'Save this post as a draft, or publish it to Instagram now.'}
+              ? t('This post is published at the date and time above. Save it as a draft first if the copy is not final.')
+              : t('Save this post as a draft, or publish it to Instagram now.')}
         </p>
       </div>
     </div>

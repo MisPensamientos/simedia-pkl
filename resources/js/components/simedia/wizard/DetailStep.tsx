@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 
 import { ArrowLeftIcon, ArrowRightIcon, CircleDashedIcon, ImageSquareIcon } from '@phosphor-icons/react'
 
+import { useLocale } from '@/components/LocaleProvider'
 import CarouselArrow from '@/components/simedia/CarouselArrow'
 import { ImageStylePopover } from '@/components/simedia/create/ImageStylePicker'
 import TemplateSlide, { type TemplateRole } from '@/components/simedia/wizard/TemplateSlide'
@@ -114,6 +115,7 @@ export const DetailStep = ({
   /** Ids of fields that are still empty after a blocked Next. */
   invalidFields?: string[]
 }) => {
+  const { t, tText } = useLocale()
   const setTab = onTabChange
   const isInvalid = (fieldId: string) => invalidFields.includes(fieldId)
   const total = carouselSlideCount(draft)
@@ -166,7 +168,7 @@ export const DetailStep = ({
 
   if (!draft.slides.length) {
     return (
-      <EmptyState title='No slides yet' description='Add media in the Media step to start writing the copy.' />
+      <EmptyState title={t('No slides yet')} description={t('Add media in the Media step to start writing the copy.')} />
     )
   }
 
@@ -306,7 +308,7 @@ export const DetailStep = ({
           <>
             <CarouselArrow
               direction='left'
-              label='Previous slide'
+              label={t('Previous slide')}
               variant='compact'
               disabled={safeIndex === 0}
               onClick={() => onActiveSlide(safeIndex - 1)}
@@ -314,7 +316,7 @@ export const DetailStep = ({
 
             <CarouselArrow
               direction='right'
-              label='Next slide'
+              label={t('Next slide')}
               variant='compact'
               disabled={safeIndex >= total - 1}
               onClick={() => onActiveSlide(safeIndex + 1)}
@@ -340,10 +342,10 @@ export const DetailStep = ({
         onValueChange={(next) => setTab(next as DetailTabKey)}
         className='flex min-h-0 w-full min-w-0 flex-1 flex-col gap-2 overflow-hidden md:flex-none md:w-[19.5rem] lg:w-[24rem]'
       >
-        <TabsList variant='line' aria-label='Detail sections' className='h-auto min-h-14 w-full shrink-0 p-1'>
+        <TabsList variant='line' aria-label={t('Detail sections')} className='h-auto min-h-14 w-full shrink-0 p-1'>
           {tabs.map((item) => (
             <TabsTrigger key={item.id} value={item.id} className='min-h-11 text-xs'>
-              {item.label}
+              {tText(item.label)}
             </TabsTrigger>
           ))}
         </TabsList>
@@ -353,7 +355,7 @@ export const DetailStep = ({
             <div className='flex flex-col gap-4'>
               <div className='border-border flex items-center justify-between gap-3 border-b pb-3'>
                 <div className='flex min-w-0 flex-col gap-0.5'>
-                  <Label className='text-sm font-medium'>Image style</Label>
+                  <Label className='text-sm font-medium'>{t('Image style')}</Label>
                   <p className='text-muted-foreground text-xs leading-4'>
                     Applies to the next image you generate. Slides that already have a picture keep it.
                   </p>
@@ -418,7 +420,7 @@ export const DetailStep = ({
                     </Label>
                     <input
                       id='content-title'
-                      placeholder='Internal name for this draft'
+                      placeholder={t('Internal name for this draft')}
                       value={draft.title}
                       onChange={(event) => onField('title', event.target.value)}
                       aria-invalid={isInvalid('content-title') || undefined}
@@ -434,7 +436,7 @@ export const DetailStep = ({
                     </Label>
                     <input
                       id='content-category'
-                      placeholder='Category shown on the cover'
+                      placeholder={t('Category shown on the cover')}
                       value={draft.category}
                       maxLength={24}
                       readOnly={lockStaticFields}
@@ -449,13 +451,13 @@ export const DetailStep = ({
                     {...rewriteActions('cover_title', draft.headline, (value) => onField('headline', value))}
                     fieldKey='cover_title'
                     className={!slot('headline') ? 'hidden' : undefined}
-                    label='Cover title'
+                    label={t('Cover title')}
                     value={draft.headline}
                     percent={draft.textStyle.cover_title}
                     baseFontSizePt={headlineFontPt}
                     onChange={(value) => onField('headline', value)}
                     onPercentChange={(percent) => onTextStyle('cover_title', percent)}
-                    placeholder='Headline shown on the cover'
+                    placeholder={t('Headline shown on the cover')}
                     invalid={isInvalid('text-field-cover_title')}
                   />
 
@@ -464,13 +466,13 @@ export const DetailStep = ({
                     readOnly={lockStaticFields}
                     fieldKey='cover_opening'
                     className={!slot('opening') ? 'hidden' : undefined}
-                    label='Opening text'
+                    label={t('Opening text')}
                     value={draft.opening}
                     percent={draft.textStyle.cover_opening}
                     baseFontSizePt={openingFontPt}
                     onChange={(value) => onField('opening', value)}
                     onPercentChange={(percent) => onTextStyle('cover_opening', percent)}
-                    placeholder='One or two sentences under the headline'
+                    placeholder={t('One or two sentences under the headline')}
                     invalid={isInvalid('text-field-cover_opening')}
                   />
 
@@ -482,7 +484,7 @@ export const DetailStep = ({
                       onChange={(event) => onShowSource(event.target.checked)}
                       className='accent-primary size-4'
                     />
-                    Show news source {newsSource ? `"Sumber: ${newsSource}"` : '(no source)'}
+                    {t('Show news source')} {newsSource ? `"Sumber: ${newsSource}"` : t('(no source)')}
                   </label>
                     </>
                   ) : null}
@@ -494,14 +496,14 @@ export const DetailStep = ({
                       <TextField
                         {...rewriteActions('slide_title', slide?.headline ?? '', (value) => slide && onSlideField(slide.id, 'headline', value))}
                         fieldKey='slide_title'
-                        label='Conclusion title'
+                        label={t('Conclusion title')}
                         className={!slot('headline') ? 'hidden' : undefined}
                         value={slide?.headline ?? ''}
                         percent={draft.textStyle.slide_title}
                         baseFontSizePt={headlineFontPt}
                         onChange={(value) => slide && onSlideField(slide.id, 'headline', value)}
                         onPercentChange={(percent) => onTextStyle('slide_title', percent)}
-                        placeholder='The conclusion this post leaves behind'
+                        placeholder={t('The conclusion this post leaves behind')}
                         invalid={isInvalid(`text-field-slide_title-${safeIndex + 1}`)}
                         slideIndex={safeIndex + 1}
                       />
@@ -509,14 +511,14 @@ export const DetailStep = ({
                       <TextField
                         {...rewriteActions('explanation', slide?.body ?? '', (value) => slide && onSlideField(slide.id, 'body', value))}
                         fieldKey='cta_text'
-                        label='Closing text'
+                        label={t('Closing text')}
                         className={!slot('opening') ? 'hidden' : undefined}
                         value={slide?.body ?? ''}
                         percent={draft.textStyle.cta_text}
                         baseFontSizePt={openingFontPt}
                         onChange={(value) => slide && onSlideField(slide.id, 'body', value)}
                         onPercentChange={(percent) => onTextStyle('cta_text', percent)}
-                        placeholder='One or two sentences that close the story'
+                        placeholder={t('One or two sentences that close the story')}
                         invalid={isInvalid(`text-field-cta_text-${safeIndex + 1}`)}
                         slideIndex={safeIndex + 1}
                       />
@@ -526,14 +528,14 @@ export const DetailStep = ({
                       <TextField
                         {...rewriteActions('slide_title', slide?.headline ?? '', (value) => slide && onSlideField(slide.id, 'headline', value))}
                         fieldKey='slide_title'
-                        label='Point title'
+                        label={t('Point title')}
                         className={!slot('headline') ? 'hidden' : undefined}
                         value={slide?.headline ?? ''}
                         percent={draft.textStyle.slide_title}
                         baseFontSizePt={headlineFontPt}
                         onChange={(value) => slide && onSlideField(slide.id, 'headline', value)}
                         onPercentChange={(percent) => onTextStyle('slide_title', percent)}
-                        placeholder='Short headline for this slide'
+                        placeholder={t('Short headline for this slide')}
                         invalid={isInvalid(`text-field-slide_title-${safeIndex + 1}`)}
                         slideIndex={safeIndex + 1}
                       />
@@ -541,14 +543,14 @@ export const DetailStep = ({
                       <TextField
                         {...rewriteActions('explanation', slide?.body ?? '', (value) => slide && onSlideField(slide.id, 'body', value))}
                         fieldKey='slide_body'
-                        label='Explanation'
+                        label={t('Explanation')}
                         className={!slot('opening') ? 'hidden' : undefined}
                         value={slide?.body ?? ''}
                         percent={draft.textStyle.slide_body}
                         baseFontSizePt={openingFontPt}
                         onChange={(value) => slide && onSlideField(slide.id, 'body', value)}
                         onPercentChange={(percent) => onTextStyle('slide_body', percent)}
-                        placeholder='A sentence or two that explains this point'
+                        placeholder={t('A sentence or two that explains this point')}
                         invalid={isInvalid(`text-field-slide_body-${safeIndex + 1}`)}
                         slideIndex={safeIndex + 1}
                       />
@@ -581,14 +583,14 @@ export const DetailStep = ({
             <div className='flex h-full min-h-0 flex-col gap-4'>
               <TextField
                 fieldKey='slide_body'
-                label='Caption'
+                label={t('Caption')}
                 value={draft.caption}
                 percent={draft.textStyle.slide_body}
                 onChange={(value) => onField('caption', value)}
                 onPercentChange={(percent) => onTextStyle('slide_body', percent)}
                 maxRows={12}
                 scrollable
-                placeholder='Caption posted with the image'
+                placeholder={t('Caption posted with the image')}
                 showSize={false}
                 idPrefix='text-field-caption'
                 invalid={isInvalid('text-field-caption')}
@@ -615,7 +617,7 @@ export const DetailStep = ({
                   id='content-hashtags'
                   value={draft.hashtags}
                   onChange={(event) => onHashtags(event.target.value)}
-                  placeholder='#news #local'
+                  placeholder={t('#news #local')}
                   aria-invalid={isInvalid('content-hashtags') || undefined}
                   className={cn('h-10 w-full min-w-0 rounded-lg border bg-muted px-3 text-sm placeholder:text-muted-foreground focus-visible:outline-none', isInvalid('content-hashtags') ? 'border-destructive ring-destructive/20 ring-2 hover:border-destructive focus-visible:border-destructive focus-visible:ring-destructive/30' : 'border-input hover:border-ring/60 focus-visible:border-ring focus-visible:ring-ring/40 focus-visible:ring-2')}
                 />
@@ -673,7 +675,7 @@ export const DetailStep = ({
                       })
                       .catch(() => {
                         if (coverRequest.current === request) {
-                          toast.info('Using the preview frame as the cover.')
+                          toast.info(t('Using the preview frame as the cover.'))
                         }
                       })
                   }}
@@ -681,7 +683,7 @@ export const DetailStep = ({
 
                 <div className='flex flex-col gap-2'>
                   <div className='flex items-baseline justify-between gap-3'>
-                    <p className='text-sm font-medium'>Trim</p>
+                    <p className='text-sm font-medium'>{t('Trim')}</p>
                     <span className='text-muted-foreground text-xs tabular-nums'>
                       {formatClipTime(activeMedia.clipStart ?? 0)} – {formatClipTime(activeMedia.clipEnd ?? activeMedia.duration ?? 0)}
                     </span>
@@ -721,7 +723,7 @@ export const DetailStep = ({
                       onChange={(range) => onMediaChange(activeMedia.id, range)}
                     />
                   ) : (
-                    <p className='text-muted-foreground text-xs'>Video is still loading.</p>
+                    <p className='text-muted-foreground text-xs'>{t('Video is still loading.')}</p>
                   )}
                 </div>
 

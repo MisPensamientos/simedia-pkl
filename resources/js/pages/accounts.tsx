@@ -4,6 +4,7 @@ import { UsersThreeIcon } from '@phosphor-icons/react'
 import { router, usePage } from '@inertiajs/react'
 import { toast } from 'sonner'
 
+import { useLocale } from '@/components/LocaleProvider'
 import { AccountAvatar } from '@/components/simedia/accounts/AccountAvatar'
 import { AccountDetailDialog } from '@/components/simedia/accounts/AccountDetailDialog'
 import { AccountSetupWizard } from '@/components/simedia/accounts/AccountSetupWizard'
@@ -73,10 +74,12 @@ const wait = (ms: number): Promise<void> => new Promise((resolve) => window.setT
  * shortcut: loading and error states are unreachable while the props arrive with the page.
  */
 const Accounts = () => {
+  const { t, tText } = useLocale()
   const { accounts, provinces, customTemplates } = usePage<AccountsPageProps>().props
   const [selectedId, setSelectedId] = useState<number | null>(null)
   const [busy, setBusy] = useState(false)
   const [verifyingId, setVerifyingId] = useState<number | null>(null)
+  const [deletingId, setDeletingId] = useState<number | null>(null)
   const [setupAccountId, setSetupAccountId] = useState<number | null>(null)
   const [editingTemplateAccountId, setEditingTemplateAccountId] = useState<number | null>(null)
 
@@ -120,7 +123,7 @@ const Accounts = () => {
 
       window.location.assign(payload.data.redirect_url as string)
     } catch {
-      toast.error('The account could not be connected. Check your connection and try again.')
+      toast.error(t('The account could not be connected. Check your connection and try again.'))
       setBusy(false)
     }
   }
@@ -132,7 +135,7 @@ const Accounts = () => {
       const payload = await apiRequest('POST', `/api/v1/instagram-accounts/${id}/verify`, {})
 
       if (!payload.ok) {
-        toast.error(apiReason(payload, 'The account could not be verified.'))
+        toast.error(apiReason(payload, t('The account could not be verified.')))
 
         return
       }
@@ -141,7 +144,7 @@ const Accounts = () => {
       const lastError = typeof payload.data?.last_error === 'string' ? payload.data.last_error : null
 
       if (connectedNow) {
-        toast.success('Connection verified.')
+        toast.success(t('Connection verified.'))
       } else {
         toast.error(lastError ?? 'The Instagram connection needs to be reconnected.')
       }
@@ -151,6 +154,28 @@ const Accounts = () => {
       toast.error('The account could not be verified. Check your connection and try again.')
     } finally {
       setVerifyingId(null)
+    }
+  }
+
+  const deleteAccount = async (id: number) => {
+    setDeletingId(id)
+
+    try {
+      const payload = await apiRequest('DELETE', `/api/v1/instagram-accounts/${id}?purge=1`)
+
+      if (!payload.ok) {
+        toast.error(apiReason(payload, t('The account could not be deleted.')))
+
+        return
+      }
+
+      setSelectedId(null)
+      toast.success(t('Account deleted.'))
+      router.reload()
+    } catch {
+      toast.error(t('The account could not be deleted. Check your connection and try again.'))
+    } finally {
+      setDeletingId(null)
     }
   }
 
@@ -178,7 +203,7 @@ const Accounts = () => {
 
       router.reload()
     } catch {
-      toast.error('The account could not be disconnected. Check your connection and try again.')
+      toast.error(t('The account could not be disconnected. Check your connection and try again.'))
     } finally {
       setBusy(false)
     }
@@ -249,29 +274,29 @@ const Accounts = () => {
 
   const connected = rows.filter((row) => row.connected).length
   const kpis = [
-    { label: 'Total accounts', value: rows.length },
-    { label: 'Connected', value: connected },
-    { label: 'Disconnected', value: rows.length - connected }
+    { label: t('Total accounts'), value: rows.length },
+    { label: t('Connected'), value: connected },
+    { label: t('Disconnected'), value: rows.length - connected }
   ]
 
   return (
     <AppLayout>
       <div className='flex flex-col gap-6'>
         <SimediaPageHeader
-          title='Accounts'
-          description='Connect the social accounts you publish from and check their status.'
+          title={t('Accounts')}
+          description={t('Connect the social accounts you publish from and check their status.')}
           actions={
           <Button disabled={busy} onClick={() => void connect()}>
-            Connect account
+            {t('Connect account')}
           </Button>
         }
         />
 
         <div className='grid grid-cols-2 gap-3 lg:grid-cols-4'>
           {kpis.map((kpi) => (
-            <Card key={kpi.label} size='sm' className='flex-1'>
+            <Card key={tText(kpi.label)} size='sm' className='flex-1'>
               <CardHeader>
-                <CardDescription>{kpi.label}</CardDescription>
+                <CardDescription>{tText(kpi.label)}</CardDescription>
                 <p className='font-mono text-xl tabular-nums sm:text-2xl'>{kpi.value}</p>
               </CardHeader>
             </Card>
@@ -282,8 +307,8 @@ const Accounts = () => {
           <div className='border-border rounded-lg border border-dashed'>
             <SimediaEmptyState
               icon={<UsersThreeIcon aria-hidden='true' className='size-5' />}
-              title='No accounts connected'
-              description='Connect an Instagram account to publish from it. Each account you connect appears here with its status.'
+              title={t('No accounts connected')}
+              description={t('Connect an Instagram account to publish from it. Each account you connect appears here with its status.')}
             />
           </div>
         ) : (
@@ -304,7 +329,7 @@ const Accounts = () => {
                   </span>
                   <span className='flex shrink-0 items-center gap-1.5 text-xs'>
                     <span aria-hidden='true' className={cn('size-1.5 rounded-full', row.connected ? 'bg-brand' : 'bg-destructive')} />
-                    {row.connected ? 'Connected' : 'Disconnected'}
+                    {row.connected ? t('Connected') : t('Disconnected')}
                   </span>
                 </button>
               ))}
@@ -316,12 +341,12 @@ const Accounts = () => {
                 `Kepulauan Bangka Belitung` and Account stops taking half the table; the phone
                 keeps the narrower fixed columns and lets the handle take the rest. */}
             <table className='w-full table-fixed text-sm'>
-              <caption className='sr-only'>Accounts</caption>
+              <caption className='sr-only'>{t('Accounts')}</caption>
               <thead className='bg-muted/50 text-muted-foreground text-left text-xs'>
                 <tr>
-                  <th scope='col' className='w-full px-3 py-2 font-medium sm:w-[48%] sm:px-4'>Account</th>
-                  <th scope='col' className='w-32 px-3 py-2 font-medium sm:w-[32%] sm:px-4'>Location</th>
-                  <th scope='col' className='w-32 px-3 py-2 font-medium sm:w-[20%] sm:px-4'>Status</th>
+                  <th scope='col' className='w-full px-3 py-2 font-medium sm:w-[48%] sm:px-4'>{t('Account')}</th>
+                  <th scope='col' className='w-32 px-3 py-2 font-medium sm:w-[32%] sm:px-4'>{t('Location')}</th>
+                  <th scope='col' className='w-32 px-3 py-2 font-medium sm:w-[20%] sm:px-4'>{t('Status')}</th>
                 </tr>
               </thead>
               <tbody>
@@ -358,7 +383,7 @@ const Accounts = () => {
                             row.connected ? 'bg-brand' : 'bg-destructive'
                           )}
                         />
-                        {row.connected ? 'Connected' : 'Disconnected'}
+                        {row.connected ? t('Connected') : t('Disconnected')}
                       </span>
                     </td>
                   </tr>
@@ -373,9 +398,11 @@ const Accounts = () => {
           account={selected}
           templates={customTemplates}
           verifying={selected !== null && verifyingId === selected.id}
+          deleting={selected !== null && deletingId === selected.id}
           onOpenChange={(open) => !open && setSelectedId(null)}
           onToggleConnection={toggleConnection}
           onVerifyConnection={verifyConnection}
+          onDeleteAccount={deleteAccount}
           onChangeTemplate={(account) => {
             setSelectedId(null)
             setEditingTemplateAccountId(account.id)

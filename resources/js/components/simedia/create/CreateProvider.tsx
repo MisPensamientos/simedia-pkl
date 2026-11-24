@@ -1,3 +1,4 @@
+import { useLocale } from '@/components/LocaleProvider'
 import { createContext, lazy, Suspense, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 
 import { router } from '@inertiajs/react'
@@ -59,6 +60,7 @@ const urlWithoutCreate = (): string => {
  * dialog, and the create data is fetched only when the flow opens.
  */
 export const CreateProvider = ({ children }: { children: ReactNode }) => {
+  const { t } = useLocale()
   const initial = useRef(readCreate())
   const [open, setOpen] = useState(initial.current.open)
   const [draftId, setDraftId] = useState<number | null>(initial.current.draftId)
@@ -88,11 +90,11 @@ export const CreateProvider = ({ children }: { children: ReactNode }) => {
       const payload = (await response.json()) as { data: CreateData }
       setData(payload.data)
     } catch (caught) {
-      const message = caught instanceof Error ? caught.message : 'The create data could not be loaded.'
+      const message = caught instanceof Error ? caught.message : t('The create data could not be loaded.')
       setError(message)
       toast.error(message, {
         duration: 6000,
-        action: { label: 'Retry', onClick: () => void load() }
+        action: { label: t('Retry'), onClick: () => void load() }
       })
     } finally {
       if (!silent) {
@@ -193,8 +195,8 @@ export const CreateProvider = ({ children }: { children: ReactNode }) => {
       {open && loading ? (
         <Dialog open onOpenChange={(next) => !next && closeCreate()}>
           <DialogContent className='w-[510px] max-w-[calc(100vw-2rem)]'>
-            <DialogTitle className='font-heading text-2xl leading-8 font-semibold'>Create</DialogTitle>
-            <DialogDescription className='sr-only'>Loading the accounts and references.</DialogDescription>
+            <DialogTitle className='font-heading text-2xl leading-8 font-semibold'>{t('Create')}</DialogTitle>
+            <DialogDescription className='sr-only'>{t('Loading the accounts and references.')}</DialogDescription>
             <p className='text-muted-foreground text-sm'>Loading accounts and references…</p>
           </DialogContent>
         </Dialog>

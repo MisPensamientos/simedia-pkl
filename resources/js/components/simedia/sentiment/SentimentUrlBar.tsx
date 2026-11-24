@@ -1,6 +1,7 @@
 import { LinkSimpleIcon, SpinnerGapIcon } from '@phosphor-icons/react'
 import type { FormEvent } from 'react'
 
+import { useLocale } from '@/components/LocaleProvider'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 
@@ -17,6 +18,7 @@ export const SentimentUrlBar = ({
   onValueChange: (value: string) => void
   onSubmit: () => void
 }) => {
+  const { t } = useLocale()
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
 
@@ -30,7 +32,7 @@ export const SentimentUrlBar = ({
       <form onSubmit={submit} noValidate className='flex flex-col gap-2 sm:flex-row sm:items-end'>
         <div className='flex min-w-0 grow flex-col gap-1.5'>
           <label htmlFor='sentiment-url' className='text-muted-foreground text-xs font-medium'>
-            Post or article URL
+            {t('Post or article URL')}
           </label>
           <div className='relative'>
             <LinkSimpleIcon
@@ -42,7 +44,7 @@ export const SentimentUrlBar = ({
               type='url'
               value={value}
               onChange={(event) => onValueChange(event.target.value)}
-              placeholder='Paste a post link from Instagram, TikTok, YouTube, X, Facebook, or a web article'
+              placeholder={t('Paste a post link from Instagram, TikTok, YouTube, X, Facebook, or a web article')}
               className='h-11 pl-9'
               disabled={scraping}
               aria-invalid={error !== null}
@@ -51,7 +53,7 @@ export const SentimentUrlBar = ({
         </div>
         <Button type='submit' className='h-11 shrink-0' disabled={scraping}>
           {scraping ? <SpinnerGapIcon aria-hidden='true' className='animate-spin' /> : null}
-          {scraping ? 'Scraping…' : 'Scrape post'}
+          {scraping ? t('Scraping…') : t('Scrape post')}
         </Button>
       </form>
 

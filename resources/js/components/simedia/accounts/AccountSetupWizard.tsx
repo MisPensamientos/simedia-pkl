@@ -1,5 +1,6 @@
 import { useState } from 'react'
 
+import { useLocale } from '@/components/LocaleProvider'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
 import AccountLocationStep from '@/components/simedia/accounts/AccountLocationStep'
 import AccountTemplateStep from '@/components/simedia/accounts/AccountTemplateStep'
@@ -41,6 +42,7 @@ export const AccountSetupWizard = ({
   onCancel?: () => void
   onSave: (setup: { location: string; template_id: string }) => Promise<void>
 }) => {
+  const { t, tText } = useLocale()
   const availableTemplates = templates.length > 0 ? templates : PICKABLE_TEMPLATES
   const [step, setStep] = useState<SetupStep>(initialStep)
   const [location, setLocation] = useState<string | null>(account.location || null)
@@ -88,20 +90,20 @@ export const AccountSetupWizard = ({
           step === 0 ? 'w-[510px]!' : 'w-[770px]!'
         )}
       >
-        <DialogTitle className='sr-only'>Finish setting up {account.handle}</DialogTitle>
+        <DialogTitle className='sr-only'>{t('Finish setting up {handle}', { handle: account.handle })}</DialogTitle>
         <DialogDescription className='sr-only'>
-          Choose the province this account publishes from, then the template its posts use.
+          {t('Choose the province this account publishes from, then the template its posts use.')}
         </DialogDescription>
 
         <WizardTopBar
-          title={`Set up ${account.handle}`}
+          title={t('Set up {handle}', { handle: account.handle })}
           onBack={step === 0 ? undefined : () => setStep(0)}
           onNext={() => void next()}
-          nextLabel={step === 0 ? 'Next' : 'Save'}
+          nextLabel={step === 0 ? t('Next') : t('Save')}
           nextDisabled={!ready || saving}
           nextLoading={saving}
         >
-          <ol className='flex items-center gap-2' aria-label='Account setup steps'>
+          <ol className='flex items-center gap-2' aria-label={t('Account setup steps')}>
             {STEPS.map((label, index) => (
               <li key={label} className='flex items-center gap-2'>
                 <span
@@ -120,7 +122,7 @@ export const AccountSetupWizard = ({
                     index === step ? 'text-foreground font-medium' : 'text-muted-foreground'
                   )}
                 >
-                  {label}
+                  {tText(label)}
                 </span>
                 {index < STEPS.length - 1 ? <span aria-hidden='true' className='bg-border h-px w-4' /> : null}
               </li>

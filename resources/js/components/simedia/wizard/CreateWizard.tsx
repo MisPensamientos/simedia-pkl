@@ -9,6 +9,7 @@ import DetailStep from '@/components/simedia/wizard/DetailStep'
 import MediaStep from '@/components/simedia/wizard/MediaStep'
 import PublicationStep from '@/components/simedia/wizard/PublicationStep'
 import WizardTopBar from '@/components/simedia/wizard/WizardTopBar'
+import { useLocale } from '@/components/LocaleProvider'
 import WizardValidationNotice, { missingForStep, type DetailTabKey, type MissingField } from '@/components/simedia/wizard/WizardValidationNotice'
 import {
   DEFAULT_FRAMING,
@@ -131,6 +132,7 @@ export type CreateWizardProps = {
  * `Prev` and `Next` are spelled out in the top bar.
  */
 export const CreateWizard = ({ accounts, account, initialDraft, contentId = null, startAt, templates, news, onClose, onBack, onSave, embedded = false, flowLabels, flowOffset = 0 }: CreateWizardProps) => {
+  const { t } = useLocale()
   // A seeded draft already has its first step done, so it opens on Detail unless told otherwise.
   const [step, setStep] = useState<WizardStep>(startAt ?? (initialDraft?.media?.length ? 1 : 0))
   const [draft, setDraft] = useState<WizardDraft>(() => {
@@ -179,13 +181,13 @@ export const CreateWizard = ({ accounts, account, initialDraft, contentId = null
     const remaining = Math.max(0, 5 - draft.media.length)
 
     if (remaining === 0) {
-      toast.error('You can add up to 5 slides.')
+      toast.error(t('You can add up to 5 slides.'))
 
       return
     }
 
     if (files.length > remaining) {
-      toast.warning('You can add up to 5 slides. Extra files were skipped.')
+      toast.warning(t('You can add up to 5 slides. Extra files were skipped.'))
     }
 
     const incoming: WizardMedia[] = files.slice(0, remaining).map((file, index) => {
@@ -464,7 +466,7 @@ export const CreateWizard = ({ accounts, account, initialDraft, contentId = null
         .catch(() => undefined)
     }
 
-    toast.success('Slide media updated.')
+    toast.success(t('Slide media updated.'))
   }
 
   const setFraming = (index: number, framing: MediaFraming) => {
@@ -574,7 +576,7 @@ export const CreateWizard = ({ accounts, account, initialDraft, contentId = null
       })
       setDirty(false)
     } catch (caught) {
-      toast.error(caught instanceof Error ? caught.message : 'The content could not be saved.')
+      toast.error(caught instanceof Error ? caught.message : t('The content could not be saved.'))
     } finally {
       setSaving(false)
     }
@@ -635,7 +637,7 @@ export const CreateWizard = ({ accounts, account, initialDraft, contentId = null
     onBack()
   }
 
-  const nextLabel = step !== 2 ? 'Next' : draft.schedule.enabled ? 'Schedule' : 'Save draft'
+  const nextLabel = step !== 2 ? t('Next') : draft.schedule.enabled ? t('Schedule') : t('Save draft')
 
   const content = (
     <div className='flex min-h-0 flex-1 flex-col'>
@@ -649,7 +651,7 @@ export const CreateWizard = ({ accounts, account, initialDraft, contentId = null
           variant='ghost'
           size='icon'
           className='size-10 shrink-0 rounded-full'
-          aria-label='Previous step'
+          aria-label={t('Previous step')}
           disabled={step === 0 && !onBack}
           onClick={goBack}
         >
@@ -665,7 +667,7 @@ export const CreateWizard = ({ accounts, account, initialDraft, contentId = null
           variant='ghost'
           size='icon'
           className='text-muted-foreground size-10 shrink-0 rounded-full'
-          aria-label='Close'
+          aria-label={t('Close')}
           onClick={requestClose}
         >
           <XIcon aria-hidden='true' className='size-5' />
@@ -679,7 +681,7 @@ export const CreateWizard = ({ accounts, account, initialDraft, contentId = null
           disabled={saving || (step === 2 && draft.schedule.enabled && !scheduleReady)}
           onClick={goNext}
         >
-          {saving ? 'Saving…' : nextLabel}
+          {saving ? t('Saving…') : nextLabel}
         </Button>
       </header>
 
@@ -694,7 +696,7 @@ export const CreateWizard = ({ accounts, account, initialDraft, contentId = null
 
       <div className='max-md:hidden'>
         <WizardTopBar
-          title='Create'
+          title={t('Create')}
           onBack={step > 0 || onBack ? goBack : undefined}
           onNext={goNext}
           nextLabel={nextLabel}
@@ -818,7 +820,7 @@ export const CreateWizard = ({ accounts, account, initialDraft, contentId = null
             STEP_WIDTH[step]
           )}
         >
-          <DialogTitle className='sr-only'>Create content</DialogTitle>
+          <DialogTitle className='sr-only'>{t('Create content')}</DialogTitle>
           <DialogDescription className='sr-only'>
             Choose a photo, write the copy, then review before saving.
           </DialogDescription>
@@ -840,7 +842,7 @@ export const CreateWizard = ({ accounts, account, initialDraft, contentId = null
               STEP_WIDTH[step]
             )}
           >
-            <DialogTitle className='sr-only'>Create content</DialogTitle>
+            <DialogTitle className='sr-only'>{t('Create content')}</DialogTitle>
             <DialogDescription className='sr-only'>
               Choose a photo, write the copy, then review before saving.
             </DialogDescription>
@@ -856,11 +858,11 @@ export const CreateWizard = ({ accounts, account, initialDraft, contentId = null
 
       <Dialog open={confirmExit !== null} onOpenChange={(open) => !open && setConfirmExit(null)}>
         <DialogContent className='sm:max-w-sm'>
-          <DialogTitle>Discard this draft?</DialogTitle>
-          <DialogDescription>Your unsaved changes will be lost.</DialogDescription>
+          <DialogTitle>{t('Discard this draft?')}</DialogTitle>
+          <DialogDescription>{t('Your unsaved changes will be lost.')}</DialogDescription>
           <div className='flex justify-end gap-2'>
             <button type='button' className='h-9 rounded-md px-3 text-sm' onClick={() => setConfirmExit(null)}>
-              Keep editing
+              {t('Keep editing')}
             </button>
             <button
               type='button'
@@ -879,7 +881,7 @@ export const CreateWizard = ({ accounts, account, initialDraft, contentId = null
                 onClose()
               }}
             >
-              Discard
+              {t('Discard')}
             </button>
           </div>
         </DialogContent>

@@ -126,7 +126,7 @@ test('the add dialog picks drafts and sets the hour in one panel', function () {
         ->and($dialog)->toContain('DialogTitle')
         ->and($dialog)->toContain("type='time'")
         ->and($dialog)->toContain('Spacing')
-        ->and($dialog)->toContain('Schedule ${picked.length} drafts')
+        ->and($dialog)->toContain('t(\'Schedule {count} drafts\'')
         // A draft that cannot be added says why, in place.
         ->and($dialog)->toContain('taken.get(content.id)');
 });

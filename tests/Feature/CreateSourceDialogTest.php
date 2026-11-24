@@ -31,7 +31,7 @@ test('the reference list is a grid and no longer a horizontal strip', function (
 
     expect($pick)->toContain('grid-cols-2')
         ->and($pick)->toContain('md:grid-cols-4')
-        ->and($pick)->toContain("Follows account province · {location ?? 'No province set'}")
+        ->and($pick)->toContain("t('Follows account province · {location}'")
         ->and($pick)->toContain('<ScrollArea')
         ->and($pick)->not->toContain('overflow-x-auto')
         ->and($pick)->not->toContain('CarouselArrow')

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 
 import { router } from '@inertiajs/react'
 
+import { useLocale } from '@/components/LocaleProvider'
 import AiProcessView from '@/components/simedia/create/AiProcessView'
 import { useCreate } from '@/components/simedia/create/CreateProvider'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
@@ -27,6 +28,7 @@ export const GenerationDialog = ({
   onClose: () => void
 }) => {
   const { openCreate } = useCreate()
+  const { t } = useLocale()
   const [status, setStatus] = useState<Status>('running')
   const [phase, setPhase] = useState<'writing' | 'drawing' | null>('writing')
   const [error, setError] = useState<string | null>(null)
@@ -34,7 +36,7 @@ export const GenerationDialog = ({
   const started = useRef(false)
   const mounted = useRef(true)
 
-  const title = request.kind === 'post' ? request.post.handle ?? 'Instagram post' : request.article.title
+  const title = request.kind === 'post' ? request.post.handle ?? t('Instagram post') : request.article.title
   const sourceTitle = request.kind === 'post' ? title : request.article.title
   const instructions =
     request.kind === 'post'
@@ -79,7 +81,7 @@ export const GenerationDialog = ({
       const seeded = content.current
 
       if (seeded === null || seeded.selected_version_id === null) {
-        throw new Error('The draft was saved without a text version.')
+        throw new Error(t('The draft was saved without a text version.'))
       }
 
       await generateContent({
@@ -107,7 +109,7 @@ export const GenerationDialog = ({
       if (mounted.current) {
         setStatus('failed')
         setPhase(null)
-        setError(caught instanceof Error ? caught.message : 'The draft could not be generated.')
+        setError(caught instanceof Error ? caught.message : t('The draft could not be generated.'))
       }
     }
   }
@@ -144,8 +146,8 @@ export const GenerationDialog = ({
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent className='w-[770px]! max-w-[calc(100vw-2rem)]! gap-0 p-0'>
         <div className='border-border flex flex-col gap-1 border-b px-5 pt-5 pr-12 pb-3'>
-          <DialogTitle className='font-heading text-2xl leading-8 font-semibold'>Generate with AI</DialogTitle>
-          <DialogDescription className='sr-only'>Writing the draft from “{sourceTitle}”.</DialogDescription>
+          <DialogTitle className='font-heading text-2xl leading-8 font-semibold'>{t('Generate with AI')}</DialogTitle>
+          <DialogDescription className='sr-only'>{t('Writing the draft from “{title}”.', { title: sourceTitle })}</DialogDescription>
         </div>
 
         <AiProcessView

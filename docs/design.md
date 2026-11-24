@@ -15,17 +15,19 @@ Dokumen ini menjelaskan prinsip tampilan, token, tipografi, komponen, ikon, pola
 
 ## 2. Bahasa
 
-Seluruh teks antarmuka memakai bahasa Inggris. Ini berlaku untuk judul halaman, label, tombol, pesan galat, nama status, dan teks bantu.
+Antarmuka dwibahasa: Inggris (`en`, default) dan Indonesia (`id`). Tombol `ID / EN` di header, tepat di kiri `Search`, mengganti bahasa tanpa reload dan menyimpan pilihan di `localStorage` (`simedia.locale`). Atribut `<html lang>` ikut diperbarui. Pengecualian aturan bahasa Inggris ini disetujui Product Owner.
 
-| Contoh | Penulisan |
-| --- | --- |
-| Nama modul | Dashboard, Content, Create, Schedule, Batch, Accounts, Analytics, Sentiment |
-| Status konten | Draft, Published |
-| Status publikasi | Pending, Sending, Published, Failed, Unknown, Cancelled |
-| Tombol utama | Save draft, Schedule, Publish now, Retry |
-| Pesan galat | We could not save this draft. Check your connection and try again. |
+Yang diterjemahkan: judul dan deskripsi halaman, label navigasi, KPI, tab, filter, tombol, placeholder, pesan validasi dan galat, empty state, dialog, serta toast. Yang tidak diterjemahkan: nama merek dan produk (`simedia`, `Instagram`, `TikTok`, `YouTube`, `Facebook`, `Threads`, `WITA`), `@handle`, data konten pengguna, nama templat dari database, dan teks di dalam kanvas template yang sudah dikustomisasi.
 
-Tidak ada teks Indonesia di antarmuka. Istilah domain mengikuti nama kode yang sudah ada.
+| Contoh | Inggris (`en`) | Indonesia (`id`) |
+| --- | --- | --- |
+| Nama modul | Dashboard, Content, Create, Schedule, Batch, Accounts, Analytics, Sentiment | Dasbor, Konten, Buat, Jadwal, Batch, Akun, Analitik, Sentimen |
+| Status konten | Draft, Published | Draf, Terbit |
+| Status publikasi | Pending, Sending, Published, Failed, Unknown, Cancelled | Menunggu, Mengirim, Terbit, Gagal, Tidak diketahui, Dibatalkan |
+| Tombol utama | Save draft, Schedule, Publish now, Retry | Simpan draf, Jadwalkan, Terbitkan sekarang, Coba lagi |
+| Pesan galat | We could not save this draft. Check your connection and try again. | Draf tidak dapat disimpan. Periksa koneksi lalu coba lagi. |
+
+Teks Inggris tetap menjadi kunci kamus di `resources/js/lib/i18n/id.ts`, sehingga teks asli tetap terbaca di JSX dan test backend yang membaca string literal tetap lulus.
 
 ## 3. Token warna
 
@@ -127,7 +129,7 @@ Jarak antar bagian harus lebih besar daripada jarak di dalam bagian. Skala Tailw
 
 | Hal | Ketentuan |
 | --- | --- |
-| Sidebar desktop | Enam tujuan berlabel bahasa Inggris |
+| Sidebar desktop | Sepuluh tujuan berlabel sesuai bahasa aktif (`en` atau `id`) |
 | Keadaan diam | Rel ikon yang menyatu dengan latar halaman |
 | Saat kursor masuk | Rel melebar sebagai lapisan di atas konten, dengan latar dan bayangan sendiri |
 | Penanda aktif | Ikon tujuan aktif memakai berat fill; latar baris tidak diwarnai |

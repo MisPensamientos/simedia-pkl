@@ -54,9 +54,9 @@ test('accounts page renders with three kpi cards in a flex row', function () {
 
     $page = file_get_contents(resource_path('js/pages/accounts.tsx'));
 
-    expect($page)->toContain("label: 'Total accounts'")
-        ->and($page)->toContain("label: 'Connected'")
-        ->and($page)->toContain("label: 'Disconnected'")
+    expect($page)->toContain("t('Total accounts')")
+        ->and($page)->toContain("t('Connected')")
+        ->and($page)->toContain("t('Disconnected')")
         ->and($page)->toContain("className='grid grid-cols-2 gap-3 lg:grid-cols-4'")
         ->and($page)->toContain("className='flex-1'")
         // Rows arrive with the page now; the sample module no longer supplies them.
@@ -67,9 +67,9 @@ test('the accounts table keeps account, location and status and opens the detail
     $page = file_get_contents(resource_path('js/pages/accounts.tsx'));
 
     expect($page)->toContain('<table')
-        ->and($page)->toContain('>Account<')
-        ->and($page)->toContain('>Location<')
-        ->and($page)->toContain('>Status<')
+        ->and($page)->toContain("{t('Account')}")
+        ->and($page)->toContain("{t('Location')}")
+        ->and($page)->toContain("{t('Status')}")
         ->and($page)->not->toContain('>ID<')
         ->and($page)->not->toContain('>Template<')
         ->and($page)->not->toContain('>Platform<')

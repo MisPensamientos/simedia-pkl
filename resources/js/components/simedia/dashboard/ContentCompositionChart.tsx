@@ -1,5 +1,6 @@
 import { Label, Pie, PieChart } from 'recharts'
 
+import { useLocale } from '@/components/LocaleProvider'
 import { SimediaEmptyState } from '@/components/simedia/SimediaUi'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import {
@@ -11,11 +12,6 @@ import {
 import { Skeleton } from '@/components/ui/skeleton'
 import { formatCount } from '@/lib/analytics'
 
-const chartConfig = {
-  value: { label: 'Posts' },
-  published: { label: 'Published', color: 'var(--color-foreground)' },
-  draft: { label: 'Draft', color: 'var(--color-muted-foreground)' }
-} satisfies ChartConfig
 
 /**
  * Draft versus published, as one donut with the total in the middle.
@@ -30,24 +26,30 @@ export const ContentCompositionChart = ({
   breakdown: { draft: number; published: number; total: number }
   loading?: boolean
 }) => {
+  const { t } = useLocale()
+  const chartConfig = {
+    value: { label: t('Posts') },
+    published: { label: t('Published'), color: 'var(--color-foreground)' },
+    draft: { label: t('Draft'), color: 'var(--color-muted-foreground)' }
+  } satisfies ChartConfig
   const slices = [
-    { key: 'published', label: 'Published', value: breakdown.published, fill: 'var(--color-published)' },
-    { key: 'draft', label: 'Draft', value: breakdown.draft, fill: 'var(--color-draft)' }
+    { key: 'published', label: t('Published'), value: breakdown.published, fill: 'var(--color-published)' },
+    { key: 'draft', label: t('Draft'), value: breakdown.draft, fill: 'var(--color-draft)' }
   ]
 
   return (
     <Card className='gap-4'>
       <CardHeader>
-        <CardTitle>Content composition</CardTitle>
-        <CardDescription>Draft and published, all time</CardDescription>
+        <CardTitle>{t('Content composition')}</CardTitle>
+        <CardDescription>{t('Draft and published, all time')}</CardDescription>
       </CardHeader>
 
       {loading ? (
         <Skeleton className='mx-2 h-40 w-40 rounded-full' />
       ) : breakdown.total === 0 ? (
         <SimediaEmptyState
-          title='No content yet'
-          description='Create a draft and the split between draft and published appears here.'
+          title={t('No content yet')}
+          description={t('Create a draft and the split between draft and published appears here.')}
         />
       ) : (
         <CardContent className='flex items-center justify-center pb-0'>
@@ -88,7 +90,7 @@ export const ContentCompositionChart = ({
                             y={(viewBox.cy ?? 0) + 18}
                             className='fill-muted-foreground text-[11px]'
                           >
-                            Posts
+                            {t('Posts')}
                           </tspan>
                         </text>
                       )

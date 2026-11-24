@@ -9,6 +9,7 @@ import {
   WarningCircleIcon
 } from '@phosphor-icons/react'
 
+import { useLocale } from '@/components/LocaleProvider'
 import { ImageStylePopover } from '@/components/simedia/create/ImageStylePicker'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -68,6 +69,7 @@ export const DetailMediaTab = ({
   onStyleChange?: (value: string) => void
   onGenerated?: (url: string) => void
 }) => {
+  const { t } = useLocale()
   const [url, setUrl] = useState('')
   const [visualPrompt, setVisualPrompt] = useState('')
   const [failedPreviews, setFailedPreviews] = useState<string[]>([])
@@ -140,7 +142,7 @@ export const DetailMediaTab = ({
       <div className='border-border flex flex-col gap-2 rounded-md border p-2.5'>
         <div className='flex items-start justify-between gap-2'>
           <div className='flex min-w-0 flex-col gap-0.5'>
-            <span className='text-sm font-medium'>Draw this slide</span>
+            <span className='text-sm font-medium'>{t('Draw this slide')}</span>
             <span className='text-muted-foreground text-[11px] leading-4'>
               One image, in the chosen style. It replaces the picture on this slide.
             </span>
@@ -160,7 +162,7 @@ export const DetailMediaTab = ({
               value={visualPrompt}
               onChange={(event) => setVisualPrompt(event.target.value)}
               disabled={drawing}
-              placeholder='Describe the image you want to generate for this slide...'
+              placeholder={t('Describe the image you want to generate for this slide...')}
               className='min-h-14 resize-none text-xs leading-5'
             />
           </div>
@@ -211,7 +213,7 @@ export const DetailMediaTab = ({
             inputMode='url'
             value={url}
             onChange={(event) => setUrl(event.target.value)}
-            placeholder='Paste an image, page, or post URL'
+            placeholder={t('Paste an image, page, or post URL')}
             disabled={media.status === 'loading'}
             className='h-10 min-w-0'
           />
@@ -240,7 +242,7 @@ export const DetailMediaTab = ({
       )}
 
       {media.status === 'loading' ? (
-        <div className='grid grid-cols-2 gap-2' aria-label='Inspecting media'>
+        <div className='grid grid-cols-2 gap-2' aria-label={t('Inspecting media')}>
           {[0, 1, 2, 3].map((index) => (
             <Skeleton key={index} className='aspect-[4/5] w-full rounded-md' />
           ))}
@@ -248,7 +250,7 @@ export const DetailMediaTab = ({
       ) : media.status === 'idle' && media.items.length === 0 ? (
         <div className='border-border bg-muted/40 flex flex-col items-center gap-2 rounded-md border border-dashed px-4 py-8 text-center'>
           <GlobeIcon aria-hidden='true' className='text-muted-foreground size-6' />
-          <p className='text-sm font-medium'>Paste a link to find media</p>
+          <p className='text-sm font-medium'>{t('Paste a link to find media')}</p>
           <p className='text-muted-foreground text-xs leading-4'>
             The URL is inspected first. You choose the image or video before anything is saved.
           </p>

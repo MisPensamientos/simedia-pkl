@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 
+import { useLocale } from '@/components/LocaleProvider'
 import { Button } from '@/components/ui/button'
 import { formatClipTime } from '@/components/simedia/wizard/VideoTimeline'
 import { cn } from '@/lib/utils'
@@ -21,6 +22,7 @@ export const VideoCoverPicker = ({
   onClear: () => void
   onPreview: (time: number) => void
 }) => {
+  const { t } = useLocale()
   const strip = useRef<HTMLDivElement>(null)
   const input = useRef<HTMLInputElement>(null)
   const customUrl = useRef<string | null>(null)
@@ -82,31 +84,31 @@ export const VideoCoverPicker = ({
   return (
     <div className='flex flex-col gap-3'>
       <div className='flex items-center justify-between gap-3'>
-        <p className='text-sm font-medium'>Cover photo</p>
+        <p className='text-sm font-medium'>{t('Cover photo')}</p>
         <Button type='button' variant='link' size='sm' className='h-auto p-0 text-xs' onClick={() => input.current?.click()}>
           Choose from computer
         </Button>
       </div>
 
       <p className='text-muted-foreground text-[11px]'>
-        Frames from {formatClipTime(media.clipStart ?? 0)}–{formatClipTime(media.clipEnd ?? media.duration ?? 0)}
+        {t('Frames from')} {formatClipTime(media.clipStart ?? 0)}–{formatClipTime(media.clipEnd ?? media.duration ?? 0)}
       </p>
 
       {loading && frames.length === 0 ? (
         <div className='bg-muted text-muted-foreground flex h-20 items-center justify-center rounded-md text-xs'>
-          Reading video…
+          {t('Reading video…')}
         </div>
       ) : (
         <div
           ref={strip}
           role='slider'
           tabIndex={0}
-          aria-label='Cover frame'
+          aria-label={t('Cover frame')}
           aria-valuemin={0}
           aria-valuemax={Math.max(0, frames.length - 1)}
           aria-valuenow={Math.max(0, active)}
           aria-valuetext={
-            active < 0 ? (customCover ? 'Custom cover' : 'No cover selected') : formatClipTime(frames[active]?.time ?? 0)
+            active < 0 ? (customCover ? t('Custom cover') : t('No cover selected')) : formatClipTime(frames[active]?.time ?? 0)
           }
           className='no-scrollbar relative flex h-24 touch-none select-none items-center gap-1 overflow-x-auto rounded-md py-2'
           onPointerDown={(event) => {
@@ -180,7 +182,7 @@ export const VideoCoverPicker = ({
       {customCover ? (
         <div className='border-border flex items-center gap-2 rounded-md border px-2 py-1.5'>
           <img src={customCover} alt='' className='size-10 rounded object-cover' />
-          <span className='text-muted-foreground flex-1 text-xs'>Custom cover</span>
+          <span className='text-muted-foreground flex-1 text-xs'>{t('Custom cover')}</span>
           <Button
             type='button'
             variant='link'

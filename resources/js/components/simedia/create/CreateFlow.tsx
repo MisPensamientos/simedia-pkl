@@ -2,6 +2,7 @@ import { useState } from 'react'
 
 import { toast } from 'sonner'
 
+import { useLocale } from '@/components/LocaleProvider'
 import AiProcessView from '@/components/simedia/create/AiProcessView'
 import type { ArticleScopeFilter } from '@/components/simedia/create/CreatePickDialog'
 import CreateSetupDialog, { type SetupResult, type SetupStep } from '@/components/simedia/create/CreateSetupDialog'
@@ -133,6 +134,7 @@ export const CreateFlow = ({
   onRefresh,
   onSaved
 }: CreateFlowProps) => {
+  const { t } = useLocale()
   // Editing an existing draft: the opening page stashed it under this id. Read once, so a later
   // state change does not re-seed the flow.
   const editId = initialDraftId === null ? null : String(initialDraftId)
@@ -341,7 +343,7 @@ export const CreateFlow = ({
               <DialogTitle className='font-heading px-5 pt-5 text-2xl leading-8 font-semibold'>
                 Generate with AI
               </DialogTitle>
-              <DialogDescription className='sr-only'>Writing the draft from the chosen reference.</DialogDescription>
+              <DialogDescription className='sr-only'>{t('Writing the draft from the chosen reference.')}</DialogDescription>
               <AiProcessView
                 sourceTitle={sourceTitle}
                 status={generation.status}
@@ -409,7 +411,7 @@ export const CreateFlow = ({
               ])
 
               if (rendered.length !== expectedSlides) {
-                throw new Error('Every slide needs a rendered image before this can be saved.')
+                throw new Error(t('Every slide needs a rendered image before this can be saved.'))
               }
 
               // A generated draft already exists on the server; the wizard fills that row rather than
@@ -448,22 +450,22 @@ export const CreateFlow = ({
                 // the server can queue a publication for it.
                 if (submission.action === 'publish') {
                   await apiRequest('POST', '/api/v1/contents/publish', { ids: [contentId] })
-                  toast.success('Publication queued.')
+                  toast.success(t('Publication queued.'))
                 } else if (submission.action === 'schedule' && submission.scheduledAt) {
                   // The picker's value is wall-clock time in the operator's zone; the server stores UTC.
                   await apiRequest('POST', `/api/v1/contents/${contentId}/schedule`, {
                     scheduled_at: new Date(submission.scheduledAt).toISOString()
                   })
-                  toast.success('Post scheduled.')
+                  toast.success(t('Post scheduled.'))
                 } else {
-                  toast.success('Draft saved.')
+                  toast.success(t('Draft saved.'))
                 }
 
                 onSaved(contentId)
               } catch (caught) {
                 // The draft is already saved, so a failed publication still leaves the operator
                 // with their text instead of sending them back to an empty wizard.
-                toast.error(caught instanceof Error ? caught.message : 'The draft could not be saved.')
+                toast.error(caught instanceof Error ? caught.message : t('The draft could not be saved.'))
               }
             }}
             />

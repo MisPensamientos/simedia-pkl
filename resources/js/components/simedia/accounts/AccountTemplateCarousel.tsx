@@ -1,3 +1,4 @@
+import { useLocale } from '@/components/LocaleProvider'
 import { useState } from 'react'
 
 import CarouselArrow from '@/components/simedia/CarouselArrow'
@@ -38,6 +39,7 @@ export const AccountTemplateCarousel = ({
   template: NarviaTemplate
   handle: string
 }) => {
+  const { t } = useLocale()
   const [active, setActive] = useState(0)
   const swipe = useSlideSwipe({ count: SLIDES.length, index: active, onChange: setActive, keyboard: true })
 
@@ -46,7 +48,7 @@ export const AccountTemplateCarousel = ({
       ref={swipe.viewportRef}
       role='group'
       aria-roledescription='carousel'
-      aria-label='Template preview'
+      aria-label={t('Template preview')}
       onTouchStart={swipe.onTouchStart}
       onTouchEnd={swipe.onTouchEnd}
       onPointerDown={swipe.onPointerDown}

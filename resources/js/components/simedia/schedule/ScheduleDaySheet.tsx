@@ -1,5 +1,6 @@
 import { CalendarDotsIcon, PlusIcon } from '@phosphor-icons/react'
 
+import { useLocale } from '@/components/LocaleProvider'
 import ScheduleCard from '@/components/simedia/schedule/ScheduleCard'
 import { Button } from '@/components/ui/button'
 import { ScrollArea } from '@/components/ui/scroll-area'
@@ -38,6 +39,7 @@ const ScheduleDaySheet = ({
   onCancel?: (publicationId: number) => void
   onTimeChange?: (publicationId: number, time: string) => void
 }) => {
+  const { t } = useLocale()
   const isPast = date < today
 
   return (
@@ -52,8 +54,8 @@ const ScheduleDaySheet = ({
           </div>
           <SheetDescription className='text-xs'>
             {isPast
-              ? 'Past schedule history for this day.'
-              : 'Posts are ordered by posting time. Edit times or cancel pending posts here.'}
+              ? t('Past schedule history for this day.')
+              : t('Posts are ordered by posting time. Edit times or cancel pending posts here.')}
           </SheetDescription>
         </SheetHeader>
 
@@ -62,7 +64,7 @@ const ScheduleDaySheet = ({
             {items.length === 0 ? (
               <div className='border-border text-muted-foreground flex flex-col items-center justify-center gap-2 rounded-xl border border-dashed py-10 text-center text-sm'>
                 <CalendarDotsIcon aria-hidden='true' className='size-6' />
-                <p>No posts scheduled for this day.</p>
+                <p>{t('No posts scheduled for this day.')}</p>
               </div>
             ) : (
               items.map((item) => (

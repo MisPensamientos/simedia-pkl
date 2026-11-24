@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 
 import { CheckIcon, MapPinIcon } from '@phosphor-icons/react'
 
+import { useLocale } from '@/components/LocaleProvider'
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { cn } from '@/lib/utils'
@@ -23,6 +24,7 @@ export const AccountLocationStep = ({
   value: string | null
   onChange: (name: string) => void
 }) => {
+  const { t } = useLocale()
   // Insertion order is the catalogue's island order, which is the order a reader expects.
   const grouped = useMemo(() => {
     const groups = new Map<string, Province[]>()
@@ -47,8 +49,8 @@ export const AccountLocationStep = ({
           <CommandInput
             value={query}
             onValueChange={setQuery}
-            placeholder='Search a province'
-            aria-label='Search a province'
+            placeholder={t('Search a province')}
+            aria-label={t('Search a province')}
           />
         </div>
 

@@ -9,6 +9,7 @@ import {
 } from 'recharts'
 import type { TooltipContentProps } from 'recharts'
 
+import { useLocale } from '@/components/LocaleProvider'
 import { Card, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
 import { SimediaEmptyState } from '@/components/simedia/SimediaUi'
@@ -35,6 +36,7 @@ const seriesColor = (value: string): string =>
  * time; the element is created without them, so the props are read as partial here.
  */
 const ChartTooltip = ({ active, payload, label }: Partial<TooltipContentProps<number, string>>) => {
+  const { tText } = useLocale()
   if (!active || !payload?.length || typeof label !== 'string') {
     return null
   }
@@ -52,7 +54,7 @@ const ChartTooltip = ({ active, payload, label }: Partial<TooltipContentProps<nu
                 className='size-2 rounded-full'
                 style={{ backgroundColor: seriesColor(String(entry.dataKey)) }}
               />
-              {seriesLabel(String(entry.dataKey))}
+              {tText(seriesLabel(String(entry.dataKey)))}
             </span>
             <span className='tabular-nums'>{formatCount(Number(entry.value))}</span>
           </li>
@@ -82,14 +84,15 @@ export const AnalyticsChart = ({
   rangeLabel: string
   loading?: boolean
 }) => {
+  const { t, tText } = useLocale()
   // Recharts draws an empty axis for an empty window; a sentence is the honest thing to show.
   const peaked = points.some((point) => point.views > 0 || point.likes > 0 || point.comments > 0)
 
   return (
     <Card className='gap-4'>
       <CardHeader>
-        <CardTitle>{'Views, likes and comments'}</CardTitle>
-        <CardDescription>{`Views on the left, engagement on the right — total for ${rangeLabel}`}</CardDescription>
+        <CardTitle>{t('Views, likes and comments')}</CardTitle>
+        <CardDescription>{t('Views on the left, engagement on the right — total for {range}', { range: tText(rangeLabel) })}</CardDescription>
       </CardHeader>
 
       <div className='h-64 w-full px-2 md:h-72'>
@@ -158,7 +161,7 @@ export const AnalyticsChart = ({
                 yAxisId='views'
                 type='monotone'
                 dataKey='views'
-                name='Views'
+                name={t('Views')}
                 stroke='var(--chart-views)'
                 strokeWidth={2.4}
                 fill='url(#analytics-views)'
@@ -169,7 +172,7 @@ export const AnalyticsChart = ({
                 yAxisId='engagement'
                 type='monotone'
                 dataKey='likes'
-                name='Likes'
+                name={t('Likes')}
                 stroke='var(--chart-likes)'
                 strokeWidth={2}
                 fill='url(#analytics-likes)'
@@ -180,7 +183,7 @@ export const AnalyticsChart = ({
                 yAxisId='engagement'
                 type='monotone'
                 dataKey='comments'
-                name='Comments'
+                name={t('Comments')}
                 stroke='var(--chart-comments)'
                 strokeWidth={1.6}
                 fill='url(#analytics-comments)'

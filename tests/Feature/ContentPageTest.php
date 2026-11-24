@@ -74,7 +74,7 @@ test('the bottom nav carries four destinations and a More sheet', function () {
 
     expect($file)->toContain('bottomNavItems.map')
         ->and($file)->toContain('moreNavItems.map')
-        ->and($file)->toContain('>More<')
+        ->and($file)->toContain("{t('More')}")
         ->and($file)->toContain('SheetContent')
         ->and($file)->not->toContain('slice(')
         ->and($file)->not->toContain('DropdownMenu');

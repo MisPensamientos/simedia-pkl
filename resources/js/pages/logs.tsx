@@ -9,6 +9,7 @@ import {
 } from '@phosphor-icons/react'
 import { router, usePage, usePoll } from '@inertiajs/react'
 
+import { useLocale } from '@/components/LocaleProvider'
 import { JobLogDetailDialog } from '@/components/simedia/logs/JobLogDetailDialog'
 import { SimediaPageHeader } from '@/components/simedia/SimediaUi'
 import { Button } from '@/components/ui/button'
@@ -63,6 +64,7 @@ const clock = (value: string | null): string => {
 const duration = (milliseconds: number | null): string => (milliseconds === null ? '---' : `${milliseconds}ms`)
 
 const Logs = () => {
+  const { t, tText } = useLocale()
   const { logs, filters, jobOptions } = usePage<JobLogPageProps>().props
   const [selected, setSelected] = useState<JobLogEntry | null>(null)
   const [loading, setLoading] = useState(false)
@@ -124,18 +126,18 @@ const Logs = () => {
     <AppLayout>
       <div className='flex flex-col gap-5'>
         <SimediaPageHeader
-          title='Logs'
-          description='Live background job console with pass/fail status, HTTP code, and the error that stopped a job.'
+          title={t('Logs')}
+          description={t('Live background job console with pass/fail status, HTTP code, and the error that stopped a job.')}
         />
 
         <section className='border-border bg-card flex flex-col overflow-hidden rounded-xl border'>
           <div className='border-border grid grid-cols-2 gap-2 border-b p-3 sm:flex sm:flex-wrap sm:items-center'>
             <Select value={status} onValueChange={(value) => visit(value ?? 'all', job)}>
               <SelectTrigger size='sm' className='w-full sm:w-36' aria-label='Filter by status'>
-                <SelectValue />
+                <SelectValue>{status === 'all' ? t('All statuses') : tText(status)}</SelectValue>
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value='all'>All statuses</SelectItem>
+                <SelectItem value='all'>{t('All statuses')}</SelectItem>
                 <SelectItem value='passed'>Passed</SelectItem>
                 <SelectItem value='failed'>Failed</SelectItem>
                 <SelectItem value='running'>Running</SelectItem>
@@ -145,10 +147,10 @@ const Logs = () => {
 
             <Select value={job} onValueChange={(value) => visit(status, value ?? 'all')}>
               <SelectTrigger size='sm' className='w-full sm:w-48' aria-label='Filter by job'>
-                <SelectValue />
+                <SelectValue>{job === 'all' ? t('All jobs') : job}</SelectValue>
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value='all'>All jobs</SelectItem>
+                <SelectItem value='all'>{t('All jobs')}</SelectItem>
                 {jobOptions.map((option) => (
                   <SelectItem key={option} value={option}>
                     {option}
@@ -162,7 +164,7 @@ const Logs = () => {
                 <span className={cn('relative flex size-2', active && 'animate-pulse')}>
                   <span className={cn('absolute inline-flex size-full rounded-full', active ? 'bg-brand' : 'bg-muted-foreground')} />
                 </span>
-                Live
+                {t('Live')}
               </span>
 
               <Button
@@ -174,7 +176,7 @@ const Logs = () => {
                 disabled={clearing || logs.length === 0}
               >
                 <TrashIcon aria-hidden='true' />
-                {clearing ? 'Clearing…' : 'Clear'}
+                {clearing ? t('Clearing…') : t('Clear')}
               </Button>
             </div>
           </div>
@@ -194,7 +196,7 @@ const Logs = () => {
                   ))}
                 </div>
               ) : logs.length === 0 ? (
-                <p className='text-muted-foreground py-8 text-center'>Waiting for job logs…</p>
+                <p className='text-muted-foreground py-8 text-center'>{t('Waiting for job logs…')}</p>
               ) : (
                 logs.map((entry) => (
                   <button

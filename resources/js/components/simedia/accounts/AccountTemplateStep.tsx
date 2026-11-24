@@ -1,3 +1,4 @@
+import { useLocale } from '@/components/LocaleProvider'
 import { useState } from 'react'
 
 import { CheckIcon } from '@phosphor-icons/react'
@@ -32,13 +33,14 @@ export const AccountTemplateStep = ({
   value: string | null
   onChange: (id: string) => void
 }) => {
+  const { t } = useLocale()
   const [active, setActive] = useState(0)
 
   return (
     <div className='flex min-h-0 flex-1 flex-col'>
       <ScrollArea className='min-h-0 flex-1'>
         <div className='px-5 py-4'>
-        <ul className='grid grid-cols-2 gap-3 sm:grid-cols-3' role='listbox' aria-label='Templates'>
+        <ul className='grid grid-cols-2 gap-3 sm:grid-cols-3' role='listbox' aria-label={t('Templates')}>
           {templates.map((template, index) => {
             const selected = template.id === value
 

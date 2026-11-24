@@ -9,6 +9,7 @@ import { SimediaEmptyState } from '@/components/simedia/SimediaUi'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { ScrollArea } from '@/components/ui/scroll-area'
+import { useLocale } from '@/components/LocaleProvider'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { MAX_SLIDES, clampSlideCount } from '@/lib/ai-process'
 import { apiHeaders } from '@/lib/http'
@@ -48,7 +49,7 @@ const postItems = (posts: InstagramPost[], location: string | null): PickItem[] 
     .map((post) => ({
       id: String(post.id),
       title: post.headline,
-      source: `${post.type === 'Reels' ? 'Reels · ' : ''}${post.handle ?? 'Instagram'} · ${post.likes + post.comments} interactions`,
+      source: `${post.type === 'Reels' ? 'Reels · ' : ''}${post.handle ?? 'Instagram'} · ${post.likes + post.comments} ${typeof window !== 'undefined' && window.localStorage.getItem('simedia.locale') === 'id' ? 'interaksi' : 'interactions'}`,
       ago: post.published_at === null ? '' : relativeTime(post.published_at),
       imageUrl: post.preview_urls[0] ?? post.image_urls[0] ?? null,
       url: post.short_code ? `https://www.instagram.com/p/${post.short_code}/` : null,
@@ -102,6 +103,7 @@ export const CreatePickDialog = ({
   onScopeChange: (scope: ArticleScopeFilter) => void
   onRefreshed?: () => void
 }) => {
+  const { t, tText } = useLocale()
   const [refreshing, setRefreshing] = useState(false)
   const activeKind = kind ?? 'news'
   const localMissing = activeKind === 'news' && scope === 'local' && !location
@@ -136,13 +138,13 @@ export const CreatePickDialog = ({
   const items = activeKind === 'news' ? articles : instagram
 
   const emptyTitle = activeKind === 'news'
-    ? (scope === 'all' ? 'No articles yet' : `No ${scope} articles yet`)
-    : location ? `No posts from ${location} yet` : 'No province set for this account'
+    ? (scope === 'all' ? t('No articles yet') : t('No {scope} articles yet', { scope: tText(scope) }))
+    : location ? t('No posts from {location} yet', { location }) : t('No province set for this account')
   const emptyDescription = activeKind === 'news'
-    ? 'Press Refresh or switch the filter.'
+    ? t('Press Refresh or switch the filter.')
     : location
-      ? `Press Refresh to search Instagram for posts about ${location}.`
-      : 'Finish the account setup first: reference posts follow its province.'
+      ? t('Press Refresh to search Instagram for posts about {location}.', { location })
+      : t('Finish the account setup first: reference posts follow its province.')
 
   const refresh = async () => {
     setRefreshing(true)
@@ -169,7 +171,7 @@ export const CreatePickDialog = ({
 
         throw new Error(
           response.status === 429
-            ? 'Refreshed too often. Wait a minute and try again.'
+            ? t('Refreshed too often. Wait a minute and try again.')
             : (Object.values(payload?.errors ?? {})[0]?.[0] ??
               payload?.message ??
               `The list could not be refreshed (HTTP ${response.status}).`)
@@ -205,11 +207,11 @@ export const CreatePickDialog = ({
           }
 
           if (status.status === 'failed') {
-            throw new Error(status.warning ?? 'The refresh failed.')
+            throw new Error(status.warning ?? t('The refresh failed.'))
           }
         }
 
-        throw new Error('The refresh is still running. Start the queue worker and try again.')
+        throw new Error(t('The refresh is still running. Start the queue worker and try again.'))
       }
 
       const { data } = (await response.json()) as { data: { warnings?: string[] } }
@@ -221,7 +223,7 @@ export const CreatePickDialog = ({
 
       onRefreshed?.()
     } catch (caught) {
-      toast.error(caught instanceof Error ? caught.message : 'The list could not be refreshed.')
+      toast.error(caught instanceof Error ? caught.message : t('The list could not be refreshed.'))
     } finally {
       setRefreshing(false)
     }
@@ -234,10 +236,10 @@ export const CreatePickDialog = ({
       className='flex min-h-0 flex-1 flex-col gap-0'
     >
       <div className='border-border flex h-14 shrink-0 flex-wrap items-center justify-between gap-2 border-b px-4 md:px-5'>
-        <TabsList variant='line' aria-label='Reference source'>
+        <TabsList variant='line' aria-label={t('Reference source')}>
           <TabsTrigger value='news' className='gap-1.5'>
             <NewspaperIcon aria-hidden='true' className='size-4' />
-            Articles <span className='text-muted-foreground text-xs tabular-nums'>({articles.length})</span>
+            {t('Articles')} <span className='text-muted-foreground text-xs tabular-nums'>({articles.length})</span>
           </TabsTrigger>
           <TabsTrigger value='instagram' className='gap-1.5'>
             <InstagramLogoIcon aria-hidden='true' className='size-4' />
@@ -249,7 +251,7 @@ export const CreatePickDialog = ({
           <ImageStylePopover value={imageStyle} onChange={onImageStyleChange} align='end' />
 
           <label htmlFor='reference-slides' className='flex items-center gap-2 text-sm'>
-            <span className='text-muted-foreground text-xs font-medium'>Slides</span>
+            <span className='text-muted-foreground text-xs font-medium'>{t('Slides')}</span>
             <Input
               id='reference-slides'
               type='number'
@@ -265,14 +267,14 @@ export const CreatePickDialog = ({
 
           <Button type='button' variant='ghost' size='sm' className='h-8 gap-1.5 px-2 text-sm' disabled={refreshing} onClick={() => void refresh()}>
             <ArrowsClockwiseIcon aria-hidden='true' className={cn('size-4', refreshing && 'animate-spin motion-reduce:animate-none')} />
-            {refreshing ? 'Refreshing…' : 'Refresh'}
+            {refreshing ? t('Refreshing…') : t('Refresh')}
           </Button>
         </div>
       </div>
 
       <div className='border-border flex h-11 shrink-0 flex-wrap items-center justify-between gap-2 border-b px-4 md:px-5'>
         {activeKind === 'news' ? (
-          <div role='group' aria-label='Filter articles' className='flex min-w-0 items-center gap-1.5'>
+          <div role='group' aria-label={t('Filter articles')} className='flex min-w-0 items-center gap-1.5'>
             <FunnelIcon aria-hidden='true' className='text-muted-foreground mr-1 size-3.5 shrink-0' />
             {SCOPE_FILTERS.map((option) => (
               <button
@@ -287,7 +289,7 @@ export const CreatePickDialog = ({
                     : 'bg-muted text-muted-foreground hover:text-foreground'
                 )}
               >
-                {option.label}
+                {tText(option.label)}
               </button>
             ))}
           </div>
@@ -295,7 +297,7 @@ export const CreatePickDialog = ({
           <span className='text-muted-foreground flex min-w-0 items-center gap-1 text-xs'>
             <MapPinIcon aria-hidden='true' className='size-3.5 shrink-0' />
             <span className='truncate'>
-              Follows account province · {location ?? 'No province set'}
+              {t('Follows account province · {location}', { location: location ?? t('No province set') })}
             </span>
           </span>
         )}
@@ -304,7 +306,7 @@ export const CreatePickDialog = ({
           <span className='text-muted-foreground flex min-w-0 items-center gap-1 text-xs'>
             <MapPinIcon aria-hidden='true' className='size-3.5 shrink-0' />
             <span className='truncate'>
-              {scope === 'local' ? `Local edition · ${location ?? 'No province set'}` : `Includes local · ${location}`}
+              {scope === 'local' ? t('Local edition · {location}', { location: location ?? t('No province set') }) : t('Includes local · {location}', { location: location ?? '' })}
             </span>
           </span>
         ) : null}
@@ -316,11 +318,11 @@ export const CreatePickDialog = ({
             {items.length === 0 ? (
               <SimediaEmptyState
                 icon={<NewspaperIcon aria-hidden='true' className='size-5' />}
-                title={localMissing ? 'No province set for this account' : emptyTitle}
-                description={localMissing ? 'Finish the account setup first: the local edition follows its province.' : emptyDescription}
+                title={localMissing ? t('No province set for this account') : emptyTitle}
+                description={localMissing ? t('Finish the account setup first: the local edition follows its province.') : emptyDescription}
               />
             ) : (
-              <ul className='grid grid-cols-2 gap-3 md:grid-cols-4' aria-label={`Available ${activeKind === 'news' ? 'articles' : 'posts'}`}>
+              <ul className='grid grid-cols-2 gap-3 md:grid-cols-4' aria-label={t('Available {kind}', { kind: activeKind === 'news' ? t('articles') : t('posts') })}>
                 {items.map((item) => (
                   <li key={item.id} className='min-w-0'>
                     <ReferenceCard

@@ -1,5 +1,7 @@
 import { PaperPlaneTiltIcon } from '@phosphor-icons/react'
 
+import { useLocale } from '@/components/LocaleProvider'
+
 import ContentPreview from '@/components/simedia/content/ContentPreview'
 import MediaTile from '@/components/simedia/content/MediaTile'
 import { SimediaEmptyState } from '@/components/simedia/SimediaUi'
@@ -21,16 +23,16 @@ export const RecentPublications = ({
   rows: PublishedRow[]
   onOpen: (id: number) => void
 }) => {
+  const { t } = useLocale()
+
   if (rows.length === 0) {
     return (
       <section className='flex flex-col gap-3' aria-labelledby='recent-publications'>
-        <h2 id='recent-publications' className='font-heading text-lg font-medium'>
-          Recent publications
-        </h2>
+        <h2 id='recent-publications' className='font-heading text-lg font-medium'>{t('Recent publications')}</h2>
         <SimediaEmptyState
           icon={<PaperPlaneTiltIcon aria-hidden='true' className='size-5' />}
-          title='Nothing published yet'
-          description='Publish a post and it appears here, newest first.'
+          title={t('Nothing published yet')}
+          description={t('Publish a post and it appears here, newest first.')}
         />
       </section>
     )
@@ -42,8 +44,8 @@ export const RecentPublications = ({
     <section className='flex flex-col gap-3' aria-labelledby='recent-publications'>
       <div className='flex items-baseline justify-between gap-3'>
         <div className='flex flex-col gap-0.5'>
-          <p className='text-muted-foreground text-xs'>Latest posts</p>
-          <h2 id='recent-publications' className='font-heading text-lg font-medium'>Recent publications</h2>
+          <p className='text-muted-foreground text-xs'>{t('Latest posts')}</p>
+          <h2 id='recent-publications' className='font-heading text-lg font-medium'>{t('Recent publications')}</h2>
         </div>
       </div>
 
@@ -70,7 +72,7 @@ export const RecentPublications = ({
 
       <div className='flex justify-center'>
         <Button variant='outline' size='sm' nativeButton={false} render={<a href='/simedia/content' />}>
-          Read more
+          {t('Read more')}
         </Button>
       </div>
     </section>

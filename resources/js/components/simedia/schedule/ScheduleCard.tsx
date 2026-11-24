@@ -1,6 +1,7 @@
 import { CalendarCheckIcon, ClockIcon, XIcon } from '@phosphor-icons/react'
 
 import { ContentStatusIcon } from '@/components/simedia/content/ContentStatusIcon'
+import { useLocale } from '@/components/LocaleProvider'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
@@ -54,11 +55,12 @@ export const ScheduleCard = ({
   onTimeChange?: (time: string) => void
   compact?: boolean
 }) => {
+  const { t, tText } = useLocale()
   const isPublication = item.kind === 'publication'
   const time = isPublication ? timeOf(item.publication.scheduled_at_utc) : null
   const targetId = item.content.targets?.[0]?.account_id
   const account = accounts.find((entry) => String(entry.id) === String(targetId))
-  const handle = account?.handle ?? 'Unassigned'
+  const handle = account?.handle ?? t('Unassigned')
   const image =
     item.content.targets?.[0]?.rendered_media_urls?.[0] ??
     item.content.media_url ??
@@ -123,7 +125,7 @@ export const ScheduleCard = ({
           {status ? (
             <span className='bg-background/90 text-foreground absolute top-1.5 left-1.5 flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px]'>
               <ContentStatusIcon state={status} className='size-3.5' />
-              {status}
+              {tText(status)}
             </span>
           ) : null}
         </button>
@@ -177,7 +179,7 @@ export const ScheduleCard = ({
             {status ? (
               <span className='bg-muted text-foreground inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px]'>
                 <ContentStatusIcon state={status} className='size-3.5' />
-                {status}
+                {tText(status)}
               </span>
             ) : null}
           </div>
@@ -280,14 +282,14 @@ export const ScheduleCard = ({
             </Popover>
           ) : (
             <span className='text-muted-foreground inline-flex items-center gap-1 text-[11px] tabular-nums'>
-              {time ?? 'Draft'}
+              {time ?? t('Draft')}
             </span>
           )}
 
           {status ? (
             <span
-              title={status}
-              aria-label={status}
+              title={tText(status)}
+              aria-label={tText(status)}
               className='ml-auto inline-flex shrink-0 items-center'
             >
               <ContentStatusIcon state={status} className='size-3.5' />

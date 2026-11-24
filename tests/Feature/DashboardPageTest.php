@@ -58,8 +58,8 @@ test('the composition donut and the activity bars stay monochrome', function () 
         ->and($donut)->toContain('Pie')
         ->and($donut)->toContain('ChartContainer')
         ->and($donut)->toContain('ChartTooltip')
-        ->and($donut)->toContain("label: 'Published'")
-        ->and($donut)->toContain("label: 'Draft'")
+        ->and($donut)->toContain("label: t('Published')")
+        ->and($donut)->toContain("label: t('Draft')")
         // Tokens only, and the same monochrome language as Analytics.
         ->and($donut)->toContain('var(--color-foreground)')
         ->and($donut)->toContain('var(--color-muted-foreground)')
@@ -82,7 +82,7 @@ test('a day whose only publications failed still draws a bar', function () {
     // Failures therefore get their own stacked bar, which renders even when published is zero.
     expect($file)->toContain("dataKey='failed'")
         ->and($file)->toContain('stackId=')
-        ->and($file)->toContain("name='Failed'");
+        ->and($file)->toContain("name={t('Failed')}");
 });
 
 test('the recent list is a five-card grid that opens the shared post detail', function () {

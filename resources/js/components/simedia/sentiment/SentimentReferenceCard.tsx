@@ -1,3 +1,4 @@
+import { useLocale } from '@/components/LocaleProvider'
 import {
   ChatCircleIcon,
   HeartIcon,
@@ -26,6 +27,7 @@ export const SentimentReferenceCard = ({
   reference: SentimentReference
   onOpen: () => void
 }) => {
+  const { t } = useLocale()
   const article = reference.kind === 'article' ? reference.article : null
   const post = reference.kind === 'post' ? reference.post : null
   const picture = article?.imageUrl ?? post?.image_urls[0] ?? null
@@ -36,7 +38,7 @@ export const SentimentReferenceCard = ({
     <button
       type='button'
       onClick={onOpen}
-      aria-label={`Open ${article === null ? (post?.handle ?? 'this post') : 'article'}: ${title}`}
+      aria-label={t('Open {kind}: {title}', { kind: article === null ? (post?.handle ?? t('this post')) : t('article'), title })}
       className='group bg-card border-border hover:border-foreground/30 focus-visible:ring-ring flex h-full flex-col overflow-hidden rounded-xl border text-left transition-[transform,border-color] duration-200 focus-visible:ring-2 focus-visible:outline-none motion-safe:hover:-translate-y-0.5'
     >
       <div className='bg-muted relative aspect-[4/3] w-full shrink-0 overflow-hidden'>
@@ -84,12 +86,12 @@ export const SentimentReferenceCard = ({
               <span className='inline-flex items-center gap-1'>
                 <HeartIcon aria-hidden='true' className='size-3.5' />
                 <span className='font-mono tabular-nums'>{formatCount(post.likes)}</span>
-                <span className='sr-only'>likes</span>
+                <span className='sr-only'>{t('likes')}</span>
               </span>
               <span className='inline-flex items-center gap-1'>
                 <ChatCircleIcon aria-hidden='true' className='size-3.5' />
                 <span className='font-mono tabular-nums'>{formatCount(post.comments)}</span>
-                <span className='sr-only'>comments</span>
+                <span className='sr-only'>{t('comments')}</span>
               </span>
               {post.published_at !== null ? <span className='ml-auto'>{relativeTime(post.published_at)}</span> : null}
             </>

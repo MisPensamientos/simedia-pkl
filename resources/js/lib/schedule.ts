@@ -31,8 +31,11 @@ export const shiftDays = (date: string, days: number): string => {
   return isoDate(shifted)
 }
 
+const locale = (): string =>
+  typeof window !== 'undefined' && window.localStorage.getItem('simedia.locale') === 'id' ? 'id-ID' : 'en-GB'
+
 const format = (date: Date, options: Intl.DateTimeFormatOptions): string =>
-  date.toLocaleDateString('en-GB', options)
+  date.toLocaleDateString(locale(), options)
 
 /** `2 – 8 Nov 2026`, or `30 Nov – 6 Dec 2026` when the week crosses a month. */
 export const rangeLabel = (days: string[]): string => {

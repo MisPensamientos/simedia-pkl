@@ -56,8 +56,8 @@ test('the copy fields expose Hook and Shorten rewrites', function () {
         ->and($detail)->toContain("rewriteActions('slide_title'")
         ->and($detail)->toContain("rewriteActions('explanation'")
         ->and($detail)->not->toContain("rewriteActions('cta_text'")
-        ->and($detail)->toContain("label='Conclusion title'")
-        ->and($detail)->toContain("label='Closing text'")
+        ->and($detail)->toContain("label={t('Conclusion title')}")
+        ->and($detail)->toContain("label={t('Closing text')}")
         ->and($field)->toContain("rewriting === 'hook' ? 'Making hook…' : 'Hook'")
         ->and($field)->toContain("rewriting === 'shorten' ? 'Shortening…' : 'Shorten'")
         ->and($field)->toContain('rewriteBusy')
@@ -158,7 +158,7 @@ test('cover picker is a draggable strip and trim can move as a whole', function 
         ->and($videoFrames)->toContain('coverFrames')
         ->and($videoFrames)->toContain('media?.clipStart')
         ->and($videoFrames)->toContain('media?.clipEnd')
-        ->and($timeline)->toContain("aria-label='Move clip'")
+        ->and($timeline)->toContain("aria-label={t('Move clip')}")
         ->and($timeline)->toContain('originStart')
         ->and($timeline)->toContain('scaleX(')
         ->and($timeline)->toContain('playhead');
@@ -213,7 +213,7 @@ test('detail exposes a media URL tab and the wizard connects imported media to t
         ->and($wizard)->toContain('replaceSlideMediaFromUrl')
         ->and($wizard)->toContain('captureVideoCover')
         ->and($wizard)->toContain('defaultAspectForMedia')
-        ->and($wizard)->toContain("toast.success('Slide media updated.')")
+        ->and($wizard)->toContain("toast.success(t('Slide media updated.'))")
         ->and($notice)->toContain("DetailTabKey = 'text' | 'caption' | 'media' | 'crop'");
 });
 

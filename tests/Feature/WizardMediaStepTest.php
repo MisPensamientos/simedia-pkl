@@ -175,8 +175,8 @@ test('a lone video routes through the same crop controls as a photo', function (
         ->and($step)->not->toContain('Reel video')
         ->and($crop)->toContain("aspect === '1/1' ? 1")
         ->and($crop)->toContain('object-cover')
-        ->and($crop)->toContain("aria-label='Gallery'")
-        ->and($crop)->toContain("aria-label='Zoom media'")
+        ->and($crop)->toContain("aria-label={t('Gallery')}")
+        ->and($crop)->toContain("aria-label={t('Zoom media')}")
         ->and($crop)->toContain('ratiosFor(format)')
         ->and($wizard)->toContain('formatForMedia');
 });

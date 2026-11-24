@@ -15,6 +15,7 @@ import {
 import { CardIconBadge } from '@/components/simedia/CardIconBadge'
 import CarouselArrow from '@/components/simedia/CarouselArrow'
 import CardFlip from '@/components/kokonutui/card-flip'
+import { useLocale } from '@/components/LocaleProvider'
 import ContentPreview from '@/components/simedia/content/ContentPreview'
 import SlideDots from '@/components/simedia/SlideDots'
 import SlideTrack from '@/components/simedia/SlideTrack'
@@ -62,6 +63,7 @@ export const ContentDetailDialog = ({
   stats?: { likes: number; comments: number; views: number }
   onOpenChange: (open: boolean) => void
 }) => {
+  const { t, tText } = useLocale()
   const [active, setActive] = useState(0)
   const [flipped, setFlipped] = useState(false)
   const [retrying, setRetrying] = useState(false)
@@ -106,10 +108,10 @@ export const ContentDetailDialog = ({
         throw new Error(payload?.message ?? `The publication could not be retried (HTTP ${response.status}).`)
       }
 
-      toast.success('Publication queued again.')
+      toast.success(t('Publication queued again.'))
       router.reload()
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'The publication could not be retried.')
+      toast.error(error instanceof Error ? error.message : t('The publication could not be retried.'))
     } finally {
       setRetrying(false)
     }
@@ -152,7 +154,7 @@ export const ContentDetailDialog = ({
         )}
 
         {content.content_type === 'Reels' ? (
-          <CardIconBadge label='Reel' className='absolute right-2 bottom-2 z-20'>
+          <CardIconBadge label={t('Reel')} className='absolute right-2 bottom-2 z-20'>
             <PlayIcon aria-hidden='true' className='size-4' weight='fill' />
           </CardIconBadge>
         ) : null}
@@ -161,14 +163,14 @@ export const ContentDetailDialog = ({
           <>
             <CarouselArrow
               direction='left'
-              label='Previous slide'
+              label={t('Previous slide')}
               disabled={index === 0}
               onClick={() => setActive((value) => Math.max(0, value - 1))}
             />
 
             <CarouselArrow
               direction='right'
-              label='Next slide'
+              label={t('Next slide')}
               disabled={index === slides.length - 1}
               onClick={() => setActive((value) => Math.min(slides.length - 1, value + 1))}
             />
@@ -267,7 +269,7 @@ export const ContentDetailDialog = ({
               { label: 'Comments', value: stats.comments }
             ].map((metric) => (
               <div key={metric.label} className='flex flex-col gap-0.5'>
-                <dt className='text-muted-foreground text-xs'>{metric.label}</dt>
+                <dt className='text-muted-foreground text-xs'>{tText(metric.label)}</dt>
                 <dd className='font-heading text-lg font-medium tabular-nums'>
                   {formatCount(metric.value)}
                 </dd>
@@ -281,7 +283,7 @@ export const ContentDetailDialog = ({
           <dd>{content.aspect.replace('/', ':')}</dd>
 
           <dt className='text-muted-foreground'>Updated</dt>
-          <dd className='tabular-nums'>{content.updated_at ? relativeTime(content.updated_at) : 'Unknown'}</dd>
+          <dd className='tabular-nums'>{content.updated_at ? relativeTime(content.updated_at) : t('Unknown')}</dd>
 
           <dt className='text-muted-foreground'>Slides</dt>
           <dd className='tabular-nums'>{slides.length}</dd>
@@ -301,7 +303,7 @@ export const ContentDetailDialog = ({
                 aria-hidden='true'
                 className={cn('size-4', retrying && 'animate-spin motion-reduce:animate-none')}
               />
-              {retrying ? 'Retrying…' : 'Retry publication'}
+              {retrying ? t('Retrying…') : t('Retry publication')}
             </Button>
           </div>
         ) : null}
@@ -349,7 +351,7 @@ export const ContentDetailDialog = ({
           }
         >
           <XIcon aria-hidden='true' />
-          <span className='sr-only'>Close</span>
+          <span className='sr-only'>{t('Close')}</span>
         </DialogClose>
 
         <CardFlip

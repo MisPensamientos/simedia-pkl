@@ -15,7 +15,7 @@ test('create wizard spells prev and next rather than using arrow labels', functi
 
     expect($topBar)->toContain("nextLabel = 'Next'")
         ->and($topBar)->toContain('Prev')
-        ->and($wizard)->toContain("step !== 2 ? 'Next'")
+        ->and($wizard)->toContain("step !== 2 ? t('Next')")
         ->and($wizard)->not->toContain('Continue');
 });
 
@@ -25,9 +25,9 @@ test('the schedule switch renames the top bar action and swaps in publish now', 
     $topBar = file_get_contents(resource_path('js/components/simedia/wizard/WizardTopBar.tsx'));
 
     // The label is not enough: the top bar must render any named action as text, not only Save draft.
-    expect($wizard)->toContain("draft.schedule.enabled ? 'Schedule' : 'Save draft'")
+    expect($wizard)->toContain("draft.schedule.enabled ? t('Schedule') : t('Save draft')")
         ->and($wizard)->toContain("draft.schedule.enabled ? 'schedule' : 'draft'")
-        ->and($topBar)->toContain("nextLabel !== 'Next'")
+        ->and($topBar)->toContain("label !== t('Next')")
         ->and($topBar)->not->toContain("nextLabel === 'Save draft'")
         ->and($publication)->toContain("htmlFor='publication-schedule'")
         ->and($publication)->toContain('Schedule content')
@@ -198,7 +198,7 @@ test('the active step names itself at both widths, without a numbered pipeline',
         ->and($wizard)->toContain('(flowLabels ?? WIZARD_STEPS)[step + flowOffset]')
         ->and($wizard)->toContain('((step + flowOffset + 1) / (flowLabels ?? WIZARD_STEPS).length)')
         // The setup names its step with the dialog title, so it needs no extra label beside the bar.
-        ->and($setup)->toContain('{copy.title}')
+        ->and($setup)->toContain('{tText(copy.title)}')
         ->and($setup)->toContain('(index + 1) / flow.length');
 });
 

@@ -1,3 +1,4 @@
+import { useLocale } from '@/components/LocaleProvider'
 import { useRef, useState } from 'react'
 
 import { ImageSquareIcon, PlayIcon, UploadSimpleIcon } from '@phosphor-icons/react'
@@ -13,6 +14,7 @@ import { cn } from '@/lib/utils'
  * user never has to discover drag-and-drop.
  */
 export const MediaUpload = ({ onFiles }: { onFiles: (files: File[]) => void }) => {
+  const { t } = useLocale()
   const inputRef = useRef<HTMLInputElement>(null)
   const [dragging, setDragging] = useState(false)
   const [message, setMessage] = useState<string | null>(null)
@@ -27,7 +29,7 @@ export const MediaUpload = ({ onFiles }: { onFiles: (files: File[]) => void }) =
     )
 
     if (media.length === 0) {
-      setMessage('Choose an image or video file.')
+      setMessage(t('Choose an image or video file.'))
 
       return
     }
@@ -68,8 +70,8 @@ export const MediaUpload = ({ onFiles }: { onFiles: (files: File[]) => void }) =
         </span>
 
         <div className='flex flex-col gap-1'>
-          <p className='text-foreground text-base leading-6 font-medium'>Drop a photo or video here</p>
-          <p className='text-muted-foreground text-sm'>One Reel video, or photos for a post</p>
+          <p className='text-foreground text-base leading-6 font-medium'>{t('Drop a photo or video here')}</p>
+          <p className='text-muted-foreground text-sm'>{t('One Reel video, or photos for a post')}</p>
         </div>
 
         <Button

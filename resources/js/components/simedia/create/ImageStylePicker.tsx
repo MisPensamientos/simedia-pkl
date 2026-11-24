@@ -1,6 +1,7 @@
 import { CaretDownIcon } from '@phosphor-icons/react'
 
 import { Button } from '@/components/ui/button'
+import { useLocale } from '@/components/LocaleProvider'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Skeleton } from '@/components/ui/skeleton'
 import { imageStyleLabel, useImageStyles, type ImageStyleOption } from '@/hooks/use-image-styles'
@@ -47,13 +48,14 @@ export const ImageStylePicker = ({
   disabled?: boolean
   className?: string
 }) => {
+  const { t } = useLocale()
   const loaded = useImageStyles()
   const list = options ?? loaded.options
   const state = status ?? loaded.status
 
   if (state === 'loading') {
     return (
-      <div className={cn('grid grid-cols-2 gap-2 sm:grid-cols-4', className)} aria-label='Loading image styles'>
+      <div className={cn('grid grid-cols-2 gap-2 sm:grid-cols-4', className)} aria-label={t('Loading image styles')}>
         {[0, 1, 2, 3, 4, 5, 6, 7].map((index) => (
           <Skeleton key={index} className='h-[74px] w-full rounded-md' />
         ))}

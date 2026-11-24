@@ -12,6 +12,7 @@ import ContentDetailDialog from '@/components/simedia/content/ContentDetailDialo
 import { SimediaEmptyState, SimediaPageHeader } from '@/components/simedia/SimediaUi'
 import { Button } from '@/components/ui/button'
 import AppLayout from '@/layouts/AppLayout'
+import { useLocale } from '@/components/LocaleProvider'
 import { useCreate } from '@/components/simedia/create/CreateProvider'
 import { useDayRollover } from '@/hooks/use-day-rollover'
 import { usePublicationWatch } from '@/hooks/use-publication-watch'
@@ -38,6 +39,7 @@ type DashboardPageProps = {
  */
 const Dashboard = () => {
   const { openCreate } = useCreate()
+  const { t } = useLocale()
   const { contents, publications, accounts: serverAccounts, lastDay } = usePage<DashboardPageProps>().props
 
   useDayRollover(lastDay)
@@ -65,19 +67,19 @@ const Dashboard = () => {
     <AppLayout>
       <div className='flex flex-col gap-6'>
         <SimediaPageHeader
-          title='Dashboard'
-          description='A summary of your content, publishing activity, and latest posts.'
+          title={t('Dashboard')}
+          description={t('A summary of your content, publishing activity, and latest posts.')}
          />
 
         {isBlank ? (
           <div className='border-border rounded-lg border border-dashed'>
             <SimediaEmptyState
               icon={<HouseIcon aria-hidden='true' className='size-5' />}
-              title='Nothing to summarize yet'
-              description='Once you create and publish content, your summary cards and activity chart appear here.'
+              title={t('Nothing to summarize yet')}
+              description={t('Once you create and publish content, your summary cards and activity chart appear here.')}
               action={
                 <Button variant='outline' onClick={() => openCreate()}>
-                  Create your first post
+                  {t('Create your first post')}
                 </Button>
               }
             />

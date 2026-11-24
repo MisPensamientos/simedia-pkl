@@ -10,6 +10,7 @@ import {
 } from '@phosphor-icons/react'
 import { toast } from 'sonner'
 
+import { useLocale } from '@/components/LocaleProvider'
 import { AccountAvatar } from '@/components/simedia/accounts/AccountAvatar'
 import { BatchProgressView, batchStatusLabel } from '@/components/simedia/batch/BatchProgressView'
 import { BatchReferenceGrid } from '@/components/simedia/batch/BatchReferenceGrid'
@@ -110,6 +111,7 @@ const BatchPage = ({
   batches: BatchRun[]
   customTemplates: NarviaTemplate[]
 }) => {
+  const { t, tText } = useLocale()
   const [referenceType, setReferenceType] = useState<BatchReferenceType>('national')
   const [selected, setSelected] = useState<number[]>([])
   const [nationalReference, setNationalReference] = useState<BatchReference | null>(null)
@@ -189,7 +191,7 @@ const BatchPage = ({
       if (failed > 0) {
         toast.warning(`${failed} draft${failed === 1 ? '' : 's'} still need a rendered slide. Open Content and save them again.`)
       } else {
-        toast.success('Batch previews are ready to schedule.')
+        toast.success(t('Batch previews are ready to schedule.'))
       }
     })()
   }, [accounts, active, customTemplates])
@@ -269,7 +271,7 @@ const BatchPage = ({
         const location = activeAccount?.location ?? accounts.find((entry) => selected.includes(entry.id))?.location ?? null
 
         if (location === null) {
-          throw new Error('Select an account with a province before refreshing Instagram references.')
+          throw new Error(t('Select an account with a province before refreshing Instagram references.'))
         }
 
         const queued = await api<{ queued: boolean; status_url?: string }>('POST', '/api/v1/instagram-posts/refresh', {
@@ -300,7 +302,7 @@ const BatchPage = ({
         }
       } else {
         if (referenceType === 'local' && !activeAccount?.location) {
-          throw new Error('Select an account with a province before refreshing local references.')
+          throw new Error(t('Select an account with a province before refreshing local references.'))
         }
 
         await api('POST', '/api/v1/news/refresh', referenceType === 'local'
@@ -312,9 +314,9 @@ const BatchPage = ({
       setNationalReference(null)
       setActiveAccountId(selected[0] ?? null)
       router.reload({ only: ['news', 'posts'] })
-      toast.success('References refreshed.')
+      toast.success(t('References refreshed.'))
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'The references could not be refreshed.')
+      toast.error(error instanceof Error ? error.message : t('The references could not be refreshed.'))
     } finally {
       setRefreshing(false)
     }
@@ -322,7 +324,7 @@ const BatchPage = ({
 
   const start = async () => {
     if (!allAssigned) {
-      toast.error(referenceType === 'national' ? 'Choose a national reference first.' : 'Assign a reference to every selected account.')
+      toast.error(referenceType === 'national' ? t('Choose a national reference first.') : t('Assign a reference to every selected account.'))
       return
     }
 
@@ -351,7 +353,7 @@ const BatchPage = ({
       setActive(batch)
       setHistory((current) => [batch, ...current])
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'The batch could not be created.')
+      toast.error(error instanceof Error ? error.message : t('The batch could not be created.'))
     } finally {
       setBusy(false)
     }
@@ -361,7 +363,7 @@ const BatchPage = ({
     try {
       setActive(await api<BatchRun>('GET', `/api/v1/batches/${id}`))
     } catch {
-      toast.error('The batch could not be loaded.')
+      toast.error(t('The batch could not be loaded.'))
     }
   }
 
@@ -374,7 +376,7 @@ const BatchPage = ({
       setActive(batch)
       setHistory((current) => current.map((entry) => entry.id === batch.id ? batch : entry))
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'The batch could not be retried.')
+      toast.error(error instanceof Error ? error.message : t('The batch could not be retried.'))
     }
   }
 
@@ -392,8 +394,8 @@ const BatchPage = ({
     <AppLayout>
       <div className='flex flex-col gap-6'>
         <SimediaPageHeader
-          title='Batch'
-          description='Choose accounts, assign one reference per account, then generate drafts for review.'
+          title={t('Batch')}
+          description={t('Choose accounts, assign one reference per account, then generate drafts for review.')}
           actions={active ? <Button variant='outline' onClick={reset}>New batch</Button> : undefined}
         />
 
@@ -402,15 +404,15 @@ const BatchPage = ({
             <div className='flex min-w-0 flex-col gap-4'>
               <BatchStepCard
                 step={1}
-                title='Choose accounts'
-                description='Every selected account receives one draft.'
+                title={t('Choose accounts')}
+                description={t('Every selected account receives one draft.')}
                 complete={selected.length > 0}
-                action={accounts.length > 0 ? <Button type='button' size='sm' variant='outline' onClick={selectAll}>{selected.length === accounts.length ? 'Clear' : 'Select all'}</Button> : undefined}
+                action={accounts.length > 0 ? <Button type='button' size='sm' variant='outline' onClick={selectAll}>{selected.length === accounts.length ? t('Clear') : t('Select all')}</Button> : undefined}
               >
                 {accounts.length === 0 ? (
                   <SimediaEmptyState
-                    title='No connected accounts'
-                    description='Connect an Instagram account before creating a batch.'
+                    title={t('No connected accounts')}
+                    description={t('Connect an Instagram account before creating a batch.')}
                     action={<Button type='button' variant='outline' onClick={() => router.visit('/simedia/accounts')}>Open Accounts</Button>}
                   />
                 ) : (
@@ -449,13 +451,13 @@ const BatchPage = ({
 
               <BatchStepCard
                 step={2}
-                title='Choose reference'
-                description='National uses one story. Local and Instagram assign a reference to each account.'
+                title={t('Choose reference')}
+                description={t('National uses one story. Local and Instagram assign a reference to each account.')}
                 complete={allAssigned}
                 action={(
                   <Button type='button' variant='outline' size='sm' className='shrink-0' disabled={refreshing} onClick={() => void refreshReferences()}>
                     <ArrowsClockwiseIcon aria-hidden='true' className={cn('size-4', refreshing && 'animate-spin motion-reduce:animate-none')} />
-                    {refreshing ? 'Refreshing…' : 'Refresh'}
+                    {refreshing ? t('Refreshing…') : t('Refresh')}
                   </Button>
                 )}
               >
@@ -476,14 +478,14 @@ const BatchPage = ({
 
               <BatchStepCard
                 step={3}
-                title='Output format'
-                description='Choose the shape of every draft in this batch.'
+                title={t('Output format')}
+                description={t('Choose the shape of every draft in this batch.')}
                 complete={allAssigned}
               >
                 <div className='grid gap-2.5 sm:grid-cols-2'>
                   {[
-                    { value: 'Single Image' as const, label: 'Single Image', description: 'One strong cover per account.', icon: ImageSquareIcon },
-                    { value: 'Carousel' as const, label: 'Carousel', description: 'A cover, body slides, and a closing slide.', icon: SquaresFourIcon }
+                    { value: 'Single Image' as const, label: t('Single Image'), description: t('One strong cover per account.'), icon: ImageSquareIcon },
+                    { value: 'Carousel' as const, label: t('Carousel'), description: t('A cover, body slides, and a closing slide.'), icon: SquaresFourIcon }
                   ].map(({ value, label, description, icon: Icon }) => (
                     <button
                       key={value}
@@ -509,7 +511,7 @@ const BatchPage = ({
                 {format === 'Carousel' ? (
                   <div className='flex flex-wrap items-center justify-between gap-3'>
                     <div className='flex flex-wrap items-center gap-2'>
-                      <span className='text-muted-foreground text-xs font-medium'>Slides</span>
+                      <span className='text-muted-foreground text-xs font-medium'>{t('Slides')}</span>
                       {[2, 3, 4, 5].map((count) => (
                         <button
                           key={count}
@@ -558,12 +560,12 @@ const BatchPage = ({
 
         {history.length > 0 ? (
           <section className='flex flex-col gap-3'>
-            <h2 className='font-heading text-lg font-medium'>Recent batches</h2>
+            <h2 className='font-heading text-lg font-medium'>{t('Recent batches')}</h2>
             <div className='grid gap-3 sm:grid-cols-2'>
               {history.map((batch) => {
                 const percentage = batch.total === 0 ? 0 : Math.round(((batch.completed + batch.failed) / batch.total) * 100)
                 const formatMeta = batch.format === 'Carousel'
-                  ? `Carousel${batch.slide_count ? ` · ${batch.slide_count} slides` : ''}`
+                  ? `${t('Carousel')}${batch.slide_count ? ` · ${t('{count} slides', { count: batch.slide_count })}` : ''}`
                   : batch.format ?? null
 
                 return (
@@ -581,7 +583,7 @@ const BatchPage = ({
                           {formatMeta !== null ? ` · ${formatMeta}` : ''}
                         </span>
                       </div>
-                      <Badge variant={batch.status === 'failed' ? 'destructive' : 'outline'}>{batchStatusLabel(batch.status)}</Badge>
+                      <Badge variant={batch.status === 'failed' ? 'destructive' : 'outline'}>{tText(batchStatusLabel(batch.status))}</Badge>
                     </div>
                     <div className='flex items-center gap-3'>
                       <div className='bg-muted h-1.5 flex-1 overflow-hidden rounded-full'>

@@ -13,6 +13,8 @@ import {
 import { VideoPlayToggle } from '@/components/simedia/VideoPlayToggle'
 import { Button } from '@/components/ui/button'
 import { toast } from 'sonner'
+
+import { useLocale } from '@/components/LocaleProvider'
 import { Slider } from '@/components/ui/slider'
 import { DEFAULT_FRAMING, framingStyle, framingTravelPixels, normalizeFraming, ratiosFor } from '@/lib/wizard'
 import { VIDEO_INPUT_MAX_SECONDS, probeVideoDuration } from '@/lib/video-limits'
@@ -70,6 +72,7 @@ export const MediaCropScreen = ({
   onClipChange?: (id: string, range: { clipStart: number; clipEnd: number }) => void
   maxClipSeconds?: number
 }) => {
+  const { t } = useLocale()
   const inputRef = useRef<HTMLInputElement>(null)
   const frameRef = useRef<HTMLDivElement>(null)
   const [panel, setPanel] = useState<'crop' | 'zoom' | 'photos' | null>(null)
@@ -287,7 +290,7 @@ export const MediaCropScreen = ({
     const images = Array.from(files).filter((file) => file.type.startsWith('image/') || file.type.startsWith('video/'))
 
     if (images.length === 0) {
-      toast.error('Choose an image or video file.')
+      toast.error(t('Choose an image or video file.'))
 
       return
     }
@@ -316,18 +319,18 @@ export const MediaCropScreen = ({
       <div ref={canvasRef} className='bg-background relative flex min-h-0 flex-1 items-center justify-center overflow-hidden [container-type:size]'>
         {blocked ? (
           <div role='alert' aria-live='assertive' className='bg-muted absolute inset-0 z-30 flex flex-col items-center justify-center gap-3 rounded-lg px-6 text-center'>
-            <p className='text-foreground absolute top-4 inset-x-0 text-sm font-medium'>File can't be uploaded</p>
+            <p className='text-foreground absolute top-4 inset-x-0 text-sm font-medium'>{t("File can't be uploaded")}</p>
             <span className='text-muted-foreground flex size-16 items-center justify-center'>
               <WarningCircleIcon aria-hidden='true' className='size-12' />
             </span>
             <div className='flex flex-col gap-1'>
               <p className='text-foreground text-base leading-6 font-medium'>
-                {blocked.reason === 'long' ? 'Video must be 20 minutes or shorter' : 'This video could not be read'}
+                {blocked.reason === 'long' ? t('Video must be 20 minutes or shorter') : t('This video could not be read')}
               </p>
               <p className='text-muted-foreground max-w-sm text-sm'>
                 {blocked.reason === 'long'
                   ? `${blocked.name} is too long. Choose a shorter video to continue.`
-                  : 'Choose another file to continue.'}
+                  : t('Choose another file to continue.')}
               </p>
             </div>
             <Button type='button' size='sm' className='h-9 rounded-lg px-3' onClick={() => inputRef.current?.click()}>
@@ -340,7 +343,7 @@ export const MediaCropScreen = ({
           <div
             ref={frameRef}
             role='img'
-            aria-label={`Media ${safeIndex + 1} of ${total}`}
+            aria-label={t('Media {current} of {total}', { current: safeIndex + 1, total })}
             className='group relative shrink-0 touch-none cursor-grab overflow-hidden border-0 ring-0 outline-none active:cursor-grabbing'
             style={{
               aspectRatio: aspect.replace('/', ' / '),
@@ -433,7 +436,7 @@ export const MediaCropScreen = ({
         <div className='absolute bottom-3 left-3 flex items-center gap-2'>
           <button
             type='button'
-            aria-label='Crop'
+            aria-label={t('Crop')}
             aria-expanded={panel === 'crop'}
             data-crop-trigger
             onClick={() => setPanel((current) => (current === 'crop' ? null : 'crop'))}
@@ -444,7 +447,7 @@ export const MediaCropScreen = ({
 
           <button
             type='button'
-            aria-label='Zoom'
+            aria-label={t('Zoom')}
             aria-pressed={panel === 'zoom'}
             data-crop-trigger
             onClick={() => setPanel((current) => (current === 'zoom' ? null : 'zoom'))}
@@ -456,7 +459,7 @@ export const MediaCropScreen = ({
 
         <button
           type='button'
-          aria-label='Gallery'
+          aria-label={t('Gallery')}
           aria-expanded={panel === 'photos'}
           data-crop-trigger
           onClick={() => setPanel((current) => (current === 'photos' ? null : 'photos'))}
@@ -468,7 +471,7 @@ export const MediaCropScreen = ({
         {panel === 'crop' && (
           <div
             role='menu'
-            aria-label='Aspect ratio'
+            aria-label={t('Aspect ratio')}
             data-crop-panel
             className='bg-popover text-popover-foreground ring-foreground/10 absolute bottom-16 left-3 w-[84px] overflow-hidden rounded-lg p-1 shadow-md ring-1'
           >
@@ -482,7 +485,7 @@ export const MediaCropScreen = ({
                   onAspectChange(item.value)
 
                   if (format === 'Reels' && item.value !== '9/16') {
-                    toast.warning('Reels are native 9:16. Other ratios may be cropped in the Reels tab.')
+                    toast.warning(t('Reels are native 9:16. Other ratios may be cropped in the Reels tab.'))
                   }
 
                   if (item.value === '1/1') {
@@ -534,7 +537,7 @@ export const MediaCropScreen = ({
                     patchFrame({ zoom: first / 100 })
                   }
                 }}
-                aria-label='Zoom media'
+                aria-label={t('Zoom media')}
                 className='min-w-0 flex-1'
               />
               <span className='text-muted-foreground w-9 shrink-0 text-right font-mono text-xs tabular-nums'>
@@ -588,7 +591,7 @@ export const MediaCropScreen = ({
                   type='button'
                   onClick={() => onActiveIndexChange(index)}
                   aria-current={index === safeIndex ? 'true' : undefined}
-                  aria-label={`Choose media ${index + 1}`}
+                  aria-label={t('Choose media {number}', { number: index + 1 })}
                   className={cn(
                     'block size-16 overflow-hidden rounded-md border-2 transition-colors',
                     index === safeIndex ? 'border-background' : 'border-transparent'
@@ -605,7 +608,7 @@ export const MediaCropScreen = ({
                   type='button'
                   variant='ghost'
                   size='icon-xs'
-                  aria-label={`Remove media ${index + 1}`}
+                  aria-label={t('Remove media {number}', { number: index + 1 })}
                   onClick={() => onRemove(item.id)}
                   className='bg-foreground text-background absolute -top-1.5 -right-1.5 size-5 rounded-full p-0'
                 >
@@ -617,7 +620,7 @@ export const MediaCropScreen = ({
             {total < 5 && (
               <button
                 type='button'
-                aria-label='Add media'
+                aria-label={t('Add media')}
                 onClick={() => inputRef.current?.click()}
                 className='border-background/50 text-background hover:bg-background/10 flex size-16 shrink-0 items-center justify-center rounded-md border border-dashed transition-colors'
               >

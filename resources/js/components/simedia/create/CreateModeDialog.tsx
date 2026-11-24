@@ -1,3 +1,4 @@
+import { useLocale } from '@/components/LocaleProvider'
 import { PencilSimpleLineIcon, SparkleIcon } from '@phosphor-icons/react'
 
 import { cn } from '@/lib/utils'
@@ -33,7 +34,10 @@ export const CreateModeDialog = ({
 }: {
   selected: CreateMode | null
   onSelect: (mode: CreateMode) => void
-}) => (
+}) => {
+  const { t, tText } = useLocale()
+
+  return (
   <ul className='border-border my-auto flex flex-col'>
     {MODES.map((mode) => {
       const active = selected === mode.value
@@ -59,8 +63,8 @@ export const CreateModeDialog = ({
               <mode.icon aria-hidden='true' className='text-muted-foreground size-4 shrink-0' />
 
               <span className='flex min-w-0 flex-1 flex-col'>
-                <span className='text-foreground text-sm font-medium'>{mode.label}</span>
-                <span className='text-muted-foreground text-xs'>{mode.description}</span>
+                <span className='text-foreground text-sm font-medium'>{tText(mode.label)}</span>
+                <span className='text-muted-foreground text-xs'>{tText(mode.description)}</span>
               </span>
             </button>
 
@@ -74,13 +78,14 @@ export const CreateModeDialog = ({
             ) : null}
 
             {!mode.available ? (
-              <span className='text-muted-foreground shrink-0 text-[11px]'>Soon</span>
+              <span className='text-muted-foreground shrink-0 text-[11px]'>{t('Soon')}</span>
             ) : null}
           </div>
         </li>
       )
     })}
   </ul>
-)
+  )
+}
 
 export default CreateModeDialog

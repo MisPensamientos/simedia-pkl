@@ -5,6 +5,7 @@ import { ArrowLeftIcon, ArrowRightIcon, XIcon } from '@phosphor-icons/react'
 import CreateAccountDialog from '@/components/simedia/create/CreateAccountDialog'
 import CreateModeDialog, { type CreateMode } from '@/components/simedia/create/CreateModeDialog'
 import CreatePickDialog, { type ArticleScopeFilter } from '@/components/simedia/create/CreatePickDialog'
+import { useLocale } from '@/components/LocaleProvider'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
 import { flowSetupCount, flowSteps } from '@/lib/wizard'
@@ -100,6 +101,7 @@ export const CreateSetupDialog = ({
   onClose: () => void
   onRefreshed?: () => void
 }) => {
+  const { t, tText } = useLocale()
   const [step, setStep] = useState<SetupStep>(initialStep ?? 'account')
 
   // Until a mode is chosen the indicator shows the longest path, so the operator sees every
@@ -199,7 +201,7 @@ export const CreateSetupDialog = ({
               variant='ghost'
               size='icon'
               className='size-10 shrink-0 rounded-full'
-              aria-label='Previous step'
+              aria-label={t('Previous step')}
               onClick={back}
             >
               <ArrowLeftIcon aria-hidden='true' className='size-5' />
@@ -217,7 +219,7 @@ export const CreateSetupDialog = ({
             variant='ghost'
             size='icon'
             className='text-muted-foreground size-10 shrink-0 rounded-full'
-            aria-label='Close'
+            aria-label={t('Close')}
             onClick={onClose}
           >
             <XIcon aria-hidden='true' className='size-5' />
@@ -231,7 +233,7 @@ export const CreateSetupDialog = ({
             disabled={!canAdvance}
             onClick={next}
           >
-            {isLast ? 'Start' : 'Next'}
+            {isLast ? t('Start') : t('Next')}
           </Button>
         </header>
 
@@ -247,8 +249,8 @@ export const CreateSetupDialog = ({
             <div className='flex min-w-0 flex-1 flex-col gap-1'>
               {/* One title for the dialog: the phone header names the step visually, this keeps the
                   accessible name even when that header is hidden. */}
-              <DialogTitle className='font-heading text-2xl leading-8 font-semibold'>{copy.title}</DialogTitle>
-              <DialogDescription className='text-muted-foreground text-sm'>{copy.description}</DialogDescription>
+              <DialogTitle className='font-heading text-2xl leading-8 font-semibold'>{tText(copy.title)}</DialogTitle>
+              <DialogDescription className='text-muted-foreground text-sm'>{tText(copy.description)}</DialogDescription>
             </div>
 
             <Button
@@ -256,7 +258,7 @@ export const CreateSetupDialog = ({
               variant='ghost'
               size='icon-sm'
               className='text-muted-foreground shrink-0 rounded-full'
-              aria-label='Close'
+              aria-label={t('Close')}
               onClick={onClose}
             >
               <XIcon aria-hidden='true' className='size-4' />
@@ -329,7 +331,7 @@ export const CreateSetupDialog = ({
 
         <div className='border-border flex shrink-0 items-center justify-between border-t px-5 py-3 max-md:hidden'>
           <Button type='button' variant='ghost' size='sm' className='h-8 px-2 text-sm' onClick={back}>
-            {index === 0 ? 'Cancel' : 'Back'}
+            {index === 0 ? t('Cancel') : t('Back')}
           </Button>
 
           <div className='flex items-center gap-2'>
@@ -356,7 +358,7 @@ export const CreateSetupDialog = ({
               disabled={!canAdvance}
               onClick={next}
             >
-              {isLast ? 'Start' : 'Next'}
+              {isLast ? t('Start') : t('Next')}
               <ArrowRightIcon aria-hidden='true' className='size-4' />
             </Button>
           </div>

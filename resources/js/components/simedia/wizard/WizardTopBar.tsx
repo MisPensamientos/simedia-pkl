@@ -1,3 +1,4 @@
+import { useLocale } from '@/components/LocaleProvider'
 import { CaretLeftIcon, CaretRightIcon, XIcon } from '@phosphor-icons/react'
 
 import { Button } from '@/components/ui/button'
@@ -36,7 +37,11 @@ export const WizardTopBar = ({
   /** Shown in the header on small screens, where the pinned corner button would overlap it. */
   onClose?: () => void
   children?: React.ReactNode
-}) => (
+}) => {
+  const { t } = useLocale()
+  const label = nextLabel === 'Next' ? t('Next') : nextLabel
+
+  return (
   <header
     className={cn(
       'relative z-10 grid h-14 shrink-0 grid-cols-[56px_minmax(0,1fr)_56px] md:h-16 md:grid-cols-[88px_minmax(0,1fr)_88px] items-center px-4 bg-background',
@@ -51,7 +56,7 @@ export const WizardTopBar = ({
         variant='ghost'
         size='icon-sm'
         className='text-foreground size-8 shrink-0 rounded-full'
-        aria-label='Previous step'
+        aria-label={t('Previous step')}
         disabled={!onBack}
         onClick={onBack}
       >
@@ -65,7 +70,7 @@ export const WizardTopBar = ({
         becomes the save action. */}
     <div className='flex items-center justify-end gap-1'>
       {/* A named action states its name; the generic Next stays an arrow. */}
-      {nextLabel !== 'Next' ? (
+      {label !== t('Next') ? (
         <Button
           type='button'
           variant='ghost'
@@ -74,7 +79,7 @@ export const WizardTopBar = ({
           disabled={nextDisabled || nextLoading}
           onClick={onNext}
         >
-          {nextLoading ? 'Saving…' : nextLabel}
+          {nextLoading ? t('Saving…') : label}
         </Button>
       ) : (
         <Button
@@ -82,7 +87,7 @@ export const WizardTopBar = ({
           variant='ghost'
           size='icon-sm'
           className='text-foreground size-8 shrink-0 rounded-full'
-          aria-label='Next step'
+          aria-label={t('Next step')}
           disabled={nextDisabled || nextLoading || !onNext}
           onClick={onNext}
         >
@@ -98,7 +103,7 @@ export const WizardTopBar = ({
           variant='ghost'
           size='icon-sm'
           className='text-foreground size-8 shrink-0 rounded-full'
-          aria-label='Close'
+          aria-label={t('Close')}
           onClick={onClose}
         >
           <XIcon aria-hidden='true' className='size-4' />
@@ -107,20 +112,25 @@ export const WizardTopBar = ({
     </div>
 
   </header>
-)
+  )
+}
 
 /** Rendered outside the dialog: pinned to the viewport corner, above the overlay. */
-export const WizardCloseButton = ({ onClose }: { onClose: () => void }) => (
+export const WizardCloseButton = ({ onClose }: { onClose: () => void }) => {
+  const { t } = useLocale()
+
+  return (
   <Button
     type='button'
     variant='ghost'
     size='icon-sm'
     className='text-foreground hover:bg-muted size-8 shrink-0 rounded-full'
-    aria-label='Close'
+    aria-label={t('Close')}
     onClick={onClose}
   >
     <XIcon aria-hidden='true' className='size-4' />
   </Button>
-)
+  )
+}
 
 export default WizardTopBar

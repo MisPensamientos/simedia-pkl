@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react'
 
-import { FlipHorizontalIcon, SpinnerGapIcon, XIcon } from '@phosphor-icons/react'
+import { FlipHorizontalIcon, SpinnerGapIcon, TrashIcon, XIcon } from '@phosphor-icons/react'
 
 import CardFlip from '@/components/kokonutui/card-flip'
+import { useLocale } from '@/components/LocaleProvider'
 import { AccountAvatar } from '@/components/simedia/accounts/AccountAvatar'
 import AccountTemplateCarousel from '@/components/simedia/accounts/AccountTemplateCarousel'
 import { Button } from '@/components/ui/button'
@@ -34,25 +35,32 @@ export const AccountDetailDialog = ({
   account,
   templates = [],
   verifying = false,
+  deleting = false,
   onOpenChange,
   onToggleConnection,
   onVerifyConnection,
+  onDeleteAccount,
   onChangeTemplate
 }: {
   account: AccountRow | null
   templates?: NarviaTemplate[]
   verifying?: boolean
+  deleting?: boolean
   onOpenChange: (open: boolean) => void
   /** Flips the account's connection state; the page owns the value and every read of it. */
   onToggleConnection?: (id: number) => void
   onVerifyConnection?: (id: number) => void
+  onDeleteAccount?: (id: number) => void
   onChangeTemplate?: (account: AccountRow) => void
 }) => {
+  const { t } = useLocale()
   const [flipped, setFlipped] = useState(false)
+  const [confirmDelete, setConfirmDelete] = useState(false)
 
   // Inertia keeps this component mounted across rows: a new account always starts face up.
   useEffect(() => {
     setFlipped(false)
+    setConfirmDelete(false)
   }, [account?.id])
 
   if (!account) {
@@ -102,7 +110,7 @@ export const AccountDetailDialog = ({
             aria-hidden='true'
             className={cn('size-1.5 rounded-full', account.connected ? 'bg-brand' : 'bg-destructive')}
           />
-          {account.connected ? 'Connected' : 'Disconnected'}
+          {account.connected ? t('Connected') : t('Disconnected')}
         </p>
       </div>
 
@@ -110,9 +118,9 @@ export const AccountDetailDialog = ({
       <ScrollArea className='min-h-0 flex-1'>
         <div className='flex flex-col gap-4 px-5 py-5'>
         <div className='text-sm'>
-          <p className='font-medium break-words'>{hasAssignedTemplate ? template.name : 'No template assigned'}</p>
+          <p className='font-medium break-words'>{hasAssignedTemplate ? template.name : t('No template assigned')}</p>
           <p className={cn('text-xs leading-relaxed break-words', hasAssignedTemplate ? 'text-muted-foreground' : 'text-destructive')}>
-            {hasAssignedTemplate ? template.description : 'The previously assigned template was removed. Choose a new template.'}
+            {hasAssignedTemplate ? template.description : t('The previously assigned template was removed. Choose a new template.')}
           </p>
           {onChangeTemplate ? (
             <Button
@@ -147,7 +155,7 @@ export const AccountDetailDialog = ({
       </ScrollArea>
 
       {/* The status sits in the header, so the action that changes it sits at the foot of the card. */}
-      {onToggleConnection || onVerifyConnection ? (
+      {onToggleConnection || onVerifyConnection || onDeleteAccount ? (
         <div className='bg-muted/60 flex shrink-0 flex-col gap-2 border-t px-5 py-4'>
           {account.connected && onVerifyConnection ? (
             <Button
@@ -158,7 +166,7 @@ export const AccountDetailDialog = ({
               className='w-full'
             >
               {verifying ? <SpinnerGapIcon aria-hidden='true' className='animate-spin' /> : null}
-              {verifying ? 'Verifying…' : 'Verify connection'}
+              {verifying ? t('Verifying…') : t('Verify connection')}
             </Button>
           ) : null}
           {onToggleConnection ? (
@@ -173,10 +181,22 @@ export const AccountDetailDialog = ({
                 Disconnect
               </Button>
             ) : (
-              <Button type='button' onClick={() => onToggleConnection(account.id)} className='w-full'>
+              <Button type='button' disabled={deleting} onClick={() => onToggleConnection(account.id)} className='w-full'>
                 Connect again
               </Button>
             )
+          ) : null}
+          {!account.connected && onDeleteAccount ? (
+            <Button
+              type='button'
+              variant='outline'
+              disabled={deleting}
+              onClick={() => setConfirmDelete(true)}
+              className='text-destructive hover:text-destructive w-full'
+            >
+              {deleting ? <SpinnerGapIcon aria-hidden='true' className='animate-spin' /> : <TrashIcon aria-hidden='true' />}
+              {deleting ? t('Deleting…') : t('Delete account')}
+            </Button>
           ) : null}
         </div>
       ) : null}
@@ -192,7 +212,7 @@ export const AccountDetailDialog = ({
         className='gap-0 bg-transparent p-0 ring-0 sm:max-w-none'
         style={{ width: size.width, maxWidth: 'calc(100vw - 2rem)' }}
       >
-        <DialogTitle className='sr-only'>Account details</DialogTitle>
+        <DialogTitle className='sr-only'>{t('Account details')}</DialogTitle>
         <DialogDescription className='sr-only'>Details for {account.handle}.</DialogDescription>
 
         <DialogClose
@@ -206,7 +226,7 @@ export const AccountDetailDialog = ({
           }
         >
           <XIcon aria-hidden='true' />
-          <span className='sr-only'>Close</span>
+          <span className='sr-only'>{t('Close')}</span>
         </DialogClose>
 
         <CardFlip
@@ -220,6 +240,32 @@ export const AccountDetailDialog = ({
           style={{ height: size.height }}
         />
       </DialogContent>
+
+      <Dialog open={confirmDelete} onOpenChange={(next) => !deleting && setConfirmDelete(next)}>
+        <DialogContent className='sm:max-w-sm'>
+          <DialogTitle>{t('Delete {handle}?', { handle: `@${account.handle}` })}</DialogTitle>
+          <DialogDescription>
+            {t('This removes the account from simedia and deletes its saved session on Composio. Published post history stays intact.')}
+          </DialogDescription>
+          <div className='flex justify-end gap-2'>
+            <Button type='button' variant='outline' disabled={deleting} onClick={() => setConfirmDelete(false)}>
+              {t('Cancel')}
+            </Button>
+            <Button
+              type='button'
+              variant='destructive'
+              disabled={deleting}
+              onClick={() => {
+                setConfirmDelete(false)
+                onDeleteAccount?.(account.id)
+              }}
+            >
+              {deleting ? <SpinnerGapIcon aria-hidden='true' className='animate-spin' /> : null}
+              {deleting ? t('Deleting…') : t('Delete account')}
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
     </Dialog>
   )
 }

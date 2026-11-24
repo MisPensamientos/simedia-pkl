@@ -1,3 +1,4 @@
+import { useLocale } from '@/components/LocaleProvider'
 import { CheckIcon, FunnelIcon } from '@phosphor-icons/react'
 
 import { Button } from '@/components/ui/button'
@@ -60,22 +61,23 @@ export const ContentFilters = ({
   /** The page's own actions ride at the end of the same row. */
   trailing?: React.ReactNode
 }) => {
+  const { t, tText } = useLocale()
   const usedPlatforms = platforms.filter((platform) =>
     accounts.some((account) => account.platform === platform.value)
   )
 
   const accountLabel = (handle: string): string =>
     handle === 'all'
-      ? 'All accounts'
-      : (accounts.find((account) => account.handle === handle)?.handle ?? 'All accounts')
+      ? t('All accounts')
+      : (accounts.find((account) => account.handle === handle)?.handle ?? t('All accounts'))
 
   const rangeLabel = (days: string): string =>
-    TIME_RANGES.find((range) => range.value === days)?.label ?? 'All time'
+    tText(TIME_RANGES.find((range) => range.value === days)?.label ?? 'All time')
 
   const platformLabel = (platform: string): string =>
     platform === 'all'
-      ? 'All platforms'
-      : (platforms.find((entry) => entry.value === platform)?.label ?? 'All platforms')
+      ? t('All platforms')
+      : tText(platforms.find((entry) => entry.value === platform)?.label ?? 'All platforms')
 
   // How many axes are on, so the button itself says the list is narrowed.
   const activeCount = [
@@ -86,7 +88,7 @@ export const ContentFilters = ({
 
   const summary =
     activeCount === 0
-      ? 'Filters'
+      ? t('Filters')
       : [value.accountId !== 'all' ? accountLabel(value.accountId) : null, value.platform !== 'all' ? platformLabel(value.platform) : null, value.days !== 'all' ? rangeLabel(value.days) : null]
           .filter(Boolean)
           .join(' · ')
@@ -100,7 +102,7 @@ export const ContentFilters = ({
               type='button'
               variant={active ? 'secondary' : 'outline'}
               size='sm'
-              aria-label={active ? `Filters: ${summary}` : 'Filters'}
+              aria-label={active ? `${t('Filters')}: ${summary}` : t('Filters')}
               className='max-w-[calc(100vw-8rem)]'
             />
           }
@@ -123,9 +125,9 @@ export const ContentFilters = ({
         >
           <Tabs defaultValue='account'>
             <TabsList className='w-full'>
-              <TabsTrigger value='account'>Account</TabsTrigger>
-              <TabsTrigger value='platform'>Platform</TabsTrigger>
-              <TabsTrigger value='range'>Time range</TabsTrigger>
+              <TabsTrigger value='account'>{t('Account')}</TabsTrigger>
+              <TabsTrigger value='platform'>{t('Platform')}</TabsTrigger>
+              <TabsTrigger value='range'>{t('Time range')}</TabsTrigger>
             </TabsList>
 
             <TabsContent value='account'>
@@ -134,7 +136,7 @@ export const ContentFilters = ({
                   selected={value.accountId === 'all'}
                   onClick={() => onChange({ ...value, accountId: 'all' })}
                 >
-                  All accounts
+                  {t('All accounts')}
                 </FilterOption>
 
                 {accounts.map((account) => (
@@ -155,7 +157,7 @@ export const ContentFilters = ({
                   selected={value.platform === 'all'}
                   onClick={() => onChange({ ...value, platform: 'all' })}
                 >
-                  All platforms
+                  {t('All platforms')}
                 </FilterOption>
 
                 {usedPlatforms.map((platform) => (
@@ -178,7 +180,7 @@ export const ContentFilters = ({
                     selected={value.days === range.value}
                     onClick={() => onChange({ ...value, days: range.value })}
                   >
-                    {range.label}
+                    {tText(range.label)}
                   </FilterOption>
                 ))}
               </div>
@@ -188,7 +190,7 @@ export const ContentFilters = ({
           {active ? (
             <div className='border-border border-t pt-2'>
               <Button type='button' variant='ghost' size='sm' onClick={onClear}>
-                Clear all
+                {t('Clear all')}
               </Button>
             </div>
           ) : null}

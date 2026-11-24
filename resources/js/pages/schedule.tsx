@@ -7,6 +7,7 @@ import { toast } from 'sonner'
 import ScheduleAddDialog from '@/components/simedia/schedule/ScheduleAddDialog'
 import ScheduleCalendar from '@/components/simedia/schedule/ScheduleCalendar'
 import ScheduleDaySheet from '@/components/simedia/schedule/ScheduleDaySheet'
+import { useLocale } from '@/components/LocaleProvider'
 import { SimediaEmptyState, SimediaPageHeader } from '@/components/simedia/SimediaUi'
 import { Button } from '@/components/ui/button'
 import AppLayout from '@/layouts/AppLayout'
@@ -74,6 +75,7 @@ const dateKey = (iso: string): string => {
  * or not it is sent.
  */
 const Schedule = () => {
+  const { t } = useLocale()
   const { contents, publications: propPublications, accounts, lastDay } = usePage<SchedulePageProps>().props
 
   useDayRollover(lastDay)
@@ -402,11 +404,11 @@ const Schedule = () => {
     <AppLayout>
       <div className='flex flex-col gap-6'>
         <SimediaPageHeader
-          title='Schedule'
-          description='Add drafts to a day, then set the hour they go out.'
+          title={t('Schedule')}
+          description={t('Add drafts to a day, then set the hour they go out.')}
           actions={
             <Button type='button' size='sm' onClick={() => setAddingDate(shownSelected)}>
-              Add drafts
+              {t('Add drafts')}
             </Button>
           }
         />
@@ -415,8 +417,8 @@ const Schedule = () => {
           <div className='border-border rounded-lg border border-dashed'>
             <SimediaEmptyState
               icon={<CalendarDotsIcon aria-hidden='true' className='size-5' />}
-              title='Nothing to schedule yet'
-              description='Save a draft on the Create page and it waits here.'
+              title={t('Nothing to schedule yet')}
+              description={t('Save a draft on the Create page and it waits here.')}
             />
           </div>
         ) : (

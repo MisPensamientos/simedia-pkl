@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type MouseEvent } from 'react'
 
+import { useLocale } from '@/components/LocaleProvider'
 import { PaperPlaneTiltIcon } from '@phosphor-icons/react'
 
 import CarouselArrow from '@/components/simedia/CarouselArrow'
@@ -61,6 +62,7 @@ export const DraftStrip = ({
   selectedIds?: number[]
   onSelect?: (id: number, event: MouseEvent<HTMLButtonElement>) => void
 }) => {
+  const { t } = useLocale()
   const [atStart, setAtStart] = useState(true)
   const [atEnd, setAtEnd] = useState(false)
   const listRef = useRef<HTMLUListElement>(null)
@@ -95,15 +97,15 @@ export const DraftStrip = ({
     <section className='flex flex-col gap-3' aria-labelledby='drafts-heading'>
       <div className='flex items-baseline justify-between gap-3'>
         <h2 id='drafts-heading' className='font-heading text-lg font-medium'>
-          Drafts
+          {t('Drafts')}
         </h2>
       </div>
 
       {contents.length === 0 ? (
         <SimediaEmptyState
           icon={<PaperPlaneTiltIcon aria-hidden='true' className='size-5' />}
-          title='No drafts yet'
-          description='Create content and it waits here until you publish it.'
+          title={t('No drafts yet')}
+          description={t('Create content and it waits here until you publish it.')}
         />
       ) : (
         <div className='relative -mx-1'>
@@ -153,7 +155,7 @@ export const DraftStrip = ({
               swipe; the arrows are desktop-only. */}
           <CarouselArrow
             direction='left'
-            label='Previous drafts'
+            label={t('Previous drafts')}
             variant='compact'
             disabled={atStart}
             onClick={() => nudge(-1)}
@@ -162,7 +164,7 @@ export const DraftStrip = ({
 
           <CarouselArrow
             direction='right'
-            label='More drafts'
+            label={t('More drafts')}
             variant='compact'
             disabled={atEnd}
             onClick={() => nudge(1)}

@@ -1,3 +1,4 @@
+import { useLocale } from '@/components/LocaleProvider'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 
 export type ContentTab = 'all' | 'published' | 'drafts'
@@ -19,6 +20,7 @@ export const ContentTabs = ({
   /** Bulk selection is on: only drafts can be chosen, so the other two tabs are not offered. */
   draftsOnly?: boolean
 }) => {
+  const { tText } = useLocale()
   const tabs = ([
     { value: 'all', label: 'All', count: counts.all ?? counts.published + counts.drafts },
     { value: 'published', label: 'Published', count: counts.published },
@@ -36,7 +38,7 @@ export const ContentTabs = ({
       <TabsList variant='line' className='h-auto min-h-14 p-1'>
         {tabs.map((tab) => (
           <TabsTrigger key={tab.value} value={tab.value} className='min-h-11'>
-            {tab.label}
+            {tText(tab.label)}
             <span className='text-muted-foreground ml-1 tabular-nums'>{tab.count}</span>
           </TabsTrigger>
         ))}
