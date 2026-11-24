@@ -211,8 +211,11 @@ Pencarian adalah mutasi sinkron. `POST /api/v1/sentiment-searches` menjalankan a
 | accounts:verify | Memeriksa ulang koneksi akun Instagram aktif lewat `InstagramAccountLifecycleService::verify`; dijadwalkan harian pukul 03:00 (`withoutOverlapping`, `onOneServer`) untuk mendeteksi token dicabut/kedaluwarsa sebelum publish gagal; berhenti dan keluar dengan kode 1 saat Composio membalas 429, tanpa mengubah status akun |
 | news:refresh | Mengambil feed penerbit; hanya dari terminal, bukan dari penjadwal |
 | instagram-posts:refresh | Mengambil post referensi setiap provinsi yang punya akun; `--force` melewati jendela segar 6 jam; tidak dijadwalkan |
+| users:create | Membuat akun operator baru (interaktif atau via `--name`, `--email`, `--password`), otomatis mengisi `composio_user_id` dan menanamkan template default |
+| users:update | Mengubah `name`, `email`, atau `password` akun operator tanpa mengubah `composio_user_id` maupun data ruang kerja |
+| users:delete | Menghapus akun operator secara permanen dengan konfirmasi interaktif (atau `--force`) |
 
-Perintah `publications:backfill-urls`, `media:backfill-thumbnails`, `accounts:reconcile`, dan `contents:purge-seed-drafts` masih rencana dan belum ada.
+`DatabaseSeeder` otomatis menolak menjalankan seeder demo (`demo@simedia.test`) bila `app()->isProduction()`. Perintah `publications:backfill-urls`, `media:backfill-thumbnails`, `accounts:reconcile`, dan `contents:purge-seed-drafts` masih rencana dan belum ada.
 
 ## 8. Integrasi luar
 
@@ -384,5 +387,5 @@ Rahasia hanya boleh berada di `.env`. Rahasia tidak boleh masuk dokumen, log, at
 - Perubahan kontrak API harus dicatat di dokumen ini sebelum dipakai frontend.
 - Nama tabel lama sengaja dipertahankan pada tahap ini. Rute halaman tidak demikian: `/simedia/publication` dan `/simedia/content/{id}` sudah dihapus.
 - **Keamanan sesi & cache browser:** `HandleInertiaRequests` menetapkan `Cache-Control: no-store, no-cache, must-revalidate, private`, `Pragma: no-cache`, dan `Expires: 0` pada seluruh respons pengguna terautentikasi; `LoginController::destroy` memanggil `Inertia::clearHistory()` dan mengembalikan `Inertia::location(route('login'))` untuk permintaan Inertia agar tombol Back tidak memulihkan halaman terlindungi dari history/bfcache.
-- **Avatar akun lokal:** `AccountAvatarMirror` menyalin foto profil Instagram ke disk `public` (`/storage/avatars/...`) saat connect, verify, dan reconnect, serta menahan URL CDN bertanda tangan (`*.cdninstagram.com`, `*.fbcdn.net`) di `InstagramAccount::publicProfilePictureUrl()` agar browser tidak memicu HTTP 403 dari URL kedaluwarsa. Dialog detail akun menyediakan tombol manual `Verify connection` yang memanggil `POST /api/v1/instagram-accounts/{id}/verify`.
+- **Avatar akun lokal & hapus akun permanen:** `AccountAvatarMirror` menyalin foto profil Instagram ke disk `public` (`/storage/avatars/...`) saat connect, verify, dan reconnect, serta menahan URL CDN bertanda tangan (`*.cdninstagram.com`, `*.fbcdn.net`) di `InstagramAccount::publicProfilePictureUrl()` agar browser tidak memicu HTTP 403 dari URL kedaluwarsa. Dialog detail akun menyediakan tombol manual `Verify connection` (`POST /api/v1/instagram-accounts/{id}/verify`) saat terhubung, serta tombol `Delete account` (`DELETE /api/v1/instagram-accounts/{id}?purge=1`) saat terputus yang menghapus sesi di Composio lewat `deleteConnectedAccount` (idempoten pada `404`), avatar lokal, dan baris akun (menolak `409` bila masih terhubung; riwayat publikasi & metrik tetap aman via `nullOnDelete`).
 - **Definisi pos terbit seragam:** Dashboard, Content, dan Analytics menghitung pos `Published` hanya untuk publikasi berstatus `PUBLISHED`, sementara total `All` / donat menghitung seluruh konten milik pengguna tanpa filter `draft_ready_at`.

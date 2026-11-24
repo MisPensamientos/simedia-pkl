@@ -10,15 +10,13 @@ Terakhir diperbarui: 2026-11-24.
 
 | Hal | Keadaan |
 | --- | --- |
-| Test | `php artisan test --compact`: **926 lulus**, 5.008 assertion |
+| Test | `php artisan test --compact`: **930 lulus**, 5.022 assertion |
 | Type check, lint, build | `npm run typecheck`, `npx eslint resources/js`, `npm run build` — bersih |
 | Bahasa antarmuka | `en` default dan `id` lewat tombol `ID / EN` di header; tanpa dependensi baru |
-| Berkas test / berkas frontend | 75 berkas test, 108 berkas `.ts`/`.tsx` |
-| Halaman | Lima: Dashboard, Content, Schedule, Accounts, Analytics; Create adalah modal di halaman mana pun |
-| Rute API | 30 rute `api/v1`, semuanya di balik `auth` |
+| Halaman | Sembilan: Dashboard, Content, Schedule, Batch, Accounts, Analytics, Sentiment, Logs, Templates; Create adalah modal di halaman mana pun |
 | Cabang | `main` |
 | Tag | `v0.1.0` (lama). Tidak ada tag untuk pekerjaan terbaru |
-| Sinkronisasi remote | `main` sama dengan `origin/main` (`69a9df5`), sudah di-push |
+| Sinkronisasi remote | `main` sama dengan `origin/main` (`87ceb1c`), sudah di-push |
 | Worker antrean | **Tidak berjalan** — lihat §6 |
 | Penjadwal | **Tidak berjalan** — lihat §6 |
 
@@ -45,10 +43,15 @@ Berlaku untuk semua pekerjaan, termasuk agen.
 | Content | [x] | Kisi 4:5, tab, paginasi, dialog detail berupa kartu balik dua sisi, aksi hapus |
 | Create | [x] | Setup satu dialog berisi satu pertanyaan per layar, pilih referensi, wizard tiga langkah, AI |
 | Schedule | [x] | Kalender minggu, bulan, dan daftar; jam ditulis di dalam kartu; dialog tambah draf; test `SchedulePageTest` |
-| Accounts | [x] | Tabel, KPI, dialog detail, wizard setup |
+| Accounts | [x] | Tabel desktop & kartu mobile, KPI, dialog detail (`Verify connection`, `Disconnect`/`Connect again`, `Delete account` + hapus sesi Composio `?purge=1`), wizard setup, mirroring avatar lokal |
 | Analytics | [x] | Empat KPI, satu grafik gabungan, kisi pos terverifikasi |
+| Batch | [x] | Alur 3 langkah, pilih referensi nasional/lokal/Instagram, format & jumlah slide pada `Recent batches`, sticky summary bar mobile/tablet |
 | Sentiment | [x] | Tempel URL (`SentimentUrlBar`) untuk scrape post/artikel, kisi riwayat, dialog dua stance `Contra`/`Pro` dengan pipeline AI Create; test `SentimentPageTest`, `SentimentContentTest` |
+| Logs | [x] | Konsol log job realtime dengan filter status/level, tombol `Clear` |
+| Templates | [x] | Katalog template kustom & default dari database, builder drag & snap guide (`cursor-grab`), `Restore defaults` |
+| Adaptasi responsif mobile & tablet | [x] | `BottomNav` 5-slot (4 utama + sheet `More`), target sentuh minimal `44×44px` (`--touch-target-min`), adaptasi dialog & kisi di `390px`–`1024px` |
 | Terjemahan `ID / EN` | [x] | `LocaleProvider`, kamus `resources/js/lib/i18n/id.ts`, tombol header, shell, semua halaman, dialog, toast, tanggal dan angka; default `en`, persistensi `localStorage` |
+| Manajemen user CLI | [x] | Command `users:create`, `users:update`, `users:delete` + proteksi `DatabaseSeeder` nonaktif di `production`; test `CreateUserCommandTest`, `UserManagementCommandsTest` |
 | Audit PO per modul | [!] | Menunggu Product Owner, termasuk Sentiment |
 
 ### 3a. Create
