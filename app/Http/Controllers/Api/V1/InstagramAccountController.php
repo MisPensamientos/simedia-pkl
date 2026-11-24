@@ -150,10 +150,23 @@ class InstagramAccountController extends Controller
     }
 
     /**
-     * Drop the connection. `?revoke=1` also revokes it at the provider.
+     * Drop the connection (`?revoke=1` revokes at the provider), or permanently remove a
+     * disconnected account and its Composio session when `?purge=1` is passed.
      */
     public function destroy(Request $request, InstagramAccount $instagramAccount): JsonResponse
     {
+        if ($request->boolean('purge')) {
+            abort_if($instagramAccount->isConnected(), 409, 'Disconnect the account before deleting it.');
+
+            try {
+                $result = $this->lifecycle->purge($instagramAccount);
+            } catch (ComposioException $exception) {
+                throw ValidationException::withMessages(['instagram_connection' => $exception->getMessage()]);
+            }
+
+            return response()->json(['data' => $result], 200);
+        }
+
         try {
             $account = $this->lifecycle->disconnect(
                 $instagramAccount,

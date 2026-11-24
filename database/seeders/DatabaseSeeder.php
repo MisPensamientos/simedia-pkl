@@ -16,6 +16,12 @@ class DatabaseSeeder extends Seeder
      */
     public function run(): void
     {
+        if (app()->isProduction()) {
+            $this->command?->warn('Demo seeders are disabled in production. Use `php artisan users:create` instead.');
+
+            return;
+        }
+
         $this->call([
             DemoUserSeeder::class,
             DemoAccountsSeeder::class,

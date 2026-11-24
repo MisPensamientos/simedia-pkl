@@ -8,6 +8,7 @@ use App\Models\User;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Storage;
 
 /**
  * The Instagram connection lifecycle through Composio.
@@ -358,6 +359,49 @@ class InstagramAccountLifecycleService
         ])->save();
 
         return $account->fresh();
+    }
+
+    /**
+     * Permanently delete a disconnected account locally and remove its session on Composio.
+     *
+     * @return array{id: int, deleted: bool, composio_deleted: bool}
+     */
+    public function purge(InstagramAccount $account): array
+    {
+        if ($account->isConnected()) {
+            throw new ComposioException('Disconnect the account before deleting it.');
+        }
+
+        $reference = (string) $account->connected_account_id;
+        $composioDeleted = false;
+
+        if ($reference !== '') {
+            try {
+                $this->client->deleteConnectedAccount($reference);
+                $composioDeleted = true;
+            } catch (ComposioException $exception) {
+                if ($exception->statusCode === 404) {
+                    $composioDeleted = true;
+                } else {
+                    throw $exception;
+                }
+            }
+        }
+
+        $avatarPath = (string) $account->profile_picture_url;
+
+        if (str_starts_with($avatarPath, '/storage/avatars/')) {
+            Storage::disk('public')->delete(ltrim(str_replace('/storage/', '', $avatarPath), '/'));
+        }
+
+        $id = $account->id;
+        $account->delete();
+
+        return [
+            'id' => $id,
+            'deleted' => true,
+            'composio_deleted' => $composioDeleted,
+        ];
     }
 
     /**
