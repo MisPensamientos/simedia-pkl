@@ -176,7 +176,19 @@ export const CreateWizard = ({ accounts, account, initialDraft, contentId = null
   }
 
   const addFiles = (files: File[]) => {
-    const incoming: WizardMedia[] = files.slice(0, 5).map((file, index) => {
+    const remaining = Math.max(0, 5 - draft.media.length)
+
+    if (remaining === 0) {
+      toast.error('You can add up to 5 slides.')
+
+      return
+    }
+
+    if (files.length > remaining) {
+      toast.warning('You can add up to 5 slides. Extra files were skipped.')
+    }
+
+    const incoming: WizardMedia[] = files.slice(0, remaining).map((file, index) => {
       const url = URL.createObjectURL(file)
       const video = file.type.startsWith('video/')
 
