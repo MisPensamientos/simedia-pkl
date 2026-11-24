@@ -4,13 +4,13 @@ Dokumen ini adalah sumber kebenaran status. Setiap baris harus bisa dibuktikan: 
 
 Keterangan status: `[x]` selesai dengan bukti, `[ ]` belum, `[!]` terhambat menunggu keputusan atau sumber daya, `[-]` di luar cakupan.
 
-Terakhir diperbarui: 2026-11-17, pada commit `4d2a99f`.
+Terakhir diperbarui: 2026-11-24.
 
 ## 1. Ringkasan
 
 | Hal | Keadaan |
 | --- | --- |
-| Test | `php artisan test --compact`: **911 lulus**, 4.920 assertion |
+| Test | `php artisan test --compact`: **918 lulus**, 4.972 assertion |
 | Type check, lint, build | `npm run typecheck`, `npx eslint resources/js`, `npm run build` — bersih |
 | Berkas test / berkas frontend | 75 berkas test, 108 berkas `.ts`/`.tsx` |
 | Halaman | Lima: Dashboard, Content, Schedule, Accounts, Analytics; Create adalah modal di halaman mana pun |
@@ -46,7 +46,7 @@ Berlaku untuk semua pekerjaan, termasuk agen.
 | Schedule | [x] | Kalender minggu, bulan, dan daftar; jam ditulis di dalam kartu; dialog tambah draf; test `SchedulePageTest` |
 | Accounts | [x] | Tabel, KPI, dialog detail, wizard setup |
 | Analytics | [x] | Empat KPI, satu grafik gabungan, kisi pos terverifikasi |
-| Sentiment | [x] | Pencarian keyword, kisi bukti berkelas, dialog dua slot Content dengan pipeline AI Create; test `SentimentPageTest`, `SentimentSearchTest`, `SentimentContentTest` |
+| Sentiment | [x] | Tempel URL (`SentimentUrlBar`) untuk scrape post/artikel, kisi riwayat, dialog dua stance `Contra`/`Pro` dengan pipeline AI Create; test `SentimentPageTest`, `SentimentContentTest` |
 | Audit PO per modul | [!] | Menunggu Product Owner, termasuk Sentiment |
 
 ### 3a. Create

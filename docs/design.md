@@ -255,7 +255,7 @@ Create dibuka sebagai satu dialog setup di atas halaman yang sedang aktif — Da
 | --- | --- | --- | --- |
 | 1 | Account | 510px, tinggi 540px (desktop) | Daftar akun Instagram: handle, provinsi, status; cek di baris terpilih; daftar menggulir bila akun bertambah |
 | 2 | How | 510px | Dua baris mode: Manual dan Generate with AI |
-| 3 | Reference | 920px | Tabs `Articles`/`Instagram`, grid referensi, dan input `Slides` (1–5) dalam satu layar; hanya pada jalur Generate with AI |
+| 3 | Reference | 1024px | Tabs `Articles`/`Instagram`, grid referensi, dan input `Slides` (1–5) dalam satu layar; hanya pada jalur Generate with AI |
 
 | 5 | Generate with AI | 770px | Lima tahap berurutan dengan bar progres datar, menggantikan isi setup, lalu wizard terbuka |
 | 6 | CreateWizard | 510px dan 770px | Media, Detail, Publication; lebar mengikuti tahap |
@@ -267,7 +267,7 @@ Aturan alur Create:
 - Indikator langkah pada setup adalah milik wizard (`flowSteps`, `flowSetupCount`), sehingga setup dan wizard terbaca sebagai satu perjalanan, bukan dua stepper. Sebelum mode dipilih, indikator menampilkan jalur terpanjang; memilih Manual menghapus terlihat dua pertanyaan yang tidak akan ditanyakan.
 - `Next` baru aktif setelah pertanyaan di layar itu dijawab. `Prev` tidak tampil di layar pertama, dan tombol tutup selalu ada; keduanya satu-satunya jalan keluar bersama Escape.
 - Aplikasi ponsel memakai header setinggi `h-14` berisi nama langkah, `Prev`, tutup, dan `Next`/`Start`, ditambah bilah progres tipis; desktop memakai header judul-deskripsi dan footer. Layar ponsel adalah kartu ringkas, kecuali langkah Reference yang memakai layar penuh karena kisi dua kolomnya memang memenuhi layar.
-- Langkah Reference memakai 920px dan tinggi tetap 40rem; header, bar tabs 56px, bar scope 44px, dan footer tidak bergeser saat tab berganti. Angka tab Articles mengikuti jumlah artikel pada scope aktif; radio Nasional/Lokal memfilter grid dan angka bersama-sama. Grid 2 kolom di ponsel dan 4 kolom di desktop digulir oleh komponen `ScrollArea`; tab Instagram menampilkan `Follows account province · <province>` di baris scope. Langkah Detail/Publication tetap 770px.
+- Langkah Reference memakai 1024px (`w-[64rem]`) agar seragam dengan tahap Detail/Publication, dengan tinggi tetap 40rem; header, bar tabs 56px, bar scope 44px, dan footer tidak bergeser saat tab berganti. Angka tab Articles mengikuti jumlah artikel pada scope aktif; radio Nasional/Lokal memfilter grid dan angka bersama-sama. Grid 2 kolom di ponsel dan 4 kolom di desktop digulir oleh komponen `ScrollArea`; tab Instagram menampilkan `Follows account province · <province>` di baris scope.
 - Baris header Reference juga memuat pemilih `Image style` di kiri input `Slides`: tombol yang menyebut gaya aktif beserta swatch keluarganya, membuka popover berisi 16 kartu dalam empat keluarga (Photographic, Cinematic, Illustrated, Stylised). Swatch memakai token `--chart-*` per keluarga, bukan gambar contoh: tidak ada aset yang menua saat prompt berubah. Pilihan ini menjadi `image_style` draf dan gaya awal setiap batch gambar.
 - Tab Text di langkah Detail memuat baris `Image style` di atas `Use template`, dengan kalimat `Applies to the next image you generate. Slides that already have a picture keep it.` Tab Media memuat blok `Draw this slide` dengan pemilih gaya yang sama dan satu tombol `Generate` yang berubah menjadi `Drawing…`; aksi ini hanya menggambar slide aktif dan menandai `replace`, sehingga foto lama hanya ditimpa ketika diminta.
 - Kartu referensi memakai cover 4:3 di atas dan badan `bg-card` di bawah: judul dua baris, sumber/waktu, dan status kualitas. Tidak ada scrim atau teks putih di atas foto, sehingga label tetap terbaca.
@@ -320,7 +320,7 @@ Content menggabungkan draf dan pos terbit dalam satu halaman. Tidak ada halaman 
 | Kisi | Kartu 4:5 penuh; gambarnya adalah post-nya sendiri — template konten dengan judul, kategori, dan handle di atas fotonya; dua kolom di layar kecil, empat kolom mulai `md` |
 | Paginasi | Delapan kartu per halaman; tombol `Load more` hanya muncul bila masih ada sisa baris |
 | Filter | Satu tombol `Filters`; panelnya berisi tiga sumbu `Account`, `Platform`, dan `Time range`, plus `Clear all` selama ada filter aktif |
-| Mode pilih | `Select` di ujung baris filter; selama aktif hanya tab `Drafts` yang ditawarkan |
+| Mode pilih | `Select` di ujung baris filter; ketiga tab (`All`, `Published`, `Drafts`) tetap tersedia untuk hapus massal draf maupun pos terbit; tombol keluar `Done` |
 | Dialog detail | Kartu balik dua sisi: sisi depan post dan karoselnya, sisi belakang caption, hashtag, dan fakta Ratio, Updated, Slides |
 
 Aturan alur Content:
@@ -356,10 +356,10 @@ Aturan alur Content:
 - Opsi `Platform` hanya berisi platform yang benar-benar dipakai akun. Opsi tanpa data tidak ditawarkan.
 - Rentang waktu memakai `activityWindow` dan `witaDate` yang sama dengan Analytics, jadi "7 hari" berarti jendela yang sama di kedua halaman. Baris tanpa tanggal hanya lolos saat `All time`.
 - Filter akun mencocokkan pada handle, satu-satunya nilai yang sama di antara baris akun dan baris konten; keduanya memakai ruang id yang berbeda, jadi pencocokan lewat id akan gagal diam-diam.
-- Mode pilih: selama aktif, hanya tab `Drafts` yang dirender, strip disembunyikan, dan kisi menampilkan draf saja. Pos terbit tidak pernah bisa dihapus atau diterbitkan ulang, jadi menawarkan dua tab lain hanya akan mengundang pilihan yang tidak bisa dijalankan. `Cancel` mengembalikan tab yang dibuka sebelumnya.
+- Mode pilih: selama aktif, ketiga tab (`All`, `Published`, `Drafts`) tetap tersedia sehingga operator dapat menghapus draf maupun pos terbit secara massal; tombol `Done` (dan ikon tutup pada bar lengket) mengakhiri mode pilih.
 - Selama memilih, seluruh kartu menjadi area pilih: menekan gambar memilih kartu itu dan tidak membuka dialog. Kotak centang di pojok kiri atas adalah penanda, bukan satu-satunya sasaran klik. Kartu menyembunyikan pil status dan chip tengahnya karena tugasnya sedang memilih.
-- `Select all` hanya memilih kartu yang sedang terlihat, tidak menyentuh baris yang masih di balik `Load more`, sehingga angkanya selalu sama dengan yang bisa dihitung pembaca.
-- `Delete selected` bekerja pada irisan draf dan nonaktif bila tidak ada draf terpilih. Tidak ada aksi terbit massal di toolbar ini: penerbitan dimulai dari Create. Hapus massal memakai dialog konfirmasi yang sama dengan judul menyesuaikan jumlah. Hapus memanggil endpoint JSON lewat `fetch`, lalu memuat ulang props, sehingga daftar tidak pernah berbeda dari data server.
+- `Select all` memilih seluruh kartu yang cocok dengan filter aktif pada tab yang dibuka (termasuk baris di balik `Load more`).
+- `Delete selected` nonaktif bila tidak ada kartu terpilih dan memakai dialog konfirmasi yang menyebut jumlah draf serta pos terbit yang akan dihapus. Tidak ada aksi terbit massal di toolbar ini: penerbitan dimulai dari Create. Hapus memanggil endpoint JSON lewat `fetch`, lalu memuat ulang props, sehingga daftar tidak pernah berbeda dari data server.
 
 ### Alur Schedule
 
@@ -433,21 +433,21 @@ Dengan `All time`, kisi dan KPI memuat seluruh pos terbit, sedangkan grafik teta
 
 ### Alur Sentiment
 
-Sentiment menjawab satu pertanyaan: bagaimana Instagram membicarakan keyword ini, dan sudut apa yang bisa ditulis redaksi. Halaman ini bukan monitor merek dan bukan analitik tren; setiap baris adalah hasil pencarian berbayar yang disimpan, dibatasi sepuluh post berita paling relevan.
+Sentiment menjawab satu pertanyaan: sudut apa yang bisa ditulis redaksi dari satu post sosial media atau artikel web yang ditempel operator. Halaman ini bekerja berbasis **Paste URL** (`SentimentUrlBar`), bukan pencarian keyword massal.
 
 | Bagian | Ketentuan |
 | --- | --- |
-| Panel cari | Satu label `Search posts by keyword`, kolom dengan ikon kaca pembesar, tombol `Search` setinggi 44px, dan chip keyword yang pernah dicari |
-| Ringkasan | `Posts mentioning “keyword”`, maksimum 10 post berita teratas, jumlah Positive dan Negative dengan ikon tren |
-| Kisi | Empat kolom di desktop, dua di tablet, satu di ponsel; kartu memuat gambar 4:3, badge kelas kiri atas, handle, potongan caption, like, komentar, dan umur post |
-| Dialog | Handle dan metadata di kepala, blok badge kelas, cover, caption, alasan kelas, baris horizontal akun + Slides, dan dua tombol stance; satu kolom `max-w-2xl` |
-| Keadaan | Kosong sebelum pencarian, memuat berupa kisi kerangka, galat di bawah kolom cari, terisi berupa kisi |
+| Panel tempel URL | Satu label `Post or article URL`, kolom input `type="url"` (`noValidate` pada form) dengan ikon tautan, dan tombol `Scrape post` setinggi 44px |
+| Kisi riwayat | Empat kolom di desktop, dua di tablet, satu di ponsel; kartu memuat media/video hasil scrape, ikon platform (Instagram, TikTok, YouTube, X, Facebook, Threads, Web), handle/sumber, potongan caption, dan umur post |
+| Dialog detail | Handle dan metadata di kepala, media/video, caption, pemilih akun + Slides (1–5), dan dua tombol stance `Contra`/`Pro`; satu kolom `max-w-2xl` |
+| Keadaan | Kosong sebelum ada URL yang di-scrape, memuat saat tombol menampilkan `Scraping…`, galat satu kalimat `role="alert"` di bawah kolom, terisi berupa kisi riwayat |
 
 Aturan alur Sentiment:
 
-- Pencarian adalah mutasi berbayar, bukan pemuatan halaman. Chip keyword membuka tautan `?keyword=` tanpa memanggil penyedia; pencarian baru memanggil `POST /api/v1/sentiment-searches` lalu mengunjungi halaman dengan keyword dari jawaban server.
-- Hasil dibatasi sepuluh post. Sebelum ranking, `KeywordGate` memastikan caption menyebut keyword dan `NewsGate` membuang iklan, jual beli, undangan acara, dan postingan pribadi. Hanya 30 hari terakhir yang dihitung, lalu diurutkan dengan `likes + 2 × comments` dan tanggal terbaru.
-- Selama pencarian berjalan, tombol `Search` nonaktif dan kisi diganti kerangka. Galat validasi 422 atau kegagalan penyedia tampil sebagai satu kalimat `role="alert"` di bawah kolom, bukan banner terpisah.
+- Scrape adalah mutasi eksplisit lewat `POST /api/v1/sentiment-posts`, bukan pemuatan halaman; membuka halaman tidak membelanjakan kuota penyedia.
+- Menekan `Scrape post` saat kolom kosong menampilkan `Paste a post or article URL first.` dalam `role="alert"`. URL tidak valid (`http:`/`https:`) langsung menampilkan galat satu kalimat `role="alert"` di bawah kolom tanpa terblokir validasi bawaan browser.
+- Selama scrape berjalan, tombol `Scrape post` nonaktif dengan label `Scraping…`. Galat validasi 422 atau kegagalan penyedia tampil sebagai satu kalimat `role="alert"` di bawah kolom, bukan banner terpisah.
+- Pencarian keyword massal tidak termasuk dalam cakupan modul Sentiment tahap ini.
 - Badge kelas selalu memuat teks dan ikon, bukan warna saja. Positive memakai `bg-brand text-brand-foreground`, Negative memakai `bg-destructive/10 text-destructive`.
 - Kartu adalah satu tombol dengan nama aksesibel berisi handle, kelas, dan potongan caption. Hover mengangkat kartu 2px dan memperbesar gambar 1.02; `prefers-reduced-motion` mematikan keduanya.
 - Dialog hanya satu lapisan. Dua kolom `Contra` dan `Pro` selalu tampil sejajar, karena keduanya pembanding, bukan tab. Kolom yang sesuai kelas ditandai `Suggested`, bukan dikunci; kedua tombol selalu aktif.
