@@ -3,7 +3,9 @@ import { useState } from 'react'
 import { SidebarSimpleIcon } from '@phosphor-icons/react'
 import { usePage } from '@inertiajs/react'
 
+import { useLocale } from '@/components/LocaleProvider'
 import CommandPalette from '@/components/layout/CommandPalette'
+import LanguageToggle from '@/components/layout/LanguageToggle'
 import ModeToggle from '@/components/layout/ModeToggle'
 import PlatformFlyout from '@/components/simedia/PlatformFlyout'
 import ProfileMenu from '@/components/shared/ProfileMenu'
@@ -23,6 +25,7 @@ const CreateIcon = createItem?.icon
  */
 const Header = ({ sidebarPinned, onToggleSidebar }: { sidebarPinned: boolean; onToggleSidebar: () => void }) => {
   const { url } = usePage()
+  const { t } = useLocale()
   const [createOpen, setCreateOpen] = useState(false)
   const active = createItem ? isItemActive(createItem, url.split('?')[0]) : false
 
@@ -33,7 +36,7 @@ const Header = ({ sidebarPinned, onToggleSidebar }: { sidebarPinned: boolean; on
           type='button'
           variant='ghost'
           size='icon'
-          aria-label={sidebarPinned ? 'Close sidebar' : 'Open sidebar'}
+          aria-label={sidebarPinned ? t('Close sidebar') : t('Open sidebar')}
           aria-pressed={sidebarPinned}
           onClick={onToggleSidebar}
           className='text-foreground mr-auto hidden size-10 rounded-full md:inline-flex'
@@ -52,7 +55,7 @@ const Header = ({ sidebarPinned, onToggleSidebar }: { sidebarPinned: boolean; on
                 type='button'
                 variant='ghost'
                 size='icon'
-                aria-label='Create content'
+                aria-label={t('Create content')}
                 className='text-foreground mr-auto size-11 rounded-full md:hidden'
               />
             }
@@ -61,6 +64,7 @@ const Header = ({ sidebarPinned, onToggleSidebar }: { sidebarPinned: boolean; on
           </PlatformFlyout>
         ) : null}
 
+        <LanguageToggle />
         <CommandPalette />
         <ModeToggle />
         <ProfileMenu />

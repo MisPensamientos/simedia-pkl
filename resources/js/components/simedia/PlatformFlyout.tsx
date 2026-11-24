@@ -1,4 +1,5 @@
 import { Popover as PopoverPrimitive } from '@base-ui/react/popover'
+import { useLocale } from '@/components/LocaleProvider'
 import { useCreate } from '@/components/simedia/create/CreateProvider'
 
 import { platforms } from '@/configs/platforms'
@@ -43,6 +44,7 @@ export const PlatformFlyout = ({
   container?: HTMLElement | null
 }) => {
   const { openCreate } = useCreate()
+  const { t } = useLocale()
 
   const choose = (platform: Platform): void => {
     if (platform.readOnly) {
@@ -86,7 +88,7 @@ export const PlatformFlyout = ({
                 <platform.icon aria-hidden='true' className='size-4 shrink-0' />
                 <span className='min-w-0 flex-1 truncate'>{platform.label}</span>
                 {platform.readOnly ? (
-                  <span className='text-muted-foreground shrink-0 text-[11px]'>Read only</span>
+                  <span className='text-muted-foreground shrink-0 text-[11px]'>{t('Read only')}</span>
                 ) : null}
               </button>
             ))}

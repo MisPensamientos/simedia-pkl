@@ -1,4 +1,5 @@
 import BackgroundPaths from '@/components/kokonutui/background-paths'
+import { useLocale } from '@/components/LocaleProvider'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card'
@@ -27,6 +28,7 @@ type LoginForm = {
  * sign-in, password reset, account creation, a "keep me logged in" box) stay absent.
  */
 const Login = ({ status }: { status?: string | null }) => {
+  const { t } = useLocale()
   const { data, setData, post, processing, errors, clearErrors } = useForm<LoginForm>({
     email: '',
     password: '',
@@ -72,9 +74,9 @@ const Login = ({ status }: { status?: string | null }) => {
         <Card className='gap-0'>
           <CardHeader className='gap-1.5 pb-4'>
             <CardTitle>
-              <h1 className='font-heading m-0 text-2xl leading-8 font-semibold tracking-tight'>Sign in</h1>
+              <h1 className='font-heading m-0 text-2xl leading-8 font-semibold tracking-tight'>{t('Sign in')}</h1>
             </CardTitle>
-            <CardDescription>Enter your email and password to continue.</CardDescription>
+            <CardDescription>{t('Enter your email and password to continue.')}</CardDescription>
           </CardHeader>
 
           <CardContent>
@@ -87,12 +89,12 @@ const Login = ({ status }: { status?: string | null }) => {
             {tooManyAttempts && (
               <Alert variant='destructive' className='mb-4'>
                 <Warning />
-                <AlertDescription>Too many attempts. Wait a moment and try again.</AlertDescription>
+                <AlertDescription>{t('Too many attempts. Wait a moment and try again.')}</AlertDescription>
               </Alert>
             )}
             <form onSubmit={submit} className='flex flex-col gap-4'>
               <div className='flex flex-col gap-2'>
-                <Label htmlFor='email'>Email</Label>
+                <Label htmlFor='email'>{t('Email')}</Label>
                 <Input
                   id='email'
                   name='email'
@@ -118,7 +120,7 @@ const Login = ({ status }: { status?: string | null }) => {
               </div>
 
               <div className='flex flex-col gap-2'>
-                <Label htmlFor='password'>Password</Label>
+                <Label htmlFor='password'>{t('Password')}</Label>
                 <InputGroup className='h-11 w-full min-w-0 rounded-lg'>
                   <InputGroupInput
                     id='password'
@@ -126,7 +128,7 @@ const Login = ({ status }: { status?: string | null }) => {
                     type={showPassword ? 'text' : 'password'}
                     autoComplete='current-password'
                     required
-                    placeholder='Enter your password'
+                    placeholder={t('Enter your password')}
                     value={data.password}
                     onChange={(event) => {
                       setData('password', event.target.value)
@@ -141,7 +143,7 @@ const Login = ({ status }: { status?: string | null }) => {
                       type='button'
                       size='icon-sm'
                       onClick={() => setShowPassword((current) => !current)}
-                      aria-label={showPassword ? 'Hide password' : 'Show password'}
+                      aria-label={showPassword ? t('Hide password') : t('Show password')}
                       aria-pressed={showPassword}
                     >
                       {showPassword ? <EyeSlash /> : <Eye />}
@@ -156,14 +158,14 @@ const Login = ({ status }: { status?: string | null }) => {
               </div>
 
               <Button type='submit' disabled={processing} className='mt-2 h-11 w-full'>
-                {processing ? 'Signing in…' : 'Sign in'}
+                {processing ? t('Signing in…') : t('Sign in')}
               </Button>
             </form>
           </CardContent>
 
           <CardFooter className='border-border/60 mt-(--card-spacing) border-t pt-4'>
             <p className='text-muted-foreground text-xs'>
-              Accounts are created by the workspace operator. Contact them if you need access.
+              {t('Accounts are created by the workspace operator. Contact them if you need access.')}
             </p>
           </CardFooter>
         </Card>

@@ -12,6 +12,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger
 } from '@/components/ui/dropdown-menu'
+import { useLocale } from '@/components/LocaleProvider'
 import { Button } from '@/components/ui/button'
 
 export type AuthUser = {
@@ -30,6 +31,7 @@ const initials = (name: string): string =>
 /** Signed-in identity from the shared `auth.user` prop, plus the only account action that exists. */
 const ProfileMenu = () => {
   const { auth } = usePage<{ auth: { user: AuthUser | null } }>().props
+  const { t } = useLocale()
   const user = auth?.user
 
   if (!user) {
@@ -44,7 +46,7 @@ const ProfileMenu = () => {
             variant='ghost'
             size='icon'
             className='size-11 rounded-full sm:size-9'
-            aria-label='Open account menu'
+            aria-label={t('Open account menu')}
           />
         }
       >
@@ -65,7 +67,7 @@ const ProfileMenu = () => {
 
         <DropdownMenuItem variant='destructive' className='cursor-pointer' onClick={() => router.post('/logout')}>
           <SignOutIcon />
-          <span>Sign out</span>
+          <span>{t('Sign out')}</span>
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>

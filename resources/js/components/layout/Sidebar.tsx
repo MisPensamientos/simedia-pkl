@@ -2,6 +2,7 @@
 
 import { useState } from 'react'
 
+import { useLocale } from '@/components/LocaleProvider'
 import { useCreate } from '@/components/simedia/create/CreateProvider'
 
 import { Link } from '@inertiajs/react'
@@ -77,6 +78,7 @@ const collapsedLabelClass = cn(
  */
 const SidebarNav = ({ pathname, pinned }: { pathname: string; pinned: boolean }) => {
   const { isOpen } = useCreate()
+  const { t, tText } = useLocale()
   const [createOpen, setCreateOpen] = useState(false)
   const labelClass = pinned ? 'min-w-0 truncate max-w-48! transition-[max-width] duration-200 ease-linear' : collapsedLabelClass
   const pinnedRow = pinned ? 'group-data-[collapsible=icon]:w-full! group-data-[collapsible=icon]:p-2!' : undefined
@@ -145,14 +147,14 @@ const SidebarNav = ({ pathname, pinned }: { pathname: string; pinned: boolean })
                             // the only moment the rail can show Create as engaged; the bold stroke
                             // follows it.
                             isActive={active || createOpen || isOpen}
-                            aria-label='Create content'
+                            aria-label={t('Create content')}
                           />
                         }
                       >
                         <span className={iconColumnClass} aria-hidden='true'>
                           <item.icon size={20} weight={createIconWeight(active || createOpen || isOpen)} />
                         </span>
-                        <span className={labelClass}>{item.label}</span>
+                        <span className={labelClass}>{tText(item.label)}</span>
                       </PlatformFlyout>
                     </SidebarMenuItem>
                   )
@@ -168,7 +170,7 @@ const SidebarNav = ({ pathname, pinned }: { pathname: string; pinned: boolean })
                       <span className={iconColumnClass} aria-hidden='true'>
                         <item.icon size={20} weight={active ? 'fill' : 'regular'} />
                       </span>
-                      <span className={labelClass}>{item.label}</span>
+                      <span className={labelClass}>{tText(item.label)}</span>
                     </SidebarMenuButton>
                   </SidebarMenuItem>
                 )

@@ -5,6 +5,7 @@ import { useState } from 'react'
 import { DotsThreeOutlineIcon } from '@phosphor-icons/react'
 import { Link, usePage } from '@inertiajs/react'
 
+import { useLocale } from '@/components/LocaleProvider'
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { bottomNavItems, isItemActive, moreNavItems } from '@/configs/navConfig'
 import { cn } from '@/lib/utils'
@@ -18,6 +19,7 @@ const itemClass = (active: boolean): string =>
 /** Navigation below 768px: four primary destinations plus a More sheet for the rest. */
 const BottomNav = () => {
   const { url } = usePage()
+  const { t, tText } = useLocale()
   const pathname = url.split('?')[0]
   const [moreOpen, setMoreOpen] = useState(false)
   const moreActive = moreNavItems.some((item) => isItemActive(item, pathname))
@@ -25,7 +27,7 @@ const BottomNav = () => {
   return (
     <>
       <nav
-        aria-label='Primary navigation'
+        aria-label={t('Primary navigation')}
         className='bg-background fixed inset-x-0 bottom-0 z-40 border-t md:hidden'
         style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
       >
@@ -37,7 +39,7 @@ const BottomNav = () => {
               <li key={item.href} className='flex-1'>
                 <Link href={item.href} aria-current={active ? 'page' : undefined} className={itemClass(active)}>
                   <item.icon size={20} weight={active ? 'fill' : 'regular'} className='shrink-0' />
-                  <span className='text-[0.625rem] leading-none'>{item.label}</span>
+                  <span className='text-[0.625rem] leading-none'>{tText(item.label)}</span>
                 </Link>
               </li>
             )
@@ -45,14 +47,14 @@ const BottomNav = () => {
           <li className='flex-1'>
             <button
               type='button'
-              aria-label='More destinations'
+              aria-label={t('More destinations')}
               aria-haspopup='dialog'
               aria-expanded={moreOpen}
               onClick={() => setMoreOpen(true)}
               className={itemClass(moreActive)}
             >
               <DotsThreeOutlineIcon size={20} weight={moreActive ? 'fill' : 'regular'} className='shrink-0' />
-              <span className='text-[0.625rem] leading-none'>More</span>
+              <span className='text-[0.625rem] leading-none'>{t('More')}</span>
             </button>
           </li>
         </ul>
@@ -61,7 +63,7 @@ const BottomNav = () => {
       <Sheet open={moreOpen} onOpenChange={setMoreOpen}>
         <SheetContent side='bottom' className='pb-[max(1rem,env(safe-area-inset-bottom))] md:hidden'>
           <SheetHeader>
-            <SheetTitle>More destinations</SheetTitle>
+            <SheetTitle>{t('More destinations')}</SheetTitle>
           </SheetHeader>
           <div className='grid grid-cols-2 gap-2 px-4 pb-2'>
             {moreNavItems.map((item) => {
@@ -79,7 +81,7 @@ const BottomNav = () => {
                   )}
                 >
                   <item.icon aria-hidden='true' size={18} weight={active ? 'fill' : 'regular'} />
-                  <span className='truncate'>{item.label}</span>
+                  <span className='truncate'>{tText(item.label)}</span>
                 </Link>
               )
             })}
