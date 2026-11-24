@@ -54,3 +54,22 @@ test('logout ends the session', function () {
     $this->actingAs(User::factory()->create())->post('/logout')->assertRedirect('/login');
     $this->assertGuest();
 });
+
+test('inertia logout forces a full redirect to login so Back cannot restore protected pages', function () {
+    $this->actingAs(User::factory()->create())
+        ->withHeader('X-Inertia', 'true')
+        ->post('/logout')
+        ->assertStatus(409)
+        ->assertHeader('X-Inertia-Location', route('login'));
+
+    $this->assertGuest();
+});
+
+test('authenticated responses carry no-store cache headers', function () {
+    $response = $this->actingAs(User::factory()->create())->get('/simedia/home');
+
+    $response->assertOk();
+    expect($response->headers->get('Cache-Control'))
+        ->toContain('no-store')
+        ->toContain('no-cache');
+});
