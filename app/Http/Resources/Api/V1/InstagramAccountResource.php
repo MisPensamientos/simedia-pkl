@@ -32,7 +32,7 @@ class InstagramAccountResource extends JsonResource
             // of null.
             'template_id' => $this->template_id,
             'platform' => $this->platform,
-            'profile_picture_url' => $this->profile_picture_url,
+            'profile_picture_url' => $this->publicProfilePictureUrl(),
             'ig_user_id' => $this->ig_user_id,
             'connected' => $this->isConnected(),
             'status' => $this->status,

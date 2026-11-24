@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 
-import { FlipHorizontalIcon, XIcon } from '@phosphor-icons/react'
+import { FlipHorizontalIcon, SpinnerGapIcon, XIcon } from '@phosphor-icons/react'
 
 import CardFlip from '@/components/kokonutui/card-flip'
 import { AccountAvatar } from '@/components/simedia/accounts/AccountAvatar'
@@ -33,15 +33,19 @@ import { cn } from '@/lib/utils'
 export const AccountDetailDialog = ({
   account,
   templates = [],
+  verifying = false,
   onOpenChange,
   onToggleConnection,
+  onVerifyConnection,
   onChangeTemplate
 }: {
   account: AccountRow | null
   templates?: NarviaTemplate[]
+  verifying?: boolean
   onOpenChange: (open: boolean) => void
   /** Flips the account's connection state; the page owns the value and every read of it. */
   onToggleConnection?: (id: number) => void
+  onVerifyConnection?: (id: number) => void
   onChangeTemplate?: (account: AccountRow) => void
 }) => {
   const [flipped, setFlipped] = useState(false)
@@ -143,22 +147,37 @@ export const AccountDetailDialog = ({
       </ScrollArea>
 
       {/* The status sits in the header, so the action that changes it sits at the foot of the card. */}
-      {onToggleConnection ? (
-        <div className='bg-muted/60 shrink-0 border-t px-5 py-4'>
-          {account.connected ? (
+      {onToggleConnection || onVerifyConnection ? (
+        <div className='bg-muted/60 flex shrink-0 flex-col gap-2 border-t px-5 py-4'>
+          {account.connected && onVerifyConnection ? (
             <Button
               type='button'
-              variant='outline'
-              onClick={() => onToggleConnection(account.id)}
-              className='text-destructive hover:text-destructive w-full'
+              variant='secondary'
+              disabled={verifying}
+              onClick={() => onVerifyConnection(account.id)}
+              className='w-full'
             >
-              Disconnect
+              {verifying ? <SpinnerGapIcon aria-hidden='true' className='animate-spin' /> : null}
+              {verifying ? 'Verifying…' : 'Verify connection'}
             </Button>
-          ) : (
-            <Button type='button' onClick={() => onToggleConnection(account.id)} className='w-full'>
-              Connect again
-            </Button>
-          )}
+          ) : null}
+          {onToggleConnection ? (
+            account.connected ? (
+              <Button
+                type='button'
+                variant='outline'
+                disabled={verifying}
+                onClick={() => onToggleConnection(account.id)}
+                className='text-destructive hover:text-destructive w-full'
+              >
+                Disconnect
+              </Button>
+            ) : (
+              <Button type='button' onClick={() => onToggleConnection(account.id)} className='w-full'>
+                Connect again
+              </Button>
+            )
+          ) : null}
         </div>
       ) : null}
     </div>

@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Services\Composio\AccountAvatarMirror;
 use Database\Factories\InstagramAccountFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
@@ -77,6 +78,21 @@ class InstagramAccount extends Model
         return str_starts_with((string) $this->username, '@')
             ? (string) $this->username
             : '@'.($this->username ?? '');
+    }
+
+    /**
+     * Safe avatar URL for browser rendering.
+     *
+     * Legacy rows may still contain signed Meta CDN URLs (`scontent-*.cdninstagram.com`) that
+     * expire with HTTP 403; withholding them lets the UI fall back cleanly without console errors.
+     */
+    public function publicProfilePictureUrl(): ?string
+    {
+        if (AccountAvatarMirror::isEphemeralCdnUrl($this->profile_picture_url)) {
+            return null;
+        }
+
+        return $this->profile_picture_url;
     }
 
     /**

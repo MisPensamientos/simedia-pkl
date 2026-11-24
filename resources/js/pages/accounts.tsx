@@ -76,6 +76,7 @@ const Accounts = () => {
   const { accounts, provinces, customTemplates } = usePage<AccountsPageProps>().props
   const [selectedId, setSelectedId] = useState<number | null>(null)
   const [busy, setBusy] = useState(false)
+  const [verifyingId, setVerifyingId] = useState<number | null>(null)
   const [setupAccountId, setSetupAccountId] = useState<number | null>(null)
   const [editingTemplateAccountId, setEditingTemplateAccountId] = useState<number | null>(null)
 
@@ -121,6 +122,35 @@ const Accounts = () => {
     } catch {
       toast.error('The account could not be connected. Check your connection and try again.')
       setBusy(false)
+    }
+  }
+
+  const verifyConnection = async (id: number) => {
+    setVerifyingId(id)
+
+    try {
+      const payload = await apiRequest('POST', `/api/v1/instagram-accounts/${id}/verify`, {})
+
+      if (!payload.ok) {
+        toast.error(apiReason(payload, 'The account could not be verified.'))
+
+        return
+      }
+
+      const connectedNow = payload.data?.connected === true
+      const lastError = typeof payload.data?.last_error === 'string' ? payload.data.last_error : null
+
+      if (connectedNow) {
+        toast.success('Connection verified.')
+      } else {
+        toast.error(lastError ?? 'The Instagram connection needs to be reconnected.')
+      }
+
+      router.reload()
+    } catch {
+      toast.error('The account could not be verified. Check your connection and try again.')
+    } finally {
+      setVerifyingId(null)
     }
   }
 
@@ -298,6 +328,7 @@ const Accounts = () => {
                 {rows.map((row) => (
                   <tr
                     key={row.id}
+                    role='button'
                     tabIndex={0}
                     aria-label={`View ${row.handle} details`}
                     onClick={() => setSelectedId(row.id)}
@@ -341,8 +372,10 @@ const Accounts = () => {
         <AccountDetailDialog
           account={selected}
           templates={customTemplates}
+          verifying={selected !== null && verifyingId === selected.id}
           onOpenChange={(open) => !open && setSelectedId(null)}
           onToggleConnection={toggleConnection}
+          onVerifyConnection={verifyConnection}
           onChangeTemplate={(account) => {
             setSelectedId(null)
             setEditingTemplateAccountId(account.id)

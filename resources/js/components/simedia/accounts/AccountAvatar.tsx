@@ -1,3 +1,5 @@
+import { useEffect, useState } from 'react'
+
 import { UserIcon } from '@phosphor-icons/react'
 
 import { cn } from '@/lib/utils'
@@ -12,8 +14,23 @@ export const AccountAvatar = ({
   className?: string
   iconClassName?: string
 }) => {
-  if (src) {
-    return <img src={src} alt='' decoding='async' loading='lazy' className={cn('shrink-0 rounded-full object-cover', className)} />
+  const [failed, setFailed] = useState(false)
+
+  useEffect(() => {
+    setFailed(false)
+  }, [src])
+
+  if (src && !failed) {
+    return (
+      <img
+        src={src}
+        alt=''
+        decoding='async'
+        loading='lazy'
+        onError={() => setFailed(true)}
+        className={cn('shrink-0 rounded-full object-cover', className)}
+      />
+    )
   }
 
   return (

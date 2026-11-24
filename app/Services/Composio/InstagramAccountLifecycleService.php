@@ -36,7 +36,19 @@ class InstagramAccountLifecycleService
         private readonly ComposioClient $client,
         private readonly InstagramIdentityResolver $identities,
         private readonly ComposioUserIdResolver $userIds,
+        private readonly ?AccountAvatarMirror $avatars = null,
     ) {}
+
+    private function mirrorAvatar(?string $incoming, ?string $fallback = null): ?string
+    {
+        $mirrored = ($this->avatars ?? new AccountAvatarMirror)->mirror($incoming);
+
+        if ($mirrored !== null) {
+            return $mirrored;
+        }
+
+        return AccountAvatarMirror::isEphemeralCdnUrl($fallback) ? null : $fallback;
+    }
 
     /**
      * @return array{connected_account_id: string, redirect_url: ?string, expires_at: ?string}
@@ -167,7 +179,7 @@ class InstagramAccountLifecycleService
                 $existing->fill([
                     'ig_user_id' => $identity['ig_user_id'],
                     'username' => $identity['username'],
-                    'profile_picture_url' => $identity['profile_picture_url'] ?: $existing->profile_picture_url,
+                    'profile_picture_url' => $this->mirrorAvatar($identity['profile_picture_url'], $existing->profile_picture_url),
                     'status' => InstagramAccount::STATUS_CONNECTED,
                     'external_status' => $externalStatus,
                     'connected_at' => $existing->connected_at ?? now(),
@@ -189,7 +201,7 @@ class InstagramAccountLifecycleService
                 'connected_account_id' => $connectedAccountId,
                 'ig_user_id' => $identity['ig_user_id'],
                 'username' => $identity['username'],
-                'profile_picture_url' => $identity['profile_picture_url'],
+                'profile_picture_url' => $this->mirrorAvatar($identity['profile_picture_url']),
                 'status' => InstagramAccount::STATUS_CONNECTED,
                 'external_status' => $externalStatus,
                 'connected_at' => now(),
@@ -253,7 +265,7 @@ class InstagramAccountLifecycleService
             $account->fill([
                 'ig_user_id' => $identity['ig_user_id'],
                 'username' => $identity['username'],
-                'profile_picture_url' => $identity['profile_picture_url'] ?: $account->profile_picture_url,
+                'profile_picture_url' => $this->mirrorAvatar($identity['profile_picture_url'], $account->profile_picture_url),
                 'status' => InstagramAccount::STATUS_CONNECTED,
                 'external_status' => $externalStatus,
                 'last_verified_at' => now(),
@@ -390,7 +402,7 @@ class InstagramAccountLifecycleService
             'connected_account_id' => $connectedAccountId,
             'ig_user_id' => $identity['ig_user_id'],
             'username' => $identity['username'],
-            'profile_picture_url' => $identity['profile_picture_url'] ?: $existing->profile_picture_url,
+            'profile_picture_url' => $this->mirrorAvatar($identity['profile_picture_url'], $existing->profile_picture_url),
             'status' => InstagramAccount::STATUS_CONNECTED,
             'external_status' => $externalStatus,
             'connected_at' => $existing->connected_at ?? now(),

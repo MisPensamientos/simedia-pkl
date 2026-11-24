@@ -37,7 +37,7 @@ class AccountRowResource extends JsonResource
             'location' => (string) ($this->location ?? ''),
             'templateId' => (string) ($this->template_id ?? 'simedia-single-portal'),
             'platform' => $this->platform,
-            'profilePictureUrl' => $this->profile_picture_url,
+            'profilePictureUrl' => $this->publicProfilePictureUrl(),
             'connected' => $this->isConnected(),
             'mockSecret' => self::PLACEHOLDER_SECRET,
             'connectedAt' => $this->connected_at?->toIso8601String(),
