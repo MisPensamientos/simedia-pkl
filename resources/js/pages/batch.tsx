@@ -562,6 +562,9 @@ const BatchPage = ({
             <div className='grid gap-3 sm:grid-cols-2'>
               {history.map((batch) => {
                 const percentage = batch.total === 0 ? 0 : Math.round(((batch.completed + batch.failed) / batch.total) * 100)
+                const formatMeta = batch.format === 'Carousel'
+                  ? `Carousel${batch.slide_count ? ` · ${batch.slide_count} slides` : ''}`
+                  : batch.format ?? null
 
                 return (
                   <button
@@ -573,7 +576,10 @@ const BatchPage = ({
                     <div className='flex items-start justify-between gap-2'>
                       <div className='flex min-w-0 flex-col gap-0.5'>
                         <span className='truncate text-sm font-medium'>{batch.title}</span>
-                        <span className='text-muted-foreground text-xs'>{batch.created_at === null ? 'Unknown time' : relativeTime(batch.created_at)}</span>
+                        <span className='text-muted-foreground text-xs'>
+                          {batch.created_at === null ? 'Unknown time' : relativeTime(batch.created_at)}
+                          {formatMeta !== null ? ` · ${formatMeta}` : ''}
+                        </span>
                       </div>
                       <Badge variant={batch.status === 'failed' ? 'destructive' : 'outline'}>{batchStatusLabel(batch.status)}</Badge>
                     </div>

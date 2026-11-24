@@ -36,6 +36,7 @@ export type BatchItem = {
 export type BatchRun = {
   id: number
   title: string
+  format?: string | null
   status: string
   total: number
   completed: number

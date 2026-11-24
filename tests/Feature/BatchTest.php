@@ -349,5 +349,30 @@ test('batch creation validates image_style for carousels', function () {
             'reference_label' => 'National story',
         ]],
     ])->assertCreated()
+        ->assertJsonPath('data.format', 'Carousel')
+        ->assertJsonPath('data.slide_count', 3)
         ->assertJsonPath('data.image_style', ImageStyle::FilmNoir->value);
+});
+
+test('the batch page exposes format and slide count on recent batches', function () {
+    $user = User::factory()->create();
+    ContentBatch::create([
+        'user_id' => $user->id,
+        'title' => 'Morning carousel batch',
+        'reference_type' => 'national',
+        'reference_label' => 'Morning national story',
+        'format' => 'Carousel',
+        'slide_count' => 4,
+        'status' => 'completed',
+        'total' => 2,
+        'completed' => 2,
+        'failed' => 0,
+    ]);
+
+    $this->actingAs($user)
+        ->get('/simedia/batch')
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page
+            ->where('batches.0.format', 'Carousel')
+            ->where('batches.0.slide_count', 4));
 });

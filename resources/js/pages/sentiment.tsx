@@ -62,6 +62,22 @@ const Sentiment = () => {
       return
     }
 
+    let parsed: URL
+
+    try {
+      parsed = new URL(url)
+    } catch {
+      setError('Enter a valid http or https URL.')
+
+      return
+    }
+
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+      setError('Enter a valid http or https URL.')
+
+      return
+    }
+
     setScraping(true)
     setError(null)
 

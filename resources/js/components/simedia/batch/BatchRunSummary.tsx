@@ -38,10 +38,17 @@ export const BatchRunSummary = ({
       ? nationalReference === null ? 'Choose a national reference' : null
       : missing === null ? null : `Assign a reference to ${missing.handle}`
   const formatLabel = format === 'Carousel' ? `Carousel · ${slideCount} slides` : 'Single Image'
+  const reasonId = 'batch-run-reason'
 
   const cta = (
     <>
-      <Button className='w-full' onClick={onStart} disabled={busy || !ready}>
+      <Button
+        className='w-full'
+        onClick={onStart}
+        disabled={busy || !ready}
+        title={!ready && reason ? reason : undefined}
+        aria-describedby={!ready && reason ? reasonId : undefined}
+      >
         {busy ? <SpinnerGapIcon aria-hidden='true' className='animate-spin' /> : <SparkleIcon aria-hidden='true' />}
         Generate {selectedAccounts.length || ''} draft{selectedAccounts.length === 1 ? '' : 's'}
       </Button>
@@ -84,7 +91,7 @@ export const BatchRunSummary = ({
           </ul>
         )}
 
-        <p className={cn('mt-4 rounded-lg px-3 py-2 text-xs leading-5', ready ? 'bg-brand/10 text-brand' : 'bg-muted text-muted-foreground')}>
+        <p id={reasonId} className={cn('mt-4 rounded-lg px-3 py-2 text-xs leading-5', ready ? 'bg-brand/10 text-brand' : 'bg-muted text-muted-foreground')}>
           {ready ? `Ready to generate ${selectedAccounts.length} draft${selectedAccounts.length === 1 ? '' : 's'}` : reason}
         </p>
 

@@ -294,23 +294,28 @@
 }
 
 /* Touch targets: the compact desktop controls are too small for a thumb on phones. */
+:root {
+  --touch-target-min: 2.75rem;
+}
+
 @media (max-width: 767px) {
   main button,
   [role='dialog'] button,
   [data-slot='button'] {
-    min-height: 2.75rem;
+    min-height: var(--touch-target-min);
+    min-width: var(--touch-target-min);
   }
 
   main a[aria-label] {
-    min-height: 2.75rem;
-    min-width: 2.75rem;
+    min-height: var(--touch-target-min);
+    min-width: var(--touch-target-min);
   }
 }
 
 @media (max-width: 1023px) {
   header [data-slot='button'],
   header button {
-    min-height: 2.75rem;
-    min-width: 2.75rem;
+    min-height: var(--touch-target-min);
+    min-width: var(--touch-target-min);
   }
 }

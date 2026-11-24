@@ -571,6 +571,11 @@ export const CreateWizard = ({ accounts, account, initialDraft, contentId = null
   const goNext = async () => {
     if (!completed[step]) {
       setNoticeVisible(true)
+      const nextMissing = missingForStep(step, draft, activeTemplate)
+
+      if (nextMissing[0]) {
+        focusMissingField(nextMissing[0])
+      }
 
       return
     }
@@ -806,6 +811,11 @@ export const CreateWizard = ({ accounts, account, initialDraft, contentId = null
             Choose a photo, write the copy, then review before saving.
           </DialogDescription>
           {content}
+          <WizardValidationNotice
+            missing={missing}
+            onDismiss={() => setNoticeVisible(false)}
+            onFocusField={focusMissingField}
+          />
         </DialogContent>
       ) : (
         <Dialog open disablePointerDismissal onOpenChange={(open) => !open && requestClose()}>
@@ -823,15 +833,14 @@ export const CreateWizard = ({ accounts, account, initialDraft, contentId = null
               Choose a photo, write the copy, then review before saving.
             </DialogDescription>
             {content}
+            <WizardValidationNotice
+              missing={missing}
+              onDismiss={() => setNoticeVisible(false)}
+              onFocusField={focusMissingField}
+            />
           </DialogContent>
         </Dialog>
       )}
-
-      <WizardValidationNotice
-        missing={missing}
-        onDismiss={() => setNoticeVisible(false)}
-        onFocusField={focusMissingField}
-      />
 
       <Dialog open={confirmExit !== null} onOpenChange={(open) => !open && setConfirmExit(null)}>
         <DialogContent className='sm:max-w-sm'>

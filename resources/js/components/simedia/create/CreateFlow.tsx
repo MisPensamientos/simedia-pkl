@@ -448,13 +448,15 @@ export const CreateFlow = ({
                 // the server can queue a publication for it.
                 if (submission.action === 'publish') {
                   await apiRequest('POST', '/api/v1/contents/publish', { ids: [contentId] })
-                }
-
-                if (submission.action === 'schedule' && submission.scheduledAt) {
+                  toast.success('Publication queued.')
+                } else if (submission.action === 'schedule' && submission.scheduledAt) {
                   // The picker's value is wall-clock time in the operator's zone; the server stores UTC.
                   await apiRequest('POST', `/api/v1/contents/${contentId}/schedule`, {
                     scheduled_at: new Date(submission.scheduledAt).toISOString()
                   })
+                  toast.success('Post scheduled.')
+                } else {
+                  toast.success('Draft saved.')
                 }
 
                 onSaved(contentId)

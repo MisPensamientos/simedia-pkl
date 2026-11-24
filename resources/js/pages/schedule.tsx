@@ -85,10 +85,32 @@ const Schedule = () => {
   const [inspectingDate, setInspectingDate] = useState<string | null>(null)
   const [accountFilter, setAccountFilter] = useState<string>('all')
   const [hidePublished, setHidePublished] = useState(false)
+  const [calendarState, setCalendarState] = useState<'ready' | 'loading' | 'error'>('ready')
 
   // A reload after a write brings the server's own rows, with their real ids; the local rows it
   // replaces were stand-ins with negative ids that no later move or cancel could act on.
-  useEffect(() => setPublications(propPublications), [propPublications])
+  useEffect(() => {
+    setPublications(propPublications)
+    setCalendarState('ready')
+  }, [propPublications])
+
+  useEffect(() => {
+    const offStart = router.on('start', (event) => {
+      if (event.detail.visit.url.pathname === '/simedia/schedule') {
+        setCalendarState('loading')
+      }
+    })
+    const offSuccess = router.on('success', () => setCalendarState('ready'))
+    const offNetworkError = router.on('networkError', () => setCalendarState('error'))
+    const offHttpException = router.on('httpException', () => setCalendarState('error'))
+
+    return () => {
+      offStart()
+      offSuccess()
+      offNetworkError()
+      offHttpException()
+    }
+  }, [])
 
   const visiblePublications = useMemo(
     () =>
@@ -413,6 +435,7 @@ const Schedule = () => {
               title={title}
               today={lastDay}
               selectedDate={shownSelected}
+              state={calendarState}
               onPrevious={() => step(-1)}
               onNext={() => step(1)}
               onToday={goToday}

@@ -113,6 +113,7 @@ class ContentBatchController extends Controller
         return [
             'id' => $batch->id,
             'title' => $batch->title,
+            'format' => $batch->format,
             'status' => $batch->status,
             'total' => $batch->total,
             'slide_count' => $batch->slide_count,

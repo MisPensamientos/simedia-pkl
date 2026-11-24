@@ -35,7 +35,7 @@ class BatchController extends Controller
                 'location' => $account->location,
                 'location_id' => Provinces::idForName($account->location),
                 'template_id' => $account->template_id,
-                'profile_picture_url' => $account->profile_picture_url,
+                'profile_picture_url' => $account->publicProfilePictureUrl(),
             ])->values(),
             'news' => $newsFeed->forProvinces($provinces)->map(fn (NewsItem $item): array => [
                 'id' => $item->id,
@@ -67,6 +67,9 @@ class BatchController extends Controller
                 ->map(fn (ContentBatch $batch): array => [
                     'id' => $batch->id,
                     'title' => $batch->title,
+                    'format' => $batch->format,
+                    'slide_count' => $batch->slide_count,
+                    'image_style' => $batch->image_style,
                     'status' => $batch->status,
                     'total' => $batch->total,
                     'completed' => $batch->completed,

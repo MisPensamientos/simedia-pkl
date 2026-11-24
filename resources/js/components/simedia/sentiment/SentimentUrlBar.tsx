@@ -27,7 +27,7 @@ export const SentimentUrlBar = ({
 
   return (
     <section className='border-border bg-card flex flex-col gap-4 rounded-xl border p-4 sm:p-5'>
-      <form onSubmit={submit} className='flex flex-col gap-2 sm:flex-row sm:items-end'>
+      <form onSubmit={submit} noValidate className='flex flex-col gap-2 sm:flex-row sm:items-end'>
         <div className='flex min-w-0 grow flex-col gap-1.5'>
           <label htmlFor='sentiment-url' className='text-muted-foreground text-xs font-medium'>
             Post or article URL
@@ -49,7 +49,7 @@ export const SentimentUrlBar = ({
             />
           </div>
         </div>
-        <Button type='submit' className='h-11 shrink-0' disabled={scraping || value.trim() === ''}>
+        <Button type='submit' className='h-11 shrink-0' disabled={scraping}>
           {scraping ? <SpinnerGapIcon aria-hidden='true' className='animate-spin' /> : null}
           {scraping ? 'Scraping…' : 'Scrape post'}
         </Button>
