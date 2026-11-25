@@ -5,11 +5,13 @@ namespace App\Services\Ai;
 use App\Services\Content\ContentCopyPrompt;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Response;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Sleep;
 use RuntimeException;
 
-/** Google AI Studio (Gemini API) text client with exponential backoff and optional fallback model. */
+/** Google AI Studio (Gemini API) text client with exponential backoff, multi-model fallback, and 429 cooldown. */
 class GoogleAiTextGenerator
 {
     private const TRANSIENT_STATUSES = [429, 500, 502, 503, 504];
@@ -34,52 +36,27 @@ class GoogleAiTextGenerator
             throw new RuntimeException('Google AI Studio is not configured on this server.');
         }
 
-        $generationConfig = [
-            // 0.4 produced flat, formulaic copy; 0.7 keeps the JSON contract while letting the
-            // sentences vary. Classifiers pass a lower temperature explicitly.
-            'temperature' => $temperature ?? (float) config('services.google_ai.temperature', 0.7),
-            'maxOutputTokens' => 4096,
-            'responseMimeType' => 'application/json',
-        ];
-
-        $thinkingBudget = config('services.google_ai.thinking_budget', 0);
-
-        if (is_numeric($thinkingBudget) && (int) $thinkingBudget >= 0) {
-            $generationConfig['thinkingConfig'] = [
-                'thinkingBudget' => (int) $thinkingBudget,
-            ];
-        }
-
-        $payload = [
-            'systemInstruction' => [
-                'parts' => [['text' => $systemPrompt ?? ContentCopyPrompt::system()]],
-            ],
-            'contents' => [[
-                'role' => 'user',
-                'parts' => [['text' => json_encode($context, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)]],
-            ]],
-            'generationConfig' => $generationConfig,
-        ];
-
-        $models = [trim($primaryModel)];
-        $fallbackModel = config('services.google_ai.fallback_model');
-        if (is_string($fallbackModel) && trim($fallbackModel) !== '' && trim($fallbackModel) !== $models[0]) {
-            $models[] = trim($fallbackModel);
-        }
-
+        $models = $this->resolveModelOrder(trim($primaryModel));
         $lastException = null;
 
         foreach ($models as $index => $model) {
+            $hasFallback = $index < count($models) - 1;
+            $payload = $this->buildPayload($context, $systemPrompt, $temperature, $model);
+
             try {
                 return $this->requestModel(
                     baseUrl: trim($baseUrl),
                     apiKey: trim($apiKey),
                     model: $model,
                     payload: $payload,
+                    hasFallback: $hasFallback,
                 );
             } catch (RuntimeException $exception) {
                 $lastException = $exception;
-                $hasFallback = $index < count($models) - 1;
+
+                if (str_contains($exception->getMessage(), 'HTTP 429')) {
+                    $this->markModelRateLimited($model);
+                }
 
                 if (! $hasFallback || ! $this->isTransientFailure($exception->getMessage())) {
                     throw $exception;
@@ -91,15 +68,93 @@ class GoogleAiTextGenerator
     }
 
     /**
+     * @param  array<string, mixed>  $context
+     * @return array<string, mixed>
+     */
+    private function buildPayload(array $context, ?string $systemPrompt, ?float $temperature, string $model): array
+    {
+        $generationConfig = [
+            // 0.4 produced flat, formulaic copy; 0.7 keeps the JSON contract while letting the
+            // sentences vary. Classifiers pass a lower temperature explicitly.
+            'temperature' => $temperature ?? (float) config('services.google_ai.temperature', 0.7),
+            'maxOutputTokens' => 4096,
+            'responseMimeType' => 'application/json',
+        ];
+
+        $thinkingBudget = config('services.google_ai.thinking_budget', 0);
+
+        // Lite models are non-thinking and reject `thinkingConfig` with HTTP 400.
+        if (! $this->isLiteModel($model) && is_numeric($thinkingBudget) && (int) $thinkingBudget >= 0) {
+            $generationConfig['thinkingConfig'] = [
+                'thinkingBudget' => (int) $thinkingBudget,
+            ];
+        }
+
+        return [
+            'systemInstruction' => [
+                'parts' => [['text' => $systemPrompt ?? ContentCopyPrompt::system()]],
+            ],
+            'contents' => [[
+                'role' => 'user',
+                'parts' => [['text' => json_encode($context, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)]],
+            ]],
+            'generationConfig' => $generationConfig,
+        ];
+    }
+
+    /**
+     * Orders configured primary + fallback models, placing any model currently in 429 cooldown last.
+     *
+     * @return list<string>
+     */
+    private function resolveModelOrder(string $primaryModel): array
+    {
+        $configured = [$primaryModel];
+        $fallbackRaw = config('services.google_ai.fallback_model');
+
+        if (is_string($fallbackRaw) && trim($fallbackRaw) !== '') {
+            foreach (explode(',', $fallbackRaw) as $candidate) {
+                $trimmed = trim($candidate);
+
+                if ($trimmed !== '' && ! in_array($trimmed, $configured, true)) {
+                    $configured[] = $trimmed;
+                }
+            }
+        }
+
+        if (count($configured) <= 1) {
+            return $configured;
+        }
+
+        $ready = [];
+        $cooling = [];
+
+        foreach ($configured as $model) {
+            if ($this->isModelRateLimited($model)) {
+                $cooling[] = $model;
+            } else {
+                $ready[] = $model;
+            }
+        }
+
+        return [...$ready, ...$cooling];
+    }
+
+    /**
      * @param  array<string, mixed>  $payload
      * @return array<string, mixed>
      */
-    private function requestModel(string $baseUrl, string $apiKey, string $model, array $payload): array
-    {
+    private function requestModel(
+        string $baseUrl,
+        string $apiKey,
+        string $model,
+        array $payload,
+        bool $hasFallback,
+    ): array {
         $url = rtrim($baseUrl, '/').'/models/'.rawurlencode($model).':generateContent';
         $attempts = max(1, (int) config('services.google_ai.retry_attempts', 4));
         $baseDelayMs = max(0, (int) config('services.google_ai.retry_delay_ms', 1500));
-        $response = null;
+        $strippedThinking = false;
 
         for ($attempt = 1; $attempt <= $attempts; $attempt++) {
             try {
@@ -119,6 +174,22 @@ class GoogleAiTextGenerator
                 continue;
             }
 
+            // If a model rejects `thinkingConfig` with HTTP 400, strip it and retry once immediately.
+            if ($response->status() === 400
+                && ! $strippedThinking
+                && isset($payload['generationConfig']['thinkingConfig'])) {
+                unset($payload['generationConfig']['thinkingConfig']);
+                $strippedThinking = true;
+                $attempt--;
+
+                continue;
+            }
+
+            // On 429 when a fallback model is available, switch faster instead of exhausting all retries.
+            if ($response->status() === 429 && $hasFallback && $attempt >= 2) {
+                throw new RuntimeException('Google AI Studio rejected the request (HTTP 429).');
+            }
+
             if (in_array($response->status(), self::TRANSIENT_STATUSES, true) && $attempt < $attempts) {
                 $this->pauseMs($this->retryDelayMs($response, $baseDelayMs, $attempt));
 
@@ -126,6 +197,14 @@ class GoogleAiTextGenerator
             }
 
             if (! $response->successful()) {
+                $reason = $this->extractErrorMessage($response);
+
+                Log::warning('Google AI Studio rejected request', [
+                    'model' => $model,
+                    'status' => $response->status(),
+                    'reason' => $reason,
+                ]);
+
                 throw new RuntimeException('Google AI Studio rejected the request (HTTP '.$response->status().').');
             }
 
@@ -169,6 +248,13 @@ class GoogleAiTextGenerator
         return trim($text);
     }
 
+    private function extractErrorMessage(Response $response): string
+    {
+        $message = data_get($response->json(), 'error.message');
+
+        return is_string($message) ? mb_substr(trim($message), 0, 240) : '';
+    }
+
     /**
      * @return array<string, mixed>|null
      */
@@ -210,6 +296,32 @@ class GoogleAiTextGenerator
     {
         if ($delayMs > 0) {
             Sleep::usleep($delayMs * 1000);
+        }
+    }
+
+    private function isLiteModel(string $model): bool
+    {
+        return str_contains(strtolower($model), '-lite');
+    }
+
+    private function cooldownKey(string $model): string
+    {
+        return 'google_ai:cooldown:'.strtolower($model);
+    }
+
+    private function isModelRateLimited(string $model): bool
+    {
+        $seconds = (int) config('services.google_ai.rate_limit_cooldown_seconds', 60);
+
+        return $seconds > 0 && Cache::has($this->cooldownKey($model));
+    }
+
+    private function markModelRateLimited(string $model): void
+    {
+        $seconds = (int) config('services.google_ai.rate_limit_cooldown_seconds', 60);
+
+        if ($seconds > 0) {
+            Cache::put($this->cooldownKey($model), true, $seconds);
         }
     }
 

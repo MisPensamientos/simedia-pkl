@@ -163,3 +163,89 @@ test('GenerateContentTextJob failed hook marks a timed-out processing generation
     expect($generation->status)->toBe(AiGenerationStatus::Failed)
         ->and($generation->error)->toContain('timed out');
 });
+
+test('GoogleAiTextGenerator omits thinkingConfig for lite models and caches 429 cooldown to skip primary on next call', function () {
+    config([
+        'services.google_ai.model' => 'gemini-3.5-flash',
+        'services.google_ai.fallback_model' => 'gemini-3.5-flash-lite',
+        'services.google_ai.retry_attempts' => 3,
+        'services.google_ai.retry_delay_ms' => 0,
+        'services.google_ai.rate_limit_cooldown_seconds' => 60,
+    ]);
+
+    Http::fake([
+        '*/models/gemini-3.5-flash:generateContent' => Http::response(['error' => ['message' => 'Quota exceeded']], 429),
+        '*/models/gemini-3.5-flash-lite:generateContent' => Http::response([
+            'candidates' => [['content' => ['parts' => [['text' => '{"headline":"From Lite"}']]]]],
+        ]),
+    ]);
+
+    $generator = app(GoogleAiTextGenerator::class);
+
+    // First call hits 429 on primary, switches to lite (without thinkingConfig), and puts primary on cooldown.
+    expect($generator->generate(['topic' => 'first']))->toBe(['headline' => 'From Lite']);
+
+    // Second call skips primary completely and goes straight to lite.
+    expect($generator->generate(['topic' => 'second']))->toBe(['headline' => 'From Lite']);
+
+    Http::assertSent(fn ($request): bool => str_contains($request->url(), 'gemini-3.5-flash-lite')
+        && ! isset($request['generationConfig']['thinkingConfig']));
+
+    $primaryHits = collect(Http::recorded())->filter(fn ($pair) => str_contains($pair[0]->url(), 'gemini-3.5-flash:generateContent'))->count();
+    $liteHits = collect(Http::recorded())->filter(fn ($pair) => str_contains($pair[0]->url(), 'gemini-3.5-flash-lite:generateContent'))->count();
+
+    expect($primaryHits)->toBe(2)
+        ->and($liteHits)->toBe(2);
+});
+
+test('GoogleAiTextGenerator retries once without thinkingConfig when a model rejects it with HTTP 400', function () {
+    config([
+        'services.google_ai.model' => 'gemini-custom-model',
+        'services.google_ai.fallback_model' => null,
+        'services.google_ai.retry_attempts' => 2,
+        'services.google_ai.retry_delay_ms' => 0,
+    ]);
+
+    Http::fake([
+        '*/models/gemini-custom-model:generateContent' => Http::sequence()
+            ->push(['error' => ['message' => 'Request contains an invalid argument.']], 400)
+            ->push(['candidates' => [['content' => ['parts' => [['text' => '{"headline":"Recovered 400"}']]]]]]),
+    ]);
+
+    expect(app(GoogleAiTextGenerator::class)->generate(['topic' => 'test']))->toBe(['headline' => 'Recovered 400']);
+
+    $recorded = Http::recorded();
+    expect($recorded)->toHaveCount(2)
+        ->and(isset($recorded[0][0]['generationConfig']['thinkingConfig']))->toBeTrue()
+        ->and(isset($recorded[1][0]['generationConfig']['thinkingConfig']))->toBeFalse();
+});
+
+test('GenerateContentBatchJob failed hook marks stuck running batch and items as failed', function () {
+    $user = User::factory()->create();
+    $account = InstagramAccount::factory()->for($user)->create([
+        'username' => 'stuck_acct',
+        'status' => InstagramAccount::STATUS_CONNECTED,
+    ]);
+    $batch = ContentBatch::query()->create([
+        'user_id' => $user->id,
+        'title' => 'Stuck batch',
+        'reference_type' => 'national',
+        'reference_label' => 'Stuck batch',
+        'format' => 'Single Image',
+        'slide_count' => 1,
+        'status' => 'running',
+        'total' => 1,
+    ]);
+    $batch->items()->create([
+        'instagram_account_id' => $account->id,
+        'status' => 'running',
+    ]);
+
+    (new GenerateContentBatchJob($batch->id))
+        ->failed(new RuntimeException('App\\Jobs\\GenerateContentBatchJob has timed out.'));
+
+    $batch->refresh();
+    expect($batch->status)->toBe('failed')
+        ->and($batch->failed)->toBe(1)
+        ->and($batch->items()->first()->status)->toBe('failed');
+});

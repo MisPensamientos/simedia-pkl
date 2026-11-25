@@ -55,7 +55,7 @@ class GenerateContentBatchJob implements ShouldQueue
 
         $batch->forceFill(['status' => 'running'])->save();
         $quotaExhausted = false;
-        $paceMs = max(0, (int) config('services.google_ai.batch_pace_ms', 500));
+        $paceMs = max(0, (int) config('services.google_ai.batch_pace_ms', 1500));
         $processed = 0;
 
         foreach ($batch->items as $item) {
@@ -71,6 +71,53 @@ class GenerateContentBatchJob implements ShouldQueue
             $processed++;
         }
 
+        // One final sweep for items that failed due to transient AI provider limits/outages.
+        $retryable = $batch->items()->with('account')->where('status', 'failed')->get()
+            ->filter(fn (ContentBatchItem $item): bool => $this->isRetryableError((string) $item->error));
+
+        if ($retryable->isNotEmpty()) {
+            $retryPauseMs = max(0, (int) config('services.google_ai.batch_retry_pause_ms', 10_000));
+
+            if ($retryPauseMs > 0) {
+                Sleep::usleep($retryPauseMs * 1000);
+            }
+
+            foreach ($retryable as $index => $item) {
+                if ($index > 0 && $paceMs > 0) {
+                    Sleep::usleep($paceMs * 1000);
+                }
+
+                $this->generateItem($batch, $item, $generator, $quotaExhausted);
+            }
+        }
+
+        $this->finalizeBatch($batch);
+    }
+
+    /**
+     * Ensures the batch never remains stuck in `running` if the worker kills the job on timeout.
+     */
+    public function failed(?Throwable $exception): void
+    {
+        $batch = ContentBatch::query()->find($this->batchId);
+
+        if (! $batch instanceof ContentBatch) {
+            return;
+        }
+
+        $message = $exception instanceof Throwable && trim($exception->getMessage()) !== ''
+            ? mb_substr($exception->getMessage(), 0, 2000)
+            : 'The batch generation job timed out.';
+
+        $batch->items()
+            ->whereIn('status', ['queued', 'running'])
+            ->update(['status' => 'failed', 'error' => $message]);
+
+        $this->finalizeBatch($batch);
+    }
+
+    private function finalizeBatch(ContentBatch $batch): void
+    {
         $batch->refresh();
         $completed = $batch->items()->where('status', 'completed')->count();
         $failed = $batch->items()->where('status', 'failed')->count();
@@ -85,6 +132,17 @@ class GenerateContentBatchJob implements ShouldQueue
             'completed' => $completed,
             'failed' => $failed,
         ])->save();
+    }
+
+    private function isRetryableError(string $message): bool
+    {
+        foreach (['HTTP 429', 'HTTP 500', 'HTTP 502', 'HTTP 503', 'HTTP 504', 'could not be reached', 'returned no text', 'invalid JSON', 'timed out'] as $needle) {
+            if (str_contains($message, $needle)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private function generateItem(
@@ -459,7 +517,7 @@ class GenerateContentBatchJob implements ShouldQueue
             } catch (RuntimeException $exception) {
                 $lastError = $exception->getMessage();
 
-                if ($attempt === 2) {
+                if ($attempt === 2 || str_starts_with($lastError, 'Google AI Studio')) {
                     throw $exception;
                 }
             }
