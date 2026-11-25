@@ -133,7 +133,7 @@ const Sentiment = () => {
         {scraping ? (
           <section aria-label='Scraping post' aria-busy='true' className='flex flex-col gap-4'>
             <p role='status' className='text-muted-foreground text-sm'>
-              Reading the link and classifying the post. This can take a moment.
+              Reading the link. This can take a moment.
             </p>
             <HistorySkeleton />
           </section>

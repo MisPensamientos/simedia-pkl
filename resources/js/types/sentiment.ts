@@ -24,8 +24,8 @@ export type SentimentPost = {
   image_urls: string[]
   video_url?: string | null
   published_at: string | null
-  sentiment: SentimentClass
-  sentiment_reason: string
+  sentiment: SentimentClass | null
+  sentiment_reason: string | null
   contra: Content | null
   pro: Content | null
   contra_written_at: string | null

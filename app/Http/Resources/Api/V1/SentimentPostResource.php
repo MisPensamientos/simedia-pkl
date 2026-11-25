@@ -42,7 +42,7 @@ class SentimentPostResource extends JsonResource
             'image_urls' => $this->image_urls ?? [],
             'video_url' => $this->video_url,
             'published_at' => $this->published_at?->toIso8601String(),
-            'sentiment' => $this->sentiment->value,
+            'sentiment' => $this->sentiment?->value,
             'sentiment_reason' => $this->sentiment_reason,
             'contra' => $this->whenLoaded('contraContent', fn (): ?array => $this->contraContent === null ? null : ContentResource::make($this->contraContent)->resolve()),
             'pro' => $this->whenLoaded('proContent', fn (): ?array => $this->proContent === null ? null : ContentResource::make($this->proContent)->resolve()),

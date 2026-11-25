@@ -34,9 +34,10 @@ test('a private URL is rejected', function () {
         ->toThrow(ValidationException::class);
 });
 
-test('a social post is scraped through yt-dlp and gets a local cover', function () {
+test('a social post falls back to yt-dlp with fast metadata flags when oEmbed fails', function () {
     Storage::fake('public');
     Http::fake([
+        'https://www.youtube.com/oembed*' => Http::response('', 404),
         'https://cdn.example.test/thumb.jpg' => Http::response(sentimentPng(), 200, ['Content-Type' => 'image/png']),
     ]);
     Process::fake([
@@ -66,6 +67,13 @@ test('a social post is scraped through yt-dlp and gets a local cover', function 
         ->and($post->comments)->toBe(8)
         ->and($post->imageUrls)->toHaveCount(1)
         ->and($post->publishedAt)->not->toBeNull();
+
+    Process::assertRan(fn ($process): bool => is_array($process->command)
+        && in_array('--ignore-config', $process->command, true)
+        && in_array('--no-warnings', $process->command, true)
+        && in_array('--no-check-formats', $process->command, true)
+        && in_array('--socket-timeout', $process->command, true)
+        && in_array('8', $process->command, true));
 });
 
 test('a web article parses OpenGraph and article text', function () {
@@ -164,9 +172,9 @@ test('an unreadable instagram post is rejected instead of becoming a web shell',
         ->toThrow(ValidationException::class, 'The Instagram post could not be read.');
 });
 
-test('tiktok falls back to its public oEmbed and keeps the thumbnail', function () {
+test('tiktok uses its public oEmbed fast-path without spawning yt-dlp', function () {
     Storage::fake('public');
-    Process::fake(['*' => Process::result('', 'yt-dlp failed', 1)]);
+    Process::fake();
     Http::fake([
         'https://www.tiktok.com/oembed*' => Http::response([
             'title' => 'A public TikTok caption',
@@ -182,6 +190,33 @@ test('tiktok falls back to its public oEmbed and keeps the thumbnail', function 
         ->and($post->caption)->toContain('A public TikTok caption')
         ->and($post->author)->toBe('sample.tiktok')
         ->and($post->imageUrls)->toHaveCount(1);
+
+    Process::assertNothingRan();
+});
+
+test('deferMedia skips synchronous cover and video downloads and returns pending media metadata', function () {
+    Process::fake();
+    Http::fake([
+        'https://www.tiktok.com/oembed*' => Http::response([
+            'title' => 'Fast deferred TikTok caption',
+            'author_name' => 'sample.tiktok',
+            'thumbnail_url' => 'https://cdn.example.test/tiktok.jpg',
+            'thumbnail_width' => 720,
+            'thumbnail_height' => 1280,
+        ], 200),
+    ]);
+
+    $post = sentimentScraper()->scrape('https://www.tiktok.com/@sample/video/456', deferMedia: true);
+
+    expect($post->imageUrls)->toBe(['https://cdn.example.test/tiktok.jpg'])
+        ->and($post->videoUrl)->toBeNull()
+        ->and($post->pendingCoverUrl)->toBe('https://cdn.example.test/tiktok.jpg')
+        ->and($post->pendingVideoUrl)->toBe('https://www.tiktok.com/@sample/video/456')
+        ->and($post->pendingVideoImportMode)->toBe('yt-dlp')
+        ->and($post->aspect)->toBe('9/16');
+
+    Process::assertNothingRan();
+    Http::assertSentCount(1);
 });
 
 test('a google imgres URL unwraps to its article and rejects a private imgrefurl', function () {

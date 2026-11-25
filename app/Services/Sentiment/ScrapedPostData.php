@@ -24,5 +24,8 @@ final readonly class ScrapedPostData
         public ?string $publishedAt,
         public ?string $aspect = null,
         public ?string $videoUrl = null,
+        public ?string $pendingCoverUrl = null,
+        public ?string $pendingVideoUrl = null,
+        public ?string $pendingVideoImportMode = null,
     ) {}
 }

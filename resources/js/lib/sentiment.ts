@@ -12,8 +12,8 @@ export const SENTIMENT_LABEL: Record<SentimentClass, string> = {
  * A negative post invites a counter and a positive one invites support, so the matching button is
  * the primary one — but both are always enabled, because the operator decides the angle.
  */
-export const suggestedStance = (sentiment: SentimentClass): SentimentStance =>
-  sentiment === 'negative' ? 'contra' : 'pro'
+export const suggestedStance = (sentiment: SentimentClass | null): SentimentStance | null =>
+  sentiment === null ? null : sentiment === 'negative' ? 'contra' : 'pro'
 
 /** The first sentence of a caption, for a card title. */
 export const captionHeadline = (caption: string, limit = 120): string => {

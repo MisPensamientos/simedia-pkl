@@ -8,7 +8,7 @@ return [
 
     'yt_dlp' => [
         'path' => env('YT_DLP_PATH') ?: 'yt-dlp',
-        'inspect_timeout' => (int) env('YT_DLP_INSPECT_TIMEOUT', 25),
+        'inspect_timeout' => (int) env('YT_DLP_INSPECT_TIMEOUT', 15),
         'download_timeout' => (int) env('YT_DLP_DOWNLOAD_TIMEOUT', 120),
         'max_duration_seconds' => (int) env('YT_DLP_MAX_DURATION_SECONDS', 1200),
     ],

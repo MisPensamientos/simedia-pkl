@@ -16,13 +16,15 @@ use Throwable;
 /**
  * Reads one pasted post from a social platform or an ordinary web page.
  *
- * Social links go through yt-dlp first; a public page that yt-dlp cannot read falls back to the
- * same OpenGraph parser used for news pages. A cover is a best-effort extra: a 403 on the thumbnail
- * must not throw away a usable caption and verdict.
+ * Fast paths run first: oEmbed for YouTube/TikTok/X/Vimeo and Apify for Instagram, falling back to
+ * yt-dlp with lightweight metadata flags and finally the OpenGraph HTML parser. When `$deferMedia`
+ * is true, remote thumbnail/video URLs are handed back so a queued job mirrors them asynchronously.
  */
 final class SentimentPostScraper
 {
     private const MAX_HTML_BYTES = 5 * 1024 * 1024;
+
+    private const OEMBED_PLATFORMS = ['tiktok', 'youtube', 'x', 'vimeo'];
 
     public function __construct(
         private readonly UrlSafetyGuard $guard,
@@ -32,28 +34,40 @@ final class SentimentPostScraper
         private readonly ?HtmlPostExtractor $htmlExtractor = null,
     ) {}
 
-    public function scrape(string $url): ScrapedPostData
+    public function normalizeUrl(string $url): string
     {
         $this->guard->assertPublic($url);
         $url = $this->unwrapUrl($url);
         $this->guard->assertPublic($url);
+
+        return $url;
+    }
+
+    public function urlHashFor(string $url): string
+    {
+        return hash('sha256', strtok($url, '#') ?: $url);
+    }
+
+    public function scrape(string $url, bool $deferMedia = false): ScrapedPostData
+    {
+        $url = $this->normalizeUrl($url);
         $platform = $this->platform($url);
 
         if ($platform === 'instagram') {
             $path = (string) parse_url($url, PHP_URL_PATH);
 
             if (preg_match('#^/(p|reel|tv)/#', $path) === 1) {
-                if (! str_starts_with($path, '/p/')) {
-                    try {
-                        return $this->fromYtDlp($url);
-                    } catch (Throwable) {
-                        // Photos and carousels need Apify; Reels use it only as a fallback.
-                    }
-                }
-
                 try {
-                    return $this->fromApifyInstagram($url);
-                } catch (Throwable $exception) {
+                    return $this->fromApifyInstagram($url, $deferMedia);
+                } catch (Throwable) {
+                    if (! str_starts_with($path, '/p/')) {
+                        try {
+                            return $this->fromYtDlp($url, $deferMedia);
+                        } catch (Throwable) {
+                            // Fall through to the standard Instagram error below.
+                        }
+                    }
+
                     throw ValidationException::withMessages([
                         'url' => 'The Instagram post could not be read. Check that the post is public and Apify is configured.',
                     ]);
@@ -65,26 +79,26 @@ final class SentimentPostScraper
             ]);
         }
 
-        if ($this->ytDlp->supports($url)) {
+        if (in_array($platform, self::OEMBED_PLATFORMS, true)) {
             try {
-                return $this->fromYtDlp($url);
+                return $this->fromOEmbed($url, $platform, $deferMedia);
             } catch (Throwable) {
-                if (in_array($platform, ['tiktok', 'youtube', 'x', 'vimeo'], true)) {
-                    try {
-                        return $this->fromOEmbed($url, $platform);
-                    } catch (Throwable) {
-                        // Continue to the page parser; a public page may still carry OpenGraph.
-                    }
-                }
-
-                return $this->fromHtml($url);
+                // Fall back to yt-dlp or HTML when oEmbed is unavailable or lacks a caption.
             }
         }
 
-        return $this->fromHtml($url);
+        if ($this->ytDlp->supports($url)) {
+            try {
+                return $this->fromYtDlp($url, $deferMedia);
+            } catch (Throwable) {
+                return $this->fromHtml($url, $deferMedia);
+            }
+        }
+
+        return $this->fromHtml($url, $deferMedia);
     }
 
-    private function fromApifyInstagram(string $url): ScrapedPostData
+    private function fromApifyInstagram(string $url, bool $deferMedia): ScrapedPostData
     {
         $client = $this->apify ?? app(ApifyInstagramClient::class);
         $item = $client->fetchPostByUrl($url);
@@ -99,14 +113,26 @@ final class SentimentPostScraper
             throw new RuntimeException('The Instagram post has no readable caption.');
         }
 
-        $shortCode = $this->text($item['shortCode'] ?? null) ?: substr($this->urlHash($url), 0, 16);
+        $shortCode = $this->text($item['shortCode'] ?? null) ?: substr($this->urlHashFor($url), 0, 16);
         $displayUrl = $this->text($item['displayUrl'] ?? null);
         $type = $this->text($item['type'] ?? null) ?: 'Image';
-        $cover = $displayUrl === '' ? ['urls' => [], 'width' => null, 'height' => null] : $this->cover($displayUrl, $url);
         $directVideoUrl = $this->text($item['videoUrl'] ?? null);
-        $videoUrl = ($type === 'Video' || $type === 'Reels') && $directVideoUrl !== ''
-            ? $this->video($directVideoUrl, $url, 'http')
-            : null;
+        $isVideo = ($type === 'Video' || $type === 'Reels') && $directVideoUrl !== '';
+
+        if ($deferMedia) {
+            $cover = ['urls' => $displayUrl !== '' ? [$displayUrl] : [], 'width' => null, 'height' => null];
+            $videoUrl = null;
+            $pendingCoverUrl = $displayUrl !== '' ? $displayUrl : null;
+            $pendingVideoUrl = $isVideo ? $directVideoUrl : null;
+            $pendingVideoMode = $isVideo ? 'http' : null;
+        } else {
+            $cover = $displayUrl === '' ? ['urls' => [], 'width' => null, 'height' => null] : $this->cover($displayUrl, $url);
+            $videoUrl = $isVideo ? $this->video($directVideoUrl, $url, 'http') : null;
+            $pendingCoverUrl = null;
+            $pendingVideoUrl = null;
+            $pendingVideoMode = null;
+        }
+
         $firstChild = is_array($item['childPosts'][0] ?? null) ? $item['childPosts'][0] : [];
         $aspect = self::classifyAspect(
             $cover['width'] ?? $this->positiveInt($item['dimensionsWidth'] ?? $firstChild['dimensionsWidth'] ?? null),
@@ -116,7 +142,7 @@ final class SentimentPostScraper
         return new ScrapedPostData(
             platform: 'instagram',
             url: 'https://www.instagram.com/'.(str_contains($url, '/reel/') ? 'reel' : (str_contains($url, '/tv/') ? 'tv' : 'p')).'/'.$shortCode.'/',
-            urlHash: $this->urlHash($url),
+            urlHash: $this->urlHashFor($url),
             shortCode: $shortCode,
             author: $this->text($item['ownerUsername'] ?? null),
             caption: $caption,
@@ -129,10 +155,13 @@ final class SentimentPostScraper
             publishedAt: $this->timestamp($item['timestamp'] ?? null),
             aspect: $aspect,
             videoUrl: $videoUrl,
+            pendingCoverUrl: $pendingCoverUrl,
+            pendingVideoUrl: $pendingVideoUrl,
+            pendingVideoImportMode: $pendingVideoMode,
         );
     }
 
-    private function fromOEmbed(string $url, string $platform): ScrapedPostData
+    private function fromOEmbed(string $url, string $platform, bool $deferMedia): ScrapedPostData
     {
         $endpoint = match ($platform) {
             'tiktok' => 'https://www.tiktok.com/oembed?url=',
@@ -142,7 +171,7 @@ final class SentimentPostScraper
             default => throw new RuntimeException('No oEmbed endpoint for this platform.'),
         };
 
-        $response = $this->guard->getFollowingSafeRedirects($endpoint.rawurlencode($url), 15, 5, [
+        $response = $this->guard->getFollowingSafeRedirects($endpoint.rawurlencode($url), 5, 3, [
             'User-Agent' => HttpUserAgent::SENTIMENT_SCRAPER,
             'Accept' => 'application/json',
         ]);
@@ -167,7 +196,20 @@ final class SentimentPostScraper
         }
 
         $thumbnail = $this->text($data['thumbnail_url'] ?? null);
-        $cover = $thumbnail === '' ? ['urls' => [], 'width' => null, 'height' => null] : $this->cover($thumbnail, $url);
+        $isVideo = $platform !== 'x';
+
+        if ($deferMedia) {
+            $cover = ['urls' => $thumbnail !== '' ? [$thumbnail] : [], 'width' => null, 'height' => null];
+            $pendingCoverUrl = $thumbnail !== '' ? $thumbnail : null;
+            $pendingVideoUrl = $isVideo ? $url : null;
+            $pendingVideoMode = $isVideo ? 'yt-dlp' : null;
+        } else {
+            $cover = $thumbnail === '' ? ['urls' => [], 'width' => null, 'height' => null] : $this->cover($thumbnail, $url);
+            $pendingCoverUrl = null;
+            $pendingVideoUrl = null;
+            $pendingVideoMode = null;
+        }
+
         $aspect = self::classifyAspect(
             $cover['width'] ?? $this->positiveInt($data['thumbnail_width'] ?? $data['width'] ?? null),
             $cover['height'] ?? $this->positiveInt($data['thumbnail_height'] ?? $data['height'] ?? null),
@@ -176,18 +218,22 @@ final class SentimentPostScraper
         return new ScrapedPostData(
             platform: $platform,
             url: $url,
-            urlHash: $this->urlHash($url),
-            shortCode: substr($this->urlHash($url), 0, 16),
+            urlHash: $this->urlHashFor($url),
+            shortCode: substr($this->urlHashFor($url), 0, 16),
             author: $this->text($data['author_name'] ?? null),
             caption: $caption,
             hashtags: $this->hashtags($caption),
             likes: 0,
             comments: 0,
-            type: $platform === 'x' ? 'Image' : 'Video',
+            type: $isVideo ? 'Video' : 'Image',
             slideCount: 1,
             imageUrls: $cover['urls'],
             publishedAt: null,
             aspect: $aspect,
+            videoUrl: null,
+            pendingCoverUrl: $pendingCoverUrl,
+            pendingVideoUrl: $pendingVideoUrl,
+            pendingVideoImportMode: $pendingVideoMode,
         );
     }
 
@@ -228,15 +274,22 @@ final class SentimentPostScraper
         return $target;
     }
 
-    private function fromYtDlp(string $url): ScrapedPostData
+    private function fromYtDlp(string $url, bool $deferMedia): ScrapedPostData
     {
-        $result = Process::timeout((int) config('services.yt_dlp.inspect_timeout', 25))->run([
+        $result = Process::timeout((int) config('services.yt_dlp.inspect_timeout', 15))->run([
             (string) config('services.yt_dlp.path', 'yt-dlp'),
             '--dump-single-json',
             '--no-download',
             '--no-playlist',
+            '--ignore-config',
+            '--no-warnings',
+            '--no-check-formats',
+            '--extractor-retries',
+            '1',
+            '--retries',
+            '1',
             '--socket-timeout',
-            '15',
+            '8',
             $url,
         ]);
 
@@ -274,8 +327,21 @@ final class SentimentPostScraper
         $thumbnail = $this->text($entry['thumbnail'] ?? null);
         $ext = strtolower($this->text($entry['ext'] ?? null));
         $type = in_array($ext, ['mp4', 'mov', 'webm', 'mkv'], true) ? 'Video' : 'Image';
-        $cover = $this->cover($thumbnail, $pageUrl);
-        $videoUrl = $type === 'Video' ? $this->video($pageUrl, $pageUrl, 'yt_dlp') : null;
+
+        if ($deferMedia) {
+            $cover = ['urls' => $thumbnail !== '' ? [$thumbnail] : [], 'width' => null, 'height' => null];
+            $videoUrl = null;
+            $pendingCoverUrl = $thumbnail !== '' ? $thumbnail : null;
+            $pendingVideoUrl = $type === 'Video' ? $pageUrl : null;
+            $pendingVideoMode = $type === 'Video' ? 'yt-dlp' : null;
+        } else {
+            $cover = $this->cover($thumbnail, $pageUrl);
+            $videoUrl = $type === 'Video' ? $this->video($pageUrl, $pageUrl, 'yt-dlp') : null;
+            $pendingCoverUrl = null;
+            $pendingVideoUrl = null;
+            $pendingVideoMode = null;
+        }
+
         $aspect = self::classifyAspect(
             $cover['width'] ?? $this->positiveInt($entry['width'] ?? null),
             $cover['height'] ?? $this->positiveInt($entry['height'] ?? null),
@@ -285,8 +351,8 @@ final class SentimentPostScraper
         return new ScrapedPostData(
             platform: $this->platform($url),
             url: $pageUrl,
-            urlHash: $this->urlHash($pageUrl),
-            shortCode: $this->text($entry['id'] ?? $entry['display_id'] ?? null) ?: substr($this->urlHash($pageUrl), 0, 16),
+            urlHash: $this->urlHashFor($pageUrl),
+            shortCode: $this->text($entry['id'] ?? $entry['display_id'] ?? null) ?: substr($this->urlHashFor($pageUrl), 0, 16),
             author: $this->text($entry['uploader'] ?? $entry['channel'] ?? $entry['creator'] ?? null),
             caption: $caption,
             hashtags: $this->hashtags($caption),
@@ -298,12 +364,15 @@ final class SentimentPostScraper
             publishedAt: $this->timestamp($entry['timestamp'] ?? $entry['upload_date'] ?? null),
             aspect: $aspect,
             videoUrl: $videoUrl,
+            pendingCoverUrl: $pendingCoverUrl,
+            pendingVideoUrl: $pendingVideoUrl,
+            pendingVideoImportMode: $pendingVideoMode,
         );
     }
 
-    private function fromHtml(string $url): ScrapedPostData
+    private function fromHtml(string $url, bool $deferMedia): ScrapedPostData
     {
-        $response = $this->guard->getFollowingSafeRedirects($url, 15, 5, [
+        $response = $this->guard->getFollowingSafeRedirects($url, 10, 5, [
             'User-Agent' => HttpUserAgent::BROWSER,
             'Accept' => 'text/html,application/xhtml+xml',
         ]);
@@ -335,7 +404,15 @@ final class SentimentPostScraper
         }
 
         $platform = $this->platform($finalUrl);
-        $cover = $parsed['image'] === null ? ['urls' => [], 'width' => null, 'height' => null] : $this->cover($parsed['image'], $finalUrl);
+
+        if ($deferMedia) {
+            $cover = ['urls' => $parsed['image'] !== null ? [$parsed['image']] : [], 'width' => null, 'height' => null];
+            $pendingCoverUrl = $parsed['image'];
+        } else {
+            $cover = $parsed['image'] === null ? ['urls' => [], 'width' => null, 'height' => null] : $this->cover($parsed['image'], $finalUrl);
+            $pendingCoverUrl = null;
+        }
+
         $imageUrls = $cover['urls'];
         $aspect = self::classifyAspect(
             $cover['width'] ?? $parsed['image_width'],
@@ -352,8 +429,8 @@ final class SentimentPostScraper
         return new ScrapedPostData(
             platform: $platform,
             url: $finalUrl,
-            urlHash: $this->urlHash($finalUrl),
-            shortCode: substr($this->urlHash($finalUrl), 0, 16),
+            urlHash: $this->urlHashFor($finalUrl),
+            shortCode: substr($this->urlHashFor($finalUrl), 0, 16),
             author: $parsed['site'],
             caption: $caption,
             hashtags: $this->hashtags($caption),
@@ -364,6 +441,7 @@ final class SentimentPostScraper
             imageUrls: $imageUrls,
             publishedAt: $this->timestamp($parsed['published_time']),
             aspect: $aspect,
+            pendingCoverUrl: $pendingCoverUrl,
         );
     }
 
@@ -464,11 +542,6 @@ final class SentimentPostScraper
             $host === 'vimeo.com' || str_ends_with($host, '.vimeo.com') => 'vimeo',
             default => 'web',
         };
-    }
-
-    private function urlHash(string $url): string
-    {
-        return hash('sha256', strtok($url, '#') ?: $url);
     }
 
     private function timestamp(mixed $value): ?string

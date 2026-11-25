@@ -361,7 +361,7 @@ export const SentimentDetailDialog = ({
               {(['contra', 'pro'] as const).map((stance) => {
                 const content = contents[stance]
                 const blocked = accountId === null
-                const isSuggested = stance === suggested
+                const isSuggested = suggested !== null && stance === suggested
                 const version = content?.versions?.find((entry) => entry.id === content.selected_version_id)
                 const contentAccount = content === null ? null : accounts.find((entry) => String(entry.id) === String(content.targets?.[0]?.account_id)) ?? null
 

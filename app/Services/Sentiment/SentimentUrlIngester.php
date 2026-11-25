@@ -2,21 +2,20 @@
 
 namespace App\Services\Sentiment;
 
+use App\Jobs\DownloadSentimentMediaJob;
 use App\Models\SentimentPost;
 use App\Models\User;
-use RuntimeException;
 
 /**
  * One pasted URL becomes one row, keyed by the owner and the URL hash.
  *
- * A second scrape is a metadata refresh: the verdict and the two draft slots are paid output and
- * must not be rewritten by a later visit.
+ * Existing URLs return immediately without re-scraping, AI sentiment classification is skipped
+ * (the operator chooses Pro or Contra directly), and cover/video mirroring runs asynchronously.
  */
 class SentimentUrlIngester
 {
     public function __construct(
         private readonly SentimentPostScraper $scraper,
-        private readonly SentimentClassifier $classifier,
     ) {}
 
     /**
@@ -24,14 +23,35 @@ class SentimentUrlIngester
      */
     public function ingest(User $user, string $url): array
     {
-        $data = $this->scraper->scrape($url);
+        $normalizedUrl = $this->scraper->normalizeUrl($url);
+        $initialHash = $this->scraper->urlHashFor($normalizedUrl);
 
         $existing = SentimentPost::query()
             ->where('user_id', $user->id)
-            ->where('url_hash', $data->urlHash)
+            ->where('url_hash', $initialHash)
             ->first();
 
-        $facts = [
+        if ($existing instanceof SentimentPost) {
+            return ['post' => $existing, 'existed' => true];
+        }
+
+        $data = $this->scraper->scrape($normalizedUrl, deferMedia: true);
+
+        if ($data->urlHash !== $initialHash) {
+            $existingByFinal = SentimentPost::query()
+                ->where('user_id', $user->id)
+                ->where('url_hash', $data->urlHash)
+                ->first();
+
+            if ($existingByFinal instanceof SentimentPost) {
+                return ['post' => $existingByFinal, 'existed' => true];
+            }
+        }
+
+        $post = SentimentPost::query()->create([
+            'user_id' => $user->id,
+            'url_hash' => $data->urlHash,
+            'keyword' => null,
             'platform' => $data->platform,
             'url' => $data->url,
             'short_code' => $data->shortCode,
@@ -47,34 +67,21 @@ class SentimentUrlIngester
             'video_url' => $data->videoUrl,
             'published_at' => $data->publishedAt,
             'synced_at' => now(),
-        ];
-
-        if ($existing instanceof SentimentPost) {
-            $existing->forceFill($facts)->save();
-
-            return ['post' => $existing->refresh(), 'existed' => true];
-        }
-
-        $verdicts = $this->classifier->classify([[
-            'short_code' => $data->shortCode,
-            'caption' => $data->caption,
-        ]]);
-        $verdict = $verdicts[$data->shortCode] ?? null;
-
-        if ($verdict === null) {
-            throw new RuntimeException('The classifier returned no verdict for this post.');
-        }
-
-        $post = SentimentPost::query()->create([
-            ...$facts,
-            'user_id' => $user->id,
-            'url_hash' => $data->urlHash,
-            'keyword' => null,
-            'sentiment' => $verdict['sentiment'],
-            'sentiment_reason' => $verdict['reason'],
-            'sentiment_at' => now(),
+            'sentiment' => null,
+            'sentiment_reason' => null,
+            'sentiment_at' => null,
         ]);
 
-        return ['post' => $post, 'existed' => false];
+        if ($data->pendingCoverUrl !== null || $data->pendingVideoUrl !== null) {
+            DownloadSentimentMediaJob::dispatch(
+                sentimentPostId: $post->id,
+                sourceUrl: $data->url,
+                coverUrl: $data->pendingCoverUrl,
+                videoUrl: $data->pendingVideoUrl,
+                videoImportMode: $data->pendingVideoImportMode,
+            );
+        }
+
+        return ['post' => $post->refresh(), 'existed' => false];
     }
 }
