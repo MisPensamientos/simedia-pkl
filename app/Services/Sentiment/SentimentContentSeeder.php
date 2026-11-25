@@ -38,9 +38,12 @@ class SentimentContentSeeder
             if ($existing !== null) {
                 $content = Content::query()->where('user_id', $userId)->find($existing);
 
-                if ($content instanceof Content) {
+                if ($content instanceof Content && $content->status !== ContentStatus::Published) {
                     if ($requestedSlides === null || $this->slideCount($content) === $requestedSlides) {
-                        return $content->load(['versions', 'targets']);
+                        $this->reassignAccount($content, $account);
+                        $post->forceFill(["{$stance->value}_written_at" => now()])->save();
+
+                        return $content->refresh()->load(['versions', 'targets']);
                     }
                 }
             }
@@ -110,6 +113,35 @@ class SentimentContentSeeder
 
             return $content->load(['versions', 'targets']);
         });
+    }
+
+    private function reassignAccount(Content $content, InstagramAccount $account): void
+    {
+        $target = $content->targets()->first();
+
+        if ($target !== null) {
+            if ($target->instagram_account_id !== $account->id || $target->template_id !== $account->template_id) {
+                $target->forceFill([
+                    'instagram_account_id' => $account->id,
+                    'template_id' => $account->template_id,
+                    'rendered_media_urls' => [],
+                ])->save();
+            }
+        } else {
+            $content->targets()->create([
+                'instagram_account_id' => $account->id,
+                'template_id' => $account->template_id,
+                'media_urls' => $content->media_url === null ? [] : [$content->media_url],
+                'rendered_media_urls' => [],
+            ]);
+        }
+
+        $version = $content->versions()->whereKey($content->selected_version_id)->first()
+            ?? $content->versions()->first();
+
+        if ($version !== null && $version->cover_handle !== $account->displayHandle()) {
+            $version->forceFill(['cover_handle' => $account->displayHandle()])->save();
+        }
     }
 
     private function slideCount(Content $content): int

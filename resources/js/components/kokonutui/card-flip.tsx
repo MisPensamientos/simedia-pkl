@@ -23,7 +23,8 @@ import { type CSSProperties, type KeyboardEvent, type ReactNode, useId, useState
 import { cn } from "@/lib/utils";
 
 // A press that starts on a control is that control's: the card only turns when it starts on the card.
-const INTERACTIVE = "button, a, input, select, textarea";
+const INTERACTIVE =
+  'button, a, input, select, textarea, label, [role="button"], [role="option"], [role="listbox"], [role="combobox"], [role="menuitem"], [data-slot="select-content"], [data-slot="select-item"]';
 
 type Axis = "x" | "y";
 
@@ -77,7 +78,15 @@ export default function CardFlip({
   };
 
   const onClick = (e: React.MouseEvent<HTMLDivElement>) => {
-    if ((e.target as Element).closest(INTERACTIVE)) {
+    const target = e.target as Node;
+
+    // Portalled popups (e.g. Base UI Select/Popover/Dialog) bubble through the React tree even
+    // though they live outside the card DOM; ignore clicks that originated outside this card.
+    if (!e.currentTarget.contains(target)) {
+      return;
+    }
+
+    if ((target as Element).closest(INTERACTIVE)) {
       return;
     }
 

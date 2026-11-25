@@ -44,3 +44,6 @@ Thumbs.db
 
 # Kredensial development docker compose
 compose.env
+
+# Dump database lokal (berisi data akun dan sesi, jangan pernah di-commit)
+/backup/
