@@ -142,8 +142,8 @@ class GenerateContentTextJob implements ShouldQueue
                     'output' => $fields,
                     'version_id' => $version->id,
                     'error' => null,
-                    'provider' => 'river',
-                    'model' => config('services.river.model'),
+                    'provider' => 'google_ai',
+                    'model' => config('services.google_ai.model'),
                 ])->save();
             });
         } catch (Throwable $exception) {

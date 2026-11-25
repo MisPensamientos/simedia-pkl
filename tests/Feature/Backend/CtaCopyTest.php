@@ -1,7 +1,7 @@
 <?php
 
 use App\Enums\Stance;
-use App\Services\Ai\RiverTextGenerator;
+use App\Services\Content\ContentCopyPrompt;
 use App\Services\Content\CtaCopy;
 use App\Services\Sentiment\StancePrompt;
 
@@ -51,8 +51,7 @@ test('the closing copy rejects the source publication passed by the content', fu
 });
 
 test('every content prompt carries the closing-slide contract', function () {
-    $prompt = new ReflectionMethod(RiverTextGenerator::class, 'systemPrompt');
-    $default = $prompt->invoke(app(RiverTextGenerator::class));
+    $default = ContentCopyPrompt::system();
     $stance = StancePrompt::system(Stance::Pro);
 
     foreach ([$default, $stance] as $copy) {

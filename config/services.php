@@ -58,25 +58,13 @@ return [
         'api_key' => env('GOOGLE_AI_API_KEY'),
         'base_url' => env('GOOGLE_AI_BASE_URL', 'https://generativelanguage.googleapis.com/v1beta'),
         'model' => env('GOOGLE_AI_MODEL', 'gemini-3.5-flash'),
+        'fallback_model' => env('GOOGLE_AI_FALLBACK_MODEL'),
         'connect_timeout' => (int) env('GOOGLE_AI_CONNECT_TIMEOUT', 15),
         'timeout' => (int) env('GOOGLE_AI_TIMEOUT', 120),
-        'retry_attempts' => (int) env('GOOGLE_AI_RETRY_ATTEMPTS', 2),
-        'retry_delay_ms' => (int) env('GOOGLE_AI_RETRY_DELAY_MS', 500),
+        'retry_attempts' => (int) env('GOOGLE_AI_RETRY_ATTEMPTS', 4),
+        'retry_delay_ms' => (int) env('GOOGLE_AI_RETRY_DELAY_MS', 1500),
+        'batch_pace_ms' => (int) env('GOOGLE_AI_BATCH_PACE_MS', 500),
         'temperature' => (float) env('GOOGLE_AI_TEMPERATURE', 0.7),
-    ],
-
-    'river' => [
-        // Text generation through an OpenAI-compatible gateway (9router by default). Credentials
-        // come from env and are never written to a log or a response.
-        'api_key' => env('RIVER_API_KEY'),
-        'base_url' => env('RIVER_BASE_URL', 'http://127.0.0.1:20128/v1'),
-        'model' => env('RIVER_MODEL'),
-        'connect_timeout' => (int) env('RIVER_CONNECT_TIMEOUT', 15),
-        // A gateway may fan out to a slow upstream before it answers, so this is the gateway's
-        // budget, not a single provider's.
-        'timeout' => (int) env('RIVER_TIMEOUT', 120),
-        'retry_attempts' => (int) env('RIVER_RETRY_ATTEMPTS', 3),
-        'retry_delay_ms' => (int) env('RIVER_RETRY_DELAY_MS', 500),
     ],
 
     'apify' => [

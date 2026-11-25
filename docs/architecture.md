@@ -33,7 +33,7 @@ API `/api/v1` dipakai halaman untuk mutasi. Isi halaman datang dari props.
 | Ikon | Phosphor, lewat `@phosphor-icons/react` |
 | Grafik | recharts lewat pembungkus shadcn |
 | Test backend | Pest 5, SQLite di memori, cache array |
-| Runtime pengembangan | PostgreSQL 18.6 dan Redis 8.2.10 lewat `compose.yaml` |
+| Runtime pengembangan | PostgreSQL 18.6 lewat `compose.yaml` |
 | Format kode | Laravel Pint |
 
 ## 3. Struktur backend
@@ -222,13 +222,12 @@ Pencarian adalah mutasi sinkron. `POST /api/v1/sentiment-searches` menjalankan a
 | Layanan | Dipakai untuk | Tool atau endpoint |
 | --- | --- | --- |
 | Composio | Akun Instagram dan penerbitan | INSTAGRAM_GET_USER_INFO, INSTAGRAM_POST_IG_USER_MEDIA (termasuk `media_type: REELS`), INSTAGRAM_CREATE_CAROUSEL_CONTAINER, INSTAGRAM_POST_IG_USER_MEDIA_PUBLISH, INSTAGRAM_GET_IG_MEDIA |
-| Google AI Studio | Copy wizard dan rewrite field | `https://generativelanguage.googleapis.com/v1beta`, model dari `GOOGLE_AI_MODEL`, JSON mode |
-| River langsung | Klasifikasi dan batch teks lain | `https://api.river.ai/v1`, model `deepseek-ai/DeepSeek-V4.1-Flash-1017` |
+| Google AI Studio | Seluruh copy wizard, rewrite field, batch teks, dan klasifikasi (`GoogleAiTextGenerator`) | `https://generativelanguage.googleapis.com/v1beta`, model dari `GOOGLE_AI_MODEL`, JSON mode |
 | Cloudflare Workers AI | Penyedia gambar | `@cf/black-forest-labs/flux-1-schnell`; satu request JSON per slide berisi `prompt` dan `steps` saja (properti lain ditolak `400`); keluaran selalu 1024×1024 (model tidak menerima lebar/tinggi) sehingga template yang memotong; tanpa reference |
 | Apify `apify/instagram-scraper` | Post referensi Pick a post; hashtag provinsi dari `config/regions.php` | `run-sync-get-dataset-items`, `resultsType: posts`, pencarian hashtag saja; `videoUrl` dan cover ikut di item; satu pencarian per provinsi, dan baris segar 6 jam tidak memanggil ulang kecuali `force` |
 | Penerbit berita | Artikel dan URL gambar berita (edisi lokal hanya 3 hari terakhir) | RSS Antara, CNN Indonesia, CNBC Indonesia; indeks HTML Kompas; sitemap Detik, Kumparan, Narasi TV. Edisi lokal memakai `ProvinceNewsCollector` lintas sumber, dengan desk Antara sebagai basis. Hanya artikel 3 hari terakhir yang dipertahankan; refresh menggabungkan baris lama yang masih muda dengan kandidat baru, lalu memilih 10 terbaru secara seimbang |
 
-Jerouter sudah dibuang: gambar hanya dibuat lewat Cloudflare Workers AI, tanpa rantai cadangan. Composio, River, dan Cloudflare sudah dipanggil kode. Gambar berita disimpan sebagai URL penerbit, belum diunduh ke penyimpanan simedia; itu bagian dari aturan media di PRD §8 yang masih tertunda. Ketersediaan sumber berita dicatat di `todo.md`.
+Jerouter dan River sudah dibuang: gambar hanya dibuat lewat Cloudflare Workers AI dan seluruh teks/klasifikasi AI lewat Google AI Studio, tanpa rantai cadangan. Composio, Google AI Studio, dan Cloudflare sudah dipanggil kode. Gambar berita disimpan sebagai URL penerbit, belum diunduh ke penyimpanan simedia; itu bagian dari aturan media di PRD §8 yang masih tertunda. Ketersediaan sumber berita dicatat di `todo.md`.
 
 ## 9. Frontend
 
@@ -353,7 +352,7 @@ Empat halaman yang menampilkan status publikasi (Content, Schedule, Dashboard, A
 | Layanan | Alamat |
 | --- | --- |
 | PostgreSQL | 127.0.0.1:5432 lewat compose simedia (`simedia-postgres`) |
-| Cache | 127.0.0.1:6379 lewat compose simedia (`simedia-redis`) |
+| Cache | PostgreSQL (`CACHE_STORE=database`, tabel `cache` & `cache_locks`); Redis dimatikan |
 | Aplikasi | 127.0.0.1:8010 |
 | Aset | Vite dev server, dimuat lewat aplikasi |
 | Media publik | Terowongan bernama, HTTPS; belum berjalan, sehingga publikasi nyata belum bisa mengunduh media |
@@ -367,17 +366,15 @@ Satu pekerja antrean saja yang boleh berjalan untuk publikasi, agar tidak ada te
 | Aplikasi | APP_NAME, APP_URL, APP_LOCALE |
 | Basis data | DB_CONNECTION, DB_HOST, DB_PORT, DB_DATABASE, DB_USERNAME, DB_PASSWORD |
 | Sesi | SESSION_DRIVER, SESSION_LIFETIME, SESSION_SECURE_COOKIE |
-| Cache | CACHE_STORE |
-| Redis | REDIS_CLIENT, REDIS_HOST, REDIS_PORT, REDIS_PASSWORD |
+| Cache | CACHE_STORE (`database`) |
 | Media | FILESYSTEM_DISK. Disk media dibaca lewat `filesystems.media_disk` yang jatuh ke `public`; `MEDIA_DISK`, `MEDIA_PUBLIC_URL`, dan `NEWS_IMAGE_HOSTS` belum dibaca kode |
 | Berita | NEWS_FETCH_TIMEOUT, NEWS_FETCH_MAX_BYTES |
 | Composio | COMPOSIO_API_KEY, COMPOSIO_BASE_URL, COMPOSIO_AUTH_CONFIG_ID, COMPOSIO_TOOL_VERSION, COMPOSIO_TIMEOUT (identitas pengguna stabil disimpan di kolom `users.composio_user_id`, bukan env) |
 | Apify | APIFY_TOKEN, APIFY_BASE_URL, APIFY_INSTAGRAM_ACTOR, APIFY_TIMEOUT, APIFY_POSTS_NEWER_THAN |
-| Copy AI | GOOGLE_AI_API_KEY, GOOGLE_AI_BASE_URL=https://generativelanguage.googleapis.com/v1beta, GOOGLE_AI_MODEL, GOOGLE_AI_TIMEOUT, GOOGLE_AI_CONNECT_TIMEOUT, GOOGLE_AI_RETRY_ATTEMPTS, GOOGLE_AI_RETRY_DELAY_MS |
-| Teks AI lain | RIVER_API_KEY, RIVER_BASE_URL=https://api.river.ai/v1, RIVER_MODEL, RIVER_CONNECT_TIMEOUT, RIVER_TIMEOUT, RIVER_RETRY_ATTEMPTS, RIVER_RETRY_DELAY_MS |
+| Teks & Klasifikasi AI | GOOGLE_AI_API_KEY, GOOGLE_AI_BASE_URL=https://generativelanguage.googleapis.com/v1beta, GOOGLE_AI_MODEL, GOOGLE_AI_TIMEOUT, GOOGLE_AI_CONNECT_TIMEOUT, GOOGLE_AI_RETRY_ATTEMPTS, GOOGLE_AI_RETRY_DELAY_MS, GOOGLE_AI_TEMPERATURE |
 | Gambar | IMAGE_GENERATION_ENABLED, IMAGE_GENERATION_RATE_LIMIT, CLOUDFLARE_ACCOUNT_ID, CLOUDFLARE_AI_API_TOKEN, CLOUDFLARE_IMAGE_MODEL=@cf/black-forest-labs/flux-1-schnell |
 
-`CACHE_STORE` di pengembangan memakai `redis`; sesi dan antrean tetap `database`. Pembacaan kode tidak menemukan kunci cache baca terpisah: `Cache::` hanya dipakai untuk sesi koneksi sementara dan batas laju gambar.
+`CACHE_STORE`, sesi, dan antrean semuanya memakai `database` (PostgreSQL); Redis sudah dimatikan sepenuhnya. `Cache::` dipakai untuk `SimediaCache`, lock publikasi/analytics/rate limiter, sesi koneksi Composio sementara, dan status refresh post.
 
 Rahasia hanya boleh berada di `.env`. Rahasia tidak boleh masuk dokumen, log, atau commit.
 

@@ -1,7 +1,7 @@
 <?php
 
 use App\Enums\Sentiment;
-use App\Services\Ai\RiverTextGenerator;
+use App\Services\Ai\GoogleAiTextGenerator;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -101,9 +101,9 @@ function fakeKeywordVerdicts(array $items): array
  */
 function bindWriter(): void
 {
-    app()->bind(RiverTextGenerator::class, fn () => new class extends RiverTextGenerator
+    app()->bind(GoogleAiTextGenerator::class, fn () => new class extends GoogleAiTextGenerator
     {
-        public function generate(array $context, ?string $systemPrompt = null): array
+        public function generate(array $context, ?string $systemPrompt = null, ?float $temperature = null): array
         {
             return ['headline' => 'H', 'body' => 'B', 'hashtags' => ['#x']];
         }

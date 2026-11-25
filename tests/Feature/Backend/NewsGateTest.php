@@ -1,12 +1,12 @@
 <?php
 
-use App\Services\Ai\RiverTextGenerator;
+use App\Services\Ai\GoogleAiTextGenerator;
 use App\Services\Sentiment\NewsGate;
 
 test('the news gate keeps reported posts and drops advertisements', function () {
-    app()->bind(RiverTextGenerator::class, fn () => new class extends RiverTextGenerator
+    app()->bind(GoogleAiTextGenerator::class, fn () => new class extends GoogleAiTextGenerator
     {
-        public function generate(array $context, ?string $systemPrompt = null): array
+        public function generate(array $context, ?string $systemPrompt = null, ?float $temperature = null): array
         {
             return ['verdicts' => [
                 ['short_code' => 'NEWS', 'keep' => true, 'reason' => 'A flood report.'],
@@ -22,9 +22,9 @@ test('the news gate keeps reported posts and drops advertisements', function () 
 });
 
 test('a post the news gate skipped is dropped rather than kept', function () {
-    app()->bind(RiverTextGenerator::class, fn () => new class extends RiverTextGenerator
+    app()->bind(GoogleAiTextGenerator::class, fn () => new class extends GoogleAiTextGenerator
     {
-        public function generate(array $context, ?string $systemPrompt = null): array
+        public function generate(array $context, ?string $systemPrompt = null, ?float $temperature = null): array
         {
             return ['verdicts' => [['short_code' => 'A', 'keep' => true, 'reason' => 'x']]];
         }

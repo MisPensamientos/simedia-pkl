@@ -11,7 +11,7 @@ use App\Models\Content;
 use App\Models\ContentBatch;
 use App\Models\ContentBatchItem;
 use App\Models\ContentVersion;
-use App\Services\Ai\RiverTextGenerator;
+use App\Services\Ai\GoogleAiTextGenerator;
 use App\Services\Content\CtaCopy;
 use App\Services\Content\GeneratedCopyNormalizer;
 use App\Services\ImageGeneration\CloudflareImageGenerator;
@@ -45,7 +45,7 @@ class GenerateContentBatchJob implements ShouldQueue
 
     public function __construct(public readonly int $batchId) {}
 
-    public function handle(RiverTextGenerator $generator): void
+    public function handle(GoogleAiTextGenerator $generator): void
     {
         $batch = ContentBatch::query()->with('items.account')->find($this->batchId);
 
@@ -55,13 +55,20 @@ class GenerateContentBatchJob implements ShouldQueue
 
         $batch->forceFill(['status' => 'running'])->save();
         $quotaExhausted = false;
+        $paceMs = max(0, (int) config('services.google_ai.batch_pace_ms', 500));
+        $processed = 0;
 
         foreach ($batch->items as $item) {
             if ($item->status === 'completed') {
                 continue;
             }
 
+            if ($processed > 0 && $paceMs > 0) {
+                Sleep::usleep($paceMs * 1000);
+            }
+
             $this->generateItem($batch, $item, $generator, $quotaExhausted);
+            $processed++;
         }
 
         $batch->refresh();
@@ -83,7 +90,7 @@ class GenerateContentBatchJob implements ShouldQueue
     private function generateItem(
         ContentBatch $batch,
         ContentBatchItem $item,
-        RiverTextGenerator $generator,
+        GoogleAiTextGenerator $generator,
         bool &$quotaExhausted,
     ): void {
         $item->forceFill(['status' => 'running', 'error' => null])->save();
@@ -98,7 +105,7 @@ class GenerateContentBatchJob implements ShouldQueue
             $referenceSummary = $item->reference_summary ?? $batch->reference_summary;
             $referenceUrl = $item->reference_url ?? $batch->reference_url;
             $referenceImage = $item->reference_image ?? $batch->reference_image;
-            $output = $generator->generate([
+            $context = [
                 'scope' => 'all',
                 'reference' => [
                     'type' => $batch->reference_type,
@@ -116,39 +123,18 @@ class GenerateContentBatchJob implements ShouldQueue
                 ],
                 'slide_roles' => $slideCount === 1 ? ['single'] : ['cover', ...array_fill(0, max(0, $slideCount - 2), 'content'), 'cta'],
                 'cta' => CtaCopy::CONTEXT,
-            ]);
+            ];
 
-            $headline = $this->text($output['headline'] ?? null, 'headline');
-            $caption = $this->text($output['caption'] ?? null, 'caption');
-            $opening = $this->text($output['supporting_text'] ?? null, 'supporting_text');
-            $category = mb_substr((string) ($output['cover_category'] ?? 'NEWS'), 0, 24);
-            $hashtags = $this->tags($output['hashtags'] ?? [], $caption, $headline, $category);
-
-            $slideHeadlines = null;
-            $slideBodies = null;
-            $slideVisualBriefs = null;
-            $slideMediaUrls = $referenceImage ? [$referenceImage] : null;
-            if ($format === ContentType::Carousel) {
-                $slideHeadlines = $this->strings($output['slide_headlines'] ?? null, $slideCount);
-                $slideBodies = $this->strings($output['slide_bodies'] ?? null, $slideCount);
-                $slideVisualBriefs = app(GeneratedCopyNormalizer::class)->visualBriefs(
-                    $output['slide_visual_briefs'] ?? null,
-                    $slideCount,
-                );
-
-                if (trim($slideHeadlines[$slideCount - 1]) === '') {
-                    throw new RuntimeException('The AI left the closing title empty.');
-                }
-
-                CtaCopy::validate($slideBodies[$slideCount - 1]);
-
-                // Slide 1 keeps the reference photo when available; slides 2..N start empty so AI
-                // image generation fills them (falling back to the reference photo if unavailable).
-                $slideMediaUrls = array_fill(0, $slideCount, null);
-                if ($referenceImage !== null && $referenceImage !== '') {
-                    $slideMediaUrls[0] = $referenceImage;
-                }
-            }
+            $validated = $this->generateAndValidateItemCopy($generator, $context, $format, $slideCount, $referenceImage);
+            $headline = $validated['headline'];
+            $caption = $validated['caption'];
+            $opening = $validated['opening'];
+            $category = $validated['category'];
+            $hashtags = $validated['hashtags'];
+            $slideHeadlines = $validated['slide_headlines'];
+            $slideBodies = $validated['slide_bodies'];
+            $slideVisualBriefs = $validated['slide_visual_briefs'];
+            $slideMediaUrls = $validated['slide_media_urls'];
 
             /** @var array{content: Content, version: ContentVersion} $created */
             $created = DB::transaction(function () use (
@@ -388,6 +374,98 @@ class GenerateContentBatchJob implements ShouldQueue
         }
 
         return $jpeg;
+    }
+
+    /**
+     * Generate copy for one batch item with one automatic repair pass if structural/CTA validation fails.
+     *
+     * @param  array<string, mixed>  $context
+     * @return array{
+     *     headline: string,
+     *     caption: string,
+     *     opening: string,
+     *     category: string,
+     *     hashtags: list<string>,
+     *     slide_headlines: ?list<string>,
+     *     slide_bodies: ?list<string>,
+     *     slide_visual_briefs: ?list<string>,
+     *     slide_media_urls: ?list<?string>
+     * }
+     */
+    private function generateAndValidateItemCopy(
+        GoogleAiTextGenerator $generator,
+        array $context,
+        ContentType $format,
+        int $slideCount,
+        ?string $referenceImage,
+    ): array {
+        $lastError = null;
+
+        for ($attempt = 1; $attempt <= 2; $attempt++) {
+            $payload = $lastError === null
+                ? $context
+                : [
+                    ...$context,
+                    'repair_instructions' => "Your previous draft failed validation: {$lastError}. Return a complete valid JSON object that fixes this issue.",
+                ];
+
+            $output = $generator->generate($payload);
+
+            try {
+                $headline = $this->text($output['headline'] ?? null, 'headline');
+                $caption = $this->text($output['caption'] ?? null, 'caption');
+                $opening = $this->text($output['supporting_text'] ?? null, 'supporting_text');
+                $category = mb_substr((string) ($output['cover_category'] ?? 'NEWS'), 0, 24);
+                $hashtags = $this->tags($output['hashtags'] ?? [], $caption, $headline, $category);
+
+                $slideHeadlines = null;
+                $slideBodies = null;
+                $slideVisualBriefs = null;
+                $slideMediaUrls = $referenceImage ? [$referenceImage] : null;
+
+                if ($format === ContentType::Carousel) {
+                    $slideHeadlines = $this->strings($output['slide_headlines'] ?? null, $slideCount);
+                    $slideBodies = $this->strings($output['slide_bodies'] ?? null, $slideCount);
+                    $slideVisualBriefs = app(GeneratedCopyNormalizer::class)->visualBriefs(
+                        $output['slide_visual_briefs'] ?? null,
+                        $slideCount,
+                    );
+
+                    if (trim($slideHeadlines[$slideCount - 1]) === '') {
+                        throw new RuntimeException('The AI left the closing title empty.');
+                    }
+
+                    CtaCopy::validate($slideBodies[$slideCount - 1]);
+
+                    // Slide 1 keeps the reference photo when available; slides 2..N start empty so AI
+                    // image generation fills them (falling back to the reference photo if unavailable).
+                    $slideMediaUrls = array_fill(0, $slideCount, null);
+                    if ($referenceImage !== null && $referenceImage !== '') {
+                        $slideMediaUrls[0] = $referenceImage;
+                    }
+                }
+
+                return [
+                    'headline' => $headline,
+                    'caption' => $caption,
+                    'opening' => $opening,
+                    'category' => $category,
+                    'hashtags' => $hashtags,
+                    'slide_headlines' => $slideHeadlines,
+                    'slide_bodies' => $slideBodies,
+                    'slide_visual_briefs' => $slideVisualBriefs,
+                    'slide_media_urls' => $slideMediaUrls,
+                ];
+            } catch (RuntimeException $exception) {
+                $lastError = $exception->getMessage();
+
+                if ($attempt === 2) {
+                    throw $exception;
+                }
+            }
+        }
+
+        throw new RuntimeException($lastError ?? 'The AI could not produce a valid draft.');
     }
 
     private function text(mixed $value, string $field): string

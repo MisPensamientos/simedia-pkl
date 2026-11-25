@@ -409,7 +409,7 @@ class JobLogRecorder
         $secrets = [
             config('services.apify.token'),
             config('services.composio.api_key'),
-            config('services.river.api_key'),
+            config('services.google_ai.api_key'),
             config('services.image_generation.cloudflare.api_token'),
         ];
 

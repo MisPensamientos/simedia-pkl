@@ -8,7 +8,7 @@ use App\Models\ContentBatch;
 use App\Models\InstagramAccount;
 use App\Models\InstagramPost;
 use App\Models\User;
-use App\Services\Ai\RiverTextGenerator;
+use App\Services\Ai\GoogleAiTextGenerator;
 use App\Services\News\NewsFetcher;
 use Carbon\CarbonInterval;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -22,11 +22,24 @@ uses(RefreshDatabase::class);
 
 beforeEach(function () {
     config([
-        'services.river.api_key' => 'test-key',
-        'services.river.model' => 'test-model',
-        'services.river.base_url' => 'https://river.test',
+        'services.google_ai.api_key' => 'test-key',
+        'services.google_ai.model' => 'test-model',
+        'services.google_ai.base_url' => 'https://google-ai.test/v1beta',
     ]);
 });
+
+function batchGoogleAiResponse(array $payload): array
+{
+    return [
+        'candidates' => [[
+            'content' => [
+                'parts' => [[
+                    'text' => json_encode($payload),
+                ]],
+            ],
+        ]],
+    ];
+}
 
 function batchAccounts(User $user, int $count): array
 {
@@ -74,17 +87,13 @@ test('a local batch assigns a reference to each account', function () {
 test('the batch job creates generated content for each account', function () {
     Queue::fake();
     Http::fake([
-        'https://river.test/chat/completions' => Http::response([
-            'choices' => [[
-                'message' => ['content' => json_encode([
-                    'headline' => 'A generated headline',
-                    'supporting_text' => 'A generated opening.',
-                    'cover_category' => 'NEWS',
-                    'caption' => 'A generated caption.',
-                    'hashtags' => ['#generated'],
-                ])],
-            ]],
-        ]),
+        'https://google-ai.test/v1beta/models/test-model:generateContent' => Http::response(batchGoogleAiResponse([
+            'headline' => 'A generated headline',
+            'supporting_text' => 'A generated opening.',
+            'cover_category' => 'NEWS',
+            'caption' => 'A generated caption.',
+            'hashtags' => ['#generated'],
+        ])),
     ]);
 
     $user = User::factory()->create();
@@ -106,7 +115,7 @@ test('the batch job creates generated content for each account', function () {
         ]);
     }
 
-    (new GenerateContentBatchJob($batch->id))->handle(app(RiverTextGenerator::class));
+    (new GenerateContentBatchJob($batch->id))->handle(app(GoogleAiTextGenerator::class));
 
     expect($batch->items()->pluck('error')->filter()->values()->all())->toBe([])
         ->and($batch->refresh()->status)->toBe('completed')
@@ -198,32 +207,28 @@ test('a carousel batch keeps slide 1 as the reference photo and generates AI ima
     $imagePrompts = [];
 
     Http::fake([
-        'https://river.test/chat/completions' => Http::response([
-            'choices' => [[
-                'message' => ['content' => json_encode([
-                    'headline' => 'Harbour market opens early',
-                    'supporting_text' => 'Traders set up before sunrise across the waterfront stalls.',
-                    'cover_category' => 'ECONOMY',
-                    'caption' => 'A full caption about the harbour market opening early.',
-                    'hashtags' => ['#HarbourMarket'],
-                    'slide_headlines' => [
-                        'Harbour market opens early',
-                        'Cold storage cuts waste',
-                        'Follow local trade updates',
-                    ],
-                    'slide_bodies' => [
-                        'Traders set up before sunrise across the waterfront stalls.',
-                        'New ice rooms keep morning catches fresh until afternoon.',
-                        'Regional trade groups plan weekly schedules across coastal districts. Traders expect steadier morning prices through the dry season.',
-                    ],
-                    'slide_visual_briefs' => [
-                        'Wide dawn view of coastal fish market stalls',
-                        'Close-up of clean ice crates lined with silver fish',
-                        'Elevated view of wooden fishing boats moored along a calm jetty',
-                    ],
-                ])],
-            ]],
-        ]),
+        'https://google-ai.test/v1beta/models/test-model:generateContent' => Http::response(batchGoogleAiResponse([
+            'headline' => 'Harbour market opens early',
+            'supporting_text' => 'Traders set up before sunrise across the waterfront stalls.',
+            'cover_category' => 'ECONOMY',
+            'caption' => 'A full caption about the harbour market opening early.',
+            'hashtags' => ['#HarbourMarket'],
+            'slide_headlines' => [
+                'Harbour market opens early',
+                'Cold storage cuts waste',
+                'Follow local trade updates',
+            ],
+            'slide_bodies' => [
+                'Traders set up before sunrise across the waterfront stalls.',
+                'New ice rooms keep morning catches fresh until afternoon.',
+                'Regional trade groups plan weekly schedules across coastal districts. Traders expect steadier morning prices through the dry season.',
+            ],
+            'slide_visual_briefs' => [
+                'Wide dawn view of coastal fish market stalls',
+                'Close-up of clean ice crates lined with silver fish',
+                'Elevated view of wooden fishing boats moored along a calm jetty',
+            ],
+        ])),
         'https://api.cloudflare.com/*' => function ($request) use (&$imagePrompts) {
             $imagePrompts[] = (string) ($request->data()['prompt'] ?? '');
 
@@ -252,7 +257,7 @@ test('a carousel batch keeps slide 1 as the reference photo and generates AI ima
         'status' => 'queued',
     ]);
 
-    (new GenerateContentBatchJob($batch->id))->handle(app(RiverTextGenerator::class));
+    (new GenerateContentBatchJob($batch->id))->handle(app(GoogleAiTextGenerator::class));
 
     $content = Content::query()->where('batch_id', $batch->id)->with(['versions', 'targets'])->firstOrFail();
     $version = $content->versions->firstOrFail();
@@ -277,25 +282,21 @@ test('a carousel batch falls back to the reference photo when the image provider
     config(['services.image_generation.enabled' => false]);
 
     Http::fake([
-        'https://river.test/chat/completions' => Http::response([
-            'choices' => [[
-                'message' => ['content' => json_encode([
-                    'headline' => 'Harbour market opens early',
-                    'supporting_text' => 'Traders set up before sunrise across the waterfront stalls.',
-                    'cover_category' => 'ECONOMY',
-                    'caption' => 'A full caption about the harbour market opening early.',
-                    'hashtags' => ['#HarbourMarket'],
-                    'slide_headlines' => [
-                        'Harbour market opens early',
-                        'Follow local trade updates',
-                    ],
-                    'slide_bodies' => [
-                        'Traders set up before sunrise across the waterfront stalls.',
-                        'Regional trade groups plan weekly schedules across coastal districts. Traders expect steadier morning prices through the dry season.',
-                    ],
-                ])],
-            ]],
-        ]),
+        'https://google-ai.test/v1beta/models/test-model:generateContent' => Http::response(batchGoogleAiResponse([
+            'headline' => 'Harbour market opens early',
+            'supporting_text' => 'Traders set up before sunrise across the waterfront stalls.',
+            'cover_category' => 'ECONOMY',
+            'caption' => 'A full caption about the harbour market opening early.',
+            'hashtags' => ['#HarbourMarket'],
+            'slide_headlines' => [
+                'Harbour market opens early',
+                'Follow local trade updates',
+            ],
+            'slide_bodies' => [
+                'Traders set up before sunrise across the waterfront stalls.',
+                'Regional trade groups plan weekly schedules across coastal districts. Traders expect steadier morning prices through the dry season.',
+            ],
+        ])),
     ]);
 
     $user = User::factory()->create();
@@ -318,7 +319,7 @@ test('a carousel batch falls back to the reference photo when the image provider
         'status' => 'queued',
     ]);
 
-    (new GenerateContentBatchJob($batch->id))->handle(app(RiverTextGenerator::class));
+    (new GenerateContentBatchJob($batch->id))->handle(app(GoogleAiTextGenerator::class));
 
     $content = Content::query()->where('batch_id', $batch->id)->with('versions')->firstOrFail();
     $version = $content->versions->firstOrFail();
@@ -384,29 +385,21 @@ test('the batch page exposes format and slide count on recent batches', function
 
 test('the batch job recovers hashtags from caption or headline when the AI returns none', function () {
     Http::fake([
-        'https://river.test/chat/completions' => Http::sequence()
-            ->push([
-                'choices' => [[
-                    'message' => ['content' => json_encode([
-                        'headline' => 'Pabrik permen di Serang terbakar',
-                        'supporting_text' => 'BPJS Ketenagakerjaan memastikan jaminan korban.',
-                        'cover_category' => 'NASIONAL',
-                        'caption' => 'Jaminan penuh diberikan bagi korban. #BPJSKetenagakerjaan #Serang',
-                        'hashtags' => [],
-                    ])],
-                ]],
-            ])
-            ->push([
-                'choices' => [[
-                    'message' => ['content' => json_encode([
-                        'headline' => 'Pabrik permen di Serang terbakar',
-                        'supporting_text' => 'BPJS Ketenagakerjaan memastikan jaminan korban.',
-                        'cover_category' => 'NASIONAL',
-                        'caption' => 'Jaminan penuh diberikan bagi seluruh korban.',
-                        'hashtags' => '',
-                    ])],
-                ]],
-            ]),
+        'https://google-ai.test/v1beta/models/test-model:generateContent' => Http::sequence()
+            ->push(batchGoogleAiResponse([
+                'headline' => 'Pabrik permen di Serang terbakar',
+                'supporting_text' => 'BPJS Ketenagakerjaan memastikan jaminan korban.',
+                'cover_category' => 'NASIONAL',
+                'caption' => 'Jaminan penuh diberikan bagi korban. #BPJSKetenagakerjaan #Serang',
+                'hashtags' => [],
+            ]))
+            ->push(batchGoogleAiResponse([
+                'headline' => 'Pabrik permen di Serang terbakar',
+                'supporting_text' => 'BPJS Ketenagakerjaan memastikan jaminan korban.',
+                'cover_category' => 'NASIONAL',
+                'caption' => 'Jaminan penuh diberikan bagi seluruh korban.',
+                'hashtags' => '',
+            ])),
     ]);
 
     $user = User::factory()->create();
@@ -428,7 +421,7 @@ test('the batch job recovers hashtags from caption or headline when the AI retur
         ]);
     }
 
-    (new GenerateContentBatchJob($batch->id))->handle(app(RiverTextGenerator::class));
+    (new GenerateContentBatchJob($batch->id))->handle(app(GoogleAiTextGenerator::class));
 
     $versions = Content::query()
         ->where('batch_id', $batch->id)
@@ -464,32 +457,28 @@ test('a multi-account carousel batch waits through the image rate limit so every
     $imageRequests = 0;
 
     Http::fake([
-        'https://river.test/chat/completions' => Http::response([
-            'choices' => [[
-                'message' => ['content' => json_encode([
-                    'headline' => 'Harbour market opens early',
-                    'supporting_text' => 'Traders set up before sunrise across the waterfront stalls.',
-                    'cover_category' => 'ECONOMY',
-                    'caption' => 'A full caption about the harbour market opening early.',
-                    'hashtags' => ['#HarbourMarket'],
-                    'slide_headlines' => [
-                        'Harbour market opens early',
-                        'Cold storage cuts waste',
-                        'Follow local trade updates',
-                    ],
-                    'slide_bodies' => [
-                        'Traders set up before sunrise across the waterfront stalls.',
-                        'New ice rooms keep morning catches fresh until afternoon.',
-                        'Regional trade groups plan weekly schedules across coastal districts. Traders expect steadier morning prices through the dry season.',
-                    ],
-                    'slide_visual_briefs' => [
-                        'Wide dawn view of coastal fish market stalls',
-                        'Close-up of clean ice crates lined with silver fish',
-                        'Elevated view of wooden fishing boats moored along a calm jetty',
-                    ],
-                ])],
-            ]],
-        ]),
+        'https://google-ai.test/v1beta/models/test-model:generateContent' => Http::response(batchGoogleAiResponse([
+            'headline' => 'Harbour market opens early',
+            'supporting_text' => 'Traders set up before sunrise across the waterfront stalls.',
+            'cover_category' => 'ECONOMY',
+            'caption' => 'A full caption about the harbour market opening early.',
+            'hashtags' => ['#HarbourMarket'],
+            'slide_headlines' => [
+                'Harbour market opens early',
+                'Cold storage cuts waste',
+                'Follow local trade updates',
+            ],
+            'slide_bodies' => [
+                'Traders set up before sunrise across the waterfront stalls.',
+                'New ice rooms keep morning catches fresh until afternoon.',
+                'Regional trade groups plan weekly schedules across coastal districts. Traders expect steadier morning prices through the dry season.',
+            ],
+            'slide_visual_briefs' => [
+                'Wide dawn view of coastal fish market stalls',
+                'Close-up of clean ice crates lined with silver fish',
+                'Elevated view of wooden fishing boats moored along a calm jetty',
+            ],
+        ])),
         'https://api.cloudflare.com/*' => function () use (&$imageRequests) {
             $imageRequests++;
 
@@ -521,7 +510,7 @@ test('a multi-account carousel batch waits through the image rate limit so every
     }
 
     try {
-        (new GenerateContentBatchJob($batch->id))->handle(app(RiverTextGenerator::class));
+        (new GenerateContentBatchJob($batch->id))->handle(app(GoogleAiTextGenerator::class));
     } finally {
         Carbon::setTestNow();
     }
@@ -543,17 +532,13 @@ test('a multi-account carousel batch waits through the image rate limit so every
 
 test('batch generation saves the actual article or Instagram source instead of reference_type', function () {
     Http::fake([
-        'https://river.test/chat/completions' => Http::response([
-            'choices' => [[
-                'message' => ['content' => json_encode([
-                    'headline' => 'Berita terkini',
-                    'supporting_text' => 'Ringkasan berita.',
-                    'cover_category' => 'NASIONAL',
-                    'caption' => 'Caption berita.',
-                    'hashtags' => ['#Berita'],
-                ])],
-            ]],
-        ]),
+        'https://google-ai.test/v1beta/models/test-model:generateContent' => Http::response(batchGoogleAiResponse([
+            'headline' => 'Berita terkini',
+            'supporting_text' => 'Ringkasan berita.',
+            'cover_category' => 'NASIONAL',
+            'caption' => 'Caption berita.',
+            'hashtags' => ['#Berita'],
+        ])),
     ]);
 
     $user = User::factory()->create();
@@ -579,7 +564,7 @@ test('batch generation saves the actual article or Instagram source instead of r
     ])->assertCreated();
 
     $batch = ContentBatch::query()->latest('id')->firstOrFail();
-    (new GenerateContentBatchJob($batch->id))->handle(app(RiverTextGenerator::class));
+    (new GenerateContentBatchJob($batch->id))->handle(app(GoogleAiTextGenerator::class));
 
     $sources = Content::query()->where('batch_id', $batch->id)->orderBy('id')->pluck('news_source')->all();
     expect($sources)->toBe(['Kompas.com', '@narvianews']);

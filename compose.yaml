@@ -1,4 +1,4 @@
-# simedia — layanan pengembangan (PostgreSQL + Redis)
+# simedia — layanan pengembangan (PostgreSQL)
 #
 # DEVELOPMENT ONLY. Berkas ini bukan konfigurasi produksi.
 #
@@ -10,7 +10,7 @@
 # Kredensial development dibaca dari compose.env (gitignored). Jangan commit compose.env.
 # Port host dibatasi ke loopback saja.
 #
-# Port 5432 dan 6379 juga dipakai compose milik narvia. Hentikan narvia lebih dulu bila
+# Port 5432 juga dipakai compose milik narvia. Hentikan narvia lebih dulu bila
 # kedua proyek dijalankan bergantian, agar tidak bentrok "port is already allocated".
 
 name: simedia-dev
@@ -39,25 +39,6 @@ services:
     networks:
       - simedia-dev
 
-  redis:
-    image: redis:8.2.10
-    container_name: simedia-redis
-    restart: unless-stopped
-    # Development only: tanpa password, host dibatasi ke loopback (127.0.0.1).
-    command: ["redis-server", "--save", "60", "1", "--appendonly", "no", "--protected-mode", "no"]
-    ports:
-      - "127.0.0.1:${SIMEDIA_REDIS_PORT:-6379}:6379"
-    volumes:
-      - simedia-redis-data:/data
-    healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
-      interval: 10s
-      timeout: 5s
-      retries: 12
-      start_period: 10s
-    networks:
-      - simedia-dev
-
 networks:
   simedia-dev:
     name: simedia-dev
@@ -65,5 +46,3 @@ networks:
 volumes:
   simedia-postgres-data:
     name: simedia-postgres-data
-  simedia-redis-data:
-    name: simedia-redis-data

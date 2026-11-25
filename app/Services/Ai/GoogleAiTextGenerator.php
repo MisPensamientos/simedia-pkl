@@ -4,24 +4,32 @@ namespace App\Services\Ai;
 
 use App\Services\Content\ContentCopyPrompt;
 use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Sleep;
 use RuntimeException;
 
-/** Google AI Studio (Gemini API) text client. */
-final class GoogleAiTextGenerator
+/** Google AI Studio (Gemini API) text client with exponential backoff and optional fallback model. */
+class GoogleAiTextGenerator
 {
+    private const TRANSIENT_STATUSES = [429, 500, 502, 503, 504];
+
+    private const MAX_BACKOFF_MS = 15_000;
+
+    private const MAX_RETRY_AFTER_MS = 30_000;
+
     /**
      * @param  array<string, mixed>  $context
      * @return array<string, mixed>
      */
-    public function generate(array $context, ?string $systemPrompt = null): array
+    public function generate(array $context, ?string $systemPrompt = null, ?float $temperature = null): array
     {
         $apiKey = config('services.google_ai.api_key');
-        $model = config('services.google_ai.model');
+        $primaryModel = config('services.google_ai.model');
         $baseUrl = config('services.google_ai.base_url');
 
         if (! is_string($apiKey) || trim($apiKey) === ''
-            || ! is_string($model) || trim($model) === ''
+            || ! is_string($primaryModel) || trim($primaryModel) === ''
             || ! is_string($baseUrl) || trim($baseUrl) === '') {
             throw new RuntimeException('Google AI Studio is not configured on this server.');
         }
@@ -36,20 +44,56 @@ final class GoogleAiTextGenerator
             ]],
             'generationConfig' => [
                 // 0.4 produced flat, formulaic copy; 0.7 keeps the JSON contract while letting the
-                // sentences vary. The schema is enforced by `responseMimeType`, not by low temperature.
-                'temperature' => (float) config('services.google_ai.temperature', 0.7),
+                // sentences vary. Classifiers pass a lower temperature explicitly.
+                'temperature' => $temperature ?? (float) config('services.google_ai.temperature', 0.7),
                 'maxOutputTokens' => 3000,
                 'responseMimeType' => 'application/json',
             ],
         ];
 
-        $url = rtrim((string) $baseUrl, '/').'/models/'.rawurlencode(trim((string) $model)).':generateContent';
-        $attempts = max(1, (int) config('services.google_ai.retry_attempts', 2));
-        $delayMs = max(0, (int) config('services.google_ai.retry_delay_ms', 500));
+        $models = [trim($primaryModel)];
+        $fallbackModel = config('services.google_ai.fallback_model');
+        if (is_string($fallbackModel) && trim($fallbackModel) !== '' && trim($fallbackModel) !== $models[0]) {
+            $models[] = trim($fallbackModel);
+        }
+
+        $lastException = null;
+
+        foreach ($models as $index => $model) {
+            try {
+                return $this->requestModel(
+                    baseUrl: trim($baseUrl),
+                    apiKey: trim($apiKey),
+                    model: $model,
+                    payload: $payload,
+                );
+            } catch (RuntimeException $exception) {
+                $lastException = $exception;
+                $hasFallback = $index < count($models) - 1;
+
+                if (! $hasFallback || ! $this->isTransientFailure($exception->getMessage())) {
+                    throw $exception;
+                }
+            }
+        }
+
+        throw $lastException ?? new RuntimeException('Google AI Studio request failed.');
+    }
+
+    /**
+     * @param  array<string, mixed>  $payload
+     * @return array<string, mixed>
+     */
+    private function requestModel(string $baseUrl, string $apiKey, string $model, array $payload): array
+    {
+        $url = rtrim($baseUrl, '/').'/models/'.rawurlencode($model).':generateContent';
+        $attempts = max(1, (int) config('services.google_ai.retry_attempts', 4));
+        $baseDelayMs = max(0, (int) config('services.google_ai.retry_delay_ms', 1500));
+        $response = null;
 
         for ($attempt = 1; $attempt <= $attempts; $attempt++) {
             try {
-                $response = Http::withHeaders(['x-goog-api-key' => trim((string) $apiKey)])
+                $response = Http::withHeaders(['x-goog-api-key' => $apiKey])
                     ->acceptJson()
                     ->asJson()
                     ->connectTimeout((int) config('services.google_ai.connect_timeout', 15))
@@ -60,35 +104,66 @@ final class GoogleAiTextGenerator
                     throw new RuntimeException('Google AI Studio could not be reached.');
                 }
 
-                usleep($delayMs * 1000 * $attempt);
+                $this->pauseMs($this->backoffMs($baseDelayMs, $attempt));
 
                 continue;
             }
 
-            if (in_array($response->status(), [429, 503], true) && $attempt < $attempts) {
-                usleep($delayMs * 1000 * $attempt);
+            if (in_array($response->status(), self::TRANSIENT_STATUSES, true) && $attempt < $attempts) {
+                $this->pauseMs($this->retryDelayMs($response, $baseDelayMs, $attempt));
 
                 continue;
             }
 
-            break;
+            if (! $response->successful()) {
+                throw new RuntimeException('Google AI Studio rejected the request (HTTP '.$response->status().').');
+            }
+
+            $text = $this->extractText($response);
+
+            if ($text === '') {
+                if ($attempt < $attempts) {
+                    $this->pauseMs($this->backoffMs($baseDelayMs, $attempt));
+
+                    continue;
+                }
+
+                throw new RuntimeException('Google AI Studio returned no text.');
+            }
+
+            $decoded = $this->decodeJson($text);
+
+            if ($decoded !== null) {
+                return $decoded;
+            }
+
+            if ($attempt < $attempts) {
+                $this->pauseMs($this->backoffMs($baseDelayMs, $attempt));
+
+                continue;
+            }
+
+            throw new RuntimeException('Google AI Studio returned invalid JSON.');
         }
 
-        if (! $response->successful()) {
-            throw new RuntimeException('Google AI Studio rejected the request (HTTP '.$response->status().').');
-        }
+        throw new RuntimeException('Google AI Studio rejected the request.');
+    }
 
+    private function extractText(Response $response): string
+    {
         $parts = data_get($response->json(), 'candidates.0.content.parts', []);
         $text = is_array($parts)
             ? implode('', array_map(static fn (mixed $part): string => is_array($part) && is_string($part['text'] ?? null) ? $part['text'] : '', $parts))
             : '';
 
-        if (trim($text) === '') {
-            throw new RuntimeException('Google AI Studio returned no text.');
-        }
+        return trim($text);
+    }
 
-        $text = trim($text);
-
+    /**
+     * @return array<string, mixed>|null
+     */
+    private function decodeJson(string $text): ?array
+    {
         if (str_starts_with($text, '```')) {
             $text = preg_replace('/^```(?:json)?\s*/i', '', $text) ?? $text;
             $text = preg_replace('/\s*```$/', '', $text) ?? $text;
@@ -96,10 +171,52 @@ final class GoogleAiTextGenerator
 
         $decoded = json_decode(trim($text), true);
 
-        if (! is_array($decoded)) {
-            throw new RuntimeException('Google AI Studio returned invalid JSON.');
+        return is_array($decoded) ? $decoded : null;
+    }
+
+    private function retryDelayMs(Response $response, int $baseDelayMs, int $attempt): int
+    {
+        $retryAfter = trim((string) $response->header('Retry-After'));
+
+        if ($retryAfter !== '' && ctype_digit($retryAfter)) {
+            return min(self::MAX_RETRY_AFTER_MS, max(1, (int) $retryAfter) * 1000);
         }
 
-        return $decoded;
+        return $this->backoffMs($baseDelayMs, $attempt);
+    }
+
+    private function backoffMs(int $baseDelayMs, int $attempt): int
+    {
+        if ($baseDelayMs <= 0) {
+            return 0;
+        }
+
+        $exponential = $baseDelayMs * (2 ** ($attempt - 1));
+
+        return (int) min(self::MAX_BACKOFF_MS, $exponential);
+    }
+
+    private function pauseMs(int $delayMs): void
+    {
+        if ($delayMs > 0) {
+            Sleep::usleep($delayMs * 1000);
+        }
+    }
+
+    private function isTransientFailure(string $message): bool
+    {
+        if (str_contains($message, 'could not be reached')
+            || str_contains($message, 'returned no text')
+            || str_contains($message, 'invalid JSON')) {
+            return true;
+        }
+
+        foreach (self::TRANSIENT_STATUSES as $status) {
+            if (str_contains($message, "HTTP {$status}")) {
+                return true;
+            }
+        }
+
+        return false;
     }
 }

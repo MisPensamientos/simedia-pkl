@@ -4,7 +4,7 @@ use App\Enums\Sentiment;
 use App\Models\Content;
 use App\Models\SentimentPost;
 use App\Models\User;
-use App\Services\Ai\RiverTextGenerator;
+use App\Services\Ai\GoogleAiTextGenerator;
 use App\Services\Instagram\ApifyInstagramClient;
 use App\Services\Instagram\PostImageStore;
 use App\Services\Instagram\PostNormalizer;
@@ -84,9 +84,9 @@ test('a post whose caption is about something else is not sent to the model even
 });
 
 test('every judged post gets a class and a reason', function () {
-    app()->bind(RiverTextGenerator::class, fn () => new class extends RiverTextGenerator
+    app()->bind(GoogleAiTextGenerator::class, fn () => new class extends GoogleAiTextGenerator
     {
-        public function generate(array $context, ?string $systemPrompt = null): array
+        public function generate(array $context, ?string $systemPrompt = null, ?float $temperature = null): array
         {
             return ['verdicts' => [
                 ['short_code' => 'A', 'sentiment' => 'negative', 'reason' => 'Complains the service is closed.'],
@@ -106,9 +106,9 @@ test('every judged post gets a class and a reason', function () {
 });
 
 test('a verdict outside the two classes refuses the run', function () {
-    app()->bind(RiverTextGenerator::class, fn () => new class extends RiverTextGenerator
+    app()->bind(GoogleAiTextGenerator::class, fn () => new class extends GoogleAiTextGenerator
     {
-        public function generate(array $context, ?string $systemPrompt = null): array
+        public function generate(array $context, ?string $systemPrompt = null, ?float $temperature = null): array
         {
             return ['verdicts' => [['short_code' => 'A', 'sentiment' => 'neutral', 'reason' => 'x']]];
         }
@@ -119,9 +119,9 @@ test('a verdict outside the two classes refuses the run', function () {
 });
 
 test('a post the model skipped refuses the run rather than being guessed', function () {
-    app()->bind(RiverTextGenerator::class, fn () => new class extends RiverTextGenerator
+    app()->bind(GoogleAiTextGenerator::class, fn () => new class extends GoogleAiTextGenerator
     {
-        public function generate(array $context, ?string $systemPrompt = null): array
+        public function generate(array $context, ?string $systemPrompt = null, ?float $temperature = null): array
         {
             return ['verdicts' => [['short_code' => 'A', 'sentiment' => 'positive', 'reason' => 'x']]];
         }

@@ -232,7 +232,7 @@ Berlaku untuk semua pekerjaan, termasuk agen.
 | Berita | [x] | `NewsRefresher` menulis `news_items`; dipakai `news:refresh` dan `POST /api/v1/news/refresh` dari tombol picker |
 | Post referensi Instagram | [x] | `PostRefresher`, `ApifyInstagramClient`, `PostClassifier`, `PostImageStore`; `instagram-posts:refresh` dan `POST /api/v1/instagram-posts/refresh`; jendela segar 6 jam dan `--force` |
 | Jadwal | [x] | `POST /contents/{id}/schedule` dan `PATCH /publications/{id}/schedule` (hanya `PENDING`); `reschedule()` menolak waktu lampau; test `a pending publication can be moved to another time`, `a changed hour goes through the reschedule endpoint` |
-| AI teks | [x] | `RiverTextGenerator` lewat gateway OpenAI-compatible |
+| AI teks | [x] | `GoogleAiTextGenerator` lewat Google AI Studio (seluruh copy, rewrite, batch, dan klasifikasi; `RiverTextGenerator` dihapus) |
 | Rate limit gambar | [x] | Bucket Cloudflare; kuota harian habis langsung menggagalkan batch; test `ImageBatchRateLimiterTest`, `ImageGenerationBatchTest` |
 | AI gambar | [x] | `CloudflareImageGenerator`, `ImageReferenceFetcher`, `ImageDraftWriter`, `ImageBatchRateLimiter` |
 | Publikasi | [!] | `InstagramPublisher` lewat Composio, termasuk container `REELS` dengan `video_url`, `cover_url`, dan `share_to_feed`; diuji dengan `Http::fake` (`PublicationTest`); terbit ke Instagram nyata belum dibuktikan dan menunggu terowongan media publik |
@@ -317,7 +317,7 @@ Diurutkan dari yang paling menghalangi.
 | Aplikasi berjalan | [x] | `artisan serve` di 127.0.0.1:8010 |
 | Aset Vite | [x] | Build lulus; dev server dijalankan `npm run dev` |
 | Database | [x] | PostgreSQL 18.6 lewat compose simedia (`simedia-postgres`, 127.0.0.1:5432); SQLite hanya untuk test |
-| Cache | [x] | Redis 8.2.10 lewat compose simedia (`simedia-redis`, 127.0.0.1:6379), `CACHE_STORE=redis`; sesi dan antrean tetap `database` |
+| Cache | [x] | PostgreSQL (`CACHE_STORE=database`, tabel `cache` & `cache_locks`); Redis dimatikan sepenuhnya; sesi dan antrean juga `database` |
 | Test backend | [x] | `php artisan test --compact`: 911 lulus, 4.920 assertion. `phpunit.xml` memaksa SQLite `:memory:` dan `APP_ENV=testing` lewat `<server>`, sehingga `DB_CONNECTION=pgsql` dari shell tidak menyentuh database pengembangan |
 | Worker antrean | [ ] | Tidak ada proses `queue:work`/`queue:listen` |
 | Penjadwal | [ ] | `schedule:run` tidak berjalan. `routes/console.php` menjadwalkan `publications:process-scheduled` (tiap menit) dan `accounts:verify` (harian 03:00). `artisan dev` menyalakan `queue:listen` tetapi **tidak** `schedule:work`, jadi jadwal `Auto Schedule` dan verifikasi akun harian tidak berjalan tanpa proses terpisah |

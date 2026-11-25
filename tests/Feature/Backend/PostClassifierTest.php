@@ -1,13 +1,13 @@
 <?php
 
-use App\Services\Ai\RiverTextGenerator;
+use App\Services\Ai\GoogleAiTextGenerator;
 use App\Services\Instagram\PostClassifier;
 use Illuminate\Support\Facades\Log;
 
 test('only the posts the model keeps are returned', function () {
-    app()->bind(RiverTextGenerator::class, fn () => new class extends RiverTextGenerator
+    app()->bind(GoogleAiTextGenerator::class, fn () => new class extends GoogleAiTextGenerator
     {
-        public function generate(array $context, ?string $systemPrompt = null): array
+        public function generate(array $context, ?string $systemPrompt = null, ?float $temperature = null): array
         {
             return ['verdicts' => [
                 ['short_code' => 'A', 'keep' => true],
@@ -22,9 +22,9 @@ test('only the posts the model keeps are returned', function () {
 });
 
 test('an answer that is not the expected shape refuses the run', function () {
-    app()->bind(RiverTextGenerator::class, fn () => new class extends RiverTextGenerator
+    app()->bind(GoogleAiTextGenerator::class, fn () => new class extends GoogleAiTextGenerator
     {
-        public function generate(array $context, ?string $systemPrompt = null): array
+        public function generate(array $context, ?string $systemPrompt = null, ?float $temperature = null): array
         {
             return ['answer' => 'ok'];
         }
@@ -35,9 +35,9 @@ test('an answer that is not the expected shape refuses the run', function () {
 });
 
 test('a post the model forgot to judge is dropped', function () {
-    app()->bind(RiverTextGenerator::class, fn () => new class extends RiverTextGenerator
+    app()->bind(GoogleAiTextGenerator::class, fn () => new class extends GoogleAiTextGenerator
     {
-        public function generate(array $context, ?string $systemPrompt = null): array
+        public function generate(array $context, ?string $systemPrompt = null, ?float $temperature = null): array
         {
             return ['verdicts' => [['short_code' => 'A', 'keep' => true]]];
         }
@@ -78,9 +78,9 @@ test('the prompt asks for a reason per verdict so a drop can be audited', functi
 test('the reason a post was dropped is logged, not thrown away', function () {
     Log::spy();
 
-    app()->bind(RiverTextGenerator::class, fn () => new class extends RiverTextGenerator
+    app()->bind(GoogleAiTextGenerator::class, fn () => new class extends GoogleAiTextGenerator
     {
-        public function generate(array $context, ?string $systemPrompt = null): array
+        public function generate(array $context, ?string $systemPrompt = null, ?float $temperature = null): array
         {
             return ['verdicts' => [
                 ['short_code' => 'A', 'keep' => true, 'reason' => 'reports a closure'],
