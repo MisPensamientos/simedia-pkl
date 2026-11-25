@@ -1,7 +1,11 @@
 <?php
 
+use App\Enums\AiGenerationStatus;
 use App\Jobs\GenerateContentBatchJob;
+use App\Jobs\GenerateContentTextJob;
+use App\Models\Content;
 use App\Models\ContentBatch;
+use App\Models\ContentGeneration;
 use App\Models\InstagramAccount;
 use App\Models\User;
 use App\Services\Ai\GoogleAiTextGenerator;
@@ -125,4 +129,37 @@ test('batch job automatically repairs a carousel closing slide that fails CTA va
 
     expect($batch->refresh()->status)->toBe('completed')
         ->and($batch->items()->first()->error)->toBeNull();
+});
+
+test('GoogleAiTextGenerator disables thinking by default via thinkingConfig', function () {
+    Http::fake([
+        '*' => Http::response([
+            'candidates' => [['content' => ['parts' => [['text' => '{"headline":"Fast"}']]]]],
+        ]),
+    ]);
+
+    expect(app(GoogleAiTextGenerator::class)->generate(['topic' => 'fast']))->toBe(['headline' => 'Fast']);
+
+    Http::assertSent(fn ($request): bool => ($request['generationConfig']['thinkingConfig']['thinkingBudget'] ?? null) === 0
+        && ($request['generationConfig']['maxOutputTokens'] ?? null) === 4096);
+});
+
+test('GenerateContentTextJob failed hook marks a timed-out processing generation as failed', function () {
+    $user = User::factory()->create();
+    $content = Content::factory()->for($user)->create();
+    $generation = ContentGeneration::query()->forceCreate([
+        'content_id' => $content->id,
+        'user_id' => $user->id,
+        'scope' => 'all',
+        'status' => AiGenerationStatus::Processing,
+        'input' => [],
+    ]);
+
+    (new GenerateContentTextJob($generation->id))
+        ->failed(new RuntimeException('App\\Jobs\\GenerateContentTextJob has timed out.'));
+
+    $generation->refresh();
+
+    expect($generation->status)->toBe(AiGenerationStatus::Failed)
+        ->and($generation->error)->toContain('timed out');
 });

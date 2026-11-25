@@ -34,7 +34,7 @@ class GenerateContentTextJob implements ShouldQueue
 
     public int $tries = 1;
 
-    public int $timeout = 90;
+    public int $timeout = 150;
 
     public function __construct(public readonly int $generationId) {}
 
@@ -157,6 +157,31 @@ class GenerateContentTextJob implements ShouldQueue
                 'message' => $this->sanitize($exception->getMessage()),
             ]);
         }
+    }
+
+    /**
+     * Ensures the generation row never stays stuck in `processing` if the worker kills the job on timeout.
+     */
+    public function failed(?Throwable $exception): void
+    {
+        $generation = ContentGeneration::query()->find($this->generationId);
+
+        if (! $generation instanceof ContentGeneration) {
+            return;
+        }
+
+        if (! in_array($generation->status, [AiGenerationStatus::Pending, AiGenerationStatus::Processing], true)) {
+            return;
+        }
+
+        $message = $exception instanceof Throwable && trim($exception->getMessage()) !== ''
+            ? $this->sanitize($exception->getMessage())
+            : 'The AI text generation job timed out.';
+
+        $generation->forceFill([
+            'status' => AiGenerationStatus::Failed,
+            'error' => $message,
+        ])->save();
     }
 
     protected function sourceVersion(ContentGeneration $generation): ContentVersion

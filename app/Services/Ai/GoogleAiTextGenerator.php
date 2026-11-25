@@ -34,6 +34,22 @@ class GoogleAiTextGenerator
             throw new RuntimeException('Google AI Studio is not configured on this server.');
         }
 
+        $generationConfig = [
+            // 0.4 produced flat, formulaic copy; 0.7 keeps the JSON contract while letting the
+            // sentences vary. Classifiers pass a lower temperature explicitly.
+            'temperature' => $temperature ?? (float) config('services.google_ai.temperature', 0.7),
+            'maxOutputTokens' => 4096,
+            'responseMimeType' => 'application/json',
+        ];
+
+        $thinkingBudget = config('services.google_ai.thinking_budget', 0);
+
+        if (is_numeric($thinkingBudget) && (int) $thinkingBudget >= 0) {
+            $generationConfig['thinkingConfig'] = [
+                'thinkingBudget' => (int) $thinkingBudget,
+            ];
+        }
+
         $payload = [
             'systemInstruction' => [
                 'parts' => [['text' => $systemPrompt ?? ContentCopyPrompt::system()]],
@@ -42,13 +58,7 @@ class GoogleAiTextGenerator
                 'role' => 'user',
                 'parts' => [['text' => json_encode($context, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)]],
             ]],
-            'generationConfig' => [
-                // 0.4 produced flat, formulaic copy; 0.7 keeps the JSON contract while letting the
-                // sentences vary. Classifiers pass a lower temperature explicitly.
-                'temperature' => $temperature ?? (float) config('services.google_ai.temperature', 0.7),
-                'maxOutputTokens' => 3000,
-                'responseMimeType' => 'application/json',
-            ],
+            'generationConfig' => $generationConfig,
         ];
 
         $models = [trim($primaryModel)];
@@ -97,7 +107,7 @@ class GoogleAiTextGenerator
                     ->acceptJson()
                     ->asJson()
                     ->connectTimeout((int) config('services.google_ai.connect_timeout', 15))
-                    ->timeout((int) config('services.google_ai.timeout', 120))
+                    ->timeout((int) config('services.google_ai.timeout', 45))
                     ->post($url, $payload);
             } catch (ConnectionException) {
                 if ($attempt === $attempts) {

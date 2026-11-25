@@ -60,11 +60,12 @@ return [
         'model' => env('GOOGLE_AI_MODEL', 'gemini-3.5-flash'),
         'fallback_model' => env('GOOGLE_AI_FALLBACK_MODEL'),
         'connect_timeout' => (int) env('GOOGLE_AI_CONNECT_TIMEOUT', 15),
-        'timeout' => (int) env('GOOGLE_AI_TIMEOUT', 120),
+        'timeout' => (int) env('GOOGLE_AI_TIMEOUT', 45),
         'retry_attempts' => (int) env('GOOGLE_AI_RETRY_ATTEMPTS', 4),
         'retry_delay_ms' => (int) env('GOOGLE_AI_RETRY_DELAY_MS', 1500),
         'batch_pace_ms' => (int) env('GOOGLE_AI_BATCH_PACE_MS', 500),
         'temperature' => (float) env('GOOGLE_AI_TEMPERATURE', 0.7),
+        'thinking_budget' => (int) env('GOOGLE_AI_THINKING_BUDGET', 0),
     ],
 
     'apify' => [
