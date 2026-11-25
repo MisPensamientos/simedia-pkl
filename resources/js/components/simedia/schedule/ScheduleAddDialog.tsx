@@ -165,7 +165,7 @@ const ScheduleAddDialog = ({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className='flex max-h-[88svh] flex-col gap-0 p-0 sm:max-w-xl'>
+      <DialogContent className='flex h-[min(46rem,88svh)] max-h-[88svh] flex-col gap-0 overflow-hidden p-0 sm:max-w-xl'>
         <DialogHeader className='border-border shrink-0 gap-2 border-b p-4'>
           <div className='flex flex-wrap items-center justify-between gap-2 pr-6'>
             <DialogTitle>{t('Schedule for {date}', { date: dayLabel(targetDate) })}</DialogTitle>
@@ -218,40 +218,42 @@ const ScheduleAddDialog = ({
             </div>
 
             {accounts.length > 1 ? (
-              <div className='flex flex-wrap items-center gap-1'>
-                <button
-                  type='button'
-                  onClick={() => setAccountFilter('all')}
-                  className={cn(
-                    'cursor-pointer rounded-full px-2.5 py-0.5 text-[11px] font-medium transition-colors',
-                    accountFilter === 'all'
-                      ? 'bg-foreground text-background'
-                      : 'bg-muted text-muted-foreground hover:text-foreground'
-                  )}
-                >
-                  {t('All accounts')}
-                </button>
-                {accounts.map((account) => (
+              <ScrollArea orientation='horizontal' className='w-full whitespace-nowrap pb-2'>
+                <div className='flex w-max items-center gap-1'>
                   <button
-                    key={account.id}
                     type='button'
-                    onClick={() => setAccountFilter(String(account.id))}
+                    onClick={() => setAccountFilter('all')}
                     className={cn(
                       'cursor-pointer rounded-full px-2.5 py-0.5 text-[11px] font-medium transition-colors',
-                      accountFilter === String(account.id)
+                      accountFilter === 'all'
                         ? 'bg-foreground text-background'
                         : 'bg-muted text-muted-foreground hover:text-foreground'
                     )}
                   >
-                    @{account.handle}
+                    {t('All accounts')}
                   </button>
-                ))}
-              </div>
+                  {accounts.map((account) => (
+                    <button
+                      key={account.id}
+                      type='button'
+                      onClick={() => setAccountFilter(String(account.id))}
+                      className={cn(
+                        'cursor-pointer rounded-full px-2.5 py-0.5 text-[11px] font-medium transition-colors',
+                        accountFilter === String(account.id)
+                          ? 'bg-foreground text-background'
+                          : 'bg-muted text-muted-foreground hover:text-foreground'
+                      )}
+                    >
+                      @{account.handle}
+                    </button>
+                  ))}
+                </div>
+              </ScrollArea>
             ) : null}
           </div>
         ) : null}
 
-        <ScrollArea className='min-h-0 flex-1'>
+        <ScrollArea className='min-h-0 flex-1 overflow-hidden'>
           <div className='p-4'>
             {contents.length === 0 ? (
               <p className='text-muted-foreground rounded-md border border-dashed p-4 text-sm'>

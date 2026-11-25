@@ -2,12 +2,14 @@ import { useMemo, useState } from 'react'
 
 import {
   ArrowSquareOutIcon,
+  CheckCircleIcon,
   CheckIcon,
   GlobeHemisphereWestIcon,
   InstagramLogoIcon,
   MagnifyingGlassIcon,
   NewspaperClippingIcon,
-  PlayIcon
+  PlayIcon,
+  WarningCircleIcon
 } from '@phosphor-icons/react'
 
 import { useLocale } from '@/components/LocaleProvider'
@@ -168,7 +170,14 @@ export const BatchReferenceGrid = ({
                           {item.scope === 'instagram' ? <InstagramLogoIcon aria-hidden='true' className='size-6' /> : <NewspaperClippingIcon aria-hidden='true' className='size-6' />}
                         </span>
                       ) : (
-                        <img src={item.image_url} alt='' decoding='async' loading='lazy' className='size-full object-cover transition-transform duration-300 group-hover:scale-[1.02]' />
+                        <img
+                          src={item.image_url}
+                          alt=''
+                          decoding='async'
+                          loading='lazy'
+                          referrerPolicy='no-referrer'
+                          className='size-full object-cover transition-transform duration-300 group-hover:scale-[1.02]'
+                        />
                       )}
                       {active ? (
                         <span className='bg-primary text-primary-foreground absolute top-2 right-2 flex size-7 items-center justify-center rounded-full shadow-sm'>
@@ -182,6 +191,25 @@ export const BatchReferenceGrid = ({
                       ) : null}
                     </span>
                     <span className='flex grow flex-col gap-1 p-2.5'>
+                      {item.scope === 'instagram' && typeof item.usable === 'boolean' ? (
+                        <span className='flex items-center gap-1.5 text-[11px] font-medium'>
+                          <span
+                            className={cn(
+                              'flex size-3.5 items-center justify-center rounded-full',
+                              item.usable ? 'bg-brand text-brand-foreground' : 'bg-destructive text-destructive-foreground'
+                            )}
+                          >
+                            {item.usable ? (
+                              <CheckCircleIcon aria-hidden='true' className='size-2.5' weight='fill' />
+                            ) : (
+                              <WarningCircleIcon aria-hidden='true' className='size-2.5' weight='fill' />
+                            )}
+                          </span>
+                          <span className={item.usable ? 'text-brand' : 'text-destructive'}>
+                            {item.usable ? tText('Recommended') : tText('Not recommended')}
+                          </span>
+                        </span>
+                      ) : null}
                       <span className='line-clamp-2 text-xs leading-5 font-medium'>{item.title}</span>
                       <span className='text-muted-foreground mt-auto truncate text-[11px]'>
                         {[item.source, item.published_at ? relativeTime(item.published_at) : ''].filter(Boolean).join(' · ')}

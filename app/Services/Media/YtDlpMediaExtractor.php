@@ -30,6 +30,13 @@ final class YtDlpMediaExtractor
         'vimeo.com',
     ];
 
+    private ?string $lastSourceLabel = null;
+
+    public function lastSourceLabel(): ?string
+    {
+        return $this->lastSourceLabel;
+    }
+
     public function supports(string $url): bool
     {
         $host = strtolower((string) parse_url($url, PHP_URL_HOST));
@@ -49,6 +56,8 @@ final class YtDlpMediaExtractor
      */
     public function extract(string $url): array
     {
+        $this->lastSourceLabel = null;
+
         try {
             $result = Process::timeout((int) config('services.yt_dlp.inspect_timeout', 25))
                 ->run([
@@ -77,6 +86,7 @@ final class YtDlpMediaExtractor
         $entries = isset($decoded['entries']) && is_array($decoded['entries'])
             ? $decoded['entries']
             : [$decoded];
+        $this->lastSourceLabel = $this->extractSourceLabel($decoded, $entries[0] ?? null);
         $items = [];
 
         foreach ($entries as $entry) {
@@ -107,6 +117,30 @@ final class YtDlpMediaExtractor
         }
 
         return $items;
+    }
+
+    /**
+     * @param  array<string, mixed>  $root
+     */
+    private function extractSourceLabel(array $root, mixed $firstEntry): ?string
+    {
+        $entry = is_array($firstEntry) ? $firstEntry : $root;
+
+        foreach (['uploader_id', 'channel', 'uploader'] as $field) {
+            $value = trim((string) ($entry[$field] ?? $root[$field] ?? ''));
+
+            if ($value === '') {
+                continue;
+            }
+
+            if ($field === 'uploader_id') {
+                return '@'.ltrim($value, '@');
+            }
+
+            return mb_substr($value, 0, 100);
+        }
+
+        return null;
     }
 
     /**

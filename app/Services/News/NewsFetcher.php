@@ -180,12 +180,14 @@ final class NewsFetcher
                 continue;
             }
 
+            $imageUrl = $this->httpsUrl($this->tagValue($block, 'image:loc'));
+
             $candidates[] = [
                 'title' => $title,
                 'url' => $url,
                 'date' => $published,
                 'snippet' => '',
-                'imageUrl' => null,
+                'imageUrl' => $imageUrl,
             ];
         }
 
@@ -222,13 +224,35 @@ final class NewsFetcher
                 $description = mb_substr(trim(strip_tags($content)), 0, 280);
             }
 
-            if ($imageUrl === null && ($key === 'og:image' || $key === 'twitter:image')) {
+            if ($imageUrl === null && in_array($key, ['og:image', 'og:image:secure_url', 'og:image:url', 'twitter:image', 'twitter:image:src'], true)) {
                 $imageUrl = $this->httpsUrl($content);
             }
 
             if ($publishedAt === null && ($key === 'article:published_time' || $key === 'article:published')) {
                 $timestamp = strtotime($content);
                 $publishedAt = $timestamp === false ? null : date('c', $timestamp);
+            }
+        }
+
+        if ($imageUrl === null && preg_match('/<link\b[^>]*rel=["\']image_src["\'][^>]*>/i', $html, $linkMatch) === 1) {
+            $href = $this->attr($linkMatch[0], 'href');
+            if ($href !== null) {
+                $imageUrl = $this->httpsUrl($href);
+            }
+        }
+
+        if ($imageUrl === null && preg_match_all('/<script\b[^>]*type=["\']application\/ld\+json["\'][^>]*>([\s\S]*?)<\/script>/i', $html, $scripts) > 0) {
+            foreach ($scripts[1] as $rawJson) {
+                $decoded = json_decode(trim($rawJson), true);
+                if (! is_array($decoded)) {
+                    continue;
+                }
+
+                $candidate = $this->jsonLdImage($decoded);
+                if ($candidate !== null) {
+                    $imageUrl = $candidate;
+                    break;
+                }
             }
         }
 
@@ -261,13 +285,76 @@ final class NewsFetcher
 
     private function httpsUrl(string $value): ?string
     {
-        $parts = parse_url(trim($value));
+        $trimmed = trim($value);
+
+        if ($trimmed === '') {
+            return null;
+        }
+
+        if (str_starts_with($trimmed, '//')) {
+            $trimmed = 'https:'.$trimmed;
+        } elseif (str_starts_with(strtolower($trimmed), 'http://')) {
+            $trimmed = 'https://'.substr($trimmed, 7);
+        }
+
+        $parts = parse_url($trimmed);
 
         if ($parts === false || ! isset($parts['scheme'], $parts['host']) || strtolower($parts['scheme']) !== 'https') {
             return null;
         }
 
         return 'https://'.$parts['host'].($parts['path'] ?? '').(isset($parts['query']) ? '?'.$parts['query'] : '');
+    }
+
+    /**
+     * @param  array<mixed>  $node
+     */
+    private function jsonLdImage(array $node): ?string
+    {
+        if (array_is_list($node)) {
+            foreach ($node as $entry) {
+                if (is_array($entry)) {
+                    $found = $this->jsonLdImage($entry);
+                    if ($found !== null) {
+                        return $found;
+                    }
+                }
+            }
+
+            return null;
+        }
+
+        $image = $node['image'] ?? $node['thumbnailUrl'] ?? null;
+
+        if (is_string($image)) {
+            return $this->httpsUrl($image);
+        }
+
+        if (is_array($image)) {
+            if (is_string($image['url'] ?? null)) {
+                return $this->httpsUrl($image['url']);
+            }
+
+            foreach ($image as $entry) {
+                if (is_string($entry)) {
+                    $found = $this->httpsUrl($entry);
+                    if ($found !== null) {
+                        return $found;
+                    }
+                } elseif (is_array($entry) && is_string($entry['url'] ?? null)) {
+                    $found = $this->httpsUrl($entry['url']);
+                    if ($found !== null) {
+                        return $found;
+                    }
+                }
+            }
+        }
+
+        if (is_array($node['@graph'] ?? null)) {
+            return $this->jsonLdImage($node['@graph']);
+        }
+
+        return null;
     }
 
     /**

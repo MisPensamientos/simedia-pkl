@@ -7,11 +7,18 @@ export type CreditInput = {
 
 const clean = (value?: string | null): string => (value ?? '').trim()
 
-/** One source line, only when the operator has chosen to show it. */
-export function creditLines({ showSource, newsSource }: CreditInput): string[] {
+/** Normalize any source label into a single "Sumber: ..." badge string. */
+export function formatSourceBadge(newsSource?: string | null): string {
   const source = clean(newsSource).replace(/^sumber\s*:\s*/i, '').trim()
 
-  return showSource && source !== '' ? [`Sumber: ${source}`] : []
+  return source !== '' ? `Sumber: ${source}` : ''
+}
+
+/** One source line, only when the operator has chosen to show it. */
+export function creditLines({ showSource, newsSource }: CreditInput): string[] {
+  const badge = formatSourceBadge(newsSource)
+
+  return showSource && badge !== '' ? [badge] : []
 }
 
 /** Append only lines the caption does not already contain, with one blank line between blocks. */

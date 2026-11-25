@@ -3,6 +3,8 @@ import { useState } from 'react'
 import { ArrowsClockwiseIcon, FunnelIcon, InstagramLogoIcon, MapPinIcon, NewspaperIcon } from '@phosphor-icons/react'
 import { toast } from 'sonner'
 
+import { refreshReferenceFeed } from '@/lib/reference-refresh'
+
 import { ImageStylePopover } from '@/components/simedia/create/ImageStylePicker'
 import { ReferenceCard } from '@/components/simedia/reference/ReferenceCard'
 import { SimediaEmptyState } from '@/components/simedia/SimediaUi'
@@ -12,7 +14,6 @@ import { ScrollArea } from '@/components/ui/scroll-area'
 import { useLocale } from '@/components/LocaleProvider'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { MAX_SLIDES, clampSlideCount } from '@/lib/ai-process'
-import { apiHeaders } from '@/lib/http'
 import { relativeTime } from '@/lib/relative-time'
 import { cn } from '@/lib/utils'
 import type { InstagramPost, NewsItem } from '@/types/narvia-types'
@@ -151,74 +152,16 @@ export const CreatePickDialog = ({
     const isPost = activeKind === 'instagram'
 
     try {
-      const response = await fetch(isPost ? '/api/v1/instagram-posts/refresh' : '/api/v1/news/refresh', {
-        method: 'POST',
-        headers: apiHeaders(),
-        body: isPost
-          ? JSON.stringify({ force: true, ...(location ? { location, async: true } : {}) })
-          : scope === 'local' && location
-            ? JSON.stringify({ location })
-            : scope === 'national'
-              ? JSON.stringify({ scope: 'national' })
-              : undefined
+      const result = await refreshReferenceFeed({
+        kind: isPost ? 'instagram' : 'news',
+        endpoint: isPost ? '/api/v1/instagram-posts/refresh' : '/api/v1/news/refresh',
+        scope,
+        location,
+        t
       })
 
-      if (!response.ok) {
-        const payload = (await response.json().catch(() => null)) as {
-          message?: string
-          errors?: Record<string, string[]>
-        } | null
-
-        throw new Error(
-          response.status === 429
-            ? t('Refreshed too often. Wait a minute and try again.')
-            : (Object.values(payload?.errors ?? {})[0]?.[0] ??
-              payload?.message ??
-              `The list could not be refreshed (HTTP ${response.status}).`)
-        )
-      }
-
-      if (isPost && response.status === 202) {
-        const queued = (await response.json()) as { data: { status_url: string } }
-        const deadline = Date.now() + 120_000
-
-        while (Date.now() < deadline) {
-          await new Promise((resolve) => window.setTimeout(resolve, 1_500))
-          const statusResponse = await fetch(queued.data.status_url, {
-            headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' }
-          })
-
-          if (!statusResponse.ok) {
-            throw new Error(`The refresh status could not be read (HTTP ${statusResponse.status}).`)
-          }
-
-          const { data: status } = (await statusResponse.json()) as {
-            data: { status: string; warning: string | null }
-          }
-
-          if (status.status === 'done') {
-            if (status.warning) {
-              toast.info(status.warning)
-            }
-
-            onRefreshed?.()
-
-            return
-          }
-
-          if (status.status === 'failed') {
-            throw new Error(status.warning ?? t('The refresh failed.'))
-          }
-        }
-
-        throw new Error(t('The refresh is still running. Start the queue worker and try again.'))
-      }
-
-      const { data } = (await response.json()) as { data: { warnings?: string[] } }
-      const warnings = data.warnings ?? []
-
-      if (warnings.length > 0) {
-        toast.info(warnings[0])
+      if (result.warning) {
+        toast.info(result.warning)
       }
 
       onRefreshed?.()

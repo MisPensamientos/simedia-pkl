@@ -23,7 +23,8 @@ import { TEXT_REWRITE_LIMITS, useTextRewrite, type RewriteField } from '@/hooks/
 import type { ImportedMedia } from '@/hooks/use-media-scrape'
 import { useSlideSwipe } from '@/hooks/use-slide-swipe'
 import { toast } from 'sonner'
-import { canvasContainClass, carouselSlideCount, displayAccountHandle, isSlideTemplateEnabled, isTemplateSlotEnabled } from '@/lib/wizard'
+import { canvasContainClass, carouselSlideCount, displayAccountHandle, isSlideShowSource, isSlideTemplateEnabled, isTemplateSlotEnabled, slideNewsSource } from '@/lib/wizard'
+import { formatSourceBadge } from '@/lib/photo-credit'
 import { resolveRoleTemplateConfig } from '@/lib/template-role-config'
 import { videoMaxSeconds } from '@/lib/video-limits'
 import { cn } from '@/lib/utils'
@@ -98,7 +99,7 @@ export const DetailStep = ({
   onReplaceSlideMedia?: (slideIndex: number, media: ImportedMedia) => void
   onToggleSlideTemplate: (slideIndex: number, enabled: boolean) => void
   onReorderSlide: (from: number, to: number) => void
-  onShowSource: (value: boolean) => void
+  onShowSource: (slideIndex: number, value: boolean) => void
   onCreditInCaption: (value: boolean) => void
   newsSource?: string | null
   /** The saved draft's id; a slide can only be drawn once the row exists. */
@@ -218,8 +219,8 @@ export const DetailStep = ({
                     templateEnabled={enabledForSlide}
                     slideIndex={slideIndex}
                     slideCount={total}
-                    showSource={draft.showSource}
-                    newsSource={newsSource}
+                    showSource={isSlideShowSource(draft, slideIndex)}
+                    newsSource={slideNewsSource(draft, slideIndex, newsSource)}
                     accent={template?.accent}
                     tagBackground={template?.tagBackground}
                     footerBackground={template?.footerBackground}
@@ -266,8 +267,8 @@ export const DetailStep = ({
                   templateEnabled={enabledForSlide}
                   slideIndex={slideIndex}
                   slideCount={total}
-                  showSource={draft.showSource}
-                  newsSource={newsSource}
+                  showSource={isSlideShowSource(draft, slideIndex)}
+                  newsSource={slideNewsSource(draft, slideIndex, newsSource)}
                   accent={template?.accent}
                   tagBackground={template?.tagBackground}
                   footerBackground={template?.footerBackground}
@@ -475,17 +476,6 @@ export const DetailStep = ({
                     placeholder={t('One or two sentences under the headline')}
                     invalid={isInvalid('text-field-cover_opening')}
                   />
-
-                  <label className={cn('flex items-center gap-2 text-xs', !slot('source') && 'hidden')}>
-                    <input
-                      type='checkbox'
-                      checked={draft.showSource}
-                      disabled={!newsSource}
-                      onChange={(event) => onShowSource(event.target.checked)}
-                      className='accent-primary size-4'
-                    />
-                    {t('Show news source')} {newsSource ? `"Sumber: ${newsSource}"` : t('(no source)')}
-                  </label>
                     </>
                   ) : null}
                 </>
@@ -558,6 +548,24 @@ export const DetailStep = ({
                   )}
                 </>
               )}
+
+              {slideTemplateEnabled ? (() => {
+                const activeSlideSource = slideNewsSource(draft, safeIndex, newsSource)
+                const activeBadge = formatSourceBadge(activeSlideSource)
+
+                return (
+                  <label className={cn('flex items-center gap-2 text-xs', !slot('source') && 'hidden')}>
+                    <input
+                      type='checkbox'
+                      checked={isSlideShowSource(draft, safeIndex)}
+                      disabled={!activeSlideSource}
+                      onChange={(event) => onShowSource(safeIndex, event.target.checked)}
+                      className='accent-primary size-4'
+                    />
+                    {t('Show news source')} {activeBadge ? `"${activeBadge}"` : t('(no source)')}
+                  </label>
+                )
+              })() : null}
             </div>
           </TabsContent>
 

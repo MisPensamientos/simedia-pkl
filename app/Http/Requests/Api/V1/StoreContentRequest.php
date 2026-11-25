@@ -56,6 +56,10 @@ class StoreContentRequest extends FormRequest
             'cover_handle' => ['sometimes', 'nullable', 'string', 'max:30', 'regex:/^[A-Za-z0-9._]+$/'],
             'photo_credit' => ['sometimes', 'nullable', 'string', 'max:160'],
             'show_source' => ['sometimes', 'boolean'],
+            'slide_show_source' => ['sometimes', 'nullable', 'array', 'max:10'],
+            'slide_show_source.*' => ['nullable', 'boolean'],
+            'slide_sources' => ['sometimes', 'nullable', 'array', 'max:10'],
+            'slide_sources.*' => ['nullable', 'string', 'max:100'],
             'credit_in_caption' => ['sometimes', 'boolean'],
             'slide_headlines' => ['sometimes', 'nullable', 'array'],
             // An empty slot is the placeholder a seed carries, and `ConvertEmptyStringsToNull` has

@@ -6,7 +6,7 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
-#[Fillable(['content_batch_id', 'instagram_account_id', 'content_id', 'reference_label', 'reference_url', 'reference_image', 'reference_summary', 'reference_id', 'status', 'error'])]
+#[Fillable(['content_batch_id', 'instagram_account_id', 'content_id', 'reference_label', 'reference_source', 'reference_url', 'reference_image', 'reference_summary', 'reference_id', 'status', 'error'])]
 class ContentBatchItem extends Model
 {
     /** @return BelongsTo<ContentBatch, $this> */

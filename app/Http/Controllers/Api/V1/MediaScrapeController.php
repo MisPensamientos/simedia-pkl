@@ -29,6 +29,7 @@ class MediaScrapeController extends Controller
         return response()->json([
             'data' => [
                 'source_url' => $result['source_url'],
+                'source_label' => $result['source_label'] ?? null,
                 'driver' => $result['driver'],
                 'items' => array_map(
                     static fn ($item): array => $item->toArray(),

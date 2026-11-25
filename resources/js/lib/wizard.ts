@@ -511,7 +511,9 @@ export const draftFromContent = (content: Content, accountHandle: string): Parti
       ...slide,
       headline: version?.slide_headlines?.[index]?.trim() || slide.headline,
       body: version?.slide_bodies?.[index]?.trim() || slide.body,
-      templateEnabled: version?.slide_template_enabled?.[index] !== false
+      templateEnabled: version?.slide_template_enabled?.[index] !== false,
+      showSource: version?.slide_show_source?.[index] ?? version?.show_source ?? false,
+      source: version?.slide_sources?.[index]?.trim() || null
     })),
     templateId: content.targets?.[0]?.template_id ?? null,
     textStyle: normalizeTextStyle(content.text_style),
@@ -566,6 +568,32 @@ export const reorderDraftSlides = (draft: WizardDraft, from: number, to: number)
   }
 }
 
+export const isSlideShowSource = (draft: Pick<WizardDraft, 'showSource' | 'slides'>, slideIndex: number): boolean => {
+  const slide = draft.slides[slideIndex]
+
+  if (slide !== undefined && typeof slide.showSource === 'boolean') {
+    return slide.showSource
+  }
+
+  return draft.showSource
+}
+
+export const slideNewsSource = (
+  draft: Pick<WizardDraft, 'newsSource' | 'slides'>,
+  slideIndex: number,
+  fallback?: string | null
+): string | null => {
+  const perSlide = draft.slides[slideIndex]?.source?.trim()
+
+  if (perSlide) {
+    return perSlide
+  }
+
+  const resolved = (fallback ?? draft.newsSource ?? '').trim()
+
+  return resolved !== '' ? resolved : null
+}
+
 export const textStyleForPayload = (style: TextStyle): TextStyle => normalizeTextStyle(style)
 
 /** Stable fingerprint of everything that changes the rendered slide. */
@@ -597,10 +625,12 @@ export const renderFingerprint = (
       clipEnd: item.clipEnd ?? null,
       keepAudio: item.keepAudio !== false
     })),
-    slides: draft.slides.map((slide) => ({
+    slides: draft.slides.map((slide, index) => ({
       headline: slide.headline,
       body: slide.body,
-      templateEnabled: isSlideTemplateEnabled(slide)
+      templateEnabled: isSlideTemplateEnabled(slide),
+      showSource: isSlideShowSource(draft, index),
+      source: slideNewsSource(draft, index, newsSource)
     }))
   })
 
@@ -627,9 +657,15 @@ export const buildSavePayload = (
   const isCarousel = draft.format === 'Carousel'
   const text = (value: unknown): string => (typeof value === 'string' ? value : '')
   const slides = Array.isArray(draft.slides) ? draft.slides : []
+  const totalSlides = Math.max(1, draft.media.length, slides.length)
+  const resolvedSource = (newsSource?.source || draft.newsSource || '').trim() || null
+  const resolvedUrl = (newsSource?.url || draft.newsUrl || '').trim() || null
+  const slideShowSource = Array.from({ length: totalSlides }, (_, index) => isSlideShowSource(draft, index))
+  const slideSources = Array.from({ length: totalSlides }, (_, index) => slides[index]?.source?.trim() || null)
+  const anyShowSource = slideShowSource.some(Boolean)
   const lines = creditLines({
-    showSource: draft.showSource,
-    newsSource: newsSource?.source ?? null
+    showSource: anyShowSource,
+    newsSource: resolvedSource
   })
   const caption = draft.creditInCaption
     ? appendCreditLines(text(draft.caption), lines)
@@ -645,15 +681,17 @@ export const buildSavePayload = (
     caption,
     hashtags: parseHashtags(text(draft.hashtags)),
     media_url: coverUrl,
-    news_source: draft.sourceMode === 'news' ? (newsSource?.source ?? null) : null,
-    news_url: draft.sourceMode === 'news' ? (newsSource?.url || null) : null,
+    news_source: resolvedSource,
+    news_url: resolvedUrl,
     text_style: textStyleForPayload(draft.textStyle),
     image_style: draft.imageStyle,
     supporting_text: text(draft.opening) || null,
     cover_category: text(draft.category) || null,
     cover_handle: accountHandleForPayload(text(draft.accountName)),
     photo_credit: null,
-    show_source: draft.showSource,
+    show_source: anyShowSource,
+    slide_show_source: slideShowSource,
+    slide_sources: slideSources,
     credit_in_caption: draft.creditInCaption,
     slide_headlines: isCarousel ? slides.map((slide) => text(slide.headline)) : [],
     slide_bodies: isCarousel ? slides.map((slide) => text(slide.body)) : [],

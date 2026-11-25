@@ -15,7 +15,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  */
 #[Fillable([
     'content_id', 'label', 'source', 'headline', 'caption', 'hashtags', 'supporting_text',
-    'cover_category', 'cover_handle', 'photo_credit', 'show_source', 'credit_in_caption', 'slide_headlines', 'slide_bodies', 'slide_visual_briefs', 'slide_media_urls',
+    'cover_category', 'cover_handle', 'photo_credit', 'show_source', 'slide_show_source', 'slide_sources', 'credit_in_caption', 'slide_headlines', 'slide_bodies', 'slide_visual_briefs', 'slide_media_urls',
     'slide_framings', 'slide_media_types', 'slide_clips', 'slide_audio', 'slide_covers', 'slide_cover_selected', 'slide_template_overlays', 'slide_template_enabled', 'user_edited',
 ])]
 class ContentVersion extends Model
@@ -25,6 +25,8 @@ class ContentVersion extends Model
         return [
             'source' => VersionSource::class,
             'hashtags' => 'array',
+            'slide_show_source' => 'array',
+            'slide_sources' => 'array',
             'slide_headlines' => 'array',
             'slide_bodies' => 'array',
             'slide_visual_briefs' => 'array',

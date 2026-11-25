@@ -8,6 +8,7 @@ use App\Models\InstagramAccount;
 use App\Models\InstagramPost;
 use App\Models\NewsItem;
 use App\Services\Cache\SimediaCache;
+use App\Services\Instagram\InstagramPostFeedQuery;
 use App\Services\News\NewsFeedQuery;
 use App\Services\Templates\DefaultTemplateSeeder;
 use App\Support\Provinces;
@@ -17,8 +18,12 @@ use Inertia\Response;
 /** The Batch module: one reference, one or many connected accounts. */
 class BatchController extends Controller
 {
-    public function index(DefaultTemplateSeeder $seeder, SimediaCache $cache, NewsFeedQuery $newsFeed): Response
-    {
+    public function index(
+        DefaultTemplateSeeder $seeder,
+        SimediaCache $cache,
+        NewsFeedQuery $newsFeed,
+        InstagramPostFeedQuery $postFeed,
+    ): Response {
         $user = request()->user();
         $seeder->ensureSeededFor($user);
         $accounts = InstagramAccount::query()
@@ -47,15 +52,16 @@ class BatchController extends Controller
                 'location_id' => $item->location_id,
                 'published_at' => $item->published_at?->toIso8601String(),
             ])->values(),
-            'posts' => InstagramPost::query()->whereIn('location', $provinces)->orderByDesc('likes')->limit(20)->get()->map(fn (InstagramPost $post): array => [
+            'posts' => $postFeed->forProvinces($provinces)->map(fn (InstagramPost $post): array => [
                 'id' => $post->id,
                 'title' => $post->caption,
-                'source' => 'Instagram',
+                'source' => InstagramPostFeedQuery::displaySource($post),
                 'url' => 'https://www.instagram.com/p/'.$post->short_code.'/',
                 'image_url' => $post->image_urls[0] ?? null,
                 'type' => $post->type,
                 'scope' => 'instagram',
                 'location' => $post->location,
+                'usable' => $post->usable,
                 'published_at' => $post->published_at?->toIso8601String(),
             ])->values(),
             'customTemplates' => $cache->templates($user->id),

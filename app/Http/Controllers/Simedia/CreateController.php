@@ -7,8 +7,8 @@ use App\Http\Resources\Api\V1\InstagramAccountResource;
 use App\Http\Resources\Api\V1\InstagramPostResource;
 use App\Http\Resources\Api\V1\NewsItemResource;
 use App\Models\InstagramAccount;
-use App\Models\InstagramPost;
 use App\Services\Cache\SimediaCache;
+use App\Services\Instagram\InstagramPostFeedQuery;
 use App\Services\News\NewsFeedQuery;
 use App\Services\Templates\DefaultTemplateSeeder;
 use Illuminate\Http\JsonResponse;
@@ -22,8 +22,13 @@ use Illuminate\Http\Request;
  */
 class CreateController extends Controller
 {
-    public function data(Request $request, DefaultTemplateSeeder $seeder, SimediaCache $cache, NewsFeedQuery $newsFeed): JsonResponse
-    {
+    public function data(
+        Request $request,
+        DefaultTemplateSeeder $seeder,
+        SimediaCache $cache,
+        NewsFeedQuery $newsFeed,
+        InstagramPostFeedQuery $postFeed,
+    ): JsonResponse {
         $seeder->ensureSeededFor($request->user());
 
         $accounts = InstagramAccount::query()
@@ -36,12 +41,7 @@ class CreateController extends Controller
         // stored, and the Apify call happens only when the operator presses Refresh.
         $provinces = $accounts->pluck('location')->filter()->unique()->values()->all();
         $news = $newsFeed->forProvinces($provinces);
-
-        $posts = InstagramPost::query()
-            ->whereIn('location', $provinces)
-            ->orderByDesc('likes')
-            ->orderByDesc('published_at')
-            ->get();
+        $posts = $postFeed->forProvinces($provinces);
 
         return response()->json([
             'data' => [

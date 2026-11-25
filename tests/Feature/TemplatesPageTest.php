@@ -47,10 +47,12 @@ test('the templates UI carries the builder and navigation', function () {
 
     expect($page)->toContain('TemplateBuilderDialog')
         ->and($page)->toContain('No templates yet')
-        ->and($page)->toContain('Restore defaults')
+        ->and($page)->not->toContain('Restore defaults')
+        ->and($page)->not->toContain('PlusIcon')
         ->and($page)->not->toContain('Built-in templates')
         ->and($page)->not->toContain('Duplicate')
         ->and($page)->toContain('Preview available templates or create a new one')
+        ->and($builder)->toContain('ScrollArea')
         ->and($builder)->toContain('/api/v1/templates/analyze')
         ->and($builder)->toContain('/api/v1/templates/refine')
         ->and($builder)->toContain('Refine with AI')

@@ -23,6 +23,7 @@ use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Sleep;
 use RuntimeException;
 use Throwable;
 
@@ -93,6 +94,7 @@ class GenerateContentBatchJob implements ShouldQueue
             $slideCount = $format === ContentType::Carousel ? (int) ($batch->slide_count ?? 3) : 1;
             $imageStyle = ImageStyle::tryFrom((string) ($batch->image_style ?? '')) ?? ImageStyle::Photo;
             $referenceLabel = $item->reference_label ?? $batch->reference_label;
+            $referenceSource = $this->resolveReferenceSource($item->reference_source ?? $batch->reference_source, $item->reference_url ?? $batch->reference_url);
             $referenceSummary = $item->reference_summary ?? $batch->reference_summary;
             $referenceUrl = $item->reference_url ?? $batch->reference_url;
             $referenceImage = $item->reference_image ?? $batch->reference_image;
@@ -120,7 +122,7 @@ class GenerateContentBatchJob implements ShouldQueue
             $caption = $this->text($output['caption'] ?? null, 'caption');
             $opening = $this->text($output['supporting_text'] ?? null, 'supporting_text');
             $category = mb_substr((string) ($output['cover_category'] ?? 'NEWS'), 0, 24);
-            $hashtags = $this->tags($output['hashtags'] ?? []);
+            $hashtags = $this->tags($output['hashtags'] ?? [], $caption, $headline, $category);
 
             $slideHeadlines = null;
             $slideBodies = null;
@@ -163,7 +165,9 @@ class GenerateContentBatchJob implements ShouldQueue
                 $slideBodies,
                 $slideVisualBriefs,
                 $slideMediaUrls,
+                $slideCount,
                 $referenceLabel,
+                $referenceSource,
                 $referenceImage,
                 $referenceUrl,
             ): array {
@@ -173,12 +177,16 @@ class GenerateContentBatchJob implements ShouldQueue
                     'content_type' => $format,
                     'aspect' => '4/5',
                     'media_url' => $referenceImage,
-                    'news_source' => $batch->reference_type,
+                    'news_source' => $referenceSource,
                     'news_url' => $referenceUrl,
                     'image_style' => $imageStyle,
                 ]);
                 $content->user_id = $batch->user_id;
                 $content->save();
+
+                $slideShowSource = $referenceSource !== null
+                    ? [true, ...array_fill(0, max(0, $slideCount - 1), false)]
+                    : null;
 
                 $version = $content->versions()->create([
                     'label' => 'Versi AI #1',
@@ -189,6 +197,8 @@ class GenerateContentBatchJob implements ShouldQueue
                     'supporting_text' => $opening,
                     'cover_category' => $category,
                     'cover_handle' => $account?->displayHandle(),
+                    'show_source' => $referenceSource !== null,
+                    'slide_show_source' => $slideShowSource,
                     'slide_headlines' => $slideHeadlines,
                     'slide_bodies' => $slideBodies,
                     'slide_visual_briefs' => $slideVisualBriefs,
@@ -273,9 +283,11 @@ class GenerateContentBatchJob implements ShouldQueue
                 }
 
                 $wait = $limiter->reserve();
-                if ($wait > 0 && $wait <= 15) {
-                    sleep($wait);
+                $attempts = 0;
+                while ($wait > 0 && $wait <= 65 && $attempts < 3) {
+                    Sleep::sleep($wait);
                     $wait = $limiter->reserve();
+                    $attempts++;
                 }
 
                 if ($wait > 0) {
@@ -387,16 +399,82 @@ class GenerateContentBatchJob implements ShouldQueue
         return $value;
     }
 
-    private function tags(mixed $value): array
+    /**
+     * @return list<string>
+     */
+    private function tags(mixed $value, string $caption = '', string $headline = '', string $category = ''): array
     {
-        if (! is_array($value)) {
-            throw new RuntimeException('The AI returned no hashtags.');
+        $raw = [];
+
+        if (is_string($value)) {
+            $raw = preg_split('/[\s,]+/u', trim($value), -1, PREG_SPLIT_NO_EMPTY) ?: [];
+        } elseif (is_array($value)) {
+            foreach ($value as $entry) {
+                if (! is_string($entry) || trim($entry) === '') {
+                    continue;
+                }
+
+                foreach (preg_split('/[\s,]+/u', trim($entry), -1, PREG_SPLIT_NO_EMPTY) ?: [] as $part) {
+                    $raw[] = $part;
+                }
+            }
         }
 
-        $tags = array_values(array_filter($value, fn (mixed $tag): bool => is_string($tag) && $tag !== ''));
+        $tags = $this->normalizeTags($raw);
+
+        if ($tags === [] && $caption !== '' && preg_match_all('/#([\p{L}\p{N}_]{2,32})/u', $caption, $matches) > 0) {
+            $tags = $this->normalizeTags($matches[1]);
+        }
 
         if ($tags === []) {
-            throw new RuntimeException('The AI returned no hashtags.');
+            $candidates = [];
+
+            if (trim($category) !== '') {
+                $candidates[] = $category;
+            }
+
+            foreach (preg_split('/[^\p{L}\p{N}]+/u', $headline, -1, PREG_SPLIT_NO_EMPTY) ?: [] as $word) {
+                if (mb_strlen($word) >= 4) {
+                    $candidates[] = $word;
+                }
+                if (count($candidates) >= 4) {
+                    break;
+                }
+            }
+
+            $tags = $this->normalizeTags($candidates);
+        }
+
+        return $tags !== [] ? $tags : ['#Berita', '#Informasi'];
+    }
+
+    /**
+     * @param  array<int, string>  $tokens
+     * @return list<string>
+     */
+    private function normalizeTags(array $tokens): array
+    {
+        $seen = [];
+        $tags = [];
+
+        foreach ($tokens as $token) {
+            $cleaned = preg_replace('/[^\p{L}\p{N}_]+/u', '', ltrim(trim($token), '#'));
+            if (! is_string($cleaned) || mb_strlen($cleaned) < 2) {
+                continue;
+            }
+
+            $cleaned = mb_substr($cleaned, 0, 32);
+            $lower = mb_strtolower($cleaned);
+            if (isset($seen[$lower])) {
+                continue;
+            }
+
+            $seen[$lower] = true;
+            $tags[] = '#'.$cleaned;
+
+            if (count($tags) >= 8) {
+                break;
+            }
         }
 
         return $tags;
@@ -410,5 +488,26 @@ class GenerateContentBatchJob implements ShouldQueue
         }
 
         return array_map(fn (mixed $entry): string => is_string($entry) ? $entry : '', $value);
+    }
+
+    private function resolveReferenceSource(?string $explicit, ?string $url): ?string
+    {
+        $trimmed = trim((string) ($explicit ?? ''));
+        $trimmed = trim((string) preg_replace('/^sumber\s*:\s*/i', '', $trimmed));
+
+        if ($trimmed !== '' && ! in_array(strtolower($trimmed), ['national', 'local', 'instagram'], true)) {
+            return mb_substr($trimmed, 0, 100);
+        }
+
+        if ($url !== null && $url !== '') {
+            $host = strtolower((string) parse_url($url, PHP_URL_HOST));
+            $host = preg_replace('/^(?:www|m)\./', '', $host) ?? $host;
+
+            if ($host !== '' && ! str_contains($host, 'instagram.com')) {
+                return mb_substr(ucfirst($host), 0, 100);
+            }
+        }
+
+        return null;
     }
 }

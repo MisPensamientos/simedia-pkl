@@ -1,7 +1,7 @@
 import { apiHeaders, uploadMediaBlob } from '@/lib/http'
 import { snapshotSlide, snapshotTemplateOverlay } from '@/lib/slide-snapshot'
 import { captureVideoCover } from '@/lib/video'
-import { DEFAULT_FRAMING, isSlideTemplateEnabled } from '@/lib/wizard'
+import { DEFAULT_FRAMING, isSlideShowSource, isSlideTemplateEnabled, slideNewsSource } from '@/lib/wizard'
 import type { InstagramAccount, NarviaTemplate } from '@/types/narvia-types'
 import type { WizardDraft, WizardSavePayload } from '@/types/wizard'
 
@@ -172,8 +172,8 @@ export const renderSlides = async (
           templateId: draft.templateId,
           slideIndex: index,
           slideCount: draft.media.length,
-          showSource: draft.showSource,
-          newsSource,
+          showSource: isSlideShowSource(draft, index),
+          newsSource: slideNewsSource(draft, index, newsSource),
           imageUrl: imageUrls[index] ?? null,
           framing: media?.framing ?? DEFAULT_FRAMING,
           category: draft.category || 'BERITA',
@@ -224,8 +224,8 @@ export const uploadVideoOverlays = async (
         templateId: draft.templateId,
         slideIndex: index,
         slideCount: draft.media.length,
-        showSource: draft.showSource,
-        newsSource,
+        showSource: isSlideShowSource(draft, index),
+        newsSource: slideNewsSource(draft, index, newsSource),
         category: draft.category || 'BERITA',
         headline: cover || closing ? draft.headline : (row?.headline ?? ''),
         body: cover ? draft.opening : (row?.body ?? ''),

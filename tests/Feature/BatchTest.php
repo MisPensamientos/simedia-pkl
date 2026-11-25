@@ -6,12 +6,17 @@ use App\Jobs\GenerateContentBatchJob;
 use App\Models\Content;
 use App\Models\ContentBatch;
 use App\Models\InstagramAccount;
+use App\Models\InstagramPost;
 use App\Models\User;
 use App\Services\Ai\RiverTextGenerator;
+use App\Services\News\NewsFetcher;
+use Carbon\CarbonInterval;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Sleep;
 
 uses(RefreshDatabase::class);
 
@@ -375,4 +380,252 @@ test('the batch page exposes format and slide count on recent batches', function
         ->assertInertia(fn ($page) => $page
             ->where('batches.0.format', 'Carousel')
             ->where('batches.0.slide_count', 4));
+});
+
+test('the batch job recovers hashtags from caption or headline when the AI returns none', function () {
+    Http::fake([
+        'https://river.test/chat/completions' => Http::sequence()
+            ->push([
+                'choices' => [[
+                    'message' => ['content' => json_encode([
+                        'headline' => 'Pabrik permen di Serang terbakar',
+                        'supporting_text' => 'BPJS Ketenagakerjaan memastikan jaminan korban.',
+                        'cover_category' => 'NASIONAL',
+                        'caption' => 'Jaminan penuh diberikan bagi korban. #BPJSKetenagakerjaan #Serang',
+                        'hashtags' => [],
+                    ])],
+                ]],
+            ])
+            ->push([
+                'choices' => [[
+                    'message' => ['content' => json_encode([
+                        'headline' => 'Pabrik permen di Serang terbakar',
+                        'supporting_text' => 'BPJS Ketenagakerjaan memastikan jaminan korban.',
+                        'cover_category' => 'NASIONAL',
+                        'caption' => 'Jaminan penuh diberikan bagi seluruh korban.',
+                        'hashtags' => '',
+                    ])],
+                ]],
+            ]),
+    ]);
+
+    $user = User::factory()->create();
+    $accounts = batchAccounts($user, 2);
+    $batch = ContentBatch::query()->create([
+        'user_id' => $user->id,
+        'title' => 'Hashtag fallback batch',
+        'reference_type' => 'national',
+        'reference_label' => 'Hashtag fallback batch',
+        'reference_summary' => 'Source facts.',
+        'format' => 'Single Image',
+        'status' => 'queued',
+        'total' => 2,
+    ]);
+    foreach ($accounts as $account) {
+        $batch->items()->create([
+            'instagram_account_id' => $account->id,
+            'status' => 'queued',
+        ]);
+    }
+
+    (new GenerateContentBatchJob($batch->id))->handle(app(RiverTextGenerator::class));
+
+    $versions = Content::query()
+        ->where('batch_id', $batch->id)
+        ->with('versions')
+        ->orderBy('id')
+        ->get()
+        ->map(fn (Content $content) => $content->versions->firstOrFail());
+
+    expect($batch->refresh()->status)->toBe('completed')
+        ->and($batch->items()->where('status', 'failed')->count())->toBe(0)
+        ->and($versions[0]->hashtags)->toBe(['#BPJSKetenagakerjaan', '#Serang'])
+        ->and($versions[1]->hashtags)->not->toBeEmpty()
+        ->and($versions[1]->hashtags[0])->toBe('#NASIONAL');
+});
+
+test('a multi-account carousel batch waits through the image rate limit so every account gets AI slides', function () {
+    Storage::fake('public');
+    Sleep::fake();
+    Sleep::whenFakingSleep(function (CarbonInterval $duration): void {
+        Carbon::setTestNow(now()->add($duration));
+    });
+
+    config([
+        'filesystems.media_disk' => 'public',
+        'services.image_generation.enabled' => true,
+        'services.image_generation.rate_limit_per_minute' => 2,
+        'services.image_generation.cloudflare.account_id' => 'acct-test',
+        'services.image_generation.cloudflare.api_token' => 'token-test',
+        'services.image_generation.cloudflare.model' => '@cf/black-forest-labs/flux-1-schnell',
+        'services.image_generation.cloudflare.steps' => 4,
+    ]);
+
+    $imageRequests = 0;
+
+    Http::fake([
+        'https://river.test/chat/completions' => Http::response([
+            'choices' => [[
+                'message' => ['content' => json_encode([
+                    'headline' => 'Harbour market opens early',
+                    'supporting_text' => 'Traders set up before sunrise across the waterfront stalls.',
+                    'cover_category' => 'ECONOMY',
+                    'caption' => 'A full caption about the harbour market opening early.',
+                    'hashtags' => ['#HarbourMarket'],
+                    'slide_headlines' => [
+                        'Harbour market opens early',
+                        'Cold storage cuts waste',
+                        'Follow local trade updates',
+                    ],
+                    'slide_bodies' => [
+                        'Traders set up before sunrise across the waterfront stalls.',
+                        'New ice rooms keep morning catches fresh until afternoon.',
+                        'Regional trade groups plan weekly schedules across coastal districts. Traders expect steadier morning prices through the dry season.',
+                    ],
+                    'slide_visual_briefs' => [
+                        'Wide dawn view of coastal fish market stalls',
+                        'Close-up of clean ice crates lined with silver fish',
+                        'Elevated view of wooden fishing boats moored along a calm jetty',
+                    ],
+                ])],
+            ]],
+        ]),
+        'https://api.cloudflare.com/*' => function () use (&$imageRequests) {
+            $imageRequests++;
+
+            return Http::response(batchTestPngBytes(), 200, ['Content-Type' => 'image/png']);
+        },
+    ]);
+
+    $user = User::factory()->create();
+    $accounts = batchAccounts($user, 2);
+    $referenceImage = 'https://news.example.test/cover.jpg';
+    $batch = ContentBatch::query()->create([
+        'user_id' => $user->id,
+        'title' => 'Multi-account carousel',
+        'reference_type' => 'national',
+        'reference_label' => 'Multi-account carousel',
+        'reference_image' => $referenceImage,
+        'reference_summary' => 'Traders opened the waterfront market before dawn.',
+        'format' => 'Carousel',
+        'slide_count' => 3,
+        'image_style' => ImageStyle::FilmNoir->value,
+        'status' => 'queued',
+        'total' => 2,
+    ]);
+    foreach ($accounts as $account) {
+        $batch->items()->create([
+            'instagram_account_id' => $account->id,
+            'status' => 'queued',
+        ]);
+    }
+
+    try {
+        (new GenerateContentBatchJob($batch->id))->handle(app(RiverTextGenerator::class));
+    } finally {
+        Carbon::setTestNow();
+    }
+
+    $contents = Content::query()->where('batch_id', $batch->id)->with('versions')->orderBy('id')->get();
+
+    expect($batch->refresh()->status)->toBe('completed')
+        ->and($imageRequests)->toBe(4)
+        ->and($contents)->toHaveCount(2);
+
+    foreach ($contents as $content) {
+        $urls = $content->versions->firstOrFail()->slide_media_urls;
+        expect($urls)->toHaveCount(3)
+            ->and($urls[0])->toBe($referenceImage)
+            ->and($urls[1])->toContain('media/generated/')
+            ->and($urls[2])->toContain('media/generated/');
+    }
+});
+
+test('batch generation saves the actual article or Instagram source instead of reference_type', function () {
+    Http::fake([
+        'https://river.test/chat/completions' => Http::response([
+            'choices' => [[
+                'message' => ['content' => json_encode([
+                    'headline' => 'Berita terkini',
+                    'supporting_text' => 'Ringkasan berita.',
+                    'cover_category' => 'NASIONAL',
+                    'caption' => 'Caption berita.',
+                    'hashtags' => ['#Berita'],
+                ])],
+            ]],
+        ]),
+    ]);
+
+    $user = User::factory()->create();
+    $accounts = batchAccounts($user, 2);
+
+    $this->actingAs($user)->postJson('/api/v1/batches', [
+        'reference_type' => 'local',
+        'format' => 'Single Image',
+        'assignments' => [
+            [
+                'account_id' => $accounts[0]->id,
+                'reference_label' => 'Artikel Kompas',
+                'reference_source' => 'Kompas.com',
+                'reference_url' => 'https://www.kompas.com/read/1',
+            ],
+            [
+                'account_id' => $accounts[1]->id,
+                'reference_label' => 'Post Instagram',
+                'reference_source' => '@narvianews',
+                'reference_url' => 'https://www.instagram.com/p/abc/',
+            ],
+        ],
+    ])->assertCreated();
+
+    $batch = ContentBatch::query()->latest('id')->firstOrFail();
+    (new GenerateContentBatchJob($batch->id))->handle(app(RiverTextGenerator::class));
+
+    $sources = Content::query()->where('batch_id', $batch->id)->orderBy('id')->pluck('news_source')->all();
+    expect($sources)->toBe(['Kompas.com', '@narvianews']);
+});
+
+test('the batch page returns up to 20 instagram posts per province with owner handle and usable flag', function () {
+    $user = User::factory()->create();
+    InstagramAccount::factory()->for($user)->create([
+        'username' => 'aceh_acct',
+        'status' => InstagramAccount::STATUS_CONNECTED,
+        'location' => 'Aceh',
+    ]);
+    InstagramAccount::factory()->for($user)->create([
+        'username' => 'jabar_acct',
+        'status' => InstagramAccount::STATUS_CONNECTED,
+        'location' => 'Jawa Barat',
+    ]);
+
+    foreach (['Aceh', 'Jawa Barat'] as $province) {
+        for ($i = 1; $i <= 12; $i++) {
+            InstagramPost::factory()->create([
+                'location' => $province,
+                'owner_username' => strtolower(str_replace(' ', '', $province))."_src{$i}",
+                'usable' => $i % 2 === 0,
+                'likes' => 100 + $i,
+            ]);
+        }
+    }
+
+    $this->actingAs($user)
+        ->get('/simedia/batch')
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page
+            ->has('posts', 24)
+            ->where('posts.0.source', fn (string $source) => str_starts_with($source, '@'))
+            ->where('posts.0.usable', fn (mixed $usable) => is_bool($usable)));
+});
+
+test('news fetcher extracts sitemap image:loc, json-ld image, and normalizes protocol-relative URLs', function () {
+    $fetcher = new NewsFetcher;
+
+    $sitemap = '<urlset><url><loc>https://news.test/a</loc><news:news><news:title>Judul</news:title><news:publication_date>2026-11-25T00:00:00Z</news:publication_date></news:news><image:image><image:loc>//cdn.news.test/cover.jpg</image:loc></image:image></url></urlset>';
+    $candidates = $fetcher->sitemapCandidates($sitemap);
+    expect($candidates[0]['imageUrl'])->toBe('https://cdn.news.test/cover.jpg');
+
+    $html = '<html><head><title>Judul</title><script type="application/ld+json">{"@type":"NewsArticle","image":{"url":"http://img.news.test/photo.jpg"}}</script></head></html>';
+    $meta = $fetcher->articleMeta($html);
+    expect($meta['imageUrl'])->toBe('https://img.news.test/photo.jpg');
 });

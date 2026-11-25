@@ -8,7 +8,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 #[Fillable([
-    'user_id', 'title', 'reference_type', 'reference_label', 'reference_url',
+    'user_id', 'title', 'reference_type', 'reference_label', 'reference_source', 'reference_url',
     'reference_image', 'reference_summary', 'format', 'slide_count', 'image_style', 'status', 'total', 'completed', 'failed', 'error',
 ])]
 class ContentBatch extends Model

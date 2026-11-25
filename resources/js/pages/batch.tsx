@@ -22,6 +22,7 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { DEFAULT_FRAMING } from '@/lib/wizard'
 import { normalizeTextStyle } from '@/lib/text-style'
+import { refreshReferenceFeed, SIMEDIA_REFERENCES_REFRESHED_EVENT } from '@/lib/reference-refresh'
 import { relativeTime } from '@/lib/relative-time'
 import { snapshotSlide } from '@/lib/slide-snapshot'
 import AppLayout from '@/layouts/AppLayout'
@@ -82,6 +83,10 @@ const renderBatchContent = async (content: Content, handle: string, templates: N
     const blob = await snapshotSlide({
       aspect: content.aspect,
       templateId: target?.template_id ?? null,
+      slideIndex: index,
+      slideCount: total,
+      showSource: version?.slide_show_source?.[index] ?? version?.show_source ?? false,
+      newsSource: version?.slide_sources?.[index] || content.news_source,
       imageUrl: await proxied(source),
       framing: DEFAULT_FRAMING,
       category: version?.cover_category ?? 'NEWS',
@@ -135,6 +140,22 @@ const BatchPage = ({
     setNationalReference(null)
     setActiveAccountId(selected[0] ?? null)
   }, [referenceType])
+
+  useEffect(() => {
+    const onExternalRefresh = (event: Event) => {
+      const detail = (event as CustomEvent<{ origin?: string }>).detail
+
+      if (detail?.origin === 'batch') {
+        return
+      }
+
+      router.reload({ only: ['news', 'posts'] })
+    }
+
+    window.addEventListener(SIMEDIA_REFERENCES_REFRESHED_EVENT, onExternalRefresh)
+
+    return () => window.removeEventListener(SIMEDIA_REFERENCES_REFRESHED_EVENT, onExternalRefresh)
+  }, [])
 
   useEffect(() => {
     if (!active || !['queued', 'running'].includes(active.status)) {
@@ -274,40 +295,34 @@ const BatchPage = ({
           throw new Error(t('Select an account with a province before refreshing Instagram references.'))
         }
 
-        const queued = await api<{ queued: boolean; status_url?: string }>('POST', '/api/v1/instagram-posts/refresh', {
-          force: true,
+        const result = await refreshReferenceFeed({
+          kind: 'instagram',
+          endpoint: '/api/v1/instagram-posts/refresh',
+          origin: 'batch',
           location,
-          async: true
+          t
         })
 
-        if (queued.status_url) {
-          const deadline = Date.now() + 120_000
-
-          while (Date.now() < deadline) {
-            await new Promise((resolve) => window.setTimeout(resolve, 1_500))
-            const status = await api<{ status: string; warning: string | null }>('GET', queued.status_url)
-
-            if (status.status === 'done') {
-              if (status.warning) {
-                toast.info(status.warning)
-              }
-
-              break
-            }
-
-            if (status.status === 'failed') {
-              throw new Error(status.warning ?? 'The Instagram refresh failed.')
-            }
-          }
+        if (result.warning) {
+          toast.info(result.warning)
         }
       } else {
         if (referenceType === 'local' && !activeAccount?.location) {
           throw new Error(t('Select an account with a province before refreshing local references.'))
         }
 
-        await api('POST', '/api/v1/news/refresh', referenceType === 'local'
-          ? { location: activeAccount?.location }
-          : { scope: 'national' })
+        const result = await refreshReferenceFeed({
+          kind: 'news',
+          endpoint: '/api/v1/news/refresh',
+          origin: 'batch',
+          scope: referenceType,
+          location: activeAccount?.location ?? null,
+          t
+        })
+
+        if (result.warning) {
+          toast.info(result.warning)
+        }
       }
 
       setAssignments({})
@@ -338,6 +353,7 @@ const BatchPage = ({
           account_id: accountId,
           reference_id: Number(chosen?.id) || null,
           reference_label: chosen?.title ?? '',
+          reference_source: chosen?.source ?? null,
           reference_url: chosen?.url ?? null,
           reference_image: chosen?.image_url ?? null,
           reference_summary: chosen?.summary ?? null

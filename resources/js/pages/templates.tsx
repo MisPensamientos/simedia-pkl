@@ -1,6 +1,6 @@
 import { useState } from 'react'
 
-import { PencilSimpleIcon, PlusIcon, SwatchesIcon, TrashIcon } from '@phosphor-icons/react'
+import { PencilSimpleIcon, SwatchesIcon, TrashIcon } from '@phosphor-icons/react'
 import { router, usePage } from '@inertiajs/react'
 
 import { useLocale } from '@/components/LocaleProvider'
@@ -103,19 +103,6 @@ const Templates = () => {
     router.reload({ only: ['customTemplates'] })
   }
 
-  const restoreDefaults = async () => {
-    setLoading(true)
-    setError(null)
-
-    try {
-      await contentRequest<{ data: { restored: number } }>('POST', '/api/v1/templates/restore-defaults')
-      router.reload({ only: ['customTemplates'], onFinish: () => setLoading(false) })
-    } catch (caught) {
-      setError(caught instanceof Error ? caught.message : t('The default templates could not be restored.'))
-      setLoading(false)
-    }
-  }
-
   return (
     <AppLayout>
       <div className='flex flex-col gap-8'>
@@ -125,11 +112,8 @@ const Templates = () => {
             description={t('Preview available templates or create a new one from a reference image with AI Vision.')}
           />
           <div className='flex flex-wrap items-center gap-2'>
-            <Button type='button' variant='outline' onClick={() => void restoreDefaults()} disabled={loading}>
-              {t('Restore defaults')}
-            </Button>
             <Button type='button' onClick={() => setCreating(true)}>
-              <PlusIcon aria-hidden='true' /> {t('Create template')}
+              {t('Create template')}
             </Button>
           </div>
         </div>
@@ -150,12 +134,11 @@ const Templates = () => {
             <SimediaEmptyState
               icon={<SwatchesIcon aria-hidden='true' className='size-5' />}
               title={t('No templates yet')}
-              description={t('Restore the default designs, or create one from a reference image with AI Vision.')}
+              description={t('Preview available templates or create a new one from a reference image with AI Vision.')}
               action={
-                <div className='flex flex-wrap items-center justify-center gap-2'>
-                  <Button type='button' variant='outline' onClick={() => void restoreDefaults()}>{t('Restore defaults')}</Button>
-                  <Button type='button' onClick={() => setCreating(true)}><PlusIcon aria-hidden='true' /> {t('Create template')}</Button>
-                </div>
+                <Button type='button' onClick={() => setCreating(true)}>
+                  {t('Create template')}
+                </Button>
               }
             />
           ) : (

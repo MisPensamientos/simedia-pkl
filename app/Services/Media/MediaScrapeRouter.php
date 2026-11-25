@@ -12,7 +12,7 @@ final class MediaScrapeRouter
     ) {}
 
     /**
-     * @return array{source_url: string, driver: string, items: list<ScrapedMediaItem>}
+     * @return array{source_url: string, source_label: ?string, driver: string, items: list<ScrapedMediaItem>}
      */
     public function scrape(string $url): array
     {
@@ -21,10 +21,13 @@ final class MediaScrapeRouter
         $url = $this->unwrapGoogleImgRes($url);
 
         if ($this->ytDlp->supports($url)) {
+            $items = $this->ytDlp->extract($url);
+
             return [
                 'source_url' => $sourceUrl,
+                'source_label' => $this->ytDlp->lastSourceLabel() ?? $this->labelFromUrl($url),
                 'driver' => 'yt-dlp',
-                'items' => $this->ytDlp->extract($url),
+                'items' => $items,
             ];
         }
 
@@ -33,16 +36,41 @@ final class MediaScrapeRouter
         if ($direct !== null) {
             return [
                 'source_url' => $sourceUrl,
+                'source_label' => $this->labelFromUrl($url),
                 'driver' => 'direct',
                 'items' => [$direct],
             ];
         }
 
+        $items = $this->html->extract($url);
+
         return [
             'source_url' => $sourceUrl,
+            'source_label' => $this->html->lastSourceLabel() ?? $this->labelFromUrl($url),
             'driver' => 'html',
-            'items' => $this->html->extract($url),
+            'items' => $items,
         ];
+    }
+
+    private function labelFromUrl(string $url): ?string
+    {
+        $host = strtolower((string) parse_url($url, PHP_URL_HOST));
+        $host = preg_replace('/^(?:www|m|amp)\./', '', $host) ?? $host;
+
+        if ($host === '') {
+            return null;
+        }
+
+        if ($host === 'instagram.com' || str_ends_with($host, '.instagram.com')) {
+            $path = trim((string) parse_url($url, PHP_URL_PATH), '/');
+            $first = explode('/', $path)[0] ?? '';
+
+            if ($first !== '' && ! in_array(strtolower($first), ['p', 'reel', 'reels', 'tv', 'stories', 'explore'], true)) {
+                return '@'.ltrim($first, '@');
+            }
+        }
+
+        return ucfirst($host);
     }
 
     /**

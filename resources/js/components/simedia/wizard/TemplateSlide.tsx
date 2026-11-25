@@ -20,7 +20,7 @@ import {
 } from '@/lib/template-snap'
 import { TemplateSlideEditorOverlay, type TargetBoxRect } from '@/components/simedia/wizard/TemplateSlideEditorOverlay'
 import { framingStyle } from '@/lib/wizard'
-import { creditLines as creditLinesFor } from '@/lib/photo-credit'
+import { creditLines as creditLinesFor, formatSourceBadge } from '@/lib/photo-credit'
 import { normalizeTextStyle, textStyleCqw, textStyleScale } from '@/lib/text-style'
 import { cn } from '@/lib/utils'
 import type { MediaFraming, TextStyle, WizardAspect } from '@/types/wizard'
@@ -598,7 +598,7 @@ export const TemplateSlide = ({
   const isCta = resolvedRole === 'cta'
   const showTemplate = templateEnabled !== false
   const custom = showTemplate && layout === 'custom-overlay' && customConfig !== null
-  const creditLines = isCta ? [] : creditLinesFor({ showSource, newsSource })
+  const creditLines = creditLinesFor({ showSource, newsSource })
   const style = normalizeTextStyle(textStyle)
   const activeConfig = customConfig ? resolveRoleTemplateConfig(customConfig, resolvedRole) : null
   const scopeId = useId().replace(/[^a-zA-Z0-9_-]/g, '')
@@ -695,7 +695,7 @@ export const TemplateSlide = ({
       headline: title,
       opening: body ?? '',
       handle: activeConfig.slots.handle === false ? '' : handle,
-      source: activeConfig.slots.source === false || !showSource ? '' : (newsSource ?? '')
+      source: activeConfig.slots.source === false || !showSource ? '' : formatSourceBadge(newsSource)
     }, [
       ...(activeConfig.slots.headline === false ? ['headline' as const] : []),
       ...(activeConfig.slots.opening === false ? ['opening' as const] : [])

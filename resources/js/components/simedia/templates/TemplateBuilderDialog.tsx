@@ -11,6 +11,7 @@ import { useLocale } from '@/components/LocaleProvider'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { ScrollArea } from '@/components/ui/scroll-area'
 import { Switch } from '@/components/ui/switch'
 import { Textarea } from '@/components/ui/textarea'
 import { TEMPLATE_SAMPLE_PHOTO_URL } from '@/configs/templates'
@@ -428,8 +429,8 @@ export const TemplateBuilderDialog = ({
             </div>
           </div>
 
-          <div className={cn('min-h-0 overflow-y-auto border-l p-3 md:block md:p-4', mobilePane === 'preview' && 'hidden')}>
-            <div className='flex flex-col gap-4'>
+          <ScrollArea className={cn('min-h-0 border-l md:block', mobilePane === 'preview' && 'hidden')}>
+            <div className='flex flex-col gap-4 p-3 md:p-4'>
               {error !== null ? <p role='alert' className='text-destructive text-sm'>{error}</p> : null}
 
               <div className='flex flex-col gap-1.5'>
@@ -633,7 +634,7 @@ export const TemplateBuilderDialog = ({
               </details>
 
             </div>
-          </div>
+          </ScrollArea>
         </div>
       </DialogContent>
     </Dialog>

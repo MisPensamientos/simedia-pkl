@@ -36,6 +36,8 @@ export type ContentVersion = {
   cover_handle?: string | null
   photo_credit?: string | null
   show_source?: boolean
+  slide_show_source?: (boolean | null)[] | null
+  slide_sources?: (string | null)[] | null
   credit_in_caption?: boolean
   slide_headlines?: string[]
   slide_bodies?: string[]

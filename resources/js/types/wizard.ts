@@ -82,6 +82,10 @@ export type WizardSlide = {
   framing: MediaFraming
   /** False publishes the raw media without the template overlay. */
   templateEnabled?: boolean
+  /** Per-slide toggle for showing the source badge. */
+  showSource?: boolean
+  /** Optional per-slide source label (e.g. from URL media scrape); falls back to draft.newsSource. */
+  source?: string | null
 }
 
 export type WizardVersion = {
@@ -154,6 +158,8 @@ export type WizardSavePayload = {
   cover_handle: string | null
   photo_credit: string | null
   show_source: boolean
+  slide_show_source: boolean[]
+  slide_sources: (string | null)[]
   credit_in_caption: boolean
   slide_headlines: string[]
   slide_bodies: string[]

@@ -441,17 +441,25 @@ export const CreateWizard = ({ accounts, account, initialDraft, contentId = null
       media[slideIndex] = entry
       const format = formatForMedia(media)
 
+      const nextSlides = slidesFor(Math.max(1, media.length), current.slides, carouselSlideCount({
+        format,
+        slideCount: Math.max(1, media.length),
+        media
+      }))
+      const scrapedSource = imported.source_label?.trim() || null
+      const slides = scrapedSource
+        ? nextSlides.map((slide, idx) => (idx === slideIndex ? { ...slide, source: scrapedSource } : slide))
+        : nextSlides
+
       return {
         ...current,
+        newsSource: current.newsSource || (scrapedSource ?? ''),
+        newsUrl: current.newsUrl || (imported.source_url ?? ''),
         media,
         format,
         aspect: defaultAspectForMedia(media, current.aspect),
         slideCount: Math.max(1, media.length),
-        slides: slidesFor(Math.max(1, media.length), current.slides, carouselSlideCount({
-          format,
-          slideCount: Math.max(1, media.length),
-          media
-        }))
+        slides
       }
     })
 
@@ -482,18 +490,25 @@ export const CreateWizard = ({ accounts, account, initialDraft, contentId = null
     setDraft((current) => ({ ...current, [field]: value }))
   }
 
-  const setShowSource = (value: boolean) => {
+  const setShowSource = (slideIndex: number, value: boolean) => {
     setDirty(true)
     setDraft((current) => {
+      const totalSlides = Math.max(1, current.media.length, current.slides.length)
+      const baseSlides = slidesFor(totalSlides, current.slides)
+      const slides = baseSlides.map((slide, idx) => ({
+        ...slide,
+        showSource: idx === slideIndex ? value : (slide.showSource ?? current.showSource)
+      }))
+      const anyEnabled = slides.some((slide) => slide.showSource === true)
       const source = news.find((item) => String(item.id) === current.newsId)?.source ?? current.newsSource ?? null
       const lines = creditLines({ showSource: true, newsSource: source })
       const caption = current.creditInCaption
-        ? value
+        ? anyEnabled
           ? appendCreditLines(current.caption, lines)
           : removeCreditLines(current.caption, lines)
         : current.caption
 
-      return { ...current, showSource: value, caption }
+      return { ...current, showSource: anyEnabled, slides, caption }
     })
   }
 

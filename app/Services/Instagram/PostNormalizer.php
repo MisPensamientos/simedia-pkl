@@ -103,33 +103,40 @@ final class PostNormalizer
      */
     private function images(array $item): array
     {
+        $candidates = [];
         $children = $item['childPosts'] ?? null;
 
-        if (is_array($children) && $children !== []) {
-            $urls = [];
-
+        if (is_array($children)) {
             foreach ($children as $child) {
-                $url = is_array($child) ? ($child['displayUrl'] ?? null) : null;
-
-                if (is_string($url) && str_starts_with($url, 'https://')) {
-                    $urls[] = $url;
+                if (! is_array($child)) {
+                    continue;
                 }
-            }
 
-            if ($urls !== []) {
-                return array_slice($urls, 0, 5);
+                foreach (['displayUrl', 'display_url', 'thumbnailUrl', 'thumbnail_src'] as $key) {
+                    if (is_string($child[$key] ?? null)) {
+                        $candidates[] = $child[$key];
+                    }
+                }
             }
         }
 
-        $candidates = [
-            $item['displayUrl'] ?? null,
-            $item['thumbnailUrl'] ?? null,
-            ...(is_array($item['images'] ?? null) ? array_values($item['images']) : []),
-        ];
+        foreach (['displayUrl', 'display_url', 'thumbnailUrl', 'thumbnail_src'] as $key) {
+            if (is_string($item[$key] ?? null)) {
+                $candidates[] = $item[$key];
+            }
+        }
+
+        if (is_array($item['images'] ?? null)) {
+            foreach ($item['images'] as $entry) {
+                if (is_string($entry)) {
+                    $candidates[] = $entry;
+                }
+            }
+        }
 
         $urls = [];
         foreach ($candidates as $candidate) {
-            if (is_string($candidate) && str_starts_with($candidate, 'https://') && ! in_array($candidate, $urls, true)) {
+            if (str_starts_with($candidate, 'https://') && ! in_array($candidate, $urls, true)) {
                 $urls[] = $candidate;
             }
         }

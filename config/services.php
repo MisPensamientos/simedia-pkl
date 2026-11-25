@@ -42,7 +42,7 @@ return [
     'image_generation' => [
         // Cloudflare Workers AI is the only image provider; there is no fallback to configure.
         'enabled' => (bool) env('IMAGE_GENERATION_ENABLED', true),
-        'rate_limit_per_minute' => (int) env('IMAGE_GENERATION_RATE_LIMIT', 2),
+        'rate_limit_per_minute' => (int) env('IMAGE_GENERATION_RATE_LIMIT', 20),
         'cloudflare' => [
             'account_id' => env('CLOUDFLARE_ACCOUNT_ID'),
             'api_token' => env('CLOUDFLARE_AI_API_TOKEN'),

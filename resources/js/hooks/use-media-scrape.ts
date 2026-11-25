@@ -23,11 +23,14 @@ export type ImportedMedia = {
   kind: 'image' | 'video'
   mime: string
   size: number
+  source_label?: string | null
+  source_url?: string | null
 }
 
 type ScrapeResponse = {
   data: {
     source_url: string
+    source_label?: string | null
     driver: 'direct' | 'yt-dlp' | 'html'
     items: ScrapedMediaItem[]
   }
@@ -51,6 +54,7 @@ export const useMediaScrape = () => {
   const [importingId, setImportingId] = useState<string | null>(null)
   const controller = useRef<AbortController | null>(null)
   const sourceUrl = useRef<string | null>(null)
+  const sourceLabel = useRef<string | null>(null)
 
   useEffect(
     () => () => {
@@ -67,6 +71,7 @@ export const useMediaScrape = () => {
     setError(null)
     setItems([])
     sourceUrl.current = null
+    sourceLabel.current = null
 
     try {
       const response = await contentRequest<ScrapeResponse>(
@@ -81,6 +86,7 @@ export const useMediaScrape = () => {
       }
 
       sourceUrl.current = response.data.source_url
+      sourceLabel.current = response.data.source_label ?? null
       setItems(response.data.items)
       setStatus(response.data.items.length > 0 ? 'populated' : 'idle')
     } catch (caught) {
@@ -105,7 +111,11 @@ export const useMediaScrape = () => {
         import_mode: item.import_mode
       })
 
-      return response.data
+      return {
+        ...response.data,
+        source_label: sourceLabel.current,
+        source_url: sourceUrl.current
+      }
     } catch (caught) {
       const message = caught instanceof Error ? caught.message : 'The media could not be imported.'
       setError(message)
@@ -118,6 +128,7 @@ export const useMediaScrape = () => {
   const reset = (): void => {
     controller.current?.abort()
     sourceUrl.current = null
+    sourceLabel.current = null
     setStatus('idle')
     setItems([])
     setError(null)

@@ -6,6 +6,7 @@ import { useLocale } from '@/components/LocaleProvider'
 import { useCreate } from '@/components/simedia/create/CreateProvider'
 
 import { Link } from '@inertiajs/react'
+import { ScrollArea } from '@/components/ui/scroll-area'
 import {
   Sidebar,
   SidebarContent,
@@ -124,60 +125,62 @@ const SidebarNav = ({ pathname, pinned }: { pathname: string; pinned: boolean })
         </SidebarMenu>
       </SidebarHeader>
 
-      <SidebarContent className='group-data-[collapsible=icon]:pt-2'>
-        <SidebarGroup>
-          <SidebarGroupContent>
-            <SidebarMenu>
-              {navItems.map((item) => {
-                const active = isItemActive(item, pathname)
+      <SidebarContent className='overflow-hidden group-data-[collapsible=icon]:pt-2'>
+        <ScrollArea className='min-h-0 flex-1'>
+          <SidebarGroup>
+            <SidebarGroupContent>
+              <SidebarMenu>
+                {navItems.map((item) => {
+                  const active = isItemActive(item, pathname)
 
-                // Create opens the platform fly-out rather than navigating; the page exists for
-                // direct links and back navigation, not as the click target.
-                if (item.href === '/simedia/content/create') {
+                  // Create opens the platform fly-out rather than navigating; the page exists for
+                  // direct links and back navigation, not as the click target.
+                  if (item.href === '/simedia/content/create') {
+                    return (
+                      <SidebarMenuItem key={item.href}>
+                        <PlatformFlyout
+                          open={createOpen}
+                          onOpenChange={setCreateOpen}
+                          container={rail}
+                          trigger={
+                            <SidebarMenuButton
+                              className={cn(menuButtonClass, pinnedRow)}
+                              // The Create page renders outside this shell, so the menu being open is
+                              // the only moment the rail can show Create as engaged; the bold stroke
+                              // follows it.
+                              isActive={active || createOpen || isOpen}
+                              aria-label={t('Create content')}
+                            />
+                          }
+                        >
+                          <span className={iconColumnClass} aria-hidden='true'>
+                            <item.icon size={20} weight={createIconWeight(active || createOpen || isOpen)} />
+                          </span>
+                          <span className={labelClass}>{tText(item.label)}</span>
+                        </PlatformFlyout>
+                      </SidebarMenuItem>
+                    )
+                  }
+
                   return (
                     <SidebarMenuItem key={item.href}>
-                      <PlatformFlyout
-                        open={createOpen}
-                        onOpenChange={setCreateOpen}
-                        container={rail}
-                        trigger={
-                          <SidebarMenuButton
-                            className={cn(menuButtonClass, pinnedRow)}
-                            // The Create page renders outside this shell, so the menu being open is
-                            // the only moment the rail can show Create as engaged; the bold stroke
-                            // follows it.
-                            isActive={active || createOpen || isOpen}
-                            aria-label={t('Create content')}
-                          />
-                        }
+                      <SidebarMenuButton
+                        className={cn(menuButtonClass, pinnedRow)}
+                        render={<Link href={item.href} aria-current={active ? 'page' : undefined} />}
+                        isActive={active}
                       >
                         <span className={iconColumnClass} aria-hidden='true'>
-                          <item.icon size={20} weight={createIconWeight(active || createOpen || isOpen)} />
+                          <item.icon size={20} weight={active ? 'fill' : 'regular'} />
                         </span>
                         <span className={labelClass}>{tText(item.label)}</span>
-                      </PlatformFlyout>
+                      </SidebarMenuButton>
                     </SidebarMenuItem>
                   )
-                }
-
-                return (
-                  <SidebarMenuItem key={item.href}>
-                    <SidebarMenuButton
-                      className={cn(menuButtonClass, pinnedRow)}
-                      render={<Link href={item.href} aria-current={active ? 'page' : undefined} />}
-                      isActive={active}
-                    >
-                      <span className={iconColumnClass} aria-hidden='true'>
-                        <item.icon size={20} weight={active ? 'fill' : 'regular'} />
-                      </span>
-                      <span className={labelClass}>{tText(item.label)}</span>
-                    </SidebarMenuButton>
-                  </SidebarMenuItem>
-                )
-              })}
-            </SidebarMenu>
-          </SidebarGroupContent>
-        </SidebarGroup>
+                })}
+              </SidebarMenu>
+            </SidebarGroupContent>
+          </SidebarGroup>
+        </ScrollArea>
       </SidebarContent>
     </Sidebar>
   )

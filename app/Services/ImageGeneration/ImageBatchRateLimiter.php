@@ -17,7 +17,7 @@ final class ImageBatchRateLimiter
 
     public function limit(): int
     {
-        return max(1, (int) config('services.image_generation.rate_limit_per_minute', 2));
+        return max(1, (int) config('services.image_generation.rate_limit_per_minute', 20));
     }
 
     /**

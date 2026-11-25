@@ -15,7 +15,8 @@ import { Label } from '@/components/ui/label'
 import { Separator } from '@/components/ui/separator'
 import { Switch } from '@/components/ui/switch'
 import { useSlideSwipe } from '@/hooks/use-slide-swipe'
-import { canvasContainClass, carouselSlideCount, displayAccountHandle, isSlideTemplateEnabled, slidesFor, todayIsoDate } from '@/lib/wizard'
+import { canvasContainClass, carouselSlideCount, displayAccountHandle, isSlideShowSource, isSlideTemplateEnabled, slideNewsSource, slidesFor, todayIsoDate } from '@/lib/wizard'
+import { formatSourceBadge } from '@/lib/photo-credit'
 import { cn } from '@/lib/utils'
 import type { InstagramAccount, NarviaTemplate } from '@/types/narvia-types'
 import type { WizardDraft, WizardSchedule } from '@/types/wizard'
@@ -152,10 +153,10 @@ export const PublicationStep = ({
                   className={canvasContainClass(draft.aspect)}
                 layout={template?.layout}
                 customConfig={template?.customConfig ?? null}
-                slideIndex={safeIndex}
+                slideIndex={slideIndex}
                 slideCount={total}
-                          showSource={draft.showSource}
-                newsSource={news?.source ?? null}
+                showSource={isSlideShowSource(draft, slideIndex)}
+                newsSource={slideNewsSource(draft, slideIndex, news?.source ?? (draft.newsSource.trim() || null))}
                 accent={template?.accent}
                 tagBackground={template?.tagBackground}
                 footerBackground={template?.footerBackground}
@@ -262,7 +263,16 @@ export const PublicationStep = ({
 
         <Separator />
 
-        <DetailRow label={t('News source')} value={news ? `${news.source} — ${news.title}` : t('No news source (manual)')} />
+        <DetailRow
+          label={t('News source')}
+          value={
+            news
+              ? `${news.source} — ${news.title}`
+              : draft.newsSource.trim() !== ''
+                ? formatSourceBadge(draft.newsSource)
+                : t('No news source (manual)')
+          }
+        />
 
         <div className='flex flex-col gap-1'>
           <span className='text-muted-foreground text-xs'>{t('Slides in this post')}</span>

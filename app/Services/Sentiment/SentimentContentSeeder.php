@@ -70,6 +70,9 @@ class SentimentContentSeeder
             $supporting = $post->caption;
             $handle = $account->displayHandle();
 
+            $ownerHandle = ltrim(trim((string) ($post->owner_username ?? '')), '@');
+            $newsSource = $ownerHandle !== '' ? '@'.$ownerHandle : null;
+
             $content = new Content;
             $content->forceFill([
                 'user_id' => $userId,
@@ -78,8 +81,8 @@ class SentimentContentSeeder
                 'aspect' => $aspect,
                 'status' => ContentStatus::Draft,
                 'media_url' => $primaryMedia,
-                'news_source' => null,
-                'news_url' => null,
+                'news_source' => $newsSource,
+                'news_url' => $post->short_code ? 'https://www.instagram.com/p/'.$post->short_code.'/' : null,
                 'text_style' => null,
                 'image_style' => null,
             ])->save();

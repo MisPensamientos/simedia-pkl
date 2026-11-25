@@ -123,15 +123,31 @@ class PostImageStore
 
     private function fetchAndStore(string $url, string $disk): ?string
     {
-        try {
-            $response = Http::withHeaders(self::HEADERS)
-                ->timeout(20)
-                ->get($url);
-        } catch (Throwable) {
-            return null;
+        $headerSets = [
+            self::HEADERS,
+            [
+                'User-Agent' => HttpUserAgent::BROWSER,
+                'Accept' => 'image/avif,image/webp,image/jpeg,image/png,*/*;q=0.8',
+            ],
+        ];
+
+        foreach ($headerSets as $headers) {
+            try {
+                $response = Http::withHeaders($headers)
+                    ->timeout(20)
+                    ->get($url);
+            } catch (Throwable) {
+                continue;
+            }
+
+            $storedUrl = $this->storeResponse($response, $disk);
+
+            if ($storedUrl !== null) {
+                return $storedUrl;
+            }
         }
 
-        return $this->storeResponse($response, $disk);
+        return null;
     }
 
     private function storeResponse(mixed $response, string $disk): ?string
@@ -146,13 +162,13 @@ class PostImageStore
             return null;
         }
 
-        $size = @getimagesizefromstring($body);
+        $extension = $this->imageExtension($body);
 
-        if ($size === false || $size[0] < 1 || $size[1] < 1) {
+        if ($extension === null) {
             return null;
         }
 
-        $path = 'media/instagram/'.Str::ulid().'.jpg';
+        $path = 'media/instagram/'.Str::ulid().'.'.$extension;
 
         if (! Storage::disk($disk)->put($path, $body, ['visibility' => 'public'])) {
             return null;
@@ -161,5 +177,40 @@ class PostImageStore
         $storedUrl = Storage::disk($disk)->url($path);
 
         return is_string($storedUrl) && $storedUrl !== '' ? $storedUrl : null;
+    }
+
+    private function imageExtension(string $body): ?string
+    {
+        $mime = null;
+
+        if (class_exists(\finfo::class)) {
+            $finfo = new \finfo(FILEINFO_MIME_TYPE);
+            $detected = $finfo->buffer($body);
+            if (is_string($detected)) {
+                $mime = strtolower($detected);
+            }
+        }
+
+        $map = [
+            'image/jpeg' => 'jpg',
+            'image/jpg' => 'jpg',
+            'image/png' => 'png',
+            'image/webp' => 'webp',
+            'image/avif' => 'avif',
+        ];
+
+        if ($mime !== null && isset($map[$mime])) {
+            return $map[$mime];
+        }
+
+        $size = @getimagesizefromstring($body);
+
+        if ($size === false || $size[0] < 1 || $size[1] < 1) {
+            return null;
+        }
+
+        $fallbackMime = strtolower((string) ($size['mime'] ?? ''));
+
+        return $map[$fallbackMime] ?? 'jpg';
     }
 }

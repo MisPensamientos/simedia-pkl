@@ -24,13 +24,22 @@ final class HtmlMediaExtractor
 
     private const MIN_IMAGE_EDGE = 200;
 
+    private ?string $lastSourceLabel = null;
+
     public function __construct(private readonly UrlSafetyGuard $guard) {}
+
+    public function lastSourceLabel(): ?string
+    {
+        return $this->lastSourceLabel;
+    }
 
     /**
      * @return list<ScrapedMediaItem>
      */
     public function extract(string $url): array
     {
+        $this->lastSourceLabel = null;
+
         $response = $this->guard->getFollowingSafeRedirects($url, 15, 5, [
             'User-Agent' => HttpUserAgent::MEDIA_SCRAPER,
             'Accept' => 'text/html,application/xhtml+xml',
@@ -99,7 +108,11 @@ final class HtmlMediaExtractor
                 continue;
             }
 
-            if (in_array($key, ['og:image', 'og:image:url', 'twitter:image', 'twitter:image:src'], true)) {
+            if ($this->lastSourceLabel === null && in_array($key, ['og:site_name', 'application-name', 'twitter:site'], true)) {
+                $this->lastSourceLabel = mb_substr($content, 0, 100);
+            }
+
+            if (in_array($key, ['og:image', 'og:image:url', 'og:image:secure_url', 'twitter:image', 'twitter:image:src'], true)) {
                 $add($content, 'image');
             }
 

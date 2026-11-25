@@ -60,6 +60,7 @@ export const ReferenceCard = ({
               alt=''
               decoding='async'
               loading='lazy'
+              referrerPolicy='no-referrer'
               className='size-full object-cover transition-transform duration-300 group-hover:scale-[1.02] motion-reduce:transition-none'
             />
           )}

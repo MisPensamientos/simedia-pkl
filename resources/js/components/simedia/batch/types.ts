@@ -21,6 +21,7 @@ export type BatchReference = {
   location_id?: string | null
   location?: string | null
   type?: string | null
+  usable?: boolean | null
 }
 
 export type BatchReferenceType = 'national' | 'local' | 'instagram'
