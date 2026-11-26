@@ -11,10 +11,15 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Sleep;
 use RuntimeException;
 
-/** Google AI Studio (Gemini API) text client with exponential backoff, multi-model fallback, and 429 cooldown. */
+/**
+ * Google AI Studio (Gemini API) text client with fail-fast multi-model fallback,
+ * 429/503/timeout cooldown caching, and optional River last-resort fallback.
+ */
 class GoogleAiTextGenerator
 {
     private const TRANSIENT_STATUSES = [429, 500, 502, 503, 504];
+
+    private const COOLDOWN_STATUSES = [429, 502, 503, 504];
 
     private const MAX_BACKOFF_MS = 15_000;
 
@@ -37,10 +42,11 @@ class GoogleAiTextGenerator
         }
 
         $models = $this->resolveModelOrder(trim($primaryModel));
+        $hasRiver = $this->hasRiverFallback();
         $lastException = null;
 
         foreach ($models as $index => $model) {
-            $hasFallback = $index < count($models) - 1;
+            $hasFallback = ($index < count($models) - 1) || $hasRiver;
             $payload = $this->buildPayload($context, $systemPrompt, $temperature, $model);
 
             try {
@@ -54,14 +60,18 @@ class GoogleAiTextGenerator
             } catch (RuntimeException $exception) {
                 $lastException = $exception;
 
-                if (str_contains($exception->getMessage(), 'HTTP 429')) {
-                    $this->markModelRateLimited($model);
+                if ($this->shouldCooldown($exception->getMessage())) {
+                    $this->markModelUnavailable($model);
                 }
 
                 if (! $hasFallback || ! $this->isTransientFailure($exception->getMessage())) {
                     throw $exception;
                 }
             }
+        }
+
+        if ($hasRiver && $lastException instanceof RuntimeException && $this->isTransientFailure($lastException->getMessage())) {
+            return $this->requestRiver($context, $systemPrompt, $temperature);
         }
 
         throw $lastException ?? new RuntimeException('Google AI Studio request failed.');
@@ -103,7 +113,7 @@ class GoogleAiTextGenerator
     }
 
     /**
-     * Orders configured primary + fallback models, placing any model currently in 429 cooldown last.
+     * Orders configured primary + fallback models, placing any model currently in cooldown last.
      *
      * @return list<string>
      */
@@ -130,7 +140,7 @@ class GoogleAiTextGenerator
         $cooling = [];
 
         foreach ($configured as $model) {
-            if ($this->isModelRateLimited($model)) {
+            if ($this->isModelUnavailable($model)) {
                 $cooling[] = $model;
             } else {
                 $ready[] = $model;
@@ -152,7 +162,9 @@ class GoogleAiTextGenerator
         bool $hasFallback,
     ): array {
         $url = rtrim($baseUrl, '/').'/models/'.rawurlencode($model).':generateContent';
-        $attempts = max(1, (int) config('services.google_ai.retry_attempts', 4));
+        $configuredAttempts = max(1, (int) config('services.google_ai.retry_attempts', 4));
+        // Fail fast when another model or provider is available behind this one.
+        $attempts = $hasFallback ? min(2, $configuredAttempts) : $configuredAttempts;
         $baseDelayMs = max(0, (int) config('services.google_ai.retry_delay_ms', 1500));
         $strippedThinking = false;
 
@@ -161,15 +173,15 @@ class GoogleAiTextGenerator
                 $response = Http::withHeaders(['x-goog-api-key' => $apiKey])
                     ->acceptJson()
                     ->asJson()
-                    ->connectTimeout((int) config('services.google_ai.connect_timeout', 15))
-                    ->timeout((int) config('services.google_ai.timeout', 45))
+                    ->connectTimeout((int) config('services.google_ai.connect_timeout', 8))
+                    ->timeout((int) config('services.google_ai.timeout', 20))
                     ->post($url, $payload);
             } catch (ConnectionException) {
                 if ($attempt === $attempts) {
                     throw new RuntimeException('Google AI Studio could not be reached.');
                 }
 
-                $this->pauseMs($this->backoffMs($baseDelayMs, $attempt));
+                $this->pauseMs($hasFallback ? min(1000, $baseDelayMs) : $this->backoffMs($baseDelayMs, $attempt));
 
                 continue;
             }
@@ -185,13 +197,22 @@ class GoogleAiTextGenerator
                 continue;
             }
 
-            // On 429 when a fallback model is available, switch faster instead of exhausting all retries.
-            if ($response->status() === 429 && $hasFallback && $attempt >= 2) {
+            // On 429 when a fallback is available, switch immediately (0 retries) instead of waiting.
+            if ($response->status() === 429 && $hasFallback) {
+                Log::warning('Google AI Studio rate-limited; switching to fallback', [
+                    'model' => $model,
+                    'status' => 429,
+                    'reason' => $this->extractErrorMessage($response),
+                ]);
+
                 throw new RuntimeException('Google AI Studio rejected the request (HTTP 429).');
             }
 
             if (in_array($response->status(), self::TRANSIENT_STATUSES, true) && $attempt < $attempts) {
-                $this->pauseMs($this->retryDelayMs($response, $baseDelayMs, $attempt));
+                $delayMs = $hasFallback
+                    ? min(1000, $baseDelayMs)
+                    : $this->retryDelayMs($response, $baseDelayMs, $attempt);
+                $this->pauseMs($delayMs);
 
                 continue;
             }
@@ -212,7 +233,7 @@ class GoogleAiTextGenerator
 
             if ($text === '') {
                 if ($attempt < $attempts) {
-                    $this->pauseMs($this->backoffMs($baseDelayMs, $attempt));
+                    $this->pauseMs($hasFallback ? min(1000, $baseDelayMs) : $this->backoffMs($baseDelayMs, $attempt));
 
                     continue;
                 }
@@ -227,7 +248,7 @@ class GoogleAiTextGenerator
             }
 
             if ($attempt < $attempts) {
-                $this->pauseMs($this->backoffMs($baseDelayMs, $attempt));
+                $this->pauseMs($hasFallback ? min(1000, $baseDelayMs) : $this->backoffMs($baseDelayMs, $attempt));
 
                 continue;
             }
@@ -236,6 +257,109 @@ class GoogleAiTextGenerator
         }
 
         throw new RuntimeException('Google AI Studio rejected the request.');
+    }
+
+    /**
+     * Optional OpenAI-compatible River fallback used only when every Google AI model fails transiently.
+     *
+     * @param  array<string, mixed>  $context
+     * @return array<string, mixed>
+     */
+    private function requestRiver(array $context, ?string $systemPrompt, ?float $temperature): array
+    {
+        $apiKey = trim((string) config('services.river.api_key'));
+        $baseUrl = rtrim(trim((string) config('services.river.base_url')), '/');
+        $model = trim((string) config('services.river.model'));
+        $url = str_ends_with($baseUrl, '/chat/completions') ? $baseUrl : $baseUrl.'/chat/completions';
+
+        $payload = [
+            'model' => $model,
+            'temperature' => $temperature ?? (float) config('services.google_ai.temperature', 0.7),
+            'max_tokens' => 4096,
+            'response_format' => ['type' => 'json_object'],
+            'messages' => [
+                ['role' => 'system', 'content' => $systemPrompt ?? ContentCopyPrompt::system()],
+                ['role' => 'user', 'content' => json_encode($context, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)],
+            ],
+        ];
+
+        $attempts = 2;
+        $baseDelayMs = max(0, (int) config('services.google_ai.retry_delay_ms', 1500));
+
+        for ($attempt = 1; $attempt <= $attempts; $attempt++) {
+            try {
+                $response = Http::withToken($apiKey)
+                    ->acceptJson()
+                    ->asJson()
+                    ->connectTimeout((int) config('services.river.connect_timeout', 8))
+                    ->timeout((int) config('services.river.timeout', 25))
+                    ->post($url, $payload);
+            } catch (ConnectionException) {
+                if ($attempt === $attempts) {
+                    throw new RuntimeException('River AI fallback could not be reached.');
+                }
+
+                $this->pauseMs(min(1000, $baseDelayMs));
+
+                continue;
+            }
+
+            if (in_array($response->status(), self::TRANSIENT_STATUSES, true) && $attempt < $attempts) {
+                $this->pauseMs(min(1500, $baseDelayMs));
+
+                continue;
+            }
+
+            if (! $response->successful()) {
+                Log::warning('River AI fallback rejected request', [
+                    'model' => $model,
+                    'status' => $response->status(),
+                    'reason' => $this->extractErrorMessage($response),
+                ]);
+
+                throw new RuntimeException('River AI fallback rejected the request (HTTP '.$response->status().').');
+            }
+
+            $content = data_get($response->json(), 'choices.0.message.content');
+            $text = is_string($content) ? trim($content) : '';
+
+            if ($text === '') {
+                if ($attempt < $attempts) {
+                    $this->pauseMs(min(1000, $baseDelayMs));
+
+                    continue;
+                }
+
+                throw new RuntimeException('River AI fallback returned no text.');
+            }
+
+            $decoded = $this->decodeJson($text);
+
+            if ($decoded !== null) {
+                return $decoded;
+            }
+
+            if ($attempt < $attempts) {
+                $this->pauseMs(min(1000, $baseDelayMs));
+
+                continue;
+            }
+
+            throw new RuntimeException('River AI fallback returned invalid JSON.');
+        }
+
+        throw new RuntimeException('River AI fallback rejected the request.');
+    }
+
+    private function hasRiverFallback(): bool
+    {
+        $apiKey = config('services.river.api_key');
+        $baseUrl = config('services.river.base_url');
+        $model = config('services.river.model');
+
+        return is_string($apiKey) && trim($apiKey) !== ''
+            && is_string($baseUrl) && trim($baseUrl) !== ''
+            && is_string($model) && trim($model) !== '';
     }
 
     private function extractText(Response $response): string
@@ -309,20 +433,35 @@ class GoogleAiTextGenerator
         return 'google_ai:cooldown:'.strtolower($model);
     }
 
-    private function isModelRateLimited(string $model): bool
+    private function isModelUnavailable(string $model): bool
     {
-        $seconds = (int) config('services.google_ai.rate_limit_cooldown_seconds', 60);
+        $seconds = (int) config('services.google_ai.rate_limit_cooldown_seconds', 90);
 
         return $seconds > 0 && Cache::has($this->cooldownKey($model));
     }
 
-    private function markModelRateLimited(string $model): void
+    private function markModelUnavailable(string $model): void
     {
-        $seconds = (int) config('services.google_ai.rate_limit_cooldown_seconds', 60);
+        $seconds = (int) config('services.google_ai.rate_limit_cooldown_seconds', 90);
 
         if ($seconds > 0) {
             Cache::put($this->cooldownKey($model), true, $seconds);
         }
+    }
+
+    private function shouldCooldown(string $message): bool
+    {
+        if (str_contains($message, 'could not be reached')) {
+            return true;
+        }
+
+        foreach (self::COOLDOWN_STATUSES as $status) {
+            if (str_contains($message, "HTTP {$status}")) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private function isTransientFailure(string $message): bool

@@ -194,8 +194,65 @@ test('GoogleAiTextGenerator omits thinkingConfig for lite models and caches 429 
     $primaryHits = collect(Http::recorded())->filter(fn ($pair) => str_contains($pair[0]->url(), 'gemini-3.5-flash:generateContent'))->count();
     $liteHits = collect(Http::recorded())->filter(fn ($pair) => str_contains($pair[0]->url(), 'gemini-3.5-flash-lite:generateContent'))->count();
 
+    expect($primaryHits)->toBe(1)
+        ->and($liteHits)->toBe(2);
+});
+
+test('GoogleAiTextGenerator fast-switches on 503 and caches cooldown so subsequent calls skip primary', function () {
+    config([
+        'services.google_ai.model' => 'gemini-3.5-flash',
+        'services.google_ai.fallback_model' => 'gemini-3.5-flash-lite',
+        'services.google_ai.retry_attempts' => 4,
+        'services.google_ai.retry_delay_ms' => 0,
+        'services.google_ai.rate_limit_cooldown_seconds' => 90,
+    ]);
+
+    Http::fake([
+        '*/models/gemini-3.5-flash:generateContent' => Http::response(['error' => ['message' => 'High demand']], 503),
+        '*/models/gemini-3.5-flash-lite:generateContent' => Http::response([
+            'candidates' => [['content' => ['parts' => [['text' => '{"headline":"Fast 503 fallback"}']]]]],
+        ]),
+    ]);
+
+    $generator = app(GoogleAiTextGenerator::class);
+
+    // First call tries primary at most twice (fail-fast), then switches to lite and marks primary in cooldown.
+    expect($generator->generate(['topic' => 'one']))->toBe(['headline' => 'Fast 503 fallback']);
+    // Second call skips primary completely.
+    expect($generator->generate(['topic' => 'two']))->toBe(['headline' => 'Fast 503 fallback']);
+
+    $primaryHits = collect(Http::recorded())->filter(fn ($pair) => str_contains($pair[0]->url(), 'gemini-3.5-flash:generateContent'))->count();
+    $liteHits = collect(Http::recorded())->filter(fn ($pair) => str_contains($pair[0]->url(), 'gemini-3.5-flash-lite:generateContent'))->count();
+
     expect($primaryHits)->toBe(2)
         ->and($liteHits)->toBe(2);
+});
+
+test('GoogleAiTextGenerator falls back to optional River when all Google models fail transiently', function () {
+    config([
+        'services.google_ai.model' => 'gemini-3.5-flash',
+        'services.google_ai.fallback_model' => 'gemini-3.5-flash-lite',
+        'services.google_ai.retry_attempts' => 2,
+        'services.google_ai.retry_delay_ms' => 0,
+        'services.river.api_key' => 'river-secret',
+        'services.river.base_url' => 'https://river.test/v1',
+        'services.river.model' => 'deepseek-ai/DeepSeek-V4.1-Flash-1017',
+    ]);
+
+    Http::fake([
+        '*/models/gemini-3.5-flash:generateContent' => Http::response(['error' => ['message' => 'Quota exceeded']], 429),
+        '*/models/gemini-3.5-flash-lite:generateContent' => Http::response(['error' => ['message' => 'High demand']], 503),
+        'https://river.test/v1/chat/completions' => Http::response([
+            'choices' => [['message' => ['content' => '{"headline":"Saved by River"}']]],
+        ]),
+    ]);
+
+    expect(app(GoogleAiTextGenerator::class)->generate(['topic' => 'outage']))
+        ->toBe(['headline' => 'Saved by River']);
+
+    Http::assertSent(fn ($request): bool => $request->url() === 'https://river.test/v1/chat/completions'
+        && $request->hasHeader('Authorization', 'Bearer river-secret')
+        && $request['model'] === 'deepseek-ai/DeepSeek-V4.1-Flash-1017');
 });
 
 test('GoogleAiTextGenerator retries once without thinkingConfig when a model rejects it with HTTP 400', function () {
