@@ -13,10 +13,24 @@ test('guest is redirected to login from a protected route', function () {
 test('login succeeds with valid credentials', function () {
     $user = User::factory()->create([
         'email' => 'demo@simedia.test',
+        'username' => 'demo',
         'password' => Hash::make('password'),
     ]);
 
     $this->post('/login', ['email' => 'demo@simedia.test', 'password' => 'password'])
+        ->assertRedirect('/simedia/home');
+
+    $this->assertAuthenticatedAs($user);
+});
+
+test('login succeeds with username without @ and is case-insensitive', function () {
+    $user = User::factory()->create([
+        'email' => 'admin@simedia.web.id',
+        'username' => 'admin',
+        'password' => Hash::make('password'),
+    ]);
+
+    $this->post('/login', ['email' => 'Admin', 'password' => 'password'])
         ->assertRedirect('/simedia/home');
 
     $this->assertAuthenticatedAs($user);

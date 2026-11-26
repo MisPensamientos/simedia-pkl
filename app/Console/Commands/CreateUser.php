@@ -16,6 +16,7 @@ class CreateUser extends Command
      */
     protected $signature = 'users:create
         {--name= : Full name of the operator}
+        {--username= : Unique username for sign-in (defaults to email prefix)}
         {--email= : Unique email address for sign-in}
         {--password= : Password (min 8 characters; prompted securely when omitted)}';
 
@@ -33,12 +34,18 @@ class CreateUser extends Command
     {
         $name = trim((string) ($this->option('name') ?: $this->ask('Name')));
         $email = strtolower(trim((string) ($this->option('email') ?: $this->ask('Email'))));
+        $defaultUsername = preg_replace('/[^a-z0-9._-]+/', '', strtolower((string) strtok($email, '@'))) ?: '';
+        $usernameInput = $this->option('username') !== null
+            ? (string) $this->option('username')
+            : ($this->option('email') !== null ? $defaultUsername : (string) $this->ask('Username', $defaultUsername));
+        $username = strtolower(trim($usernameInput));
         $password = (string) ($this->option('password') ?: $this->secret('Password (min 8 characters)'));
 
         $validator = Validator::make(
-            ['name' => $name, 'email' => $email, 'password' => $password],
+            ['name' => $name, 'username' => $username !== '' ? $username : null, 'email' => $email, 'password' => $password],
             [
                 'name' => ['required', 'string', 'max:255'],
+                'username' => ['nullable', 'string', 'max:64', 'regex:/^[a-z0-9._-]+$/', 'unique:users,username'],
                 'email' => ['required', 'string', 'email', 'max:255', 'unique:users,email'],
                 'password' => ['required', 'string', 'min:8'],
             ],
@@ -54,6 +61,7 @@ class CreateUser extends Command
 
         $user = new User([
             'name' => $name,
+            'username' => $username !== '' ? $username : null,
             'email' => $email,
             'password' => $password,
         ]);
@@ -61,7 +69,7 @@ class CreateUser extends Command
 
         $templates->ensureSeededFor($user);
 
-        $this->info("User created: {$user->email} (id: {$user->id}, composio_user_id: {$user->composio_user_id})");
+        $this->info("User created: {$user->email} (username: {$user->username}, id: {$user->id}, composio_user_id: {$user->composio_user_id})");
 
         return self::SUCCESS;
     }

@@ -26,13 +26,13 @@ class LoginRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'email' => ['required', 'string', 'email'],
+            'email' => ['required', 'string', 'max:255'],
             'password' => ['required', 'string'],
         ];
     }
 
     /**
-     * Attempt to authenticate the request's credentials.
+     * Attempt to authenticate the request's credentials using either username or email.
      *
      * @throws ValidationException
      */
@@ -40,7 +40,10 @@ class LoginRequest extends FormRequest
     {
         $this->ensureIsNotRateLimited();
 
-        if (! Auth::attempt($this->only('email', 'password'))) {
+        $identifier = strtolower(trim($this->string('email')->toString()));
+        $field = str_contains($identifier, '@') ? 'email' : 'username';
+
+        if (! Auth::attempt([$field => $identifier, 'password' => $this->string('password')->toString()])) {
             RateLimiter::hit($this->throttleKey());
 
             throw ValidationException::withMessages([

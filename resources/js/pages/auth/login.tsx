@@ -76,7 +76,7 @@ const Login = ({ status }: { status?: string | null }) => {
             <CardTitle>
               <h1 className='font-heading m-0 text-2xl leading-8 font-semibold tracking-tight'>{t('Sign in')}</h1>
             </CardTitle>
-            <CardDescription>{t('Enter your email and password to continue.')}</CardDescription>
+            <CardDescription>{t('Enter your username and password to continue.')}</CardDescription>
           </CardHeader>
 
           <CardContent>
@@ -94,15 +94,15 @@ const Login = ({ status }: { status?: string | null }) => {
             )}
             <form onSubmit={submit} className='flex flex-col gap-4'>
               <div className='flex flex-col gap-2'>
-                <Label htmlFor='email'>{t('Email')}</Label>
+                <Label htmlFor='email'>{t('Username')}</Label>
                 <Input
                   id='email'
                   name='email'
-                  type='email'
-                  autoComplete='email'
+                  type='text'
+                  autoComplete='username'
                   autoFocus
                   required
-                  placeholder='you@simedia.test'
+                  placeholder={t('Enter your username')}
                   value={data.email}
                   onChange={(event) => {
                     setData('email', event.target.value)
