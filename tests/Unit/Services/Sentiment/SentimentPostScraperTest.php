@@ -323,3 +323,39 @@ test('scraping an instagram video via Apify saves its local video_url when avail
         ->and($post->videoUrl)->toContain('/storage/media/')
         ->and($post->videoUrl)->toEndWith('.mp4');
 });
+
+test('an anti-bot challenge page is rejected with a clear manual entry hint', function () {
+    Http::fake([
+        'https://example.test/blocked' => Http::response(
+            '<html><head><title>One moment, please...</title></head><body><p>One moment, please...</p></body></html>',
+            200,
+            ['Content-Type' => 'text/html'],
+        ),
+    ]);
+
+    expect(fn () => sentimentScraper()->scrape('https://example.test/blocked'))
+        ->toThrow(ValidationException::class, 'anti-bot protection');
+});
+
+test('a web article skips header logos and extracts lazy-loaded article images', function () {
+    Storage::fake('public');
+    Http::fake([
+        'https://example.test/news-story' => Http::response(<<<'HTML'
+            <html><head><title>Proyek Kereta Api Kalimantan Masuk Babak Baru</title></head>
+            <body>
+              <header><img src="https://cdn.example.test/site-logo.png" class="brand-logo" /></header>
+              <article>
+                <figure><img src="data:image/svg+xml;base64,PHN2Zz4=" data-src="https://cdn.example.test/hero-photo.jpg" /></figure>
+                <p>Proyek kereta api di Kalimantan memasuki tahap persiapan baru dengan melibatkan konsorsium strategis.</p>
+              </article>
+            </body></html>
+            HTML, 200, ['Content-Type' => 'text/html']),
+        'https://cdn.example.test/hero-photo.jpg' => Http::response(sentimentPng(), 200, ['Content-Type' => 'image/png']),
+    ]);
+
+    $post = sentimentScraper()->scrape('https://example.test/news-story', deferMedia: true);
+
+    expect($post->imageUrls)->toBe(['https://cdn.example.test/hero-photo.jpg'])
+        ->and($post->pendingCoverUrl)->toBe('https://cdn.example.test/hero-photo.jpg')
+        ->and($post->caption)->toContain('Proyek kereta api di Kalimantan');
+});

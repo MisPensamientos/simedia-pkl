@@ -425,6 +425,27 @@ export const draftSeedForReference = (
     }
   }
 
+  if (reference?.kind === 'url') {
+    const item = reference.scraped
+    const media = item.imageUrl ? mediaFrom([item.imageUrl], 'news') : []
+    const format = formatForMediaCount(media.length)
+
+    return {
+      sourceMode: 'news',
+      newsId: null,
+      newsSource: item.source,
+      newsUrl: item.url,
+      title: item.title,
+      headline: item.title,
+      opening: item.summary,
+      caption: item.summary,
+      media,
+      format,
+      slideCount: Math.max(1, media.length),
+      slides: slidesFor(media.length, [], carouselSlideCount({ format, slideCount: media.length, media }))
+    }
+  }
+
   return {}
 }
 

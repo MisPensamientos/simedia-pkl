@@ -621,5 +621,51 @@ export const idDictionary = {
   'Account deleted.': 'Akun berhasil dihapus.',
   'The account could not be deleted.': 'Akun tidak dapat dihapus.',
   'The account could not be deleted. Check your connection and try again.':
-    'Akun tidak dapat dihapus. Periksa koneksi Anda lalu coba lagi.'
+    'Akun tidak dapat dihapus. Periksa koneksi Anda lalu coba lagi.',
+
+  // Sentiment manual entry
+  'Manual entry': 'Input manual',
+  'Manual article entry': 'Input artikel manual',
+  'Paste the article text and image directly when a website blocks automated scraping.':
+    'Tempel teks artikel dan gambar secara langsung bila situs memblokir scrape otomatis.',
+  'Article headline': 'Judul artikel',
+  'Article text': 'Isi artikel',
+  'Paste the article summary or key paragraphs…': 'Tempel ringkasan atau paragraf utama artikel…',
+  'Article URL (optional)': 'URL artikel (opsional)',
+  'Source name (optional)': 'Nama sumber (opsional)',
+  'Upload image (optional)': 'Unggah gambar (opsional)',
+  'Choose JPG, PNG, or WebP': 'Pilih JPG, PNG, atau WebP',
+  'Or image URL (optional)': 'Atau URL gambar (opsional)',
+  'Save article': 'Simpan artikel',
+  'Enter both a title and article text first.': 'Masukkan judul dan isi artikel terlebih dahulu.',
+  'The article could not be saved.': 'Artikel tidak dapat disimpan.',
+
+  // Reference URL scrape (Batch & Create Wizard)
+  'Link / URL': 'Tautan / URL',
+  'Reference URL': 'URL referensi',
+  'Scrape URL': 'Ambil tautan',
+  'Scrape a reference URL first.': 'Ambil tautan referensi terlebih dahulu.',
+  'The link could not be scraped.': 'Tautan tidak dapat dibaca.',
+  'Link scraped and ready for all selected accounts.': 'Tautan berhasil dibaca dan siap untuk semua akun terpilih.',
+  'Paste an article or social post URL to generate for all selected accounts': 'Tempel tautan artikel atau pos sosial untuk semua akun terpilih',
+  'Paste a link above and press Scrape URL to use it for all selected accounts.': 'Tempel tautan di atas lalu tekan Ambil tautan untuk dipakai ke semua akun terpilih.',
+  'National and Link / URL use one story for all accounts. Local and Instagram assign per account.':
+    'Nasional dan Tautan / URL memakai satu berita untuk semua akun. Lokal dan Instagram dipilih per akun.',
+  'Paste an article or social post URL to use as reference': 'Tempel tautan artikel atau pos sosial sebagai referensi',
+  'Scrape any article or post link': 'Ambil tautan artikel atau pos',
+  'Paste a public URL above and press Scrape URL to load its headline, summary, and image.':
+    'Tempel URL publik di atas lalu tekan Ambil tautan untuk memuat judul, ringkasan, dan gambarnya.',
+  'No references for this source yet. Refresh to fetch the latest stories.':
+    'Belum ada referensi untuk sumber ini. Tekan Segarkan untuk memuat berita terbaru.',
+  'Shared story context': 'Konteks berita bersama',
+  Source: 'Sumber',
+  'Applies to {count} accounts with this source': 'Berlaku untuk {count} akun dengan sumber ini',
+  'Story summary / context': 'Ringkasan / konteks berita',
+  'Edit key facts or context shared by every account using this story…':
+    'Edit fakta utama atau konteks yang dipakai semua akun untuk berita ini…',
+  'AI instructions (optional)': 'Instruksi AI (opsional)',
+  'Optional angle, tone, or CTA instructions for all accounts…':
+    'Sudut pandang, nada, atau instruksi CTA opsional untuk semua akun…',
+  'Apply changes to all accounts in this batch with the same source':
+    'Terapkan perubahan ke semua akun di batch ini dengan sumber yang sama'
 } as const

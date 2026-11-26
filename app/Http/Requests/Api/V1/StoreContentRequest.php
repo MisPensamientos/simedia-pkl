@@ -124,6 +124,7 @@ class StoreContentRequest extends FormRequest
             'draft_ready' => ['sometimes', 'boolean'],
             // Server-owned keys are rejected, not ignored: a client that sends one should learn it
             // did not take effect rather than believe it set it.
+            'sync_batch_siblings' => ['sometimes', 'boolean'],
             'status' => ['prohibited'],
             'user_id' => ['prohibited'],
             'owner_id' => ['prohibited'],

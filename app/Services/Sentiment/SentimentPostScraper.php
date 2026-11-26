@@ -374,10 +374,17 @@ final class SentimentPostScraper
     {
         $response = $this->guard->getFollowingSafeRedirects($url, 10, 5, [
             'User-Agent' => HttpUserAgent::BROWSER,
-            'Accept' => 'text/html,application/xhtml+xml',
+            'Accept' => 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+            'Accept-Language' => 'id-ID,id;q=0.9,en-US;q=0.8,en;q=0.7',
         ]);
 
         if (! $response->successful()) {
+            if (in_array($response->status(), [403, 429, 503], true)) {
+                throw ValidationException::withMessages([
+                    'url' => 'This website blocks automated reading (HTTP '.$response->status().'). Use Manual entry to paste the article text and image.',
+                ]);
+            }
+
             throw ValidationException::withMessages(['url' => 'The page could not be read.']);
         }
 
@@ -396,6 +403,12 @@ final class SentimentPostScraper
         $finalUrl = (string) ($response->effectiveUri() ?? $url);
         $extractor = $this->htmlExtractor ?? new HtmlPostExtractor;
         $parsed = $extractor->parse($body, $finalUrl);
+
+        if ($extractor->isAntiBotChallenge($parsed['title'], $parsed['caption'], $body)) {
+            throw ValidationException::withMessages([
+                'url' => 'This website blocks automated reading (anti-bot protection). Use Manual entry to paste the article text and image.',
+            ]);
+        }
 
         if ($parsed['title'] === '' && $parsed['caption'] === '') {
             throw ValidationException::withMessages([

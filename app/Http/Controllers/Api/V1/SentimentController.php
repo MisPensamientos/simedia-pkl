@@ -4,18 +4,25 @@ namespace App\Http\Controllers\Api\V1;
 
 use App\Enums\Stance;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Api\V1\StoreManualSentimentPostRequest;
 use App\Http\Requests\Api\V1\StoreSentimentSearchRequest;
 use App\Http\Requests\Api\V1\StoreSentimentUrlRequest;
 use App\Http\Resources\Api\V1\ContentResource;
 use App\Http\Resources\Api\V1\SentimentPostResource;
+use App\Jobs\DownloadSentimentMediaJob;
 use App\Models\InstagramAccount;
 use App\Models\SentimentPost;
 use App\Services\Logging\JobLogRecorder;
+use App\Services\Media\UrlSafetyGuard;
 use App\Services\Sentiment\SentimentContentSeeder;
+use App\Services\Sentiment\SentimentPostScraper;
 use App\Services\Sentiment\SentimentSearcher;
 use App\Services\Sentiment\SentimentUrlIngester;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use RuntimeException;
 
@@ -42,6 +49,109 @@ class SentimentController extends Controller
         return response()->json([
             'data' => SentimentPostResource::make($result['post'])->resolve(),
         ], $result['existed'] ? 200 : 201);
+    }
+
+    public function storeManual(
+        StoreManualSentimentPostRequest $request,
+        UrlSafetyGuard $guard,
+    ): JsonResponse {
+        $user = $request->user();
+        $title = trim((string) $request->validated('title'));
+        $body = trim((string) $request->validated('caption'));
+        $caption = $body !== '' && ! str_starts_with(mb_strtolower($body), mb_strtolower($title))
+            ? "{$title}\n\n{$body}"
+            : ($body !== '' ? $body : $title);
+
+        $url = trim((string) ($request->validated('url') ?? ''));
+        $source = trim((string) ($request->validated('source') ?? ''));
+
+        if ($source === '' && $url !== '') {
+            $host = strtolower((string) parse_url($url, PHP_URL_HOST));
+            $source = preg_replace('/^www\./', '', $host) ?? $host;
+        }
+
+        $imageUrls = [];
+        $aspect = null;
+        $pendingCoverUrl = null;
+        $uploaded = $request->file('image');
+
+        if ($uploaded instanceof UploadedFile) {
+            $disk = (string) config('filesystems.media_disk', 'public');
+            $ext = strtolower($uploaded->extension() ?: 'jpg');
+            $path = 'media/manual/'.Str::uuid().'.'.$ext;
+            Storage::disk($disk)->putFileAs('media/manual', $uploaded, basename($path));
+            $imageUrls = [Storage::disk($disk)->url($path)];
+            $size = @getimagesize($uploaded->getRealPath());
+
+            if (is_array($size)) {
+                $aspect = SentimentPostScraper::classifyAspect((int) $size[0], (int) $size[1]);
+            }
+        } else {
+            $imageUrl = trim((string) ($request->validated('image_url') ?? ''));
+
+            if ($imageUrl !== '') {
+                $guard->assertPublic($imageUrl);
+                $imageUrls = [$imageUrl];
+                $pendingCoverUrl = $imageUrl;
+            }
+        }
+
+        $urlHash = $url !== ''
+            ? hash('sha256', strtok($url, '#') ?: $url)
+            : hash('sha256', 'manual:'.$user->id.':'.Str::uuid());
+
+        preg_match_all('/#([\p{L}\p{N}_]+)/u', $caption, $matches);
+        $hashtags = array_values(array_unique($matches[1] ?? []));
+
+        $facts = [
+            'platform' => 'web',
+            'url' => $url !== '' ? $url : null,
+            'short_code' => substr($urlHash, 0, 16),
+            'owner_username' => $source !== '' ? $source : 'Manual',
+            'caption' => $caption,
+            'hashtags' => $hashtags,
+            'likes' => 0,
+            'comments' => 0,
+            'type' => 'Article',
+            'slide_count' => 1,
+            'aspect' => $aspect,
+            'image_urls' => $imageUrls,
+            'synced_at' => now(),
+        ];
+
+        $existing = SentimentPost::query()
+            ->where('user_id', $user->id)
+            ->where('url_hash', $urlHash)
+            ->first();
+
+        if ($existing instanceof SentimentPost) {
+            $existing->forceFill($facts)->save();
+            $post = $existing->refresh();
+            $status = 200;
+        } else {
+            $post = SentimentPost::query()->create([
+                ...$facts,
+                'user_id' => $user->id,
+                'url_hash' => $urlHash,
+                'keyword' => null,
+                'sentiment' => null,
+                'sentiment_reason' => null,
+                'sentiment_at' => null,
+            ]);
+            $status = 201;
+        }
+
+        if ($pendingCoverUrl !== null) {
+            DownloadSentimentMediaJob::dispatch(
+                sentimentPostId: $post->id,
+                sourceUrl: $url !== '' ? $url : $pendingCoverUrl,
+                coverUrl: $pendingCoverUrl,
+            );
+        }
+
+        return response()->json([
+            'data' => SentimentPostResource::make($post)->resolve(),
+        ], $status);
     }
 
     public function destroyAll(Request $request): JsonResponse

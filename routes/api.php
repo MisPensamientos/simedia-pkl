@@ -12,6 +12,8 @@ use App\Http\Controllers\Api\V1\MediaController;
 use App\Http\Controllers\Api\V1\MediaScrapeController;
 use App\Http\Controllers\Api\V1\NewsController;
 use App\Http\Controllers\Api\V1\PublicationController;
+use App\Http\Controllers\Api\V1\ReferenceScrapeController;
+use App\Http\Controllers\Api\V1\ReferenceSearchController;
 use App\Http\Controllers\Api\V1\SentimentController;
 use App\Http\Controllers\Api\V1\SlideImageGenerationController;
 use App\Http\Controllers\Api\V1\TemplateController;
@@ -149,9 +151,18 @@ Route::middleware(['web', 'auth', 'throttle:60,1'])->prefix('v1')->name('api.v1.
 
     // Sentiment spends provider credit inside the request; the search keeps its own tight budget.
     Route::delete('/job-logs', [JobLogController::class, 'destroy'])->name('job-logs.destroy');
+    Route::post('/references/scrape', [ReferenceScrapeController::class, 'store'])
+        ->middleware('throttle:15,1')
+        ->name('references.scrape');
+    Route::post('/search/references', [ReferenceSearchController::class, 'search'])
+        ->middleware('throttle:20,1')
+        ->name('search.references');
     Route::post('/sentiment-posts', [SentimentController::class, 'store'])
         ->middleware('throttle:15,1')
         ->name('sentiment-posts.store');
+    Route::post('/sentiment-posts/manual', [SentimentController::class, 'storeManual'])
+        ->middleware('throttle:15,1')
+        ->name('sentiment-posts.manual');
     Route::delete('/sentiment-posts', [SentimentController::class, 'destroyAll'])
         ->name('sentiment-posts.destroy-all');
     Route::post('/sentiment-searches', [SentimentController::class, 'search'])

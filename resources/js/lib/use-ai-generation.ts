@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 
 import { contentRequest, generateContent } from '@/lib/content-generation'
 import type { AiGenerationStatus, InstagramPost, NewsItem } from '@/types/narvia-types'
+import type { WizardReference } from '@/types/wizard'
 
 /** The wire shape of a saved content, cut down to what this flow needs. */
 type SavedContent = { id: number; selected_version_id: number | null }
@@ -28,7 +29,7 @@ export const useAiGeneration = ({
   news: NewsItem[]
   /** The reference posts the picker offers; an Instagram pick is looked up here. */
   posts: InstagramPost[]
-  reference: { kind: 'news' | 'instagram'; id: string } | null
+  reference: WizardReference
   slideCount: number
   onGenerated: (draft: Partial<Record<string, unknown>>) => void
   onContentCreated: (contentId: number) => void
@@ -40,7 +41,7 @@ export const useAiGeneration = ({
   const run = useRef(0)
 
   const start = useCallback(async (
-    picked?: { kind: 'news' | 'instagram'; id: string } | null,
+    picked?: WizardReference,
     existingContentId?: number | null,
     imageStyle?: string | null
   ) => {
@@ -59,13 +60,18 @@ export const useAiGeneration = ({
 
     const article = chosen?.kind === 'news' ? news.find((item) => String(item.id) === chosen.id) ?? null : null
     const post = chosen?.kind === 'instagram' ? posts.find((entry) => String(entry.id) === chosen.id) ?? null : null
-    const title = article?.title ?? post?.headline ?? 'Untitled draft'
+    const scraped = chosen?.kind === 'url' ? chosen.scraped : null
+    const title = article?.title ?? scraped?.title ?? post?.headline ?? 'Untitled draft'
     const isReel = post?.type === 'Reels' && typeof post.video_url === 'string' && post.video_url.startsWith('https://')
     const reelCarousel = isReel && slideCount > 1
     const isCarousel = slideCount > 1
     const slides = isCarousel ? Math.max(2, slideCount) : 1
-    const cover = article?.imageUrl ?? post?.image_urls[0] ?? null
-    const seedMedia = isReel ? [post.video_url as string] : cover !== null && cover.startsWith('https://') ? [cover] : []
+    const cover = article?.imageUrl ?? scraped?.imageUrl ?? post?.image_urls[0] ?? null
+    const seedMedia = isReel
+      ? [post.video_url as string]
+      : cover !== null && (cover.startsWith('https://') || cover.startsWith('http://') || cover.startsWith('/'))
+        ? [cover]
+        : []
 
     try {
       const seed = {
@@ -73,13 +79,13 @@ export const useAiGeneration = ({
         content_type: isReel && !reelCarousel ? 'Reels' : isCarousel ? 'Carousel' : 'Single Image',
         aspect: isReel && !reelCarousel ? '9/16' : '4/5',
         headline: title,
-        caption: article?.summary || post?.caption || title,
+        caption: article?.summary || scraped?.summary || post?.caption || title,
         hashtags: post?.hashtags ?? [],
         media_url: seedMedia[0] ?? null,
         image_style: imageStyle ?? 'photo',
-        news_source: article?.source ?? null,
-        news_url: article?.url ?? null,
-        supporting_text: article?.summary ?? post?.opening ?? null,
+        news_source: article?.source ?? scraped?.source ?? null,
+        news_url: article?.url ?? scraped?.url ?? null,
+        supporting_text: article?.summary ?? scraped?.summary ?? post?.opening ?? null,
         cover_handle: null,
         slide_headlines: isCarousel ? Array.from({ length: slides }, () => '') : [],
         slide_bodies: isCarousel ? Array.from({ length: slides }, () => '') : [],

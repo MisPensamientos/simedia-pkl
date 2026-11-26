@@ -23,6 +23,7 @@ class ContentResource extends JsonResource
     {
         return [
             'id' => $this->id,
+            'batch_id' => $this->batch_id,
             'owner_id' => (string) $this->user_id,
             'title' => $this->title,
             'content_type' => $this->content_type->value,

@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\V1;
 use App\Enums\ContentStatus;
 use App\Enums\PublicationState;
 use App\Enums\VersionSource;
+use App\Events\BatchSiblingContentUpdated;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\V1\StoreContentRequest;
 use App\Http\Requests\Api\V1\StoreScheduleRequest;
@@ -138,7 +139,9 @@ class ContentController extends Controller
 
         $validated = $request->validated();
 
-        DB::transaction(function () use ($content, $validated): void {
+        $savedVersion = null;
+
+        DB::transaction(function () use ($content, $validated, &$savedVersion): void {
             $content->forceFill([
                 'title' => $validated['title'],
                 'content_type' => $validated['content_type'],
@@ -155,6 +158,7 @@ class ContentController extends Controller
             $payload['label'] = 'Versi User #'.($content->versions()->where('source', VersionSource::User)->count() + 1);
 
             $version = $content->versions()->create($payload);
+            $savedVersion = $version;
 
             foreach ($validated['targets'] ?? [] as $target) {
                 $updates = [
@@ -195,8 +199,21 @@ class ContentController extends Controller
             }
         });
 
+        $syncedSiblings = 0;
+
+        if (($validated['sync_batch_siblings'] ?? false) === true
+            && $content->batch_id !== null
+            && $savedVersion !== null) {
+            $event = new BatchSiblingContentUpdated($content->refresh(), $savedVersion);
+            event($event);
+            $syncedSiblings = $event->syncedCount;
+        }
+
         return response()->json([
             'data' => ContentResource::make($content->load(['versions', 'targets']))->resolve(),
+            'meta' => [
+                'synced_siblings_count' => $syncedSiblings,
+            ],
         ]);
     }
 

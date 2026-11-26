@@ -1,0 +1,162 @@
+<?php
+
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Http;
+
+uses(RefreshDatabase::class);
+
+beforeEach(function () {
+    Cache::flush();
+    config([
+        'services.serper.api_key' => 'serper-test-key',
+        'services.serper.base_url' => 'https://serper.test',
+        'services.serper.country' => 'id',
+        'services.serper.language' => 'id',
+        'services.serper.cache_minutes' => 30,
+    ]);
+});
+
+test('guests are redirected from the search page', function () {
+    $this->get('/simedia/search')->assertRedirect('/login');
+});
+
+test('signed in users can open the search page', function () {
+    $user = User::factory()->create();
+
+    $this->actingAs($user)
+        ->get('/simedia/search')
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page
+            ->component('search')
+            ->where('configured', true));
+});
+
+test('article search queries serper news endpoint and caches results', function () {
+    $calls = 0;
+
+    Http::fake([
+        'https://serper.test/news' => function ($request) use (&$calls) {
+            $calls++;
+            expect($request->header('X-API-KEY')[0] ?? null)->toBe('serper-test-key')
+                ->and($request->data()['q'])->toBe('inflasi pangan')
+                ->and($request->data()['gl'])->toBe('id');
+
+            return Http::response([
+                'news' => [
+                    [
+                        'title' => 'Inflasi Pangan Terkendali di Awal Tahun',
+                        'link' => 'https://www.kompas.com/read/inflasi-pangan',
+                        'snippet' => 'Harga beras dan cabai mulai stabil.',
+                        'source' => 'Kompas.com',
+                        'date' => '2 jam lalu',
+                        'imageUrl' => 'https://cdn.kompas.com/photo.jpg',
+                    ],
+                ],
+            ]);
+        },
+    ]);
+
+    $user = User::factory()->create();
+
+    $this->actingAs($user)
+        ->postJson('/api/v1/search/references', [
+            'keyword' => 'inflasi pangan',
+            'platform' => 'articles',
+        ])
+        ->assertOk()
+        ->assertJsonPath('meta.cached', false)
+        ->assertJsonPath('data.0.platform', 'article')
+        ->assertJsonPath('data.0.source', 'Kompas.com');
+
+    $this->actingAs($user)
+        ->postJson('/api/v1/search/references', [
+            'keyword' => 'inflasi pangan',
+            'platform' => 'articles',
+        ])
+        ->assertOk()
+        ->assertJsonPath('meta.cached', true);
+
+    expect($calls)->toBe(1);
+});
+
+test('social search scopes serper organic query to the chosen platform', function () {
+    Http::fake([
+        'https://serper.test/search' => function ($request) {
+            expect($request->data()['q'])->toBe('site:instagram.com banjarmasin');
+
+            return Http::response([
+                'organic' => [
+                    [
+                        'title' => 'Info Banjarmasin Terkini',
+                        'link' => 'https://www.instagram.com/narvianews/p/abc123/',
+                        'snippet' => 'Laporan terbaru dari Banjarmasin.',
+                        'date' => '1 hari lalu',
+                    ],
+                ],
+            ]);
+        },
+    ]);
+
+    $user = User::factory()->create();
+
+    $this->actingAs($user)
+        ->postJson('/api/v1/search/references', [
+            'keyword' => 'banjarmasin',
+            'platform' => 'instagram',
+        ])
+        ->assertOk()
+        ->assertJsonPath('data.0.platform', 'instagram')
+        ->assertJsonPath('data.0.source', '@narvianews');
+});
+
+test('all platform search prioritizes articles before social posts', function () {
+    Http::fake([
+        'https://serper.test/news' => Http::response([
+            'news' => [
+                [
+                    'title' => 'Artikel Utama',
+                    'link' => 'https://www.detik.com/read/1',
+                    'snippet' => 'Ringkasan artikel.',
+                    'source' => 'Detik.com',
+                ],
+            ],
+        ]),
+        'https://serper.test/search' => Http::response([
+            'organic' => [
+                [
+                    'title' => 'Video TikTok',
+                    'link' => 'https://www.tiktok.com/@warga/video/123',
+                    'snippet' => 'Cuplikan video.',
+                ],
+            ],
+        ]),
+    ]);
+
+    $user = User::factory()->create();
+
+    $this->actingAs($user)
+        ->postJson('/api/v1/search/references', [
+            'keyword' => 'banjir',
+            'platform' => 'all',
+        ])
+        ->assertOk()
+        ->assertJsonPath('data.0.platform', 'article')
+        ->assertJsonPath('data.1.platform', 'tiktok')
+        ->assertJsonPath('data.1.source', '@warga');
+});
+
+test('missing serper api key returns a clean 503 error', function () {
+    config(['services.serper.api_key' => '']);
+
+    $user = User::factory()->create();
+
+    $this->actingAs($user)
+        ->postJson('/api/v1/search/references', [
+            'keyword' => 'ekonomi',
+            'platform' => 'articles',
+        ])
+        ->assertStatus(503)
+        ->assertJsonPath('message', 'Search API (SERPER_API_KEY) is not configured on this server.');
+});

@@ -6,12 +6,26 @@
  * mapping to a real endpoint stays a single function.
  */
 
-export type ReferenceKind = 'news' | 'instagram'
+export type ReferenceKind = 'news' | 'instagram' | 'url'
 
 export type WizardSourceMode = 'news' | 'instagram' | 'manual'
 
+export type ScrapedReference = {
+  id: string
+  title: string
+  summary: string
+  source: string
+  url: string
+  imageUrl: string | null
+  publishedAt: string | null
+  platform: string
+}
+
 /** Where the operator chose to start the draft; `null` means from scratch. */
-export type WizardReference = { kind: 'news' | 'instagram'; id: string } | null
+export type WizardReference =
+  | { kind: 'news' | 'instagram'; id: string }
+  | { kind: 'url'; id: string; scraped: ScrapedReference }
+  | null
 
 export type WizardStep = 0 | 1 | 2
 

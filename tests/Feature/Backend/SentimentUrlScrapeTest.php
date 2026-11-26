@@ -158,3 +158,25 @@ test('the sentiment page lists only the caller posts and accounts', function () 
             ->has('posts', 1)
             ->has('accounts', 1));
 });
+
+test('manual article entry stores article text, source, and queues cover mirroring', function () {
+    Queue::fake();
+    $user = User::factory()->create();
+
+    $response = $this->actingAs($user)
+        ->post('/api/v1/sentiment-posts/manual', [
+            'title' => 'Proyek Kereta Api Kalimantan Masuk Babak Baru',
+            'caption' => 'Konsorsium baru menyiapkan studi jalur kereta api logistik di Kalimantan.',
+            'url' => 'https://eksposkaltim.com/berita-19521.html',
+            'image_url' => 'https://cdn.example.test/kereta.jpg',
+        ])
+        ->assertCreated()
+        ->assertJsonPath('data.platform', 'web')
+        ->assertJsonPath('data.handle', 'eksposkaltim.com')
+        ->assertJsonPath('data.image_urls.0', 'https://cdn.example.test/kereta.jpg')
+        ->assertJsonPath('data.sentiment', null);
+
+    $postId = $response->json('data.id');
+    Queue::assertPushed(DownloadSentimentMediaJob::class, fn (DownloadSentimentMediaJob $job): bool => $job->sentimentPostId === $postId
+        && $job->coverUrl === 'https://cdn.example.test/kereta.jpg');
+});

@@ -20,6 +20,8 @@ import { ImageStylePopover } from '@/components/simedia/create/ImageStylePicker'
 import { SimediaEmptyState, SimediaPageHeader } from '@/components/simedia/SimediaUi'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Textarea } from '@/components/ui/textarea'
 import { DEFAULT_FRAMING } from '@/lib/wizard'
 import { normalizeTextStyle } from '@/lib/text-style'
 import { refreshReferenceFeed, SIMEDIA_REFERENCES_REFRESHED_EVENT } from '@/lib/reference-refresh'
@@ -120,6 +122,11 @@ const BatchPage = ({
   const [referenceType, setReferenceType] = useState<BatchReferenceType>('national')
   const [selected, setSelected] = useState<number[]>([])
   const [nationalReference, setNationalReference] = useState<BatchReference | null>(null)
+  const [urlInput, setUrlInput] = useState('')
+  const [scrapingUrl, setScrapingUrl] = useState(false)
+  const [urlError, setUrlError] = useState<string | null>(null)
+  const [scrapedReference, setScrapedReference] = useState<BatchReference | null>(null)
+  const [customInstructions, setCustomInstructions] = useState('')
   const [assignments, setAssignments] = useState<Record<number, BatchReference>>({})
   const [activeAccountId, setActiveAccountId] = useState<number | null>(null)
   const [format, setFormat] = useState<'Single Image' | 'Carousel'>('Single Image')
@@ -254,6 +261,11 @@ const BatchPage = ({
       return
     }
 
+    if (referenceType === 'url') {
+      setScrapedReference(item)
+      return
+    }
+
     if (activeAccountId === null) {
       return
     }
@@ -264,7 +276,64 @@ const BatchPage = ({
     setActiveAccountId(next ?? activeAccountId)
   }
 
+  const scrapeBatchUrl = async () => {
+    const trimmed = urlInput.trim()
+
+    if (trimmed === '') {
+      setUrlError(t('Paste a post or article URL first.'))
+      return
+    }
+
+    setScrapingUrl(true)
+    setUrlError(null)
+
+    try {
+      const scraped = await api<{
+        id: string
+        title: string
+        summary: string
+        source: string
+        url: string
+        image_url: string | null
+        published_at: string | null
+        type: string | null
+      }>('POST', '/api/v1/references/scrape', { url: trimmed })
+
+      const reference: BatchReference = {
+        id: scraped.id,
+        title: scraped.title,
+        source: scraped.source,
+        url: scraped.url,
+        image_url: scraped.image_url,
+        scope: 'url',
+        summary: scraped.summary,
+        published_at: scraped.published_at,
+        type: scraped.type
+      }
+
+      setScrapedReference(reference)
+
+      if (selected.length === 0 && accounts.length > 0) {
+        const allIds = accounts.map((account) => account.id)
+        setSelected(allIds)
+        setActiveAccountId(allIds[0] ?? null)
+      }
+
+      toast.success(t('Link scraped and ready for all selected accounts.'))
+    } catch (error) {
+      const message = error instanceof Error ? error.message : t('The link could not be scraped.')
+      setUrlError(message)
+      toast.error(message)
+    } finally {
+      setScrapingUrl(false)
+    }
+  }
+
   const referenceItems = useMemo(() => {
+    if (referenceType === 'url') {
+      return scrapedReference ? [scrapedReference] : []
+    }
+
     if (referenceType === 'national') {
       return news.filter((item) => item.scope === 'national')
     }
@@ -278,13 +347,24 @@ const BatchPage = ({
     }
 
     return news.filter((item) => item.scope === 'local' && item.location_id === activeAccount.location_id)
-  }, [referenceType, news, posts, activeAccount])
+  }, [referenceType, news, posts, activeAccount, scrapedReference])
 
-  const currentReference = referenceType === 'national' ? nationalReference : activeAccountId ? assignments[activeAccountId] : null
+  const sharedReference = referenceType === 'url' ? scrapedReference : referenceType === 'national' ? nationalReference : null
+  const currentReference = referenceType === 'national' || referenceType === 'url'
+    ? sharedReference
+    : activeAccountId
+      ? assignments[activeAccountId]
+      : null
   const allAssigned = selected.length > 0
-    && (referenceType === 'national' ? nationalReference !== null : selected.every((id) => assignments[id] !== undefined))
+    && (referenceType === 'national' || referenceType === 'url'
+      ? sharedReference !== null
+      : selected.every((id) => assignments[id] !== undefined))
 
   const refreshReferences = async () => {
+    if (referenceType === 'url') {
+      return
+    }
+
     setRefreshing(true)
 
     try {
@@ -337,9 +417,62 @@ const BatchPage = ({
     }
   }
 
+  const updateSharedContext = (patch: Partial<Pick<BatchReference, 'title' | 'summary' | 'source'>>) => {
+    if (referenceType === 'national' && nationalReference !== null) {
+      setNationalReference({ ...nationalReference, ...patch })
+      return
+    }
+
+    if (referenceType === 'url' && scrapedReference !== null) {
+      setScrapedReference({ ...scrapedReference, ...patch })
+      return
+    }
+
+    if (currentReference === null) {
+      return
+    }
+
+    // Propagate edits to every selected account assigned to the same source story.
+    const matchKey = currentReference.url || String(currentReference.id)
+    setAssignments((current) => {
+      const next: Record<number, BatchReference> = {}
+
+      for (const [accountId, ref] of Object.entries(current)) {
+        const key = ref.url || String(ref.id)
+        next[Number(accountId)] = key === matchKey ? { ...ref, ...patch } : ref
+      }
+
+      return next
+    })
+  }
+
+  const sharedContextAccountCount = useMemo(() => {
+    if (currentReference === null) {
+      return 0
+    }
+
+    if (referenceType === 'national' || referenceType === 'url') {
+      return selected.length
+    }
+
+    const matchKey = currentReference.url || String(currentReference.id)
+
+    return selected.filter((id) => {
+      const ref = assignments[id]
+
+      return ref !== undefined && (ref.url || String(ref.id)) === matchKey
+    }).length
+  }, [assignments, currentReference, referenceType, selected])
+
   const start = async () => {
     if (!allAssigned) {
-      toast.error(referenceType === 'national' ? t('Choose a national reference first.') : t('Assign a reference to every selected account.'))
+      toast.error(
+        referenceType === 'url'
+          ? t('Scrape a reference URL first.')
+          : referenceType === 'national'
+            ? t('Choose a national reference first.')
+            : t('Assign a reference to every selected account.')
+      )
       return
     }
 
@@ -347,7 +480,7 @@ const BatchPage = ({
 
     try {
       const assignmentPayload = selected.map((accountId) => {
-        const chosen = referenceType === 'national' ? nationalReference : assignments[accountId]
+        const chosen = referenceType === 'national' || referenceType === 'url' ? sharedReference : assignments[accountId]
 
         return {
           account_id: accountId,
@@ -364,6 +497,7 @@ const BatchPage = ({
         format,
         slide_count: format === 'Carousel' ? slideCount : null,
         image_style: format === 'Carousel' ? imageStyle : null,
+        custom_instructions: customInstructions.trim() !== '' ? customInstructions.trim() : null,
         assignments: assignmentPayload
       })
       setActive(batch)
@@ -468,14 +602,14 @@ const BatchPage = ({
               <BatchStepCard
                 step={2}
                 title={t('Choose reference')}
-                description={t('National uses one story. Local and Instagram assign a reference to each account.')}
+                description={t('National and Link / URL use one story for all accounts. Local and Instagram assign per account.')}
                 complete={allAssigned}
-                action={(
+                action={referenceType !== 'url' ? (
                   <Button type='button' variant='outline' size='sm' className='shrink-0' disabled={refreshing} onClick={() => void refreshReferences()}>
                     <ArrowsClockwiseIcon aria-hidden='true' className={cn('size-4', refreshing && 'animate-spin motion-reduce:animate-none')} />
                     {refreshing ? t('Refreshing…') : t('Refresh')}
                   </Button>
-                )}
+                ) : undefined}
               >
                 <BatchReferenceGrid
                   accounts={accounts}
@@ -486,10 +620,71 @@ const BatchPage = ({
                   activeId={currentReference?.id ?? null}
                   assignments={assignments}
                   refreshing={refreshing}
+                  urlInput={urlInput}
+                  scrapingUrl={scrapingUrl}
+                  urlError={urlError}
+                  onUrlInputChange={(next) => {
+                    setUrlInput(next)
+                    setUrlError(null)
+                  }}
+                  onScrapeUrl={() => void scrapeBatchUrl()}
                   onTypeChange={setReferenceType}
                   onActiveAccount={setActiveAccountId}
                   onSelect={assignReference}
                 />
+
+                {currentReference !== null ? (
+                  <div className='border-border bg-muted/30 mt-3 flex flex-col gap-3 rounded-xl border p-3.5'>
+                    <div className='flex flex-wrap items-center justify-between gap-2'>
+                      <span className='text-xs font-medium'>{t('Shared story context')}</span>
+                      <Badge variant='secondary' className='text-[11px] tabular-nums'>
+                        {t('Applies to {count} accounts with this source', { count: Math.max(1, sharedContextAccountCount) })}
+                      </Badge>
+                    </div>
+                    <div className='grid gap-2.5 sm:grid-cols-2'>
+                      <div className='flex flex-col gap-1'>
+                        <label htmlFor='batch-ctx-title' className='text-muted-foreground text-[11px] font-medium'>{t('Title')}</label>
+                        <Input
+                          id='batch-ctx-title'
+                          value={currentReference.title}
+                          onChange={(event) => updateSharedContext({ title: event.target.value })}
+                          className='h-9 text-xs'
+                        />
+                      </div>
+                      <div className='flex flex-col gap-1'>
+                        <label htmlFor='batch-ctx-source' className='text-muted-foreground text-[11px] font-medium'>{t('Source')}</label>
+                        <Input
+                          id='batch-ctx-source'
+                          value={currentReference.source}
+                          onChange={(event) => updateSharedContext({ source: event.target.value })}
+                          className='h-9 text-xs'
+                        />
+                      </div>
+                    </div>
+                    <div className='flex flex-col gap-1'>
+                      <label htmlFor='batch-ctx-summary' className='text-muted-foreground text-[11px] font-medium'>{t('Story summary / context')}</label>
+                      <Textarea
+                        id='batch-ctx-summary'
+                        rows={3}
+                        value={currentReference.summary ?? ''}
+                        onChange={(event) => updateSharedContext({ summary: event.target.value })}
+                        placeholder={t('Edit key facts or context shared by every account using this story…')}
+                        className='text-xs'
+                      />
+                    </div>
+                    <div className='flex flex-col gap-1'>
+                      <label htmlFor='batch-ctx-instructions' className='text-muted-foreground text-[11px] font-medium'>{t('AI instructions (optional)')}</label>
+                      <Input
+                        id='batch-ctx-instructions'
+                        value={customInstructions}
+                        onChange={(event) => setCustomInstructions(event.target.value)}
+                        maxLength={1000}
+                        placeholder={t('Optional angle, tone, or CTA instructions for all accounts…')}
+                        className='h-9 text-xs'
+                      />
+                    </div>
+                  </div>
+                ) : null}
               </BatchStepCard>
 
               <BatchStepCard

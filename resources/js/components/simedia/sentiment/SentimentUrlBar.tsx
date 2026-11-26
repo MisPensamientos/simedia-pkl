@@ -1,4 +1,4 @@
-import { LinkSimpleIcon, SpinnerGapIcon } from '@phosphor-icons/react'
+import { LinkSimpleIcon, NotePencilIcon, SpinnerGapIcon } from '@phosphor-icons/react'
 import type { FormEvent } from 'react'
 
 import { useLocale } from '@/components/LocaleProvider'
@@ -10,13 +10,15 @@ export const SentimentUrlBar = ({
   scraping,
   error,
   onValueChange,
-  onSubmit
+  onSubmit,
+  onManualOpen
 }: {
   value: string
   scraping: boolean
   error: string | null
   onValueChange: (value: string) => void
   onSubmit: () => void
+  onManualOpen?: () => void
 }) => {
   const { t } = useLocale()
   const submit = (event: FormEvent<HTMLFormElement>) => {
@@ -51,10 +53,18 @@ export const SentimentUrlBar = ({
             />
           </div>
         </div>
-        <Button type='submit' className='h-11 shrink-0' disabled={scraping}>
-          {scraping ? <SpinnerGapIcon aria-hidden='true' className='animate-spin' /> : null}
-          {scraping ? t('Scraping…') : t('Scrape post')}
-        </Button>
+        <div className='flex shrink-0 gap-2'>
+          <Button type='submit' className='h-11 flex-1 sm:flex-initial' disabled={scraping}>
+            {scraping ? <SpinnerGapIcon aria-hidden='true' className='animate-spin' /> : null}
+            {scraping ? t('Scraping…') : t('Scrape post')}
+          </Button>
+          {onManualOpen !== undefined ? (
+            <Button type='button' variant='outline' className='h-11 shrink-0' disabled={scraping} onClick={onManualOpen}>
+              <NotePencilIcon aria-hidden='true' />
+              {t('Manual entry')}
+            </Button>
+          ) : null}
+        </div>
       </form>
 
       {error !== null ? (

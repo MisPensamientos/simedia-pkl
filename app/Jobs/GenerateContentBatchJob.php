@@ -165,6 +165,7 @@ class GenerateContentBatchJob implements ShouldQueue
             $referenceImage = $item->reference_image ?? $batch->reference_image;
             $context = [
                 'scope' => 'all',
+                'instructions' => $batch->custom_instructions,
                 'reference' => [
                     'type' => $batch->reference_type,
                     'title' => $referenceLabel,

@@ -6,6 +6,7 @@ import { toast } from 'sonner'
 
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
 import type { InstagramAccount, InstagramPost, NarviaTemplate, NewsItem } from '@/types/narvia-types'
+import type { ScrapedReference } from '@/types/wizard'
 
 const CreateFlow = lazy(() => import('@/components/simedia/create/CreateFlow'))
 
@@ -18,6 +19,7 @@ type CreateData = {
 
 type CreateContextValue = {
   openCreate: (draftId?: number) => void
+  openCreateWithReference: (reference: ScrapedReference) => void
   closeCreate: () => void
   isOpen: boolean
 }
@@ -64,6 +66,7 @@ export const CreateProvider = ({ children }: { children: ReactNode }) => {
   const initial = useRef(readCreate())
   const [open, setOpen] = useState(initial.current.open)
   const [draftId, setDraftId] = useState<number | null>(initial.current.draftId)
+  const [initialReference, setInitialReference] = useState<ScrapedReference | null>(null)
   const [data, setData] = useState<CreateData | null>(null)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -147,6 +150,28 @@ export const CreateProvider = ({ children }: { children: ReactNode }) => {
       }
 
       setDraftId(id ?? null)
+      setInitialReference(null)
+      setOpen(true)
+    },
+    [open]
+  )
+
+  const openCreateWithReference = useCallback(
+    (reference: ScrapedReference) => {
+      const params = new URLSearchParams(window.location.search)
+      params.set('create', '1')
+      params.delete('draft')
+
+      const url = `${window.location.pathname}?${params.toString()}`
+
+      if (open) {
+        window.history.replaceState({ ...window.history.state, create: true }, '', url)
+      } else {
+        window.history.pushState({ create: true }, '', url)
+      }
+
+      setDraftId(null)
+      setInitialReference(reference)
       setOpen(true)
     },
     [open]
@@ -154,6 +179,7 @@ export const CreateProvider = ({ children }: { children: ReactNode }) => {
 
   const closeCreate = useCallback(() => {
     setOpen(false)
+    setInitialReference(null)
     setData(null)
     setError(null)
 
@@ -186,7 +212,7 @@ export const CreateProvider = ({ children }: { children: ReactNode }) => {
     router.visit('/simedia/content?tab=all', { preserveScroll: true })
   }
 
-  const value = { openCreate, closeCreate, isOpen: open }
+  const value = { openCreate, openCreateWithReference, closeCreate, isOpen: open }
 
   return (
     <CreateContext.Provider value={value}>
@@ -207,12 +233,13 @@ export const CreateProvider = ({ children }: { children: ReactNode }) => {
       {open && data ? (
         <Suspense fallback={null}>
           <CreateFlow
-            key={draftId ?? 'new'}
+            key={draftId ?? initialReference?.id ?? 'new'}
             accounts={data.accounts}
             news={data.news}
             instagramPosts={data.instagramPosts}
             customTemplates={data.customTemplates ?? []}
             initialDraftId={draftId}
+            initialReference={initialReference}
             onClose={closeCreate}
             onRefresh={() => void load(true)}
             onSaved={finishCreate}

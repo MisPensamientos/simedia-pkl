@@ -6,6 +6,7 @@ import { toast } from 'sonner'
 
 import { useLocale } from '@/components/LocaleProvider'
 import { GenerationDialog } from '@/components/simedia/sentiment/GenerationDialog'
+import { ManualArticleDialog } from '@/components/simedia/sentiment/ManualArticleDialog'
 import { SentimentDetailDialog } from '@/components/simedia/sentiment/SentimentDetailDialog'
 import { SentimentReferenceCard } from '@/components/simedia/sentiment/SentimentReferenceCard'
 import { SentimentUrlBar } from '@/components/simedia/sentiment/SentimentUrlBar'
@@ -54,6 +55,7 @@ const Sentiment = () => {
   const [generation, setGeneration] = useState<SentimentGenerationRequest | null>(null)
   const [clearOpen, setClearOpen] = useState(false)
   const [clearing, setClearing] = useState(false)
+  const [manualOpen, setManualOpen] = useState(false)
 
   const scrape = async () => {
     const url = value.trim()
@@ -128,6 +130,7 @@ const Sentiment = () => {
           error={error}
           onValueChange={setValue}
           onSubmit={() => void scrape()}
+          onManualOpen={() => setManualOpen(true)}
         />
 
         {scraping ? (
@@ -187,6 +190,18 @@ const Sentiment = () => {
         {generation !== null ? (
           <GenerationDialog request={generation} onClose={() => setGeneration(null)} />
         ) : null}
+
+        <ManualArticleDialog
+          open={manualOpen}
+          initialUrl={value.trim()}
+          onOpenChange={setManualOpen}
+          onCreated={(post) => {
+            setValue('')
+            setError(null)
+            setOpenId(post.id)
+            router.reload({ only: ['posts'] })
+          }}
+        />
 
         <Dialog open={clearOpen} onOpenChange={setClearOpen}>
           <DialogContent className='sm:max-w-md'>

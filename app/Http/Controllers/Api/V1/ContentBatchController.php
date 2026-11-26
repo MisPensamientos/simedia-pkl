@@ -17,10 +17,11 @@ class ContentBatchController extends Controller
     public function store(Request $request): JsonResponse
     {
         $validated = $request->validate([
-            'reference_type' => ['required', Rule::in(['national', 'local', 'instagram'])],
+            'reference_type' => ['required', Rule::in(['national', 'local', 'instagram', 'url'])],
             'format' => ['required', Rule::in(['Single Image', 'Carousel'])],
             'slide_count' => ['nullable', 'integer', 'between:2,5', Rule::requiredIf($request->input('format') === 'Carousel')],
             'image_style' => ['nullable', 'string', Rule::enum(ImageStyle::class)],
+            'custom_instructions' => ['nullable', 'string', 'max:1000'],
             'assignments' => ['required', 'array', 'min:1', 'max:20'],
             'assignments.*.account_id' => ['required', 'integer', 'distinct'],
             'assignments.*.reference_id' => ['nullable', 'integer'],
@@ -42,12 +43,12 @@ class ContentBatchController extends Controller
             return response()->json(['message' => 'Choose connected accounts only.'], 422);
         }
 
-        if ($validated['reference_type'] === 'national') {
+        if (in_array($validated['reference_type'], ['national', 'url'], true)) {
             $first = $validated['assignments'][0];
 
             foreach ($validated['assignments'] as $assignment) {
                 if (($assignment['reference_label'] ?? null) !== $first['reference_label']) {
-                    return response()->json(['message' => 'A national batch uses one reference.'], 422);
+                    return response()->json(['message' => 'This batch mode uses one shared reference for all accounts.'], 422);
                 }
             }
         }
@@ -62,6 +63,9 @@ class ContentBatchController extends Controller
             'reference_url' => $first['reference_url'] ?? null,
             'reference_image' => $first['reference_image'] ?? null,
             'reference_summary' => $first['reference_summary'] ?? null,
+            'custom_instructions' => isset($validated['custom_instructions']) && trim((string) $validated['custom_instructions']) !== ''
+                ? trim((string) $validated['custom_instructions'])
+                : null,
             'format' => $validated['format'],
             'slide_count' => $validated['slide_count'] ?? null,
             'image_style' => $validated['format'] === 'Carousel' ? ($validated['image_style'] ?? ImageStyle::Photo->value) : null,

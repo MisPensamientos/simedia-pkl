@@ -38,7 +38,7 @@ const allTemplates = (custom: NarviaTemplate[]): NarviaTemplate[] => {
   return [...byId.values()]
 }
 import type { InstagramAccount, InstagramPost, NarviaTemplate, NewsItem } from '@/types/narvia-types'
-import type { WizardDraft, WizardMedia, WizardReference, WizardStep } from '@/types/wizard'
+import type { ScrapedReference, WizardDraft, WizardMedia, WizardReference, WizardStep } from '@/types/wizard'
 
 export type CreateFlowProps = {
   accounts: InstagramAccount[]
@@ -46,6 +46,7 @@ export type CreateFlowProps = {
   instagramPosts: InstagramPost[]
   customTemplates?: NarviaTemplate[]
   initialDraftId: number | null
+  initialReference?: ScrapedReference | null
   onClose: () => void
   onRefresh: () => void
   onSaved: (contentId: number) => void
@@ -130,6 +131,7 @@ export const CreateFlow = ({
   instagramPosts,
   customTemplates = [],
   initialDraftId,
+  initialReference = null,
   onClose,
   onRefresh,
   onSaved
@@ -172,13 +174,15 @@ export const CreateFlow = ({
 
     return accounts.find((entry) => entry.handle === initialDraft.accountName) ?? accounts[0] ?? null
   })
-  const [mode, setMode] = useState<CreateMode | null>(null)
+  const [mode, setMode] = useState<CreateMode | null>(initialReference ? 'ai' : null)
   /** Which setup question the wizard's Prev returns to. */
   const [setupResume, setSetupResume] = useState<SetupStep>('account')
   // Null until the operator picks one: the source step must open with nothing selected, or Next
   // would carry a reply they never gave.
-  const [kind, setKind] = useState<ReferenceKind | null>(null)
-  const [reference, setReference] = useState<WizardReference>(null)
+  const [kind, setKind] = useState<ReferenceKind | null>(initialReference ? 'url' : null)
+  const [reference, setReference] = useState<WizardReference>(
+    initialReference ? { kind: 'url', id: initialReference.id, scraped: initialReference } : null
+  )
   const [slideCount, setSlideCount] = useState(1)
   // Null means "the operator has not chosen here": an edited draft keeps the style it was saved
   // with, and a new draft falls back to the default.
@@ -204,9 +208,11 @@ export const CreateFlow = ({
   }
 
   const sourceTitle =
-    (reference?.kind === 'news'
-      ? news.find((item) => String(item.id) === reference.id)?.title
-      : instagramPosts.find((post) => String(post.id) === reference?.id)?.headline) ?? ''
+    (reference?.kind === 'url'
+      ? reference.scraped.title
+      : reference?.kind === 'news'
+        ? news.find((item) => String(item.id) === reference.id)?.title
+        : instagramPosts.find((post) => String(post.id) === reference?.id)?.headline) ?? ''
 
   // The generated draft comes from the server: the dialog polls a real request, and the seed below
   // fills the wizard from what the model actually wrote and the image batch drew.

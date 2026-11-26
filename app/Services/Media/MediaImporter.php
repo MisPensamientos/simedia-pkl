@@ -95,6 +95,7 @@ final class MediaImporter
         $headers = [
             'User-Agent' => HttpUserAgent::BROWSER,
             'Accept' => 'image/avif,image/webp,image/apng,image/*,video/*,*/*;q=0.8',
+            'Accept-Language' => 'id-ID,id;q=0.9,en-US;q=0.8,en;q=0.7',
         ];
 
         if ($sourceUrl !== '') {

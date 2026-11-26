@@ -1,8 +1,9 @@
 import { useState } from 'react'
 
-import { ArrowsClockwiseIcon, FunnelIcon, InstagramLogoIcon, MapPinIcon, NewspaperIcon } from '@phosphor-icons/react'
+import { ArrowsClockwiseIcon, FunnelIcon, InstagramLogoIcon, LinkSimpleIcon, MapPinIcon, NewspaperIcon, SpinnerGapIcon } from '@phosphor-icons/react'
 import { toast } from 'sonner'
 
+import { apiHeaders } from '@/lib/http'
 import { refreshReferenceFeed } from '@/lib/reference-refresh'
 
 import { ImageStylePopover } from '@/components/simedia/create/ImageStylePicker'
@@ -17,7 +18,7 @@ import { MAX_SLIDES, clampSlideCount } from '@/lib/ai-process'
 import { relativeTime } from '@/lib/relative-time'
 import { cn } from '@/lib/utils'
 import type { InstagramPost, NewsItem } from '@/types/narvia-types'
-import type { ReferenceKind, WizardReference } from '@/types/wizard'
+import type { ReferenceKind, ScrapedReference, WizardReference } from '@/types/wizard'
 
 type PickItem = {
   id: string
@@ -106,6 +107,10 @@ export const CreatePickDialog = ({
 }) => {
   const { t, tText } = useLocale()
   const [refreshing, setRefreshing] = useState(false)
+  const [urlInput, setUrlInput] = useState('')
+  const [scrapingUrl, setScrapingUrl] = useState(false)
+  const [urlError, setUrlError] = useState<string | null>(null)
+  const [scrapedItem, setScrapedItem] = useState<ScrapedReference | null>(null)
   const activeKind = kind ?? 'news'
   const localMissing = activeKind === 'news' && scope === 'local' && !location
   const newsForScope = (() => {
@@ -172,6 +177,65 @@ export const CreatePickDialog = ({
     }
   }
 
+  const scrapeUrl = async () => {
+    const trimmed = urlInput.trim()
+
+    if (trimmed === '') {
+      setUrlError(t('Paste a post or article URL first.'))
+      return
+    }
+
+    setScrapingUrl(true)
+    setUrlError(null)
+
+    try {
+      const response = await fetch('/api/v1/references/scrape', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: apiHeaders(),
+        body: JSON.stringify({ url: trimmed })
+      })
+
+      const payload = (await response.json().catch(() => null)) as {
+        data?: {
+          id: string
+          title: string
+          summary: string
+          source: string
+          url: string
+          image_url: string | null
+          published_at: string | null
+          platform: string
+        }
+        message?: string
+      } | null
+
+      if (!response.ok || !payload?.data) {
+        throw new Error(payload?.message ?? t('The link could not be scraped.'))
+      }
+
+      const scraped: ScrapedReference = {
+        id: payload.data.id,
+        title: payload.data.title,
+        summary: payload.data.summary,
+        source: payload.data.source,
+        url: payload.data.url,
+        imageUrl: payload.data.image_url,
+        publishedAt: payload.data.published_at,
+        platform: payload.data.platform
+      }
+
+      setScrapedItem(scraped)
+      onSelect({ kind: 'url', id: scraped.id, scraped })
+    } catch (caught) {
+      const message = caught instanceof Error ? caught.message : t('The link could not be scraped.')
+      setUrlError(message)
+      toast.error(message)
+    } finally {
+      setScrapingUrl(false)
+    }
+  }
+
   return (
     <Tabs
       value={activeKind}
@@ -187,6 +251,10 @@ export const CreatePickDialog = ({
           <TabsTrigger value='instagram' className='gap-1.5'>
             <InstagramLogoIcon aria-hidden='true' className='size-4' />
             Instagram <span className='text-muted-foreground text-xs tabular-nums'>({instagram.length})</span>
+          </TabsTrigger>
+          <TabsTrigger value='url' className='gap-1.5'>
+            <LinkSimpleIcon aria-hidden='true' className='size-4' />
+            {t('Link / URL')}
           </TabsTrigger>
         </TabsList>
 
@@ -208,13 +276,16 @@ export const CreatePickDialog = ({
             />
           </label>
 
-          <Button type='button' variant='ghost' size='sm' className='h-8 gap-1.5 px-2 text-sm' disabled={refreshing} onClick={() => void refresh()}>
-            <ArrowsClockwiseIcon aria-hidden='true' className={cn('size-4', refreshing && 'animate-spin motion-reduce:animate-none')} />
-            {refreshing ? t('Refreshing…') : t('Refresh')}
-          </Button>
+          {activeKind !== 'url' ? (
+            <Button type='button' variant='ghost' size='sm' className='h-8 gap-1.5 px-2 text-sm' disabled={refreshing} onClick={() => void refresh()}>
+              <ArrowsClockwiseIcon aria-hidden='true' className={cn('size-4', refreshing && 'animate-spin motion-reduce:animate-none')} />
+              {refreshing ? t('Refreshing…') : t('Refresh')}
+            </Button>
+          ) : null}
         </div>
       </div>
 
+      {activeKind !== 'url' ? (
       <div className='border-border flex h-11 shrink-0 flex-wrap items-center justify-between gap-2 border-b px-4 md:px-5'>
         {activeKind === 'news' ? (
           <div role='group' aria-label={t('Filter articles')} className='flex min-w-0 items-center gap-1.5'>
@@ -254,11 +325,68 @@ export const CreatePickDialog = ({
           </span>
         ) : null}
       </div>
+      ) : null}
 
       <TabsContent value={activeKind} className='min-h-0 flex-1'>
         <ScrollArea className='h-full'>
           <div className='px-4 py-3 md:px-5'>
-            {items.length === 0 ? (
+            {activeKind === 'url' ? (
+              <div className='flex flex-col gap-4'>
+                <div className='flex flex-col gap-2 sm:flex-row'>
+                  <div className='relative min-w-0 grow'>
+                    <LinkSimpleIcon aria-hidden='true' className='text-muted-foreground pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2' />
+                    <Input
+                      type='url'
+                      value={urlInput}
+                      onChange={(event) => {
+                        setUrlInput(event.target.value)
+                        setUrlError(null)
+                      }}
+                      onKeyDown={(event) => {
+                        if (event.key === 'Enter' && !scrapingUrl) {
+                          event.preventDefault()
+                          void scrapeUrl()
+                        }
+                      }}
+                      placeholder={t('Paste an article or social post URL to use as reference')}
+                      className='h-10 pl-9 text-sm'
+                      disabled={scrapingUrl}
+                      aria-label={t('Reference URL')}
+                      aria-invalid={urlError !== null}
+                    />
+                  </div>
+                  <Button type='button' className='h-10 shrink-0' disabled={scrapingUrl} onClick={() => void scrapeUrl()}>
+                    {scrapingUrl ? <SpinnerGapIcon aria-hidden='true' className='animate-spin' /> : null}
+                    {scrapingUrl ? t('Scraping…') : t('Scrape URL')}
+                  </Button>
+                </div>
+
+                {urlError !== null ? <p role='alert' className='text-destructive text-sm'>{urlError}</p> : null}
+
+                {scrapedItem !== null ? (
+                  <div className='max-w-xs'>
+                    <ReferenceCard
+                      title={scrapedItem.title}
+                      source={scrapedItem.source}
+                      ago={scrapedItem.publishedAt ? relativeTime(scrapedItem.publishedAt) : ''}
+                      imageUrl={scrapedItem.imageUrl}
+                      url={scrapedItem.url}
+                      quality={null}
+                      active={scrapedItem.id === selectedId}
+                      kind='url'
+                      isVideo={false}
+                      onSelect={() => onSelect({ kind: 'url', id: scrapedItem.id, scraped: scrapedItem })}
+                    />
+                  </div>
+                ) : (
+                  <SimediaEmptyState
+                    icon={<LinkSimpleIcon aria-hidden='true' className='size-5' />}
+                    title={t('Scrape any article or post link')}
+                    description={t('Paste a public URL above and press Scrape URL to load its headline, summary, and image.')}
+                  />
+                )}
+              </div>
+            ) : items.length === 0 ? (
               <SimediaEmptyState
                 icon={<NewspaperIcon aria-hidden='true' className='size-5' />}
                 title={localMissing ? t('No province set for this account') : emptyTitle}

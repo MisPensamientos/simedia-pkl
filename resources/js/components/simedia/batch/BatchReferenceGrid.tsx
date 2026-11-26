@@ -6,9 +6,11 @@ import {
   CheckIcon,
   GlobeHemisphereWestIcon,
   InstagramLogoIcon,
+  LinkSimpleIcon,
   MagnifyingGlassIcon,
   NewspaperClippingIcon,
   PlayIcon,
+  SpinnerGapIcon,
   WarningCircleIcon
 } from '@phosphor-icons/react'
 
@@ -26,10 +28,11 @@ import type { BatchAccount, BatchReference, BatchReferenceType } from '@/compone
 const SOURCES: { value: BatchReferenceType; label: string; icon: typeof GlobeHemisphereWestIcon }[] = [
   { value: 'national', label: 'National', icon: GlobeHemisphereWestIcon },
   { value: 'local', label: 'Local', icon: NewspaperClippingIcon },
-  { value: 'instagram', label: 'Instagram', icon: InstagramLogoIcon }
+  { value: 'instagram', label: 'Instagram', icon: InstagramLogoIcon },
+  { value: 'url', label: 'Link / URL', icon: LinkSimpleIcon }
 ]
 
-/** Visual reference picker with source filter, search, and per-account assignment pills. */
+/** Visual reference picker with source filter, search, URL scrape, and per-account assignment pills. */
 export const BatchReferenceGrid = ({
   accounts,
   selectedIds,
@@ -39,6 +42,11 @@ export const BatchReferenceGrid = ({
   activeId,
   assignments,
   refreshing,
+  urlInput = '',
+  scrapingUrl = false,
+  urlError = null,
+  onUrlInputChange,
+  onScrapeUrl,
   onTypeChange,
   onActiveAccount,
   onSelect
@@ -51,6 +59,11 @@ export const BatchReferenceGrid = ({
   activeId: number | string | null
   assignments: Record<number, BatchReference>
   refreshing: boolean
+  urlInput?: string
+  scrapingUrl?: boolean
+  urlError?: string | null
+  onUrlInputChange?: (value: string) => void
+  onScrapeUrl?: () => void
   onTypeChange: (type: BatchReferenceType) => void
   onActiveAccount: (id: number) => void
   onSelect: (item: BatchReference) => void
@@ -58,6 +71,7 @@ export const BatchReferenceGrid = ({
   const { t, tText } = useLocale()
   const [query, setQuery] = useState('')
   const selected = accounts.filter((account) => selectedIds.includes(account.id))
+  const isSharedSource = referenceType === 'national' || referenceType === 'url'
   const filtered = useMemo(() => {
     const needle = query.trim().toLowerCase()
 
@@ -88,13 +102,46 @@ export const BatchReferenceGrid = ({
             </button>
           ))}
         </div>
-        <div className='relative min-w-0 sm:w-56'>
-          <MagnifyingGlassIcon aria-hidden='true' className='text-muted-foreground pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2' />
-          <Input value={query} onChange={(event) => setQuery(event.target.value)} placeholder={t('Search references…')} className='h-8 pl-8 text-xs' aria-label={t('Search references')} />
-        </div>
+        {referenceType !== 'url' ? (
+          <div className='relative min-w-0 sm:w-56'>
+            <MagnifyingGlassIcon aria-hidden='true' className='text-muted-foreground pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2' />
+            <Input value={query} onChange={(event) => setQuery(event.target.value)} placeholder={t('Search references…')} className='h-8 pl-8 text-xs' aria-label={t('Search references')} />
+          </div>
+        ) : null}
       </div>
 
-      {referenceType !== 'national' ? (
+      {referenceType === 'url' ? (
+        <div className='flex flex-col gap-2'>
+          <div className='flex flex-col gap-2 sm:flex-row'>
+            <div className='relative min-w-0 grow'>
+              <LinkSimpleIcon aria-hidden='true' className='text-muted-foreground pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2' />
+              <Input
+                type='url'
+                value={urlInput}
+                onChange={(event) => onUrlInputChange?.(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter' && !scrapingUrl) {
+                    event.preventDefault()
+                    onScrapeUrl?.()
+                  }
+                }}
+                placeholder={t('Paste an article or social post URL to generate for all selected accounts')}
+                className='h-10 pl-9 text-sm'
+                disabled={scrapingUrl}
+                aria-label={t('Reference URL')}
+                aria-invalid={urlError !== null}
+              />
+            </div>
+            <Button type='button' className='h-10 shrink-0' disabled={scrapingUrl} onClick={() => onScrapeUrl?.()}>
+              {scrapingUrl ? <SpinnerGapIcon aria-hidden='true' className='animate-spin' /> : null}
+              {scrapingUrl ? t('Scraping…') : t('Scrape URL')}
+            </Button>
+          </div>
+          {urlError !== null ? <p role='alert' className='text-destructive text-xs'>{urlError}</p> : null}
+        </div>
+      ) : null}
+
+      {!isSharedSource ? (
         selected.length === 0 ? (
           <p className='text-muted-foreground rounded-lg bg-muted px-3 py-2 text-xs'>{t('Select at least one account in step 1 to assign references.')}</p>
         ) : (
@@ -138,9 +185,11 @@ export const BatchReferenceGrid = ({
         </div>
       ) : items.length === 0 ? (
         <div className='border-border text-muted-foreground flex min-h-44 flex-col items-center justify-center gap-2 rounded-xl border border-dashed px-4 text-center text-sm'>
-          {referenceType !== 'national' && selected.length === 0
-            ? t('Select accounts first, then choose their province references.')
-            : 'No references for this source yet. Refresh to fetch the latest stories.'}
+          {referenceType === 'url'
+            ? t('Paste a link above and press Scrape URL to use it for all selected accounts.')
+            : !isSharedSource && selected.length === 0
+              ? t('Select accounts first, then choose their province references.')
+              : t('No references for this source yet. Refresh to fetch the latest stories.')}
         </div>
       ) : filtered.length === 0 ? (
         <div className='border-border text-muted-foreground flex min-h-44 items-center justify-center rounded-xl border border-dashed px-4 text-sm'>

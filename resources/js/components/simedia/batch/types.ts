@@ -15,7 +15,7 @@ export type BatchReference = {
   source: string
   url: string
   image_url: string | null
-  scope: 'national' | 'local' | 'instagram'
+  scope: 'national' | 'local' | 'instagram' | 'url'
   summary?: string | null
   published_at?: string | null
   location_id?: string | null
@@ -24,7 +24,7 @@ export type BatchReference = {
   usable?: boolean | null
 }
 
-export type BatchReferenceType = 'national' | 'local' | 'instagram'
+export type BatchReferenceType = 'national' | 'local' | 'instagram' | 'url'
 
 export type BatchItem = {
   id: number

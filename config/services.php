@@ -93,6 +93,16 @@ return [
         'newer_than' => env('APIFY_POSTS_NEWER_THAN', '30 days'),
     ],
 
+    'serper' => [
+        // Google Search & News API for the Search module. Key is never logged or exposed.
+        'api_key' => env('SERPER_API_KEY'),
+        'base_url' => env('SERPER_BASE_URL', 'https://google.serper.dev'),
+        'timeout' => (int) env('SERPER_TIMEOUT', 15),
+        'country' => env('SERPER_COUNTRY', 'id'),
+        'language' => env('SERPER_LANGUAGE', 'id'),
+        'cache_minutes' => (int) env('SERPER_CACHE_MINUTES', 30),
+    ],
+
     'composio' => [
         // The platform API key; it never reaches a log line or a response body.
         'api_key' => env('COMPOSIO_API_KEY'),
