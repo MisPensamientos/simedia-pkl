@@ -11,9 +11,8 @@ Status pekerjaan terperinci ada di [`docs/todo.md`](docs/todo.md).
 ### 1. Prasyarat Server
 | Komponen | Kebutuhan |
 | --- | --- |
-| PHP | PHP 8.4 dengan ekstensi `pdo_pgsql`, `redis`, `curl`, `mbstring`, `fileinfo`, `gd`/`imagick` |
-| Database | PostgreSQL 18 (atau versi PostgreSQL yang sama dengan dump) |
-| Cache | Redis (untuk `CACHE_STORE=redis`, sesi koneksi sementara, dan rate limiter) |
+| PHP | PHP 8.4 dengan ekstensi `pdo_pgsql`, `curl`, `mbstring`, `fileinfo`, `gd`/`imagick` |
+| Database | PostgreSQL 18 (juga dipakai untuk `CACHE_STORE=database`, `SESSION_DRIVER=database`, dan `QUEUE_CONNECTION=database`) |
 | Node.js | Node 20+ & npm (hanya untuk tahap build aset Vite) |
 | Biner opsional | `yt-dlp` (untuk scrape video pada modul Sentiment) dan `ffmpeg` (bila encoding video diaktifkan) |
 | Web server / PHP | Batas upload minimal `300M` (`upload_max_filesize=300M`, `post_max_size=310M`, `client_max_body_size 310m` di Nginx) untuk unggah video Reels |
@@ -30,11 +29,11 @@ Salin `.env.example` menjadi `.env` di server (jangan pernah meng-commit `.env`)
   - `SESSION_DRIVER=database`, `SESSION_SECURE_COOKIE=true`, `SESSION_SAME_SITE=lax`
 - **Database & Cache:**
   - `DB_CONNECTION=pgsql`, `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD`
-  - `CACHE_STORE=redis`, `REDIS_HOST`, `REDIS_PORT`, `REDIS_PASSWORD`
+  - `CACHE_STORE=database`
   - `QUEUE_CONNECTION=database`
 - **Integrasi Eksternal:**
-  - **Composio:** `COMPOSIO_API_KEY`, `COMPOSIO_BASE_URL`, `COMPOSIO_AUTH_CONFIG_ID`, `COMPOSIO_TOOL_VERSION`, `COMPOSIO_TIMEOUT` *(pastikan OAuth callback di Composio diarahkan ke `https://domain-anda.com/simedia/accounts`)*
-  - **Copy AI:** `GOOGLE_AI_API_KEY`, `GOOGLE_AI_BASE_URL`, `GOOGLE_AI_MODEL` (serta `RIVER_API_KEY`, `RIVER_BASE_URL`, `RIVER_MODEL` bila dipakai)
+  - **Composio:** `COMPOSIO_API_KEY`, `COMPOSIO_BASE_URL`, `COMPOSIO_AUTH_CONFIG_ID`, `COMPOSIO_TOOL_VERSION`, `COMPOSIO_TIMEOUT` *(callback URL dikirim otomatis dari `APP_URL`/rute `/simedia/accounts`)*
+  - **Copy AI:** `GOOGLE_AI_API_KEY`, `GOOGLE_AI_BASE_URL`, `GOOGLE_AI_MODEL`, `GOOGLE_AI_FALLBACK_MODEL`, `GOOGLE_AI_THINKING_BUDGET=0`, `GOOGLE_AI_BATCH_PACE_MS=1500`
   - **Gambar AI:** `IMAGE_GENERATION_ENABLED=true`, `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_AI_API_TOKEN`, `CLOUDFLARE_IMAGE_MODEL=@cf/black-forest-labs/flux-1-schnell`
   - **Referensi Post:** `APIFY_TOKEN`, `APIFY_BASE_URL`, `APIFY_INSTAGRAM_ACTOR`
 
@@ -84,6 +83,49 @@ php artisan migrate:status
 php artisan accounts:verify --sleep=0
 ```
 Pastikan seluruh akun tampil `connected` di `/simedia/accounts`, file di `/storage/...` dapat diakses via HTTPS publik, dan `LOG_CHANNEL=daily` aktif untuk rotasi log.
+
+### 7. Dump & Restore Database (PostgreSQL)
+
+#### Dump dari server produksi
+Jalankan langsung di server:
+```bash
+sudo -u postgres pg_dump -Fc simedia > simedia-backup.dump
+```
+Atau tarik langsung ke komputer lokal lewat SSH:
+```bash
+ssh simedia.boxd "sudo -u postgres pg_dump -Fc simedia" > simedia-backup.dump
+```
+
+#### Restore ke server tujuan
+Jalankan restore **sebelum** `php artisan migrate --force` (dan jangan jalankan `migrate:fresh`):
+```bash
+sudo -u postgres pg_restore --clean --if-exists -d simedia simedia-backup.dump
+cd /var/www/simedia && sudo -u www-data php artisan migrate --force && sudo -u www-data php artisan optimize
+```
+
+#### Aturan API Key saat Restore Dump
+- **Mempertahankan koneksi Instagram eksisting (tanpa OAuth ulang):** gunakan **`COMPOSIO_API_KEY`** dari proyek/akun Composio yang sama (rotate API key di proyek Composio yang sama juga aman). Disarankan memakai `APP_KEY` yang sama agar sesi login tetap valid.
+- **Pindah ke akun/proyek Composio yang berbeda:** ganti `COMPOSIO_API_KEY` dan kosongkan `COMPOSIO_AUTH_CONFIG_ID=` di `.env`, muat ulang cache, lalu reset referensi sesi Composio lama agar daftar akun, template, dan riwayat konten tetap terjaga:
+  ```bash
+  sudo -u postgres psql -d simedia -c "UPDATE instagram_accounts SET status = 'disconnected', connected_account_id = NULL, connected_at = NULL WHERE status = 'connected';"
+  ```
+  Setelah itu hubungkan ulang (*Reconnect*) akun Instagram melalui `/simedia/accounts`.
+- **API key lain (`GOOGLE_AI_API_KEY`, `CLOUDFLARE_AI_API_TOKEN`, `APIFY_TOKEN`):** bersifat *stateless* dan bebas diganti kapan saja tanpa memengaruhi data dump.
+
+### 8. Rincian Estimasi Biaya API Key (Production)
+Estimasi berikut khusus biaya **API key pihak ketiga** di luar server dan domain (kurs referensi ~Rp16.700/USD; harga dapat berubah mengikuti kebijakan masing-masing penyedia):
+
+| API Key | Fungsi di `simedia` | Free Tier | Paid Tier | Estimasi (~1.000 draft/bln) |
+| --- | --- | --- | --- | --- |
+| **Google AI Studio** (`GOOGLE_AI_API_KEY`) | Generasi teks, caption, carousel, dan batch (`gemini-3.5-flash` / `-lite`) | $0 *(RPM/RPD ketat, mudah kena `HTTP 429` saat batch)* | **Pay-as-you-go** (tanpa biaya bulanan): Flash ~$0.75/1M in & ~$3.75/1M out; Flash-Lite ~$0.10–0.30/1M in & ~$0.40–2.50/1M out | **~$2 – $5 / bulan** (~Rp35rb – Rp85rb) |
+| **Cloudflare Workers AI** (`CLOUDFLARE_AI_API_TOKEN`) | Generasi gambar slide AI (`flux-1-schnell`, 4 steps) | **$0** — 10.000 Neurons/hari (±57 gambar/hari atau ~1.700 gambar/bln) | **Pay-as-you-go:** $0.011 / 1.000 neurons (±$0.0019/gambar) | **$0** *(Free Tier)*, atau ~$2 per 1.000 gambar ekstra |
+| **Composio** (`COMPOSIO_API_KEY`) | Koneksi OAuth & publikasi Instagram | **$0** — 100.000 tool calls/bulan | **Pro Plan:** $29/bulan (rate limit lebih tinggi, overage $0.0003/call) | **$0** *(Free Tier sangat mencukupi)* |
+| **Apify** (`APIFY_TOKEN`) | Scrape referensi post Instagram | **$0** — $5 kredit/bulan (±1.800 post @ $2.70/1.000 hasil) | **Starter Plan:** $29/bulan (kredit $29 ≈ ±10.700 post/bln) | **$0** *(<1.800 post/bln)* atau **$29/bln** jika intensif |
+
+**Ringkasan skenario bulanan:**
+- **Produksi Efisien (rekomendasi awal):** `~$2 – $6 / bulan` (~Rp35rb – Rp100rb) — hanya mengaktifkan billing *pay-as-you-go* Google AI Studio agar batch lancar tanpa `429`; tiga provider lain cukup di Free Tier.
+- **Produksi Menengah (scrape referensi tinggi):** `~$35 – $40 / bulan` (~Rp585rb – Rp670rb) — Google AI Paid + Apify Starter ($29) + overage Cloudflare ringan.
+- **Produksi Skala Besar (full paid):** `~$65 – $75 / bulan` (~Rp1,1jt – Rp1,25jt) — Google AI Paid + Composio Pro ($29) + Apify Starter ($29) + Cloudflare Paid.
 
 ---
 
