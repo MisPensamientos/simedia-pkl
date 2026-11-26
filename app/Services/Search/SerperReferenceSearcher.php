@@ -2,6 +2,7 @@
 
 namespace App\Services\Search;
 
+use App\Services\News\NewsFetcher;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
@@ -37,6 +38,8 @@ final class SerperReferenceSearcher
         'threads' => 'threads.net',
     ];
 
+    public function __construct(private readonly ?NewsFetcher $fetcher = null) {}
+
     public function isConfigured(): bool
     {
         $key = config('services.serper.api_key');
@@ -55,8 +58,8 @@ final class SerperReferenceSearcher
 
         $normalizedKeyword = trim((string) preg_replace('/\s+/u', ' ', $keyword));
         $normalizedPlatform = in_array($platform, self::PLATFORMS, true) ? $platform : 'articles';
-        $cacheKey = 'serper-ref-search:'.sha1($normalizedPlatform.'|'.mb_strtolower($normalizedKeyword));
-        $ttlMinutes = max(1, (int) config('services.serper.cache_minutes', 30));
+        $cacheKey = 'serper-ref-search:v2:'.sha1($normalizedPlatform.'|'.mb_strtolower($normalizedKeyword));
+        $ttlMinutes = max(1, (int) config('services.serper.cache_minutes', 60));
 
         /** @var list<array<string, mixed>>|null $cached */
         $cached = Cache::get($cacheKey);
@@ -144,6 +147,45 @@ final class SerperReferenceSearcher
                 'published_at' => trim((string) ($entry['date'] ?? '')) ?: null,
                 'platform' => 'article',
             ];
+        }
+
+        return $this->enrichArticleImages($items);
+    }
+
+    /**
+     * Replace low-resolution Google News thumbnails with the publisher's own og:image / JSON-LD
+     * cover in one concurrent pass. Failures gracefully keep the Serper thumbnail.
+     *
+     * @param  list<array<string, mixed>>  $items
+     * @return list<array<string, mixed>>
+     */
+    private function enrichArticleImages(array $items): array
+    {
+        if ($items === []) {
+            return [];
+        }
+
+        $fetcher = $this->fetcher ?? app(NewsFetcher::class);
+        $urls = array_values(array_map(
+            static fn (array $item): string => (string) ($item['url'] ?? ''),
+            $items,
+        ));
+        $bodies = $fetcher->fetchMany($urls, 6);
+
+        foreach ($items as $index => $item) {
+            $url = (string) ($item['url'] ?? '');
+            $html = $bodies[$url] ?? null;
+
+            if (! is_string($html) || $html === '') {
+                continue;
+            }
+
+            $meta = $fetcher->articleMeta($html);
+            $highRes = $this->cleanUrl($meta['imageUrl'] ?? null);
+
+            if ($highRes !== null) {
+                $items[$index]['image_url'] = $highRes;
+            }
         }
 
         return $items;

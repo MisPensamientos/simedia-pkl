@@ -84,17 +84,57 @@ const platformLabel = (platform: string): string => {
   }
 }
 
+const SEARCH_STORAGE_KEY = 'simedia:search-state'
+
+type PersistedSearchState = {
+  keyword: string
+  platform: SearchPlatform
+  items: SearchResultItem[]
+  meta: SearchMeta | null
+}
+
+const readPersistedSearch = (): PersistedSearchState | null => {
+  if (typeof window === 'undefined') {
+    return null
+  }
+
+  try {
+    const raw = window.sessionStorage.getItem(SEARCH_STORAGE_KEY)
+    if (!raw) {
+      return null
+    }
+
+    const parsed = JSON.parse(raw) as Partial<PersistedSearchState>
+    if (typeof parsed.keyword !== 'string' || !Array.isArray(parsed.items)) {
+      return null
+    }
+
+    return {
+      keyword: parsed.keyword,
+      platform: (parsed.platform as SearchPlatform) ?? 'articles',
+      items: parsed.items as SearchResultItem[],
+      meta: parsed.meta ?? null
+    }
+  } catch {
+    return null
+  }
+}
+
 const SearchPage = ({ configured }: { configured: boolean }) => {
   const { tText } = useLocale()
   const { openCreateWithReference } = useCreate()
-  const [keyword, setKeyword] = useState('')
-  const [platform, setPlatform] = useState<SearchPlatform>('articles')
-  const [status, setStatus] = useState<'idle' | 'loading' | 'error' | 'populated'>('idle')
-  const [items, setItems] = useState<SearchResultItem[]>([])
-  const [meta, setMeta] = useState<SearchMeta | null>(null)
+  const [persisted] = useState<PersistedSearchState | null>(() => readPersistedSearch())
+  const [keyword, setKeyword] = useState(persisted?.keyword ?? '')
+  const [platform, setPlatform] = useState<SearchPlatform>(persisted?.platform ?? 'articles')
+  const [status, setStatus] = useState<'idle' | 'loading' | 'error' | 'populated'>(
+    persisted ? 'populated' : 'idle'
+  )
+  const [items, setItems] = useState<SearchResultItem[]>(persisted?.items ?? [])
+  const [meta, setMeta] = useState<SearchMeta | null>(persisted?.meta ?? null)
   const [error, setError] = useState<string | null>(null)
   const [creatingId, setCreatingId] = useState<string | null>(null)
   const [copiedId, setCopiedId] = useState<string | null>(null)
+  const [failedImages, setFailedImages] = useState<Record<string, boolean>>({})
 
   const runSearch = async (nextKeyword: string, nextPlatform: SearchPlatform) => {
     const trimmed = nextKeyword.trim()
@@ -127,7 +167,22 @@ const SearchPage = ({ configured }: { configured: boolean }) => {
 
       setItems(payload.data)
       setMeta(payload.meta ?? null)
+      setFailedImages({})
       setStatus('populated')
+
+      try {
+        window.sessionStorage.setItem(
+          SEARCH_STORAGE_KEY,
+          JSON.stringify({
+            keyword: trimmed,
+            platform: nextPlatform,
+            items: payload.data,
+            meta: payload.meta ?? null
+          } satisfies PersistedSearchState)
+        )
+      } catch {
+        // Ignore storage quota errors.
+      }
     } catch (caught) {
       const message = caught instanceof Error ? caught.message : tText('Search could not be completed.')
       setError(message)
@@ -348,13 +403,14 @@ const SearchPage = ({ configured }: { configured: boolean }) => {
                   className='border-border bg-card flex flex-col overflow-hidden rounded-xl border transition-colors hover:border-foreground/25'
                 >
                   <div className='bg-muted relative aspect-[16/10] w-full overflow-hidden'>
-                    {item.image_url ? (
+                    {item.image_url && !failedImages[item.id] ? (
                       <img
                         src={item.image_url}
                         alt=''
                         loading='lazy'
                         decoding='async'
                         referrerPolicy='no-referrer'
+                        onError={() => setFailedImages((current) => ({ ...current, [item.id]: true }))}
                         className='size-full object-cover'
                       />
                     ) : (

@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Services\Sentiment\SentimentPostScraper;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
 use RuntimeException;
 
@@ -22,8 +23,18 @@ class ReferenceScrapeController extends Controller
             'url' => ['required', 'string', 'url:http,https', 'max:2048'],
         ]);
 
+        $url = trim((string) $validated['url']);
+        $cacheKey = 'reference-scrape:v1:'.sha1($url);
+        $ttlMinutes = max(1, (int) config('services.serper.cache_minutes', 60));
+
+        /** @var array<string, mixed>|null $cached */
+        $cached = Cache::get($cacheKey);
+        if (is_array($cached)) {
+            return response()->json(['data' => $cached]);
+        }
+
         try {
-            $data = $scraper->scrape((string) $validated['url'], deferMedia: false);
+            $data = $scraper->scrape($url, deferMedia: false);
         } catch (RuntimeException $exception) {
             return response()->json(['message' => $exception->getMessage()], 503);
         }
@@ -37,18 +48,20 @@ class ReferenceScrapeController extends Controller
         $host = strtolower((string) parse_url($data->url, PHP_URL_HOST));
         $source = $data->author !== '' ? $data->author : (preg_replace('/^www\./', '', $host) ?? $host);
 
-        return response()->json([
-            'data' => [
-                'id' => $data->shortCode,
-                'title' => $title,
-                'summary' => $data->caption,
-                'source' => $source,
-                'url' => $data->url,
-                'image_url' => $imageUrl,
-                'published_at' => $data->publishedAt,
-                'platform' => $data->platform,
-                'type' => $data->type,
-            ],
-        ]);
+        $payload = [
+            'id' => $data->shortCode,
+            'title' => $title,
+            'summary' => $data->caption,
+            'source' => $source,
+            'url' => $data->url,
+            'image_url' => $imageUrl,
+            'published_at' => $data->publishedAt,
+            'platform' => $data->platform,
+            'type' => $data->type,
+        ];
+
+        Cache::put($cacheKey, $payload, now()->addMinutes($ttlMinutes));
+
+        return response()->json(['data' => $payload]);
     }
 }

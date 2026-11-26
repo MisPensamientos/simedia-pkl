@@ -203,7 +203,7 @@ export const CreateFlow = ({
 
   /** The wizard's Media step is the setup's next question, not a restart at Account. */
   const resumeSetup = () => {
-    setSetupResume(mode === 'manual' ? 'how' : mode === 'ai' ? 'reference' : 'account')
+    setSetupResume(mode === 'manual' || initialReference !== null ? 'how' : mode === 'ai' ? 'reference' : 'account')
     setStage('setup')
   }
 
@@ -293,12 +293,18 @@ export const CreateFlow = ({
             scope={scope}
             slideCount={slideCount}
             imageStyle={imageStyle ?? 'photo'}
+            hasPresetReference={initialReference !== null}
             onImageStyleChange={setImageStyle}
             initialStep={setupResume}
             onAccountChange={setAccount}
             onModeChange={(next) => {
               setMode(next)
-              setReference(null)
+              if (initialReference === null) {
+                setReference(null)
+              } else if (next === 'ai') {
+                setKind('url')
+                setReference({ kind: 'url', id: initialReference.id, scraped: initialReference })
+              }
               setScope('all')
               setGenerated(null)
             }}

@@ -5,9 +5,12 @@ import { ArrowLeftIcon, ArrowRightIcon, XIcon } from '@phosphor-icons/react'
 import CreateAccountDialog from '@/components/simedia/create/CreateAccountDialog'
 import CreateModeDialog, { type CreateMode } from '@/components/simedia/create/CreateModeDialog'
 import CreatePickDialog, { type ArticleScopeFilter } from '@/components/simedia/create/CreatePickDialog'
+import { ImageStylePopover } from '@/components/simedia/create/ImageStylePicker'
 import { useLocale } from '@/components/LocaleProvider'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
+import { Input } from '@/components/ui/input'
+import { MAX_SLIDES, clampSlideCount } from '@/lib/ai-process'
 import { flowSetupCount, flowSteps } from '@/lib/wizard'
 import { cn } from '@/lib/utils'
 import type { InstagramAccount, InstagramPost, NewsItem } from '@/types/narvia-types'
@@ -66,6 +69,7 @@ export const CreateSetupDialog = ({
   scope,
   slideCount,
   imageStyle,
+  hasPresetReference = false,
   initialStep,
   onAccountChange,
   onModeChange,
@@ -88,6 +92,8 @@ export const CreateSetupDialog = ({
   scope: ArticleScopeFilter
   slideCount: number
   imageStyle: string
+  /** True when opened from Search with a reference already chosen, skipping the reference step. */
+  hasPresetReference?: boolean
   /** The setup question to reopen when the wizard steps back; defaults to the first. */
   initialStep?: SetupStep
   onAccountChange: (account: InstagramAccount) => void
@@ -106,8 +112,8 @@ export const CreateSetupDialog = ({
 
   // Until a mode is chosen the indicator shows the longest path, so the operator sees every
   // question the flow can ask; picking Manual visibly removes the two it will not.
-  const aiPath = mode !== 'manual'
-  const steps = mode === 'manual' ? manualSteps : STEP_ORDER
+  const aiPath = mode !== 'manual' && !hasPresetReference
+  const steps = mode === 'manual' || hasPresetReference ? manualSteps : STEP_ORDER
   const index = Math.max(0, steps.indexOf(step))
   const current = steps[index] ?? 'account'
   const isLast = index === steps.length - 1
@@ -285,7 +291,37 @@ export const CreateSetupDialog = ({
           )}
 
           {current === 'how' && (
-            <CreateModeDialog selected={mode} onSelect={onModeChange} />
+            <div className='flex flex-col'>
+              <CreateModeDialog selected={mode} onSelect={onModeChange} />
+
+              {hasPresetReference && mode === 'ai' && reference?.kind === 'url' ? (
+                <div className='border-border flex flex-col gap-3 border-t px-5 py-4'>
+                  <div className='bg-muted/60 flex flex-col gap-0.5 rounded-lg px-3 py-2 text-xs'>
+                    <span className='text-muted-foreground font-medium'>{reference.scraped.source}</span>
+                    <span className='line-clamp-1 font-medium'>{reference.scraped.title}</span>
+                  </div>
+
+                  <div className='flex flex-wrap items-center justify-between gap-3'>
+                    <label htmlFor='preset-reference-slides' className='flex items-center gap-2 text-sm'>
+                      <span className='text-muted-foreground text-xs font-medium'>{t('Slides')}</span>
+                      <Input
+                        id='preset-reference-slides'
+                        type='number'
+                        inputMode='numeric'
+                        min={1}
+                        max={MAX_SLIDES}
+                        step={1}
+                        value={slideCount > 0 ? String(slideCount) : ''}
+                        onChange={(event) => onSlideCountChange(Number(clampSlideCount(event.target.value)))}
+                        className='h-8 w-16 text-center tabular-nums'
+                      />
+                    </label>
+
+                    <ImageStylePopover value={imageStyle} onChange={onImageStyleChange} align='end' />
+                  </div>
+                </div>
+              ) : null}
+            </div>
           )}
 
           {/* The reference step is only reachable after a source was picked, so `kind` is set here

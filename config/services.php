@@ -100,7 +100,7 @@ return [
         'timeout' => (int) env('SERPER_TIMEOUT', 15),
         'country' => env('SERPER_COUNTRY', 'id'),
         'language' => env('SERPER_LANGUAGE', 'id'),
-        'cache_minutes' => (int) env('SERPER_CACHE_MINUTES', 30),
+        'cache_minutes' => (int) env('SERPER_CACHE_MINUTES', 60),
     ],
 
     'composio' => [

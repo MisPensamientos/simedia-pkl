@@ -142,18 +142,13 @@ export const CreateProvider = ({ children }: { children: ReactNode }) => {
       }
 
       const url = `${window.location.pathname}?${params.toString()}`
-
-      if (open) {
-        window.history.replaceState({ ...window.history.state, create: true }, '', url)
-      } else {
-        window.history.pushState({ create: true }, '', url)
-      }
+      window.history.replaceState(window.history.state, '', url)
 
       setDraftId(id ?? null)
       setInitialReference(null)
       setOpen(true)
     },
-    [open]
+    []
   )
 
   const openCreateWithReference = useCallback(
@@ -163,18 +158,13 @@ export const CreateProvider = ({ children }: { children: ReactNode }) => {
       params.delete('draft')
 
       const url = `${window.location.pathname}?${params.toString()}`
-
-      if (open) {
-        window.history.replaceState({ ...window.history.state, create: true }, '', url)
-      } else {
-        window.history.pushState({ create: true }, '', url)
-      }
+      window.history.replaceState(window.history.state, '', url)
 
       setDraftId(null)
       setInitialReference(reference)
       setOpen(true)
     },
-    [open]
+    []
   )
 
   const closeCreate = useCallback(() => {
@@ -182,12 +172,7 @@ export const CreateProvider = ({ children }: { children: ReactNode }) => {
     setInitialReference(null)
     setData(null)
     setError(null)
-
-    if (window.history.state?.create === true) {
-      window.history.back()
-    } else {
-      window.history.replaceState({}, '', urlWithoutCreate())
-    }
+    window.history.replaceState(window.history.state, '', urlWithoutCreate())
   }, [])
 
   const finishCreate = () => {

@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\User;
+use App\Services\Media\UrlSafetyGuard;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
@@ -159,4 +160,68 @@ test('missing serper api key returns a clean 503 error', function () {
         ])
         ->assertStatus(503)
         ->assertJsonPath('message', 'Search API (SERPER_API_KEY) is not configured on this server.');
+});
+
+test('article search upgrades low-res thumbnails with high-res og:image from the article page', function () {
+    Http::fake([
+        'https://serper.test/news' => Http::response([
+            'news' => [
+                [
+                    'title' => 'Berita Nasional',
+                    'link' => 'https://www.kompas.com/read/berita-nasional',
+                    'snippet' => 'Ringkasan.',
+                    'source' => 'Kompas.com',
+                    'imageUrl' => 'https://encrypted-tbn0.gstatic.com/images?q=lowres',
+                ],
+            ],
+        ]),
+        'https://www.kompas.com/read/berita-nasional' => Http::response(
+            '<html><head><meta property="og:image" content="https://asset.kompas.com/crops/highres-1200x675.jpg"></head></html>',
+            200,
+        ),
+    ]);
+
+    $user = User::factory()->create();
+
+    $this->actingAs($user)
+        ->postJson('/api/v1/search/references', [
+            'keyword' => 'berita nasional',
+            'platform' => 'articles',
+        ])
+        ->assertOk()
+        ->assertJsonPath('data.0.image_url', 'https://asset.kompas.com/crops/highres-1200x675.jpg');
+});
+
+test('reference scrape endpoint caches identical URLs without scraping twice', function () {
+    app()->instance(
+        UrlSafetyGuard::class,
+        new UrlSafetyGuard(fn (string $host): array => ['93.184.216.34']),
+    );
+
+    $calls = 0;
+
+    Http::fake([
+        'https://www.kompas.com/read/cached' => function () use (&$calls) {
+            $calls++;
+
+            return Http::response(
+                '<html><head><title>Judul Artikel</title><meta property="og:site_name" content="Kompas.com"><meta property="og:description" content="Isi ringkasan artikel lengkap untuk uji cache."><meta property="og:image" content="https://asset.kompas.com/photo.jpg"></head><body><article><p>Isi ringkasan artikel lengkap untuk uji cache.</p></article></body></html>',
+                200,
+            );
+        },
+    ]);
+
+    $user = User::factory()->create();
+
+    $this->actingAs($user)
+        ->postJson('/api/v1/references/scrape', ['url' => 'https://www.kompas.com/read/cached'])
+        ->assertOk()
+        ->assertJsonPath('data.url', 'https://www.kompas.com/read/cached');
+
+    $this->actingAs($user)
+        ->postJson('/api/v1/references/scrape', ['url' => 'https://www.kompas.com/read/cached'])
+        ->assertOk()
+        ->assertJsonPath('data.url', 'https://www.kompas.com/read/cached');
+
+    expect($calls)->toBe(1);
 });
