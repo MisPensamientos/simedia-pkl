@@ -71,3 +71,18 @@ test('users:delete fails when the email does not exist', function () {
     $this->artisan('users:delete', ['email' => 'missing@simedia.test', '--force' => true])
         ->assertFailed();
 });
+
+test('users:list prints all operator accounts in a table', function () {
+    $user = User::factory()->create([
+        'name' => 'Administrator',
+        'username' => 'admin',
+        'email' => 'admin@simedia.web.id',
+    ]);
+
+    $this->artisan('users:list')
+        ->expectsTable(
+            ['ID', 'Name', 'Username', 'Email', 'Created At'],
+            [[$user->id, 'Administrator', 'admin', 'admin@simedia.web.id', $user->created_at?->toDateTimeString() ?? '-']],
+        )
+        ->assertSuccessful();
+});

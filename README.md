@@ -53,10 +53,13 @@ php artisan optimize
 Di production, `DatabaseSeeder` otomatis menolak membuat akun demo (`demo@simedia.test`). Kelola akun operator lewat perintah Artisan:
 
 ```bash
+# Lihat daftar seluruh akun operator (id, nama, username, email)
+php artisan users:list
+
 # Buat akun operator baru (otomatis mengisi composio_user_id & template default)
 php artisan users:create
 
-# Ubah nama, email, atau password akun tanpa mengubah composio_user_id
+# Ubah nama, username, email, atau password akun tanpa mengubah composio_user_id
 php artisan users:update
 
 # Hapus akun operator secara permanen
