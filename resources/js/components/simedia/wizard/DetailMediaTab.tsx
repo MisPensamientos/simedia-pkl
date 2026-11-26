@@ -1,10 +1,11 @@
-import { useState, type FormEvent } from 'react'
+import { useRef, useState, type ChangeEvent, type DragEvent, type FormEvent } from 'react'
 
 import {
   GlobeIcon,
   ImageSquareIcon,
   SparkleIcon,
   SpinnerGapIcon,
+  UploadSimpleIcon,
   VideoCameraIcon,
   WarningCircleIcon
 } from '@phosphor-icons/react'
@@ -18,6 +19,7 @@ import { ScrollArea } from '@/components/ui/scroll-area'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Textarea } from '@/components/ui/textarea'
 import { generateSlideImage } from '@/lib/content-generation'
+import { uploadMediaBlob } from '@/lib/http'
 import { useMediaScrape, type ImportedMedia, type ScrapedMediaItem } from '@/hooks/use-media-scrape'
 import { cn } from '@/lib/utils'
 
@@ -69,10 +71,14 @@ export const DetailMediaTab = ({
   onStyleChange?: (value: string) => void
   onGenerated?: (url: string) => void
 }) => {
-  const { t } = useLocale()
+  const { t, tText } = useLocale()
   const [url, setUrl] = useState('')
   const [visualPrompt, setVisualPrompt] = useState('')
   const [failedPreviews, setFailedPreviews] = useState<string[]>([])
+  const [uploading, setUploading] = useState(false)
+  const [uploadError, setUploadError] = useState<string | null>(null)
+  const [dragging, setDragging] = useState(false)
+  const fileInputRef = useRef<HTMLInputElement>(null)
   const [drawing, setDrawing] = useState(false)
   const [drawError, setDrawError] = useState<string | null>(null)
   const media = useMediaScrape()
@@ -134,6 +140,54 @@ export const DetailMediaTab = ({
       onImported(imported)
     } catch {
       // The hook exposes the server's message above the grid; the picker stays open for another try.
+    }
+  }
+
+  const uploadFile = async (file: File) => {
+    const isImage = file.type.startsWith('image/')
+    const isVideo = file.type.startsWith('video/')
+
+    if (!isImage && !isVideo) {
+      setUploadError(tText('Choose an image or video file.'))
+      return
+    }
+
+    setUploading(true)
+    setUploadError(null)
+
+    try {
+      const uploadedUrl = await uploadMediaBlob(file, file.name, tText('The media could not be uploaded.'))
+      onImported({
+        path: file.name,
+        url: uploadedUrl,
+        public_url: uploadedUrl,
+        kind: isVideo ? 'video' : 'image',
+        mime: file.type || (isVideo ? 'video/mp4' : 'image/jpeg'),
+        size: file.size
+      })
+    } catch (caught) {
+      setUploadError(caught instanceof Error ? caught.message : tText('The media could not be uploaded.'))
+    } finally {
+      setUploading(false)
+      if (fileInputRef.current) {
+        fileInputRef.current.value = ''
+      }
+    }
+  }
+
+  const handleFileChange = (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0]
+    if (file) {
+      void uploadFile(file)
+    }
+  }
+
+  const handleDrop = (event: DragEvent<HTMLDivElement>) => {
+    event.preventDefault()
+    setDragging(false)
+    const file = event.dataTransfer.files?.[0]
+    if (file && !uploading) {
+      void uploadFile(file)
     }
   }
 
@@ -231,6 +285,24 @@ export const DetailMediaTab = ({
         </p>
       </form>
 
+      <input
+        ref={fileInputRef}
+        type='file'
+        accept='image/*,video/*'
+        className='hidden'
+        onChange={handleFileChange}
+      />
+
+      {uploadError && (
+        <div
+          role='alert'
+          className='border-destructive/40 bg-destructive/10 text-destructive flex gap-2 rounded-md border p-2.5 text-xs leading-5'
+        >
+          <WarningCircleIcon aria-hidden='true' className='mt-0.5 size-4 shrink-0' />
+          <span>{uploadError}</span>
+        </div>
+      )}
+
       {media.error && (
         <div
           role='alert'
@@ -248,12 +320,38 @@ export const DetailMediaTab = ({
           ))}
         </div>
       ) : media.status === 'idle' && media.items.length === 0 ? (
-        <div className='border-border bg-muted/40 flex flex-col items-center gap-2 rounded-md border border-dashed px-4 py-8 text-center'>
+        <div
+          onDragOver={(event) => {
+            event.preventDefault()
+            setDragging(true)
+          }}
+          onDragLeave={() => setDragging(false)}
+          onDrop={handleDrop}
+          className={cn(
+            'border-border bg-muted/40 flex flex-col items-center gap-2 rounded-md border border-dashed px-4 py-6 text-center transition-colors',
+            dragging && 'border-primary bg-primary/5'
+          )}
+        >
           <GlobeIcon aria-hidden='true' className='text-muted-foreground size-6' />
           <p className='text-sm font-medium'>{t('Paste a link to find media')}</p>
           <p className='text-muted-foreground text-xs leading-4'>
-            The URL is inspected first. You choose the image or video before anything is saved.
+            {tText('Or upload an image or video directly from your device.')}
           </p>
+          <Button
+            type='button'
+            size='sm'
+            variant='outline'
+            className='mt-1 h-8 gap-1.5 text-xs'
+            disabled={uploading}
+            onClick={() => fileInputRef.current?.click()}
+          >
+            {uploading ? (
+              <SpinnerGapIcon aria-hidden='true' className='size-3.5 animate-spin' />
+            ) : (
+              <UploadSimpleIcon aria-hidden='true' className='size-3.5' />
+            )}
+            {uploading ? tText('Uploading…') : tText('Upload media')}
+          </Button>
         </div>
       ) : media.items.length > 0 ? (
         <ScrollArea className='max-h-[420px]'>
