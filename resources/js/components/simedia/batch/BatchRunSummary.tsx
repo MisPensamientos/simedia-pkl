@@ -28,17 +28,20 @@ export const BatchRunSummary = ({
   onStart: () => void
 }) => {
   const { t } = useLocale()
+  const isShared = referenceType === 'national' || referenceType === 'url'
   const referenceFor = (accountId: number): BatchReference | null =>
-    referenceType === 'national' ? nationalReference : assignments[accountId] ?? null
+    isShared ? nationalReference : assignments[accountId] ?? null
 
   const missing = selectedAccounts.find((account) => referenceFor(account.id) === null) ?? null
   const ready = selectedAccounts.length > 0
-    && (referenceType === 'national' ? nationalReference !== null : missing === null)
+    && (isShared ? nationalReference !== null : missing === null)
   const reason = selectedAccounts.length === 0
     ? t('Select at least one account')
-    : referenceType === 'national'
-      ? nationalReference === null ? t('Choose a national reference') : null
-      : missing === null ? null : t('Assign a reference to {handle}', { handle: missing.handle })
+    : referenceType === 'url'
+      ? nationalReference === null ? t('Scrape a reference URL first.') : null
+      : referenceType === 'national'
+        ? nationalReference === null ? t('Choose a national reference') : null
+        : missing === null ? null : t('Assign a reference to {handle}', { handle: missing.handle })
   const formatLabel = format === 'Carousel' ? `${t('Carousel')} · ${slideCount} ${t('Slides').toLowerCase()}` : t('Single Image')
   const reasonId = 'batch-run-reason'
 

@@ -751,7 +751,7 @@ const BatchPage = ({
             <BatchRunSummary
               selectedAccounts={selectedAccounts}
               assignments={assignments}
-              nationalReference={nationalReference}
+              nationalReference={sharedReference}
               referenceType={referenceType}
               format={format}
               slideCount={slideCount}
