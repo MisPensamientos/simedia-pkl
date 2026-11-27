@@ -1,7 +1,6 @@
 <?php
 
 use App\Services\News\KompasIndexReader;
-use App\Services\News\NarasiSitemapParser;
 use App\Services\News\NewsFetcher;
 use App\Services\News\NewsSourceNormalizer;
 use App\Services\News\ProvinceNewsCollector;
@@ -216,17 +215,6 @@ test('a province with no keywords keeps nothing rather than everything', functio
 
     expect($result['items'])->toBe([])
         ->and(array_column($result['rejected'], 'reason'))->toBe(['outside-location']);
-});
-
-test('the narasi sitemap parser keeps only article urls with a date', function () {
-    $xml = file_get_contents(base_path('tests/Fixtures/news/narasi-sitemap.xml'));
-
-    $entries = (new NarasiSitemapParser)->parse($xml);
-
-    expect($entries)->toHaveCount(2)
-        ->and($entries[0]['title'])->toBe('Jakarta flood barriers tested ahead of the rainy season')
-        ->and($entries[0]['url'])->toBe('https://narasi.tv/read/2026/10/25/jakarta-flood-barriers-tested')
-        ->and($entries[0]['published_at'])->not->toBeNull();
 });
 
 test('ten items are chosen round-robin, so no source dominates', function () use ($normalizer, $feed) {

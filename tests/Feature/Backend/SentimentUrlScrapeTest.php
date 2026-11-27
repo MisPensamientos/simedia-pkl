@@ -8,7 +8,6 @@ use App\Models\SentimentPost;
 use App\Models\User;
 use App\Services\Media\MediaImporter;
 use App\Services\Media\UrlSafetyGuard;
-use App\Services\Sentiment\SentimentClassifier;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
@@ -45,15 +44,11 @@ test('a private sentiment URL is rejected', function () {
         ->assertStatus(422);
 });
 
-test('a web URL is scraped without calling SentimentClassifier and queues media mirroring', function () {
+test('a web URL is scraped and queues media mirroring', function () {
     Queue::fake();
     Http::fake([
         'https://example.test/story' => Http::response(sentimentStoryHtml(), 200, ['Content-Type' => 'text/html']),
     ]);
-
-    $classifier = Mockery::mock(SentimentClassifier::class);
-    $classifier->shouldNotReceive('classify');
-    app()->instance(SentimentClassifier::class, $classifier);
 
     $user = User::factory()->create();
 
@@ -92,10 +87,6 @@ test('re-submitting an existing URL returns immediately without scraping or call
         'sentiment_reason' => 'Old verdict.',
         'contra_content_id' => $content->id,
     ]);
-
-    $classifier = Mockery::mock(SentimentClassifier::class);
-    $classifier->shouldNotReceive('classify');
-    app()->instance(SentimentClassifier::class, $classifier);
 
     $this->actingAs($user)
         ->postJson('/api/v1/sentiment-posts', ['url' => $url])

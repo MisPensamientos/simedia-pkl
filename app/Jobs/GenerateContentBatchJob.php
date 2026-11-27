@@ -55,7 +55,7 @@ class GenerateContentBatchJob implements ShouldQueue
 
         $batch->forceFill(['status' => 'running'])->save();
         $quotaExhausted = false;
-        $paceMs = max(0, (int) config('services.google_ai.batch_pace_ms', 1500));
+        $paceMs = max(0, (int) config('services.ninerouter.batch_pace_ms', 1500));
         $processed = 0;
 
         foreach ($batch->items as $item) {
@@ -76,7 +76,7 @@ class GenerateContentBatchJob implements ShouldQueue
             ->filter(fn (ContentBatchItem $item): bool => $this->isRetryableError((string) $item->error));
 
         if ($retryable->isNotEmpty()) {
-            $retryPauseMs = max(0, (int) config('services.google_ai.batch_retry_pause_ms', 10_000));
+            $retryPauseMs = max(0, (int) config('services.ninerouter.batch_retry_pause_ms', 10_000));
 
             if ($retryPauseMs > 0) {
                 Sleep::usleep($retryPauseMs * 1000);

@@ -19,7 +19,6 @@ final class ProvinceNewsCollector
 
     public function __construct(
         private readonly NewsFetcher $fetcher,
-        private readonly NarasiSitemapParser $narasi,
     ) {}
 
     /**
@@ -42,7 +41,6 @@ final class ProvinceNewsCollector
             ...$feeds,
             $detik,
             'https://lapi.kumparan.com/v2.0/rss/',
-            'https://narasi.tv/sitemap/news.xml',
             'https://www.cnnindonesia.com/rss',
             'https://www.cnbcindonesia.com/rss',
         ]));
@@ -58,20 +56,6 @@ final class ProvinceNewsCollector
         $this->merge($candidates, $this->searchPage($this->cache[$detik] ?? null, '/https:\/\/[^"\'\\s]*detik\.com\/[^"\'\\s]*d-\d+[^"\'\\s]*/'));
 
         $this->merge($candidates, $this->rss('https://lapi.kumparan.com/v2.0/rss/'));
-
-        $sitemap = $this->cache['https://narasi.tv/sitemap/news.xml'] ?? null;
-
-        if ($sitemap !== null) {
-            foreach ($this->narasi->parse($sitemap) as $entry) {
-                $candidates[] = [
-                    'title' => $entry['title'],
-                    'url' => $entry['url'],
-                    'date' => $entry['published_at'],
-                    'snippet' => '',
-                    'imageUrl' => null,
-                ];
-            }
-        }
 
         $this->merge($candidates, $this->rss('https://www.cnnindonesia.com/rss'));
         $this->merge($candidates, $this->rss('https://www.cnbcindonesia.com/rss'));

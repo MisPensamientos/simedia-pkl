@@ -11,11 +11,9 @@ use App\Models\InstagramAccount;
 use App\Models\NewsItem;
 use App\Services\Content\NewsArticleContentSeeder;
 use App\Services\Logging\JobLogRecorder;
-use App\Services\News\NewsKeywordSearcher;
 use App\Services\News\NewsRefresher;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Carbon;
 use Illuminate\Validation\Rule;
 use Illuminate\ValidationException;
 
@@ -51,57 +49,6 @@ class NewsController extends Controller
 
         return response()->json([
             'data' => NewsItemResource::collection($items)->resolve(),
-        ]);
-    }
-
-    /**
-     * Search the publishers by keyword when the feed cache has no matching article.
-     *
-     * Results are written to `news_items` so the reference keeps a stable id and a later page load
-     * sees the same article. The upstream scrape is cached for thirty minutes.
-     */
-    public function search(Request $request, NewsKeywordSearcher $searcher, JobLogRecorder $recorder): JsonResponse
-    {
-        @set_time_limit(90);
-
-        $validated = $request->validate([
-            'keyword' => ['required', 'string', 'min:2', 'max:60'],
-        ]);
-
-        $keyword = (string) $validated['keyword'];
-        $result = $recorder->recordSync($request->user()->id, 'Search news articles', $keyword, fn () => $searcher->search($keyword));
-        $items = [];
-
-        foreach ($result['items'] as $article) {
-            $published = Carbon::parse($article['publishedAt']);
-
-            $item = NewsItem::query()->firstOrNew(['url' => $article['url']]);
-            $item->fill([
-                'source' => $article['source'],
-                'title' => $article['title'],
-                'summary' => $article['summary'],
-                'image_url' => $article['imageUrl'],
-                'published_at' => $published,
-            ]);
-
-            if (! $item->exists) {
-                // A search result has no edition of its own; keep a row that already belonged to a
-                // local edition, but a new one joins the national reference list.
-                $item->forceFill([
-                    'scope' => NewsScope::National,
-                    'location_id' => null,
-                    'category' => null,
-                    'is_breaking' => false,
-                ]);
-            }
-
-            $item->save();
-            $items[] = $item;
-        }
-
-        return response()->json([
-            'data' => NewsItemResource::collection($items)->resolve(),
-            'warnings' => $result['warnings'],
         ]);
     }
 

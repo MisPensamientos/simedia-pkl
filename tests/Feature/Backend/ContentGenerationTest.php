@@ -25,8 +25,8 @@ uses(RefreshDatabase::class);
 function aiReply(array $payload): array
 {
     return [
-        'candidates' => [[
-            'content' => ['parts' => [['text' => json_encode($payload)]]],
+        'choices' => [[
+            'message' => ['content' => json_encode($payload)],
         ]],
     ];
 }
@@ -63,9 +63,9 @@ function carouselDraft(User $user, int $slides = 3): Content
 
 beforeEach(function () {
     config([
-        'services.google_ai.api_key' => 'test-key',
-        'services.google_ai.base_url' => 'https://google.test/v1beta',
-        'services.google_ai.model' => 'gemini-test',
+        'services.ninerouter.api_key' => 'test-key',
+        'services.ninerouter.base_url' => 'https://google.test/v1',
+        'services.ninerouter.model' => 'rvr/deepseek-ai/DeepSeek-V4.1-Flash-1017',
     ]);
 });
 
@@ -151,10 +151,10 @@ test('an ai version keeps the source reference fields', function () {
 
 test('a transient 503 from the text gateway is retried', function () {
     config([
-        'services.google_ai.api_key' => 'test-key',
-        'services.google_ai.base_url' => 'https://google.test/v1beta',
-        'services.google_ai.model' => 'gemini-test',
-        'services.google_ai.retry_delay_ms' => 0,
+        'services.ninerouter.api_key' => 'test-key',
+        'services.ninerouter.base_url' => 'https://google.test/v1',
+        'services.ninerouter.model' => 'rvr/deepseek-ai/DeepSeek-V4.1-Flash-1017',
+        'services.ninerouter.retry_delay_ms' => 0,
     ]);
 
     Http::fake([
@@ -413,7 +413,7 @@ test('a content that already has a schedule cannot generate text', function () {
 });
 
 test('a missing provider key fails the generation instead of inventing a result', function () {
-    config(['services.google_ai.api_key' => null]);
+    config(['services.ninerouter.api_key' => null]);
     Http::fake();
 
     $user = User::factory()->create();
@@ -452,7 +452,7 @@ test('a sentiment stance is stored and selects its own system prompt', function 
 test('contra and pro use different system prompts', function () {
     $seen = [];
     Http::fake(function ($request) use (&$seen) {
-        $seen[] = $request->data()['systemInstruction']['parts'][0]['text'];
+        $seen[] = $request->data()['messages'][0]['content'];
 
         return Http::response(aiReply([
             'headline' => 'H',
@@ -493,7 +493,7 @@ test('contra and pro use different system prompts', function () {
 test('each stance plans its slides around a different question', function () {
     $contexts = [];
     Http::fake(function ($request) use (&$contexts) {
-        $contexts[] = json_decode($request->data()['contents'][0]['parts'][0]['text'], true);
+        $contexts[] = json_decode($request->data()['messages'][1]['content'], true);
 
         return Http::response(aiReply([
             'headline' => 'H',

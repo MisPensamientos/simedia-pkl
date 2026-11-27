@@ -108,7 +108,7 @@ class GenerateContentTextJob implements ShouldQueue
                 ]);
             }
 
-            DB::transaction(function () use ($generation, $source, $fields): void {
+            DB::transaction(function () use ($generation, $source, $fields, $generator): void {
                 $content = $generation->content;
                 $count = $content->versions()->where('source', VersionSource::Ai)->count() + 1;
 
@@ -142,8 +142,8 @@ class GenerateContentTextJob implements ShouldQueue
                     'output' => $fields,
                     'version_id' => $version->id,
                     'error' => null,
-                    'provider' => 'google_ai',
-                    'model' => config('services.google_ai.model'),
+                    'provider' => $generator->activeProvider(),
+                    'model' => $generator->activeModel(),
                 ])->save();
             });
         } catch (Throwable $exception) {
@@ -346,7 +346,7 @@ class GenerateContentTextJob implements ShouldQueue
 
     protected function sanitize(string $message): string
     {
-        $apiKey = config('services.google_ai.api_key');
+        $apiKey = config('services.ninerouter.api_key');
 
         if (is_string($apiKey) && $apiKey !== '') {
             $message = str_replace($apiKey, '[REDACTED]', $message);

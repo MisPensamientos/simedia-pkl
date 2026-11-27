@@ -25,20 +25,6 @@ return [
     |
     */
 
-    'postmark' => [
-        'key' => env('POSTMARK_API_KEY'),
-    ],
-
-    'resend' => [
-        'key' => env('RESEND_API_KEY'),
-    ],
-
-    'ses' => [
-        'key' => env('AWS_ACCESS_KEY_ID'),
-        'secret' => env('AWS_SECRET_ACCESS_KEY'),
-        'region' => env('AWS_DEFAULT_REGION', 'us-east-1'),
-    ],
-
     'image_generation' => [
         // Cloudflare Workers AI is the only image provider; there is no fallback to configure.
         'enabled' => (bool) env('IMAGE_GENERATION_ENABLED', true),
@@ -54,29 +40,25 @@ return [
         ],
     ],
 
-    'google_ai' => [
-        'api_key' => env('GOOGLE_AI_API_KEY'),
-        'base_url' => env('GOOGLE_AI_BASE_URL', 'https://generativelanguage.googleapis.com/v1beta'),
-        'model' => env('GOOGLE_AI_MODEL', 'gemini-3.5-flash'),
-        'fallback_model' => env('GOOGLE_AI_FALLBACK_MODEL'),
-        'connect_timeout' => (int) env('GOOGLE_AI_CONNECT_TIMEOUT', 8),
-        'timeout' => (int) env('GOOGLE_AI_TIMEOUT', 20),
-        'retry_attempts' => (int) env('GOOGLE_AI_RETRY_ATTEMPTS', 4),
-        'retry_delay_ms' => (int) env('GOOGLE_AI_RETRY_DELAY_MS', 1500),
-        'batch_pace_ms' => (int) env('GOOGLE_AI_BATCH_PACE_MS', 1500),
-        'batch_retry_pause_ms' => (int) env('GOOGLE_AI_BATCH_RETRY_PAUSE_MS', 10_000),
-        'rate_limit_cooldown_seconds' => (int) env('GOOGLE_AI_RATE_LIMIT_COOLDOWN_SECONDS', 90),
-        'temperature' => (float) env('GOOGLE_AI_TEMPERATURE', 0.7),
-        'thinking_budget' => (int) env('GOOGLE_AI_THINKING_BUDGET', 0),
+    'ai' => [
+        // Primary AI provider for all text jobs, template vision, and image generation ('9router').
+        'provider' => env('AI_PROVIDER', '9router'),
     ],
 
-    // Optional last-resort OpenAI-compatible fallback used only when every Google AI model fails transiently.
-    'river' => [
-        'api_key' => env('RIVER_API_KEY'),
-        'base_url' => env('RIVER_BASE_URL'),
-        'model' => env('RIVER_MODEL'),
-        'connect_timeout' => (int) env('RIVER_CONNECT_TIMEOUT', 8),
-        'timeout' => (int) env('RIVER_TIMEOUT', 25),
+    // Primary OpenAI-compatible 9router gateway for all AI text jobs, template vision, and image generation.
+    'ninerouter' => [
+        'api_key' => env('NINEROUTER_API_KEY'),
+        'base_url' => env('NINEROUTER_BASE_URL', 'http://127.0.0.1:20128/v1'),
+        'model' => env('NINEROUTER_MODEL', 'rvr/deepseek-ai/DeepSeek-V4.1-Flash-1017'),
+        'vision_model' => env('NINEROUTER_VISION_MODEL'),
+        'image_model' => env('NINEROUTER_IMAGE_MODEL', 'cf/@cf/black-forest-labs/flux-1-schnell'),
+        'connect_timeout' => (int) env('NINEROUTER_CONNECT_TIMEOUT', 15),
+        'timeout' => (int) env('NINEROUTER_TIMEOUT', 120),
+        'retry_attempts' => (int) env('NINEROUTER_RETRY_ATTEMPTS', 3),
+        'retry_delay_ms' => (int) env('NINEROUTER_RETRY_DELAY_MS', 500),
+        'batch_pace_ms' => (int) env('NINEROUTER_BATCH_PACE_MS', 1500),
+        'batch_retry_pause_ms' => (int) env('NINEROUTER_BATCH_RETRY_PAUSE_MS', 10_000),
+        'temperature' => (float) env('NINEROUTER_TEMPERATURE', 0.7),
     ],
 
     'apify' => [
@@ -85,9 +67,6 @@ return [
         'token' => env('APIFY_TOKEN'),
         'base_url' => env('APIFY_BASE_URL', 'https://api.apify.com/v2'),
         'actor' => env('APIFY_INSTAGRAM_ACTOR', 'apify~instagram-scraper'),
-        // Sentiment needs caption search; the hashtag actor above cannot do it. Unset means the
-        // feature reports the missing actor instead of pretending it works.
-        'keyword_actor' => env('APIFY_KEYWORD_ACTOR') ?: 'themineworks~instagram-keyword-posts-scraper',
         'timeout' => (int) env('APIFY_TIMEOUT', 120),
         // Results older than this are not fetched, so a quiet province keeps its last good rows.
         'newer_than' => env('APIFY_POSTS_NEWER_THAN', '30 days'),
@@ -112,13 +91,6 @@ return [
         'auth_config_id' => env('COMPOSIO_AUTH_CONFIG_ID'),
         'tool_version' => env('COMPOSIO_TOOL_VERSION', '20260915_00'),
         'timeout' => (int) env('COMPOSIO_TIMEOUT', 120),
-    ],
-
-    'slack' => [
-        'notifications' => [
-            'bot_user_oauth_token' => env('SLACK_BOT_USER_OAUTH_TOKEN'),
-            'channel' => env('SLACK_BOT_USER_DEFAULT_CHANNEL'),
-        ],
     ],
 
 ];

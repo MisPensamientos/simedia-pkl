@@ -22,20 +22,19 @@ uses(RefreshDatabase::class);
 
 beforeEach(function () {
     config([
-        'services.google_ai.api_key' => 'test-key',
-        'services.google_ai.model' => 'test-model',
-        'services.google_ai.base_url' => 'https://google-ai.test/v1beta',
+        'services.ninerouter.api_key' => 'test-key',
+        'services.ninerouter.model' => 'test-model',
+        'services.ninerouter.base_url' => 'https://google-ai.test/v1',
+        'services.ninerouter.batch_pace_ms' => 0,
     ]);
 });
 
 function batchGoogleAiResponse(array $payload): array
 {
     return [
-        'candidates' => [[
-            'content' => [
-                'parts' => [[
-                    'text' => json_encode($payload),
-                ]],
+        'choices' => [[
+            'message' => [
+                'content' => json_encode($payload),
             ],
         ]],
     ];
@@ -87,7 +86,7 @@ test('a local batch assigns a reference to each account', function () {
 test('the batch job creates generated content for each account', function () {
     Queue::fake();
     Http::fake([
-        'https://google-ai.test/v1beta/models/test-model:generateContent' => Http::response(batchGoogleAiResponse([
+        'https://google-ai.test/v1/chat/completions' => Http::response(batchGoogleAiResponse([
             'headline' => 'A generated headline',
             'supporting_text' => 'A generated opening.',
             'cover_category' => 'NEWS',
@@ -207,7 +206,7 @@ test('a carousel batch keeps slide 1 as the reference photo and generates AI ima
     $imagePrompts = [];
 
     Http::fake([
-        'https://google-ai.test/v1beta/models/test-model:generateContent' => Http::response(batchGoogleAiResponse([
+        'https://google-ai.test/v1/chat/completions' => Http::response(batchGoogleAiResponse([
             'headline' => 'Harbour market opens early',
             'supporting_text' => 'Traders set up before sunrise across the waterfront stalls.',
             'cover_category' => 'ECONOMY',
@@ -229,10 +228,12 @@ test('a carousel batch keeps slide 1 as the reference photo and generates AI ima
                 'Elevated view of wooden fishing boats moored along a calm jetty',
             ],
         ])),
-        'https://api.cloudflare.com/*' => function ($request) use (&$imagePrompts) {
+        'https://google-ai.test/v1/images/generations' => function ($request) use (&$imagePrompts) {
             $imagePrompts[] = (string) ($request->data()['prompt'] ?? '');
 
-            return Http::response(batchTestPngBytes(), 200, ['Content-Type' => 'image/png']);
+            return Http::response([
+                'data' => [['b64_json' => base64_encode(batchTestPngBytes())]],
+            ], 200);
         },
     ]);
 
@@ -282,7 +283,7 @@ test('a carousel batch falls back to the reference photo when the image provider
     config(['services.image_generation.enabled' => false]);
 
     Http::fake([
-        'https://google-ai.test/v1beta/models/test-model:generateContent' => Http::response(batchGoogleAiResponse([
+        'https://google-ai.test/v1/chat/completions' => Http::response(batchGoogleAiResponse([
             'headline' => 'Harbour market opens early',
             'supporting_text' => 'Traders set up before sunrise across the waterfront stalls.',
             'cover_category' => 'ECONOMY',
@@ -385,7 +386,7 @@ test('the batch page exposes format and slide count on recent batches', function
 
 test('the batch job recovers hashtags from caption or headline when the AI returns none', function () {
     Http::fake([
-        'https://google-ai.test/v1beta/models/test-model:generateContent' => Http::sequence()
+        'https://google-ai.test/v1/chat/completions' => Http::sequence()
             ->push(batchGoogleAiResponse([
                 'headline' => 'Pabrik permen di Serang terbakar',
                 'supporting_text' => 'BPJS Ketenagakerjaan memastikan jaminan korban.',
@@ -457,7 +458,7 @@ test('a multi-account carousel batch waits through the image rate limit so every
     $imageRequests = 0;
 
     Http::fake([
-        'https://google-ai.test/v1beta/models/test-model:generateContent' => Http::response(batchGoogleAiResponse([
+        'https://google-ai.test/v1/chat/completions' => Http::response(batchGoogleAiResponse([
             'headline' => 'Harbour market opens early',
             'supporting_text' => 'Traders set up before sunrise across the waterfront stalls.',
             'cover_category' => 'ECONOMY',
@@ -479,10 +480,12 @@ test('a multi-account carousel batch waits through the image rate limit so every
                 'Elevated view of wooden fishing boats moored along a calm jetty',
             ],
         ])),
-        'https://api.cloudflare.com/*' => function () use (&$imageRequests) {
+        'https://google-ai.test/v1/images/generations' => function () use (&$imageRequests) {
             $imageRequests++;
 
-            return Http::response(batchTestPngBytes(), 200, ['Content-Type' => 'image/png']);
+            return Http::response([
+                'data' => [['b64_json' => base64_encode(batchTestPngBytes())]],
+            ], 200);
         },
     ]);
 
@@ -532,7 +535,7 @@ test('a multi-account carousel batch waits through the image rate limit so every
 
 test('batch generation saves the actual article or Instagram source instead of reference_type', function () {
     Http::fake([
-        'https://google-ai.test/v1beta/models/test-model:generateContent' => Http::response(batchGoogleAiResponse([
+        'https://google-ai.test/v1/chat/completions' => Http::response(batchGoogleAiResponse([
             'headline' => 'Berita terkini',
             'supporting_text' => 'Ringkasan berita.',
             'cover_category' => 'NASIONAL',

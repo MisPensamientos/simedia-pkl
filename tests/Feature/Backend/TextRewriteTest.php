@@ -8,14 +8,14 @@ uses(RefreshDatabase::class);
 
 function rewriteReply(array $payload): array
 {
-    return ['candidates' => [['content' => ['parts' => [['text' => json_encode($payload)]]]]]];
+    return ['choices' => [['message' => ['content' => json_encode($payload)]]]];
 }
 
 beforeEach(function () {
     config([
-        'services.google_ai.api_key' => 'test-key',
-        'services.google_ai.base_url' => 'https://google.test/v1beta',
-        'services.google_ai.model' => 'gemini-test',
+        'services.ninerouter.api_key' => 'test-key',
+        'services.ninerouter.base_url' => 'https://google.test/v1',
+        'services.ninerouter.model' => 'rvr/deepseek-ai/DeepSeek-V4.1-Flash-1017',
     ]);
 });
 

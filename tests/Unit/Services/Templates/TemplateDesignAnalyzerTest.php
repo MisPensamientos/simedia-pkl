@@ -19,14 +19,15 @@ function visionAnswer(array $overrides = []): array
 
 function visionResponse(array $answer): array
 {
-    return ['candidates' => [['content' => ['parts' => [['text' => json_encode($answer)]]]]]];
+    return ['choices' => [['message' => ['content' => json_encode($answer)]]]];
 }
 
 beforeEach(function () {
     config([
-        'services.google_ai.api_key' => 'test-key',
-        'services.google_ai.base_url' => 'https://vision.test',
-        'services.google_ai.model' => 'vision-model',
+        'services.ninerouter.api_key' => 'test-key',
+        'services.ninerouter.base_url' => 'https://vision.test/v1',
+        'services.ninerouter.model' => 'vision-model',
+        'services.ninerouter.vision_model' => null,
     ]);
 });
 
@@ -56,7 +57,7 @@ test('out-of-range vision values are clamped', function () {
 });
 
 test('invalid vision JSON is a clean provider error', function () {
-    Http::fake(['vision.test/*' => Http::response(['candidates' => [['content' => ['parts' => [['text' => 'not json']]]]]])]);
+    Http::fake(['vision.test/*' => Http::response(['choices' => [['message' => ['content' => 'not json']]]])]);
 
     expect(fn () => (new TemplateDesignAnalyzer)->analyze(UploadedFile::fake()->image('reference.png')))
         ->toThrow(RuntimeException::class);
@@ -106,7 +107,7 @@ test('the analysis prompt only allows the requested slots', function () {
     ]);
 
     Http::assertSent(function ($request) {
-        $text = (string) data_get($request->data(), 'contents.0.parts.0.text', '');
+        $text = (string) data_get($request->data(), 'messages.0.content.0.text', '');
 
         return str_contains($text, 'You MUST include EVERY ONE of these placeholders')
             && str_contains($text, 'tpl-root')
@@ -138,8 +139,8 @@ test('missing active slots trigger one self-repair with the reference image', fu
 
     Http::assertSentCount(2);
     Http::assertSent(function ($request) {
-        return str_contains((string) data_get($request->data(), 'contents.0.parts.0.text', ''), 'The first pass missed these required slots: {{headline}}')
-            && is_array(data_get($request->data(), 'contents.0.parts.1.inlineData'));
+        return str_contains((string) data_get($request->data(), 'messages.0.content.0.text', ''), 'The first pass missed these required slots: {{headline}}')
+            && data_get($request->data(), 'messages.0.content.1.type') === 'image_url';
     });
 });
 
@@ -181,7 +182,7 @@ test('role-aware analysis and refine add role guidance to both prompts', functio
     ], 'content');
 
     Http::assertSent(function ($request) {
-        return str_contains((string) data_get($request->data(), 'contents.0.parts.0.text', ''), 'This is a CONTENT slide');
+        return str_contains((string) data_get($request->data(), 'messages.0.content.0.text', ''), 'This is a CONTENT slide');
     });
 
     Http::fake(['vision.test/*' => Http::response(visionResponse([
@@ -198,6 +199,6 @@ test('role-aware analysis and refine add role guidance to both prompts', functio
     ], 'cta');
 
     Http::assertSent(function ($request) {
-        return str_contains((string) data_get($request->data(), 'contents.0.parts.0.text', ''), 'This is the CLOSING/CTA slide');
+        return str_contains((string) data_get($request->data(), 'messages.0.content', ''), 'This is the CLOSING/CTA slide');
     });
 });

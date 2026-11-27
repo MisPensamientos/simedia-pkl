@@ -41,15 +41,7 @@ class TemplateDesignAnalyzer
      */
     public function analyze(UploadedFile $image, ?array $requestedSlots = null, ?string $role = null): array
     {
-        $apiKey = config('services.google_ai.api_key');
-        $model = config('services.google_ai.model');
-        $baseUrl = config('services.google_ai.base_url');
-
-        if (! is_string($apiKey) || trim($apiKey) === ''
-            || ! is_string($model) || trim($model) === ''
-            || ! is_string($baseUrl) || trim($baseUrl) === '') {
-            throw new RuntimeException('The vision provider is not configured.');
-        }
+        $this->assertVisionConfigured();
 
         $mime = @mime_content_type($image->getRealPath()) ?: '';
         $size = @getimagesize($image->getRealPath());
@@ -58,55 +50,15 @@ class TemplateDesignAnalyzer
             throw new RuntimeException('The reference must be a PNG, JPG, or WebP image.');
         }
 
-        $payload = [
-            'contents' => [[
-                'role' => 'user',
-                'parts' => [
-                    ['text' => $this->prompt($requestedSlots, $role)],
-                    ['inlineData' => ['mimeType' => $mime, 'data' => base64_encode((string) file_get_contents($image->getRealPath()))]],
-                ],
-            ]],
-            'generationConfig' => [
-                'temperature' => 0.15,
-                'maxOutputTokens' => 8192,
-                'responseMimeType' => 'application/json',
-            ],
-        ];
+        $text = $this->requestVision(
+            prompt: $this->prompt($requestedSlots, $role),
+            mime: $mime,
+            base64Image: base64_encode((string) file_get_contents($image->getRealPath())),
+            temperature: 0.15,
+            errorContext: 'request',
+        );
 
-        try {
-            $response = Http::withHeaders(['x-goog-api-key' => trim($apiKey)])
-                ->acceptJson()
-                ->asJson()
-                ->connectTimeout((int) config('services.google_ai.connect_timeout', 15))
-                ->timeout((int) config('services.google_ai.timeout', 120))
-                ->post(
-                    rtrim($baseUrl, '/').'/models/'.rawurlencode(trim($model)).':generateContent',
-                    $payload,
-                );
-        } catch (Throwable) {
-            throw new RuntimeException('The vision provider could not be reached.');
-        }
-
-        if (! $response->successful()) {
-            throw new RuntimeException('The vision provider rejected the request (HTTP '.$response->status().').');
-        }
-
-        $parts = data_get($response->json(), 'candidates.0.content.parts', []);
-        $text = is_array($parts)
-            ? implode('', array_map(static fn (mixed $part): string => is_array($part) && is_string($part['text'] ?? null) ? $part['text'] : '', $parts))
-            : '';
-        $text = trim($text);
-
-        if (str_starts_with($text, '```')) {
-            $text = preg_replace('/^```(?:json)?\s*/i', '', $text) ?? $text;
-            $text = preg_replace('/\s*```$/', '', $text) ?? $text;
-        }
-
-        $decoded = json_decode(trim($text), true);
-
-        if (! is_array($decoded)) {
-            throw new RuntimeException('The vision provider returned invalid JSON.');
-        }
+        $decoded = $this->decodeJson($text, 'The vision provider returned invalid JSON.');
 
         $name = is_string($decoded['name'] ?? null) && trim($decoded['name']) !== ''
             ? mb_substr(trim($decoded['name']), 0, 80)
@@ -189,48 +141,16 @@ class TemplateDesignAnalyzer
      */
     private function repairWithImage(UploadedFile $image, string $html, string $css, array $issues, ?array $requestedSlots = null, ?string $role = null): array
     {
-        $apiKey = (string) config('services.google_ai.api_key');
-        $model = (string) config('services.google_ai.model');
-        $baseUrl = (string) config('services.google_ai.base_url');
         $mime = @mime_content_type($image->getRealPath()) ?: '';
-        $payload = [
-            'contents' => [[
-                'role' => 'user',
-                'parts' => [
-                    ['text' => $this->repairPrompt($html, $css, $issues, $requestedSlots, $role)],
-                    ['inlineData' => ['mimeType' => $mime, 'data' => base64_encode((string) file_get_contents($image->getRealPath()))]],
-                ],
-            ]],
-            'generationConfig' => ['temperature' => 0.15, 'maxOutputTokens' => 8192, 'responseMimeType' => 'application/json'],
-        ];
+        $text = $this->requestVision(
+            prompt: $this->repairPrompt($html, $css, $issues, $requestedSlots, $role),
+            mime: $mime,
+            base64Image: base64_encode((string) file_get_contents($image->getRealPath())),
+            temperature: 0.15,
+            errorContext: 'repair request',
+        );
 
-        $response = Http::withHeaders(['x-goog-api-key' => trim($apiKey)])
-            ->acceptJson()
-            ->asJson()
-            ->connectTimeout((int) config('services.google_ai.connect_timeout', 15))
-            ->timeout((int) config('services.google_ai.timeout', 120))
-            ->post(rtrim($baseUrl, '/').'/models/'.rawurlencode(trim($model)).':generateContent', $payload);
-
-        if (! $response->successful()) {
-            throw new RuntimeException('The vision provider rejected the repair request.');
-        }
-
-        $parts = data_get($response->json(), 'candidates.0.content.parts', []);
-        $text = is_array($parts)
-            ? implode('', array_map(static fn (mixed $part): string => is_array($part) && is_string($part['text'] ?? null) ? $part['text'] : '', $parts))
-            : '';
-        $text = trim($text);
-
-        if (str_starts_with($text, '```')) {
-            $text = preg_replace('/^```(?:json)?\s*/i', '', $text) ?? $text;
-            $text = preg_replace('/\s*```$/', '', $text) ?? $text;
-        }
-
-        $decoded = json_decode(trim($text), true);
-
-        if (! is_array($decoded)) {
-            throw new RuntimeException('The vision provider returned invalid repair JSON.');
-        }
+        $decoded = $this->decodeJson($text, 'The vision provider returned invalid repair JSON.');
 
         return $this->htmlConfig($decoded, $requestedSlots);
     }
@@ -253,43 +173,95 @@ class TemplateDesignAnalyzer
      */
     public function refine(string $html, string $css, string $instruction, ?array $requestedSlots = null, ?string $role = null): array
     {
-        $apiKey = config('services.google_ai.api_key');
-        $model = config('services.google_ai.model');
-        $baseUrl = config('services.google_ai.base_url');
+        $this->assertVisionConfigured();
+
+        $text = $this->requestVision(
+            prompt: $this->refinePrompt($html, $css, $instruction, $requestedSlots, $role),
+            mime: null,
+            base64Image: null,
+            temperature: 0.2,
+            errorContext: 'request',
+        );
+
+        $decoded = $this->decodeJson($text, 'The vision provider returned invalid JSON.');
+
+        return $this->htmlConfig($decoded, $requestedSlots);
+    }
+
+    private function assertVisionConfigured(): void
+    {
+        $apiKey = config('services.ninerouter.api_key');
+        $baseUrl = config('services.ninerouter.base_url');
+        $model = config('services.ninerouter.vision_model') ?: config('services.ninerouter.model');
 
         if (! is_string($apiKey) || trim($apiKey) === ''
-            || ! is_string($model) || trim($model) === ''
-            || ! is_string($baseUrl) || trim($baseUrl) === '') {
+            || ! is_string($baseUrl) || trim($baseUrl) === ''
+            || ! is_string($model) || trim($model) === '') {
             throw new RuntimeException('The vision provider is not configured.');
         }
+    }
+
+    private function requestVision(
+        string $prompt,
+        ?string $mime,
+        ?string $base64Image,
+        float $temperature,
+        string $errorContext,
+    ): string {
+        $apiKey = trim((string) config('services.ninerouter.api_key'));
+        $baseUrl = rtrim(trim((string) config('services.ninerouter.base_url')), '/');
+        $model = trim((string) (config('services.ninerouter.vision_model') ?: config('services.ninerouter.model')));
+        $url = str_ends_with($baseUrl, '/chat/completions') ? $baseUrl : $baseUrl.'/chat/completions';
+
+        $content = $base64Image !== null && $mime !== null
+            ? [
+                ['type' => 'text', 'text' => $prompt],
+                ['type' => 'image_url', 'image_url' => ['url' => "data:{$mime};base64,{$base64Image}"]],
+            ]
+            : $prompt;
 
         $payload = [
-            'contents' => [[
-                'role' => 'user',
-                'parts' => [['text' => $this->refinePrompt($html, $css, $instruction, $requestedSlots, $role)]],
-            ]],
-            'generationConfig' => ['temperature' => 0.2, 'maxOutputTokens' => 8192, 'responseMimeType' => 'application/json'],
+            'model' => $model,
+            'temperature' => $temperature,
+            'max_tokens' => 8192,
+            'response_format' => ['type' => 'json_object'],
+            'messages' => [
+                ['role' => 'user', 'content' => $content],
+            ],
         ];
 
         try {
-            $response = Http::withHeaders(['x-goog-api-key' => trim($apiKey)])
+            $response = Http::withToken($apiKey)
                 ->acceptJson()
                 ->asJson()
-                ->connectTimeout((int) config('services.google_ai.connect_timeout', 15))
-                ->timeout((int) config('services.google_ai.timeout', 120))
-                ->post(rtrim($baseUrl, '/').'/models/'.rawurlencode(trim($model)).':generateContent', $payload);
+                ->connectTimeout((int) config('services.ninerouter.connect_timeout', 15))
+                ->timeout((int) config('services.ninerouter.timeout', 120))
+                ->post($url, $payload);
         } catch (Throwable) {
             throw new RuntimeException('The vision provider could not be reached.');
         }
 
         if (! $response->successful()) {
-            throw new RuntimeException('The vision provider rejected the request (HTTP '.$response->status().').');
+            throw new RuntimeException("The vision provider rejected the {$errorContext} (HTTP ".$response->status().').');
         }
 
-        $parts = data_get($response->json(), 'candidates.0.content.parts', []);
-        $text = is_array($parts)
-            ? implode('', array_map(static fn (mixed $part): string => is_array($part) && is_string($part['text'] ?? null) ? $part['text'] : '', $parts))
-            : '';
+        $raw = data_get($response->json(), 'choices.0.message.content');
+
+        if (is_array($raw)) {
+            $raw = implode('', array_map(
+                static fn (mixed $part): string => is_array($part) && is_string($part['text'] ?? null) ? $part['text'] : '',
+                $raw,
+            ));
+        }
+
+        return is_string($raw) ? trim($raw) : '';
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function decodeJson(string $text, string $errorMessage): array
+    {
         $text = trim($text);
 
         if (str_starts_with($text, '```')) {
@@ -300,10 +272,10 @@ class TemplateDesignAnalyzer
         $decoded = json_decode(trim($text), true);
 
         if (! is_array($decoded)) {
-            throw new RuntimeException('The vision provider returned invalid JSON.');
+            throw new RuntimeException($errorMessage);
         }
 
-        return $this->htmlConfig($decoded, $requestedSlots);
+        return $decoded;
     }
 
     /**
