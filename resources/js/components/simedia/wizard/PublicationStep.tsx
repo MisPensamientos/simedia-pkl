@@ -187,7 +187,7 @@ export const PublicationStep = ({
                 videoClipEnd={media?.clipEnd}
                 videoRef={playingSlide && media?.kind === 'video' ? previewVideo : undefined}
                 onVideoPlayingChange={playingSlide && media?.kind === 'video' ? setVideoPlaying : undefined}
-                category={draft.category.trim() || DEFAULT_COVER_CATEGORY}
+                category={(draft.category ?? '').trim() || DEFAULT_COVER_CATEGORY}
                 headline={cover || closing ? draft.headline : (row?.headline ?? '')}
                 opening={cover ? draft.opening : (row?.body ?? '')}
                 handle={accountLabel}

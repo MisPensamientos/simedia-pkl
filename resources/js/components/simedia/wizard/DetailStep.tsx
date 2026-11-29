@@ -240,7 +240,7 @@ export const DetailStep = ({
                     onVideoTimeUpdate={activeForSlide ? setPlayhead : undefined}
                     onVideoPlayingChange={activeForSlide ? setVideoPlaying : undefined}
                     framing={media.framing}
-                    category={draft.category.trim() || DEFAULT_COVER_CATEGORY}
+                    category={(draft.category ?? '').trim() || DEFAULT_COVER_CATEGORY}
                     headline={isCover ? draft.headline : (row?.headline ?? '')}
                     opening={isCover ? draft.opening : (row?.body ?? '')}
                     handle={displayAccountHandle(draft.accountName)}
@@ -300,7 +300,7 @@ export const DetailStep = ({
                     draft.media[slideIndex]?.framing ??
                     row?.framing ?? { fit: 'cover', x: 50, y: 50, zoom: 1 }
                   }
-                  category={draft.category.trim() || DEFAULT_COVER_CATEGORY}
+                  category={(draft.category ?? '').trim() || DEFAULT_COVER_CATEGORY}
                   headline={isCover ? draft.headline : (row?.headline ?? '')}
                   opening={isCover ? draft.opening : (row?.body ?? '')}
                   handle={displayAccountHandle(draft.accountName)}

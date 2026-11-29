@@ -107,11 +107,16 @@ export type MultiDraftSaveItem = {
 
 const mergeDraft = (accountName: string, templateId: string | null, seed?: Partial<WizardDraft>): WizardDraft => {
   const base = emptyDraft(accountName, templateId)
-  const merged = { ...base, ...seed }
 
-  return Object.fromEntries(
-    Object.entries(merged).filter(([, value]) => value !== undefined)
-  ) as WizardDraft
+  if (!seed) {
+    return base
+  }
+
+  const definedSeed = Object.fromEntries(
+    Object.entries(seed).filter(([, value]) => value !== undefined && value !== null)
+  ) as Partial<WizardDraft>
+
+  return { ...base, ...definedSeed }
 }
 
 export type CreateWizardProps = {
