@@ -97,8 +97,8 @@ test('a refused classification still fills the quota and says so', function () {
         ->and(InstagramPost::where('location', 'Aceh')->count())->toBe(5);
 });
 
-test('classifier picks are usable and engagement fill-ups are not', function () {
-    $this->mock(ApifyInstagramClient::class, fn ($mock) => $mock->shouldReceive('fetchPosts')->twice()->andReturn(fakeRoundItems(1, 10)));
+test('classifier picks are stamped usable and the rest are not recommended', function () {
+    $this->mock(ApifyInstagramClient::class, fn ($mock) => $mock->shouldReceive('fetchPosts')->once()->andReturn(fakeRoundItems(1, 10)));
     $this->mock(PostClassifier::class, fn ($mock) => $mock->shouldReceive('keep')->once()->andReturn(['R1-0', 'R1-1', 'R1-2']));
     $this->mock(PostImageStore::class, fn ($mock) => $mock->shouldReceive('downloadMany')->andReturn([]));
 
@@ -182,48 +182,30 @@ test('rounds stop as soon as the quota is met', function () {
         ->and($result['warning'])->toBeNull();
 });
 
-test('the second round runs while the quota is short and a third never does', function () {
-    $round = 0;
-
-    $this->mock(ApifyInstagramClient::class, function ($mock) use (&$round) {
-        // Four keepable posts per round: two rounds reach eight, and two is the ceiling.
-        $mock->shouldReceive('fetchPosts')->times(2)->andReturnUsing(function () use (&$round) {
-            $round++;
-
-            return fakeRoundItems($round, 4);
-        });
-    });
-    $this->mock(PostClassifier::class, fn ($mock) => $mock->shouldReceive('keep')->andReturnUsing(
+test('a single round is the ceiling even when the quota is short', function () {
+    $this->mock(ApifyInstagramClient::class, fn ($mock) => $mock->shouldReceive('fetchPosts')->once()->andReturn(fakeRoundItems(1, 4)));
+    $this->mock(PostClassifier::class, fn ($mock) => $mock->shouldReceive('keep')->once()->andReturnUsing(
         static fn (array $posts): array => array_column($posts, 'short_code'),
     ));
     $this->mock(PostImageStore::class, fn ($mock) => $mock->shouldReceive('downloadMany')->andReturn([]));
 
-    // Four posts per round and only two rounds exist, so eight is every post there was.
-    expect(app(PostRefresher::class)->refresh('Aceh', force: true)['stored'])->toBe(8);
+    expect(app(PostRefresher::class)->refresh('Aceh', force: true)['stored'])->toBe(4);
 });
 
-test('when the two rounds run out the quota is filled from the highest-insight posts as they are', function () {
-    $round = 0;
-
-    $this->mock(ApifyInstagramClient::class, function ($mock) use (&$round) {
-        // Twelve per round: twenty-four posts exist, so the fill-up has enough to reach twenty.
-        $mock->shouldReceive('fetchPosts')->times(2)->andReturnUsing(function () use (&$round) {
-            $round++;
-
-            return fakeRoundItems($round, 12);
-        });
-    });
-    // The model refuses everything: the fill-up is what has to reach twenty.
-    $this->mock(PostClassifier::class, fn ($mock) => $mock->shouldReceive('keep')->andReturn([]));
+test('classifier only labels the top twenty by engagement without dropping posts', function () {
+    $this->mock(ApifyInstagramClient::class, fn ($mock) => $mock->shouldReceive('fetchPosts')->once()->andReturn(fakeRoundItems(1, 24)));
+    // The classifier only sees the 20 selected posts and rejecting all of them still stores all 20 as usable=false.
+    $this->mock(PostClassifier::class, fn ($mock) => $mock->shouldReceive('keep')
+        ->once()
+        ->withArgs(static fn (array $posts): bool => count($posts) === 20)
+        ->andReturn([]));
     $this->mock(PostImageStore::class, fn ($mock) => $mock->shouldReceive('downloadMany')->andReturn([]));
 
     $result = app(PostRefresher::class)->refresh('Aceh', force: true);
 
     expect($result['stored'])->toBe(20)
-        // The operator is told the quota was filled without the classifier's approval.
-        ->and($result['warning'])->toContain('filled by engagement')
-        // The second round carries the higher engagement, so its posts must survive the fill-up.
-        ->and(InstagramPost::where('location', 'Aceh')->where('short_code', 'like', 'R2-%')->count())->toBeGreaterThan(0);
+        ->and($result['warning'])->toBeNull()
+        ->and(InstagramPost::where('location', 'Aceh')->where('usable', false)->count())->toBe(20);
 });
 
 test('the fill-up never invents posts when fewer were found', function () {
@@ -244,7 +226,7 @@ test('the full carousel is kept so the cover and its other slides survive', func
         'likesCount' => 1,
         'commentsCount' => 0,
         'timestamp' => '2026-11-01T00:00:00Z',
-        'displayUrl' => 'https://cdn.test/cover.jpg',
+        'displayUrl' => 'https://cdn.test/1.jpg',
         'hashtags' => ['#aceh'],
         'childPosts' => [
             ['displayUrl' => 'https://cdn.test/1.jpg'],

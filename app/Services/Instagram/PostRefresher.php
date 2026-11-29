@@ -9,18 +9,14 @@ use Throwable;
 /**
  * Refreshes one province's reference posts.
  *
- * The pipeline runs in rounds: each round searches a few more hashtags, keeps only posts that name
- * a place in the province, asks the model what is usable, and stops as soon as the quota is met.
- * That spends Apify credit on the provinces that can fill ten and stops early everywhere else.
+ * Each refresh spends at most one Apify search round (`ROUNDS = 1`), keeps posts that name a place
+ * in the province, selects up to `KEEP` highest-engagement posts, and asks the classifier once on
+ * the selected slice solely to stamp `usable` ("Good reference" vs "Not recommended").
  *
- * When the rounds still leave the quota short, the remaining slots are filled with the
- * highest-engagement posts the rounds found, whatever the model said: the operator asked for ten
- * references, and a reference is still usable material even when it is not newsworthy. A round that
- * learns nothing leaves the previous rows in place, and the result says so in `warning`.
- *
- * Apify bills per search, not per result, so a province whose rows are still fresh is answered from
- * what is already stored. `$force` is the operator insisting: the picker's refresh button and the
- * console command can pass it once the caller knows the data is stale.
+ * A round that learns nothing leaves the previous rows in place, and the result says so in
+ * `warning`. Apify bills per search, not per result, so a province whose rows are still fresh is
+ * answered from what is already stored. `$force` is the operator insisting: the picker's refresh
+ * button and the console command can pass it once the caller knows the data is stale.
  */
 class PostRefresher
 {
@@ -28,7 +24,7 @@ class PostRefresher
     public const KEEP = 20;
 
     /** How many searches one province may spend per refresh. */
-    public const ROUNDS = 2;
+    public const ROUNDS = 1;
 
     /** How many hashtags one round searches. */
     public const TAGS_PER_ROUND = 3;
@@ -64,7 +60,6 @@ class PostRefresher
             }
         }
 
-        $accepted = [];
         $pool = [];
         $warnings = [];
         $rounds = 0;
@@ -86,14 +81,10 @@ class PostRefresher
                 continue;
             }
 
-            $candidates = [];
-
             foreach ($this->normalizer->normalize($items, includeVideo: true, requireVideo: true) as $post) {
                 $code = $post['short_code'];
 
-                // A post can carry several of the province's tags, and a later round can return a
-                // post an earlier one already ranked; only the first sighting is judged.
-                if (isset($accepted[$code]) || isset($pool[$code])) {
+                if (isset($pool[$code])) {
                     continue;
                 }
 
@@ -102,48 +93,27 @@ class PostRefresher
                 }
 
                 $pool[$code] = $post;
-                $candidates[] = $post;
-            }
-
-            if ($candidates === []) {
-                continue;
-            }
-
-            try {
-                $kept = $this->classifier->keep($candidates);
-            } catch (Throwable $exception) {
-                $warnings[] = 'the classifier refused one round ('.trim($exception->getMessage()).')';
-
-                continue;
-            }
-
-            foreach ($candidates as $post) {
-                if (in_array($post['short_code'], $kept, true)) {
-                    $accepted[$post['short_code']] = $post;
-                }
-            }
-
-            if (count($accepted) >= self::KEEP) {
-                break;
             }
         }
 
-        if ($accepted === [] && $pool === []) {
+        if ($pool === []) {
             return $this->failed($warnings === []
                 ? "{$province}: no post names a place in the province, previous rows kept."
                 : "{$province}: ".implode('; ', array_unique($warnings)).', previous rows kept.');
         }
 
-        // Acceptable first, then the fill-up: with fewer than ten accepted posts, the rest of the
-        // quota comes from the pool by engagement, so the picker still offers what the search found.
-        $selected = $this->rank($accepted);
+        // Select purely by engagement; the classifier only labels the selected rows as usable
+        // ("Good reference") or not ("Not recommended") without dropping posts or spending rounds.
+        $selected = array_slice($this->rank($pool), 0, self::KEEP);
+        $accepted = [];
 
-        if (count($selected) < self::KEEP) {
-            $fill = array_filter($pool, static fn (array $post): bool => ! isset($accepted[$post['short_code']]));
-            $selected = array_merge($selected, array_slice($this->rank($fill), 0, self::KEEP - count($selected)));
+        try {
+            foreach ($this->classifier->keep($selected) as $code) {
+                $accepted[$code] = true;
+            }
+        } catch (Throwable $exception) {
+            $warnings[] = 'the classifier failed ('.trim($exception->getMessage()).')';
         }
-
-        $selected = array_slice($selected, 0, self::KEEP);
         $images = $this->images->downloadMany(array_map(
             static fn (array $post): array => $post['image_urls'],
             $selected,
@@ -205,8 +175,6 @@ class PostRefresher
 
         if (count($rows) < self::KEEP) {
             $warning = "{$province}: only ".count($rows).' posts were found in '.$rounds.' '.($rounds === 1 ? 'round' : 'rounds').'.';
-        } elseif (count($accepted) < count($rows)) {
-            $warning = "{$province}: ".(count($rows) - count($accepted)).' of '.count($rows).' references were filled by engagement, not by the classifier.';
         }
 
         if ($warnings !== []) {
