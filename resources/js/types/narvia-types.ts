@@ -43,6 +43,7 @@ export type ContentVersion = {
   slide_bodies?: string[]
   slide_visual_briefs?: string[]
   slide_media_urls?: (string | null)[]
+  slide_framings?: (Record<string, unknown> | null)[] | null
   slide_media_types?: ('image' | 'video')[]
   slide_clips?: ({ start: number; end: number } | null)[]
   slide_audio?: (boolean | null)[]

@@ -7,7 +7,7 @@ import { VideoPlayToggle } from '@/components/simedia/VideoPlayToggle'
 import { TEMPLATES } from '@/configs/templates'
 import { slideUrls } from '@/lib/content-grid'
 import { normalizeTextStyle } from '@/lib/text-style'
-import { DEFAULT_FRAMING, displayAccountHandle, isSlideTemplateEnabled } from '@/lib/wizard'
+import { DEFAULT_FRAMING, displayAccountHandle, isSlideTemplateEnabled, normalizeFraming } from '@/lib/wizard'
 import { displayMediaUrl, displayMediaUrls } from '@/lib/media-preview'
 import { cn } from '@/lib/utils'
 import type { Content } from '@/types/narvia-types'
@@ -96,8 +96,8 @@ export const ContentPreview = ({
       videoClipEnd={clip?.end}
       videoRef={playable && videoUrl ? videoRef : undefined}
       onVideoPlayingChange={playable && videoUrl ? setPlaying : undefined}
-      framing={DEFAULT_FRAMING}
-      category={(version?.cover_category ?? 'BERITA').toUpperCase()}
+      framing={normalizeFraming(version?.slide_framings?.[slideIndex] ?? DEFAULT_FRAMING)}
+      category={version?.cover_category?.trim() || 'BERITA'}
       headline={slideHeadline(content, slideIndex)}
       opening={isCover ? (version?.supporting_text ?? '') : slideBody(content, slideIndex)}
       handle={displayAccountHandle(handle ?? version?.cover_handle ?? '')}
@@ -133,6 +133,10 @@ const slideHeadline = (content: Content, index: number): string => {
   const version =
     content.versions?.find((entry) => entry.id === content.selected_version_id) ?? content.versions?.[0]
   const headlines = version?.slide_headlines ?? []
+
+  if (index === 0) {
+    return version?.headline?.trim() || headlines[0]?.trim() || content.title
+  }
 
   return headlines[index]?.trim() || version?.headline || content.title
 }
