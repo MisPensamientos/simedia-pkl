@@ -53,6 +53,7 @@ class StoreContentRequest extends FormRequest
             'image_style' => ['sometimes', 'nullable', 'string', Rule::enum(ImageStyle::class)],
             'supporting_text' => ['sometimes', 'nullable', 'string'],
             'cover_category' => ['sometimes', 'nullable', 'string', 'max:24'],
+            'show_category' => ['sometimes', 'boolean'],
             'cover_handle' => ['sometimes', 'nullable', 'string', 'max:30', 'regex:/^[A-Za-z0-9._]+$/'],
             'photo_credit' => ['sometimes', 'nullable', 'string', 'max:160'],
             'show_source' => ['sometimes', 'boolean'],
@@ -99,6 +100,9 @@ class StoreContentRequest extends FormRequest
             'slide_template_overlays.*' => ['nullable', 'string', 'starts_with:https://', 'url', 'max:2048'],
             'slide_template_enabled' => ['sometimes', 'nullable', 'array', 'max:10'],
             'slide_template_enabled.*' => ['nullable', 'boolean'],
+            'slide_hidden_slots' => ['sometimes', 'nullable', 'array', 'max:10'],
+            'slide_hidden_slots.*' => ['nullable', 'array', 'max:5'],
+            'slide_hidden_slots.*.*' => ['string', Rule::in(['category', 'headline', 'opening', 'handle', 'source'])],
             'targets' => ['sometimes', 'array', 'max:10'],
             'targets.*.account_id' => [
                 'required', 'integer', 'distinct',

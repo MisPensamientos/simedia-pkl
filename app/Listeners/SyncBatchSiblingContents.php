@@ -95,6 +95,7 @@ class SyncBatchSiblingContents
                     'hashtags' => $version->hashtags,
                     'supporting_text' => $version->supporting_text,
                     'cover_category' => $version->cover_category,
+                    'show_category' => (bool) ($version->show_category ?? true),
                     'cover_handle' => $existingHandle ?? $version->cover_handle,
                     'photo_credit' => $version->photo_credit,
                     'show_source' => (bool) ($version->show_source ?? false),
@@ -112,6 +113,7 @@ class SyncBatchSiblingContents
                     'slide_covers' => $version->slide_covers,
                     'slide_cover_selected' => $version->slide_cover_selected,
                     'slide_template_enabled' => $version->slide_template_enabled,
+                    'slide_hidden_slots' => $version->slide_hidden_slots,
                     'user_edited' => true,
                 ]);
 

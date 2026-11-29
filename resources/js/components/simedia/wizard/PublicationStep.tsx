@@ -15,7 +15,7 @@ import { Label } from '@/components/ui/label'
 import { Separator } from '@/components/ui/separator'
 import { Switch } from '@/components/ui/switch'
 import { useSlideSwipe } from '@/hooks/use-slide-swipe'
-import { canvasContainClass, carouselSlideCount, displayAccountHandle, isSlideShowSource, isSlideTemplateEnabled, slideNewsSource, slidesFor, todayIsoDate } from '@/lib/wizard'
+import { canvasContainClass, carouselSlideCount, displayAccountHandle, isSlideShowSource, isSlideTemplateEnabled, slideHiddenSlots, slideNewsSource, slidesFor, todayIsoDate } from '@/lib/wizard'
 import { formatSourceBadge } from '@/lib/photo-credit'
 import { cn } from '@/lib/utils'
 import type { InstagramAccount, NarviaTemplate } from '@/types/narvia-types'
@@ -155,6 +155,8 @@ export const PublicationStep = ({
                 customConfig={template?.customConfig ?? null}
                 slideIndex={slideIndex}
                 slideCount={total}
+                showCategory={draft.showCategory !== false}
+                hiddenSlots={slideHiddenSlots(row)}
                 showSource={isSlideShowSource(draft, slideIndex)}
                 newsSource={slideNewsSource(draft, slideIndex, news?.source ?? (draft.newsSource.trim() || null))}
                 accent={template?.accent}

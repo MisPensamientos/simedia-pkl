@@ -84,7 +84,6 @@ HTML;
 [data-role="content"] .tpl-badge { display: none; }
 [data-role="content"] .tpl-headline { margin-top: 0; font-size: calc(7cqw * var(--simedia-headline-scale, 1)); letter-spacing: -0.04em; }
 [data-role="content"] .tpl-opening { margin-top: 2.4cqw; }
-[data-role="cta"] .tpl-source { display: none; }
 [data-role="cta"] .tpl-grid { grid-template-rows: minmax(0, 1fr) auto; }
 [data-role="cta"] .tpl-copy { padding: 0 7% 7%; }
 [data-role="cta"] .tpl-badge { display: none; }
@@ -131,7 +130,6 @@ HTML;
 .tpl-pill { display: inline-flex; align-items: center; justify-content: center; gap: 1.2cqw; border-radius: 999px; border: 1px solid rgba(0,0,0,0.7); padding: 2cqw 3cqw; font-size: 2.35cqw; font-weight: 600; line-height: 1; color: #000000; }
 .tpl-pill svg { width: 3.1cqw; height: 3.1cqw; flex-shrink: 0; }
 .tpl-handle { margin: 3cqw 0 0 auto; font-size: 2.4cqw; font-weight: 800; letter-spacing: -0.02em; line-height: 1; text-transform: uppercase; color: #000000; }
-[data-role="cta"] .tpl-source { display: none; }
 [data-role="cta"] .tpl-pills { display: flex; }
 CSS;
 

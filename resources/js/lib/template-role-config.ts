@@ -35,7 +35,8 @@ export const ROLE_SLOT_DEFINITIONS: Record<CustomTemplateFrameKey, readonly { ke
   cta: [
     { key: 'headline', label: 'Conclusion title' },
     { key: 'opening', label: 'Closing text' },
-    { key: 'handle', label: 'Handle' }
+    { key: 'handle', label: 'Handle' },
+    { key: 'source', label: 'Source' }
   ]
 }
 

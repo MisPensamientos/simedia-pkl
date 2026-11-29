@@ -1,6 +1,6 @@
 import { CaretDownIcon } from '@phosphor-icons/react'
 
-import { isSlideTemplateEnabled, isTemplateSlotEnabled } from '@/lib/wizard'
+import { isSlideSlotEnabled, isSlideTemplateEnabled, isTemplateSlotEnabled } from '@/lib/wizard'
 import { useLocale } from '@/components/LocaleProvider'
 import { cn } from '@/lib/utils'
 import type { WizardDraft, WizardStep } from '@/types/wizard'
@@ -42,7 +42,12 @@ export const missingForStep = (step: WizardStep, draft: WizardDraft, template?: 
       missing.push({ label: 'Hashtags', fieldId: 'content-hashtags', tab: 'caption' })
     }
 
-    if (isTemplateSlotEnabled(template, 'headline', 'cover') && isSlideTemplateEnabled(draft.slides[0]) && !draft.headline.trim()) {
+    if (
+      isTemplateSlotEnabled(template, 'headline', 'cover')
+      && isSlideTemplateEnabled(draft.slides[0])
+      && isSlideSlotEnabled(draft.slides[0], 'headline')
+      && !draft.headline.trim()
+    ) {
       missing.push({ label: 'Cover title', fieldId: 'text-field-cover_title', tab: 'text', slideIndex: 0 })
     }
 
@@ -61,7 +66,7 @@ export const missingForStep = (step: WizardStep, draft: WizardDraft, template?: 
         return
       }
 
-      if (isTemplateSlotEnabled(template, 'headline', 'content') && !slide.headline.trim()) {
+      if (isTemplateSlotEnabled(template, 'headline', 'content') && isSlideSlotEnabled(slide, 'headline') && !slide.headline.trim()) {
         missing.push({
           label: `Slide ${position} title`,
           fieldId: `text-field-slide_title-${position}`,
@@ -70,7 +75,7 @@ export const missingForStep = (step: WizardStep, draft: WizardDraft, template?: 
         })
       }
 
-      if (isTemplateSlotEnabled(template, 'opening', 'content') && !slide.body.trim()) {
+      if (isTemplateSlotEnabled(template, 'opening', 'content') && isSlideSlotEnabled(slide, 'opening') && !slide.body.trim()) {
         missing.push({
           label: `Slide ${position} explanation`,
           fieldId: `text-field-slide_body-${position}`,
@@ -80,7 +85,7 @@ export const missingForStep = (step: WizardStep, draft: WizardDraft, template?: 
       }
     })
 
-    if (closing && closing !== cover && isSlideTemplateEnabled(closing) && isTemplateSlotEnabled(template, 'headline', 'cta') && !closing.headline.trim()) {
+    if (closing && closing !== cover && isSlideTemplateEnabled(closing) && isTemplateSlotEnabled(template, 'headline', 'cta') && isSlideSlotEnabled(closing, 'headline') && !closing.headline.trim()) {
       const position = draft.slides.length
 
       missing.push({
@@ -91,7 +96,7 @@ export const missingForStep = (step: WizardStep, draft: WizardDraft, template?: 
       })
     }
 
-    if (closing && closing !== cover && isSlideTemplateEnabled(closing) && isTemplateSlotEnabled(template, 'opening', 'cta') && !closing.body.trim()) {
+    if (closing && closing !== cover && isSlideTemplateEnabled(closing) && isTemplateSlotEnabled(template, 'opening', 'cta') && isSlideSlotEnabled(closing, 'opening') && !closing.body.trim()) {
       const position = draft.slides.length
 
       missing.push({

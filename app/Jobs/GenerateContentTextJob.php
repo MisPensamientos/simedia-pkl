@@ -141,6 +141,7 @@ class GenerateContentTextJob implements ShouldQueue
                     'hashtags' => $fields['hashtags'],
                     'supporting_text' => $fields['supporting_text'],
                     'cover_category' => $fields['cover_category'],
+                    'show_category' => $source->show_category ?? true,
                     'cover_handle' => $source->cover_handle,
                     'photo_credit' => $source->photo_credit,
                     'show_source' => $source->show_source ?? false,
@@ -155,6 +156,8 @@ class GenerateContentTextJob implements ShouldQueue
                     'slide_audio' => $source->slide_audio,
                     'slide_covers' => $source->slide_covers,
                     'slide_cover_selected' => $source->slide_cover_selected,
+                    'slide_template_enabled' => $source->slide_template_enabled,
+                    'slide_hidden_slots' => $source->slide_hidden_slots,
                     'user_edited' => false,
                 ]);
 

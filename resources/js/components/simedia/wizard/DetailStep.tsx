@@ -4,7 +4,6 @@ import { ArrowLeftIcon, ArrowRightIcon, CircleDashedIcon, ImageSquareIcon } from
 
 import { useLocale } from '@/components/LocaleProvider'
 import CarouselArrow from '@/components/simedia/CarouselArrow'
-import { ImageStylePopover } from '@/components/simedia/create/ImageStylePicker'
 import TemplateSlide, { type TemplateRole } from '@/components/simedia/wizard/TemplateSlide'
 import { VideoPlayToggle } from '@/components/simedia/VideoPlayToggle'
 import TextField from '@/components/simedia/wizard/TextField'
@@ -23,12 +22,13 @@ import { TEXT_REWRITE_LIMITS, useTextRewrite, type RewriteField } from '@/hooks/
 import type { ImportedMedia } from '@/hooks/use-media-scrape'
 import { useSlideSwipe } from '@/hooks/use-slide-swipe'
 import { toast } from 'sonner'
-import { canvasContainClass, carouselSlideCount, displayAccountHandle, isSlideShowSource, isSlideTemplateEnabled, isTemplateSlotEnabled, slideNewsSource } from '@/lib/wizard'
+import { canvasContainClass, carouselSlideCount, displayAccountHandle, isSlideShowSource, isSlideSlotEnabled, isSlideTemplateEnabled, isTemplateSlotEnabled, slideHiddenSlots, slideNewsSource } from '@/lib/wizard'
 import { formatSourceBadge } from '@/lib/photo-credit'
 import { resolveRoleTemplateConfig } from '@/lib/template-role-config'
 import { videoMaxSeconds } from '@/lib/video-limits'
 import { cn } from '@/lib/utils'
 import type { NarviaTemplate } from '@/types/narvia-types'
+import type { SlotKey } from '@/types/template-config'
 import type { DetailTabKey } from '@/components/simedia/wizard/WizardValidationNotice'
 import type { TextStyleKey, WizardDraft, WizardMedia } from '@/types/wizard'
 
@@ -75,6 +75,8 @@ export const DetailStep = ({
   onReplaceSlideMedia,
   onToggleSlideTemplate,
   onReorderSlide,
+  onShowCategory,
+  onToggleSlideSlot,
   onShowSource,
   onCreditInCaption,
   newsSource,
@@ -99,6 +101,8 @@ export const DetailStep = ({
   onReplaceSlideMedia?: (slideIndex: number, media: ImportedMedia) => void
   onToggleSlideTemplate: (slideIndex: number, enabled: boolean) => void
   onReorderSlide: (from: number, to: number) => void
+  onShowCategory: (value: boolean) => void
+  onToggleSlideSlot: (slideIndex: number, slotKey: SlotKey, enabled: boolean) => void
   onShowSource: (slideIndex: number, value: boolean) => void
   onCreditInCaption: (value: boolean) => void
   newsSource?: string | null
@@ -219,6 +223,8 @@ export const DetailStep = ({
                     templateEnabled={enabledForSlide}
                     slideIndex={slideIndex}
                     slideCount={total}
+                    showCategory={draft.showCategory !== false}
+                    hiddenSlots={slideHiddenSlots(row)}
                     showSource={isSlideShowSource(draft, slideIndex)}
                     newsSource={slideNewsSource(draft, slideIndex, newsSource)}
                     accent={template?.accent}
@@ -267,6 +273,8 @@ export const DetailStep = ({
                   templateEnabled={enabledForSlide}
                   slideIndex={slideIndex}
                   slideCount={total}
+                  showCategory={draft.showCategory !== false}
+                  hiddenSlots={slideHiddenSlots(row)}
                   showSource={isSlideShowSource(draft, slideIndex)}
                   newsSource={slideNewsSource(draft, slideIndex, newsSource)}
                   accent={template?.accent}
@@ -354,19 +362,6 @@ export const DetailStep = ({
         <div className='no-scrollbar min-h-0 flex-1 overflow-y-auto'>
           <TabsContent value='text'>
             <div className='flex flex-col gap-4'>
-              <div className='border-border flex items-center justify-between gap-3 border-b pb-3'>
-                <div className='flex min-w-0 flex-col gap-0.5'>
-                  <Label className='text-sm font-medium'>{t('Image style')}</Label>
-                  <p className='text-muted-foreground text-xs leading-4'>
-                    Applies to the next image you generate. Slides that already have a picture keep it.
-                  </p>
-                </div>
-
-                {onImageStyleChange && (
-                  <ImageStylePopover value={imageStyle} onChange={onImageStyleChange} align='end' />
-                )}
-              </div>
-
               <div className='border-border flex flex-col gap-2 border-b pb-3'>
                 <div className='flex items-center justify-between gap-3'>
                   <Label htmlFor='slide-template-enabled' className='text-sm font-medium'>
@@ -432,20 +427,31 @@ export const DetailStep = ({
                   {slideTemplateEnabled ? (
                     <>
                   <div className={cn('flex flex-col gap-1.5', !slot('category') && 'hidden')}>
-                    <Label htmlFor='content-category' className='text-sm font-medium'>
-                      Category
-                    </Label>
-                    <input
-                      id='content-category'
-                      placeholder={t('Category shown on the cover')}
-                      value={draft.category}
-                      maxLength={24}
-                      readOnly={lockStaticFields}
-                      aria-readonly={lockStaticFields || undefined}
-                      onChange={(event) => onField('category', event.target.value)}
-                      aria-invalid={isInvalid('content-category') || undefined}
-                      className={cn('h-10 w-full min-w-0 rounded-lg border bg-muted px-3 text-sm placeholder:text-muted-foreground focus-visible:outline-none', isInvalid('content-category') ? 'border-destructive ring-destructive/20 ring-2 hover:border-destructive focus-visible:border-destructive focus-visible:ring-destructive/30' : 'border-input hover:border-ring/60 focus-visible:border-ring focus-visible:ring-ring/40 focus-visible:ring-2', lockStaticFields && 'cursor-default opacity-70')}
-                    />
+                    <div className='flex items-center justify-between gap-2'>
+                      <Label htmlFor='content-category' className='text-sm font-medium'>
+                        Category
+                      </Label>
+                      <Switch
+                        id='toggle-show-category'
+                        aria-label={t('Show category label')}
+                        checked={draft.showCategory !== false}
+                        disabled={lockStaticFields}
+                        onCheckedChange={onShowCategory}
+                      />
+                    </div>
+                    {draft.showCategory !== false ? (
+                      <input
+                        id='content-category'
+                        placeholder={t('Category shown on the cover')}
+                        value={draft.category}
+                        maxLength={24}
+                        readOnly={lockStaticFields}
+                        aria-readonly={lockStaticFields || undefined}
+                        onChange={(event) => onField('category', event.target.value)}
+                        aria-invalid={isInvalid('content-category') || undefined}
+                        className={cn('h-10 w-full min-w-0 rounded-lg border bg-muted px-3 text-sm placeholder:text-muted-foreground focus-visible:outline-none', isInvalid('content-category') ? 'border-destructive ring-destructive/20 ring-2 hover:border-destructive focus-visible:border-destructive focus-visible:ring-destructive/30' : 'border-input hover:border-ring/60 focus-visible:border-ring focus-visible:ring-ring/40 focus-visible:ring-2', lockStaticFields && 'cursor-default opacity-70')}
+                      />
+                    ) : null}
                   </div>
 
                   <TextField
@@ -456,6 +462,8 @@ export const DetailStep = ({
                     value={draft.headline}
                     percent={draft.textStyle.cover_title}
                     baseFontSizePt={headlineFontPt}
+                    enabled={isSlideSlotEnabled(slide, 'headline')}
+                    onEnabledChange={(enabled) => onToggleSlideSlot(safeIndex, 'headline', enabled)}
                     onChange={(value) => onField('headline', value)}
                     onPercentChange={(percent) => onTextStyle('cover_title', percent)}
                     placeholder={t('Headline shown on the cover')}
@@ -471,6 +479,8 @@ export const DetailStep = ({
                     value={draft.opening}
                     percent={draft.textStyle.cover_opening}
                     baseFontSizePt={openingFontPt}
+                    enabled={isSlideSlotEnabled(slide, 'opening')}
+                    onEnabledChange={(enabled) => onToggleSlideSlot(safeIndex, 'opening', enabled)}
                     onChange={(value) => onField('opening', value)}
                     onPercentChange={(percent) => onTextStyle('cover_opening', percent)}
                     placeholder={t('One or two sentences under the headline')}
@@ -491,6 +501,8 @@ export const DetailStep = ({
                         value={slide?.headline ?? ''}
                         percent={draft.textStyle.slide_title}
                         baseFontSizePt={headlineFontPt}
+                        enabled={isSlideSlotEnabled(slide, 'headline')}
+                        onEnabledChange={(enabled) => onToggleSlideSlot(safeIndex, 'headline', enabled)}
                         onChange={(value) => slide && onSlideField(slide.id, 'headline', value)}
                         onPercentChange={(percent) => onTextStyle('slide_title', percent)}
                         placeholder={t('The conclusion this post leaves behind')}
@@ -506,6 +518,8 @@ export const DetailStep = ({
                         value={slide?.body ?? ''}
                         percent={draft.textStyle.cta_text}
                         baseFontSizePt={openingFontPt}
+                        enabled={isSlideSlotEnabled(slide, 'opening')}
+                        onEnabledChange={(enabled) => onToggleSlideSlot(safeIndex, 'opening', enabled)}
                         onChange={(value) => slide && onSlideField(slide.id, 'body', value)}
                         onPercentChange={(percent) => onTextStyle('cta_text', percent)}
                         placeholder={t('One or two sentences that close the story')}
@@ -523,6 +537,8 @@ export const DetailStep = ({
                         value={slide?.headline ?? ''}
                         percent={draft.textStyle.slide_title}
                         baseFontSizePt={headlineFontPt}
+                        enabled={isSlideSlotEnabled(slide, 'headline')}
+                        onEnabledChange={(enabled) => onToggleSlideSlot(safeIndex, 'headline', enabled)}
                         onChange={(value) => slide && onSlideField(slide.id, 'headline', value)}
                         onPercentChange={(percent) => onTextStyle('slide_title', percent)}
                         placeholder={t('Short headline for this slide')}
@@ -538,6 +554,8 @@ export const DetailStep = ({
                         value={slide?.body ?? ''}
                         percent={draft.textStyle.slide_body}
                         baseFontSizePt={openingFontPt}
+                        enabled={isSlideSlotEnabled(slide, 'opening')}
+                        onEnabledChange={(enabled) => onToggleSlideSlot(safeIndex, 'opening', enabled)}
                         onChange={(value) => slide && onSlideField(slide.id, 'body', value)}
                         onPercentChange={(percent) => onTextStyle('slide_body', percent)}
                         placeholder={t('A sentence or two that explains this point')}
@@ -548,6 +566,23 @@ export const DetailStep = ({
                   )}
                 </>
               )}
+
+              {slideTemplateEnabled && slot('handle') ? (
+                <div className='flex items-center justify-between gap-2'>
+                  <Label htmlFor={`toggle-show-handle-${safeIndex}`} className='min-w-0 truncate text-sm font-medium'>
+                    {t('Handle')}
+                    <span className='text-muted-foreground ml-1.5 text-xs font-normal'>
+                      {displayAccountHandle(draft.accountName)}
+                    </span>
+                  </Label>
+                  <Switch
+                    id={`toggle-show-handle-${safeIndex}`}
+                    aria-label={t('Show account handle')}
+                    checked={isSlideSlotEnabled(slide, 'handle')}
+                    onCheckedChange={(enabled) => onToggleSlideSlot(safeIndex, 'handle', enabled)}
+                  />
+                </div>
+              ) : null}
 
               {slideTemplateEnabled ? (() => {
                 const activeSlideSource = slideNewsSource(draft, safeIndex, newsSource)
@@ -610,7 +645,7 @@ export const DetailStep = ({
                 <input
                   type='checkbox'
                   checked={draft.creditInCaption}
-                  disabled={!newsSource || !draft.showSource}
+                  disabled={!newsSource}
                   onChange={(event) => onCreditInCaption(event.target.checked)}
                   className='accent-primary size-4'
                 />

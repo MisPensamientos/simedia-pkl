@@ -8,7 +8,6 @@ import {
   LinkSimpleIcon,
   MapPinIcon,
   NewspaperIcon,
-  NotePencilIcon,
   SpinnerGapIcon,
   XIcon
 } from '@phosphor-icons/react'
@@ -25,7 +24,6 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { ScrollArea } from '@/components/ui/scroll-area'
-import { Textarea } from '@/components/ui/textarea'
 import { useLocale } from '@/components/LocaleProvider'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { MAX_SLIDES, clampSlideCount } from '@/lib/ai-process'
@@ -112,8 +110,6 @@ export const CreatePickDialog = ({
   slideCount,
   imageStyle,
   showImageStyle = true,
-  customInstructions,
-  onCustomInstructionsChange,
   onSlideCountChange,
   onImageStyleChange,
   onKindChange,
@@ -134,8 +130,6 @@ export const CreatePickDialog = ({
   imageStyle: string
   /** Hidden when the operator chose Google Images instead of AI-generated artwork. */
   showImageStyle?: boolean
-  customInstructions: string
-  onCustomInstructionsChange: (value: string) => void
   onSlideCountChange: (count: number) => void
   onImageStyleChange: (value: string) => void
   onKindChange: (kind: ReferenceKind) => void
@@ -163,7 +157,6 @@ export const CreatePickDialog = ({
 
     return initial
   })
-  const [showInstructions, setShowInstructions] = useState(customInstructions.trim() !== '')
   const [targetChoice, setTargetChoice] = useState<string | 'all'>(() =>
     selectedAccounts.length > 1 ? 'all' : (selectedAccounts[0]?.id ?? 'all')
   )
@@ -535,17 +528,6 @@ export const CreatePickDialog = ({
             />
           </label>
 
-          <Button
-            type='button'
-            variant={showInstructions || customInstructions.trim() !== '' ? 'secondary' : 'ghost'}
-            size='sm'
-            className='h-8 gap-1.5 px-2 text-xs'
-            onClick={() => setShowInstructions((value) => !value)}
-          >
-            <NotePencilIcon aria-hidden='true' className='size-3.5' />
-            {t('Instructions')}
-          </Button>
-
           {activeKind !== 'url' ? (
             <Button type='button' variant='ghost' size='sm' className='h-8 gap-1.5 px-2 text-sm' disabled={refreshing} onClick={() => void refresh()}>
               <ArrowsClockwiseIcon aria-hidden='true' className={cn('size-4', refreshing && 'animate-spin motion-reduce:animate-none')} />
@@ -554,19 +536,6 @@ export const CreatePickDialog = ({
           ) : null}
         </div>
       </div>
-
-      {showInstructions ? (
-        <div className='border-border bg-muted/30 shrink-0 border-b px-4 py-2.5 md:px-5'>
-          <Textarea
-            value={customInstructions}
-            onChange={(event) => onCustomInstructionsChange(event.target.value)}
-            maxLength={1000}
-            rows={2}
-            placeholder={t('Optional instructions for AI (tone, angle, focus)…')}
-            className='min-h-0 resize-none text-xs'
-          />
-        </div>
-      ) : null}
 
       {activeKind !== 'url' ? (
         <div className='border-border flex min-h-11 shrink-0 flex-wrap items-center justify-between gap-2 border-b px-4 py-1.5 md:px-5'>

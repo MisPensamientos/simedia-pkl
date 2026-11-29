@@ -739,5 +739,8 @@ export const idDictionary = {
     'Cari kata kunci, atau tempel tautan http(s):// untuk membuat konten…',
   '1 account': '1 akun',
   '{count} accounts': '{count} akun',
-  Other: 'Lainnya'
+  Other: 'Lainnya',
+  'Show category label': 'Tampilkan label kategori',
+  'Show account handle': 'Tampilkan handle akun',
+  Handle: 'Handle'
 } as const

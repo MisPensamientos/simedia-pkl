@@ -8,7 +8,9 @@ test('the copy prompt asks for a structured, self-contained caption', function (
     $prompt = ContentCopyPrompt::system();
 
     expect($prompt)->toContain('600 to 1400 characters')
-        ->and($prompt)->toContain('📌 ')
+        ->and($prompt)->toContain('• ')
+        ->and($prompt)->toContain('Never use emojis or emoticons anywhere in the caption.')
+        ->and($prompt)->not->toContain('📌 ')
         ->and($prompt)->toContain('blank line')
         ->and($prompt)->toContain('open question')
         ->and($prompt)->toContain('must make sense without the slides')
@@ -36,4 +38,11 @@ test('the prompt asks for sentence case and a filled cover', function () {
     expect(ContentCopyPrompt::system())
         ->toContain('Indonesian sentence case')
         ->toContain('every slide, including the cover, needs a body');
+});
+
+test('sanitizeCaption replaces leading list emojis with bullets and strips inline emojis', function () {
+    $raw = "Paragraf pembuka berita 🔥 hari ini.\n\n📌 Fakta pertama tercatat di Bandung.\n✅ Fakta kedua juga penting.\n\nApakah kamu setuju? 🤔";
+
+    expect(ContentCopyPrompt::sanitizeCaption($raw))
+        ->toBe("Paragraf pembuka berita hari ini.\n\n• Fakta pertama tercatat di Bandung.\n• Fakta kedua juga penting.\n\nApakah kamu setuju?");
 });

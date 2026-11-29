@@ -6,6 +6,8 @@
  * `narvia-default` value because it is a contract value, not a brand name.
  */
 
+import type { SlotKey } from '@/types/template-config'
+
 export type ContentStatus = 'Draft' | 'Published'
 
 export type ContentType = 'Reels' | 'Single Image' | 'Carousel' | 'Story'
@@ -33,6 +35,7 @@ export type ContentVersion = {
    */
   supporting_text?: string | null
   cover_category?: string | null
+  show_category?: boolean
   cover_handle?: string | null
   photo_credit?: string | null
   show_source?: boolean
@@ -51,6 +54,7 @@ export type ContentVersion = {
   slide_cover_selected?: (boolean | null)[]
   slide_template_overlays?: (string | null)[]
   slide_template_enabled?: (boolean | null)[] | null
+  slide_hidden_slots?: (SlotKey[] | null)[] | null
 }
 
 export type ContentTarget = {

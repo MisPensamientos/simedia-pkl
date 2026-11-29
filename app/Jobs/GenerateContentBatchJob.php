@@ -13,6 +13,7 @@ use App\Models\ContentBatch;
 use App\Models\ContentBatchItem;
 use App\Models\ContentVersion;
 use App\Services\Ai\GoogleAiTextGenerator;
+use App\Services\Content\ContentCopyPrompt;
 use App\Services\Content\CtaCopy;
 use App\Services\Content\GeneratedCopyNormalizer;
 use App\Services\ImageGeneration\CloudflareImageGenerator;
@@ -535,7 +536,7 @@ class GenerateContentBatchJob implements ShouldQueue
 
             try {
                 $headline = $this->text($output['headline'] ?? null, 'headline');
-                $caption = $this->text($output['caption'] ?? null, 'caption');
+                $caption = ContentCopyPrompt::sanitizeCaption($this->text($output['caption'] ?? null, 'caption'));
                 $opening = $this->text($output['supporting_text'] ?? null, 'supporting_text');
                 $category = mb_substr((string) ($output['cover_category'] ?? 'NEWS'), 0, 24);
                 $hashtags = $this->tags($output['hashtags'] ?? [], $caption, $headline, $category);

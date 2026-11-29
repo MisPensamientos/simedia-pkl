@@ -17,6 +17,7 @@ import type {
   WizardStep
 } from '@/types/wizard'
 import type { Content, InstagramPost, NarviaTemplate, NewsItem } from '@/types/narvia-types'
+import type { SlotKey } from '@/types/template-config'
 import { VIDEO_INPUT_MAX_SECONDS, VIDEO_MIN_SECONDS, videoMaxSeconds } from '@/lib/video-limits'
 import { resolveRoleTemplateConfig } from '@/lib/template-role-config'
 import type { TemplateRole } from '@/components/simedia/wizard/TemplateSlide'
@@ -567,6 +568,7 @@ export const draftFromContent = (content: Content, accountHandle: string): Parti
     accountName: accountHandle,
     title: content.title,
     category: version?.cover_category ?? '',
+    showCategory: version?.show_category ?? true,
     headline: version?.headline?.trim() || content.title,
     opening: version?.supporting_text ?? '',
     caption: version?.caption ?? '',
@@ -584,7 +586,10 @@ export const draftFromContent = (content: Content, accountHandle: string): Parti
       body: version?.slide_bodies?.[index]?.trim() || slide.body,
       templateEnabled: version?.slide_template_enabled?.[index] !== false,
       showSource: version?.slide_show_source?.[index] ?? version?.show_source ?? false,
-      source: version?.slide_sources?.[index]?.trim() || null
+      source: version?.slide_sources?.[index]?.trim() || null,
+      hiddenSlots: Array.isArray(version?.slide_hidden_slots?.[index])
+        ? [...(version.slide_hidden_slots[index] ?? [])]
+        : []
     })),
     templateId: content.targets?.[0]?.template_id ?? null,
     textStyle: normalizeTextStyle(content.text_style),
@@ -649,6 +654,12 @@ export const isSlideShowSource = (draft: Pick<WizardDraft, 'showSource' | 'slide
   return draft.showSource
 }
 
+export const slideHiddenSlots = (slide: Pick<WizardSlide, 'hiddenSlots'> | undefined | null): SlotKey[] =>
+  Array.isArray(slide?.hiddenSlots) ? slide.hiddenSlots : []
+
+export const isSlideSlotEnabled = (slide: Pick<WizardSlide, 'hiddenSlots'> | undefined | null, key: SlotKey): boolean =>
+  !slideHiddenSlots(slide).includes(key)
+
 export const slideNewsSource = (
   draft: Pick<WizardDraft, 'newsSource' | 'slides'>,
   slideIndex: number,
@@ -681,6 +692,7 @@ export const renderFingerprint = (
     headline: draft.headline,
     opening: draft.opening,
     category: draft.category,
+    showCategory: draft.showCategory,
     caption: draft.caption,
     hashtags: draft.hashtags,
     newsSource,
@@ -701,7 +713,8 @@ export const renderFingerprint = (
       body: slide.body,
       templateEnabled: isSlideTemplateEnabled(slide),
       showSource: isSlideShowSource(draft, index),
-      source: slideNewsSource(draft, index, newsSource)
+      source: slideNewsSource(draft, index, newsSource),
+      hiddenSlots: slideHiddenSlots(slide)
     }))
   })
 
@@ -735,7 +748,7 @@ export const buildSavePayload = (
   const slideSources = Array.from({ length: totalSlides }, (_, index) => slides[index]?.source?.trim() || null)
   const anyShowSource = slideShowSource.some(Boolean)
   const lines = creditLines({
-    showSource: anyShowSource,
+    showSource: draft.creditInCaption,
     newsSource: resolvedSource
   })
   const caption = draft.creditInCaption
@@ -748,7 +761,7 @@ export const buildSavePayload = (
     title: text(draft.title),
     content_type: draft.format,
     aspect: draft.aspect,
-    headline: text(draft.headline),
+    headline: text(draft.headline).trim() !== '' ? text(draft.headline) : text(draft.title),
     caption,
     hashtags: parseHashtags(text(draft.hashtags)),
     media_url: coverUrl,
@@ -758,6 +771,7 @@ export const buildSavePayload = (
     image_style: draft.imageStyle,
     supporting_text: text(draft.opening) || null,
     cover_category: text(draft.category) || null,
+    show_category: draft.showCategory !== false,
     cover_handle: accountHandleForPayload(text(draft.accountName)),
     photo_credit: null,
     show_source: anyShowSource,
@@ -782,6 +796,7 @@ export const buildSavePayload = (
       media.kind === 'video' ? media.coverSelected === true : null
     ),
     slide_template_enabled: slides.map((slide) => isSlideTemplateEnabled(slide)),
+    slide_hidden_slots: slides.map((slide) => slideHiddenSlots(slide)),
     draft_ready: true
   }
 }

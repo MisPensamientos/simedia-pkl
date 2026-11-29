@@ -26,11 +26,6 @@ const placeholders = (inner: string): SlotKey[] =>
 const onlyPlaceholders = (inner: string): boolean =>
   inner.replace(/\{\{\s*(category|headline|opening|handle|source)\s*\}\}/gi, '').trim() === ''
 
-const addStyle = (attributes: string, style: string): string =>
-  /\bstyle\s*=/.test(attributes)
-    ? attributes.replace(/\bstyle\s*=\s*"([^"]*)"/i, (_match, current: string) => `style="${current}${current.endsWith(';') ? '' : ';'}${style}"`)
-    : `${attributes} style="${style}"`
-
 /** Substitute the trusted placeholders with escaped slide text. */
 export const renderCustomTemplateHtml = (
   html: string,
@@ -65,13 +60,7 @@ export const renderCustomTemplateHtml = (
       const hidden = keys.filter((key) => hiddenSlots.includes(key))
 
       if (hidden.length === keys.length && onlyPlaceholders(inner)) {
-        let nextAttributes = attributes
-
-        if (! /\bdata-slot\s*=/.test(nextAttributes)) {
-          nextAttributes += ` data-slot="${keys[0]}"`
-        }
-
-        return `<${tag}${addStyle(nextAttributes, 'visibility:hidden;pointer-events:none;')} data-slot-hidden="true">${inner}</${tag}>`
+        return ''
       }
 
       if (keys.every((key) => (values[key] ?? '').trim() === '') && onlyPlaceholders(inner)) {
@@ -103,10 +92,6 @@ export const renderCustomTemplateHtml = (
 
       if (! /\bdata-slot\s*=/.test(nextOuter)) {
         nextOuter += ` data-slot="${key}"`
-      }
-
-      if (/data-slot-hidden="true"/i.test(innerAttributes)) {
-        nextOuter = addStyle(nextOuter, 'visibility:hidden;pointer-events:none;')
       }
 
       const innerWithoutSlot = innerAttributes.replace(/\s*data-slot="category"|\s*data-slot="headline"|\s*data-slot="opening"|\s*data-slot="handle"|\s*data-slot="source"/i, '')

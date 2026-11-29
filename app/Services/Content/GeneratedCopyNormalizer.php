@@ -208,7 +208,7 @@ final class GeneratedCopyNormalizer
 
     private function trimCaption(string $caption): string
     {
-        $caption = trim($caption);
+        $caption = ContentCopyPrompt::sanitizeCaption($caption);
 
         if (mb_strlen($caption) <= 2200) {
             return $caption;

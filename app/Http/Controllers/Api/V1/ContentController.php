@@ -237,9 +237,14 @@ class ContentController extends Controller
             'user_edited' => true,
         ];
 
-        foreach (['supporting_text', 'cover_category', 'cover_handle', 'photo_credit', 'show_source', 'slide_show_source', 'slide_sources', 'credit_in_caption', 'slide_headlines', 'slide_bodies', 'slide_media_urls', 'slide_framings', 'slide_media_types', 'slide_clips', 'slide_audio', 'slide_covers', 'slide_cover_selected', 'slide_template_overlays', 'slide_template_enabled'] as $element) {
+        foreach (['supporting_text', 'cover_category', 'show_category', 'cover_handle', 'photo_credit', 'show_source', 'slide_show_source', 'slide_sources', 'credit_in_caption', 'slide_headlines', 'slide_bodies', 'slide_media_urls', 'slide_framings', 'slide_media_types', 'slide_clips', 'slide_audio', 'slide_covers', 'slide_cover_selected', 'slide_template_overlays', 'slide_template_enabled', 'slide_hidden_slots'] as $element) {
             if (array_key_exists($element, $validated)) {
-                $payload[$element] = $this->normalizeEmptySlots($validated[$element]);
+                $payload[$element] = $element === 'slide_hidden_slots' && is_array($validated[$element])
+                    ? array_map(
+                        static fn (mixed $slots): array => is_array($slots) ? array_values($slots) : [],
+                        $validated[$element],
+                    )
+                    : $this->normalizeEmptySlots($validated[$element]);
             }
         }
 

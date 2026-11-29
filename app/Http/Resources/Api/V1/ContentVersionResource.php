@@ -34,9 +34,9 @@ class ContentVersionResource extends JsonResource
         ];
 
         $optional = [
-            'supporting_text', 'cover_category', 'cover_handle', 'photo_credit', 'show_source', 'slide_show_source', 'slide_sources', 'credit_in_caption', 'slide_headlines',
+            'supporting_text', 'cover_category', 'show_category', 'cover_handle', 'photo_credit', 'show_source', 'slide_show_source', 'slide_sources', 'credit_in_caption', 'slide_headlines',
             'slide_bodies', 'slide_media_urls', 'slide_framings',
-            'slide_visual_briefs', 'slide_media_types', 'slide_clips', 'slide_audio', 'slide_covers', 'slide_cover_selected', 'slide_template_overlays', 'slide_template_enabled',
+            'slide_visual_briefs', 'slide_media_types', 'slide_clips', 'slide_audio', 'slide_covers', 'slide_cover_selected', 'slide_template_overlays', 'slide_template_enabled', 'slide_hidden_slots',
         ];
 
         foreach ($optional as $key) {

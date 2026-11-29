@@ -3,6 +3,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Slider } from '@/components/ui/slider'
+import { Switch } from '@/components/ui/switch'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { ptToTextStylePercent, textStylePt, textStylePtRange } from '@/lib/text-style'
 import { cn } from '@/lib/utils'
@@ -37,6 +38,8 @@ export const TextField = ({
   rewriteBusy = false,
   canHook = false,
   canShorten = false,
+  enabled = true,
+  onEnabledChange,
   className,
   baseFontSizePt = null
 }: {
@@ -73,6 +76,9 @@ export const TextField = ({
   rewriteBusy?: boolean
   canHook?: boolean
   canShorten?: boolean
+  /** When false, hides the input and size slider so the slot can be turned off per slide. */
+  enabled?: boolean
+  onEnabledChange?: (enabled: boolean) => void
   className?: string
   /** The template role's own font size in pt, when it declares one. */
   baseFontSizePt?: number | null
@@ -109,84 +115,100 @@ export const TextField = ({
 
   return (
     <div className={cn('flex flex-col gap-2', className)}>
-      <div className='flex flex-wrap items-start justify-between gap-2'>
+      <div className='flex flex-wrap items-center justify-between gap-2'>
         <Label htmlFor={id} className='min-w-0 text-sm font-medium break-words whitespace-normal'>
           {label}
           {hint ? <span className='text-muted-foreground text-xs font-normal'>{hint}</span> : null}
         </Label>
 
-        {onHook || onShorten ? (
-          <div className='flex shrink-0 items-center gap-1'>
-            {onHook && canHook ? (
-              <Button
-                type='button'
-                variant='ghost'
-                size='xs'
-                disabled={rewriteBusy}
-                onClick={onHook}
-              >
-                {rewriting === 'hook' ? 'Making hook…' : 'Hook'}
-              </Button>
-            ) : null}
-            {onShorten && canShorten ? (
-              <Button
-                type='button'
-                variant='ghost'
-                size='xs'
-                disabled={rewriteBusy}
-                onClick={onShorten}
-              >
-                {rewriting === 'shorten' ? 'Shortening…' : 'Shorten'}
-              </Button>
-            ) : null}
-          </div>
-        ) : null}
+        <div className='flex shrink-0 items-center gap-1.5'>
+          {enabled && (onHook || onShorten) ? (
+            <div className='flex shrink-0 items-center gap-1'>
+              {onHook && canHook ? (
+                <Button
+                  type='button'
+                  variant='ghost'
+                  size='xs'
+                  disabled={rewriteBusy}
+                  onClick={onHook}
+                >
+                  {rewriting === 'hook' ? 'Making hook…' : 'Hook'}
+                </Button>
+              ) : null}
+              {onShorten && canShorten ? (
+                <Button
+                  type='button'
+                  variant='ghost'
+                  size='xs'
+                  disabled={rewriteBusy}
+                  onClick={onShorten}
+                >
+                  {rewriting === 'shorten' ? 'Shortening…' : 'Shorten'}
+                </Button>
+              ) : null}
+            </div>
+          ) : null}
+
+          {onEnabledChange ? (
+            <Switch
+              id={`${id}-enabled`}
+              aria-label={`Show ${label}`}
+              checked={enabled}
+              disabled={readOnly}
+              onCheckedChange={onEnabledChange}
+            />
+          ) : null}
+        </div>
       </div>
 
-      {scrollable ? <ScrollArea className={cn('h-[10rem]', scrollAreaClassName)}>{textarea}</ScrollArea> : textarea}
+      {enabled ? (
+        <>
+          {scrollable ? <ScrollArea className={cn('h-[10rem]', scrollAreaClassName)}>{textarea}</ScrollArea> : textarea}
 
-      {showSize && (
-        <div className='flex flex-col gap-1.5'>
-          <div className='flex items-center justify-between gap-2'>
-            <Label htmlFor={sizeId} className='text-muted-foreground text-xs font-normal'>
-              Font size (pt)
-            </Label>
-            <Input
-              id={sizeId}
-              type='number'
-              min={range.min}
-              max={range.max}
-              value={fontPt}
-              disabled={readOnly}
-              onChange={(event) => {
-                const nextPt = Number(event.target.value)
+          {showSize && (
+            <div className='flex flex-col gap-1.5'>
+              <div className='flex items-center justify-between gap-2'>
+                <Label htmlFor={sizeId} className='text-muted-foreground text-xs font-normal'>
+                  Font size (pt)
+                </Label>
+                <Input
+                  id={sizeId}
+                  type='number'
+                  min={range.min}
+                  max={range.max}
+                  value={fontPt}
+                  disabled={readOnly}
+                  onChange={(event) => {
+                    const nextPt = Number(event.target.value)
 
-                if (Number.isFinite(nextPt)) {
-                  onPercentChange(ptToTextStylePercent(fieldKey, nextPt, baseFontSizePt))
-                }
-              }}
-              className='h-8 w-20 font-mono text-xs tabular-nums'
-            />
-          </div>
+                    if (Number.isFinite(nextPt)) {
+                      onPercentChange(ptToTextStylePercent(fieldKey, nextPt, baseFontSizePt))
+                    }
+                  }}
+                  className='h-8 w-20 font-mono text-xs tabular-nums'
+                />
+              </div>
 
-          <Slider
-            value={[fontPt]}
-            min={range.min}
-            max={range.max}
-            step={1}
-            disabled={readOnly}
-            onValueChange={(next) => {
-              const first = Array.isArray(next) ? next[0] : next
+              <Slider
+                value={[fontPt]}
+                min={range.min}
+                max={range.max}
+                step={1}
+                disabled={readOnly}
+                onValueChange={(next) => {
+                  const first = Array.isArray(next) ? next[0] : next
 
-              if (typeof first === 'number') {
-                onPercentChange(ptToTextStylePercent(fieldKey, first, baseFontSizePt))
-              }
-            }}
-            aria-label={`${label} font size in pt`}
-            className='w-full min-w-0'
-          />
-        </div>
-      )}
+                  if (typeof first === 'number') {
+                    onPercentChange(ptToTextStylePercent(fieldKey, first, baseFontSizePt))
+                  }
+                }}
+                aria-label={`${label} font size in pt`}
+                className='w-full min-w-0'
+              />
+            </div>
+          )}
+        </>
+      ) : null}
     </div>
   )
 }

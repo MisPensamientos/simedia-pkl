@@ -3,7 +3,7 @@ import type { CSSProperties, RefObject } from 'react'
 
 import { ArrowRightIcon, BellIcon, BookmarkSimpleIcon, PaperPlaneTiltIcon } from '@phosphor-icons/react'
 
-import { renderCustomTemplateHtml, type SlotOffset } from '@/lib/custom-template-render'
+import { renderCustomTemplateHtml, type SlotKey, type SlotOffset } from '@/lib/custom-template-render'
 import { resolveRoleTemplateConfig } from '@/lib/template-role-config'
 import {
   TEXT_LABEL_TARGETS,
@@ -36,7 +36,7 @@ const REELS_BOTTOM_SAFE = '22%'
 const FONT_FAMILY = 'var(--font-template), ui-sans-serif, system-ui, sans-serif'
 const DEFAULT_CONTENT_BODY = 'Penjelasan singkat agar poin ini mudah diikuti.'
 const SLOT_KEYS = ['category', 'headline', 'opening', 'handle', 'source'] as const
-const SLOT_CSS = '.simedia-tpl-overlay { background: transparent !important; border: none !important; padding: 0 !important; font-size: 1cqw; line-height: 1; }\n' + SLOT_KEYS.map((key) => `.simedia-tpl-overlay [data-slot="${key}"] { translate: var(--slot-${key}-x, 0cqw) var(--slot-${key}-y, 0cqw) !important; }`).join('\n') + '\n.simedia-tpl-overlay span[data-slot] { display: inline-block; }\n.simedia-tpl-overlay [data-slot-hidden="true"] { visibility: hidden; pointer-events: none; }'
+const SLOT_CSS = '.simedia-tpl-overlay { background: transparent !important; border: none !important; padding: 0 !important; font-size: 1cqw; line-height: 1; }\n' + SLOT_KEYS.map((key) => `.simedia-tpl-overlay [data-slot="${key}"] { translate: var(--slot-${key}-x, 0cqw) var(--slot-${key}-y, 0cqw) !important; }`).join('\n') + '\n.simedia-tpl-overlay span[data-slot] { display: inline-block; }\n.simedia-tpl-overlay [data-slot-hidden="true"] { display: none !important; }'
 
 export type TemplateRole = 'cover' | 'content' | 'cta' | 'single'
 
@@ -51,6 +51,8 @@ export type TemplateSlideProps = {
   onSelectTarget?: (target: StyleTargetKey | null) => void
   slideIndex?: number
   slideCount?: number
+  showCategory?: boolean
+  hiddenSlots?: SlotKey[]
   showSource?: boolean
   newsSource?: string | null
   /**
@@ -334,12 +336,14 @@ const CreditLines = ({ lines, className }: { lines: string[]; className?: string
 const InstaDeckCard = ({
   role,
   title,
+  showTitle = true,
   body,
   handle,
   t
 }: {
   role: TemplateRole
   title: string
+  showTitle?: boolean
   body: string
   handle: string
   t: Tokens
@@ -370,12 +374,14 @@ const InstaDeckCard = ({
         className='absolute flex flex-col overflow-hidden bg-white p-[4.5cqw] text-black'
         style={cardStyle}
       >
-        <p
-          className='mt-[2cqw] break-words font-semibold'
-          style={{ fontSize: titleSize, lineHeight: 1.02, letterSpacing: '-0.035em', margin: 0, textWrap: 'balance' }}
-        >
-          {title || (isClosing ? 'Kesimpulan' : 'Judul utama')}
-        </p>
+        {showTitle ? (
+          <p
+            className='mt-[2cqw] break-words font-semibold'
+            style={{ fontSize: titleSize, lineHeight: 1.02, letterSpacing: '-0.035em', margin: 0, textWrap: 'balance' }}
+          >
+            {title || (isClosing ? 'Kesimpulan' : 'Judul utama')}
+          </p>
+        ) : null}
 
         {role === 'content' && body ? (
           <p
@@ -410,10 +416,12 @@ const InstaDeckCard = ({
 
 const ClosingPanel = ({
   title,
+  showTitle = true,
   body,
   t
 }: {
   title: string
+  showTitle?: boolean
   body: string
   t: Tokens
 }) => (
@@ -422,19 +430,21 @@ const ClosingPanel = ({
     style={{ padding: `0 ${SIDE_INSET} 7%`, gap: t.ctaButtonGap }}
   >
     <div style={{ display: 'flex', flexDirection: 'column', gap: t.summaryGap }}>
-      <p
-        className='font-extrabold break-words'
-        style={{
-          color: 'var(--template-ink)',
-          fontSize: t.contentTitleFont,
-          lineHeight: 1.05,
-          letterSpacing: '-0.04em',
-          margin: 0,
-          textWrap: 'balance'
-        }}
-      >
-        {title || 'Kesimpulan'}
-      </p>
+      {showTitle ? (
+        <p
+          className='font-extrabold break-words'
+          style={{
+            color: 'var(--template-ink)',
+            fontSize: t.contentTitleFont,
+            lineHeight: 1.05,
+            letterSpacing: '-0.04em',
+            margin: 0,
+            textWrap: 'balance'
+          }}
+        >
+          {title || 'Kesimpulan'}
+        </p>
+      ) : null}
       {body ? (
         <p
           className='break-words text-white'
@@ -564,6 +574,8 @@ export const TemplateSlide = ({
   onElementStyleChange,
   selectedTarget = null,
   onSelectTarget,
+  showCategory = true,
+  hiddenSlots = [],
   showSource = false,
   newsSource,
   accent,
@@ -685,27 +697,32 @@ export const TemplateSlide = ({
     ...(footerBackground ? { '--template-footer-bg': footerBackground } : {})
   } as CSSProperties
 
+  const hideHeadline = hiddenSlots.includes('headline')
+  const hideOpening = hiddenSlots.includes('opening')
+  const hideHandle = hiddenSlots.includes('handle')
+
   const customHtml = useMemo(() => {
     if (activeConfig === null || activeConfig.html === '') {
       return ''
     }
 
     return renderCustomTemplateHtml(activeConfig.html, {
-      category: activeConfig.slots.category === false ? '' : category,
-      headline: title,
-      opening: body ?? '',
-      handle: activeConfig.slots.handle === false ? '' : handle,
+      category: activeConfig.slots.category === false || !showCategory ? '' : category,
+      headline: activeConfig.slots.headline === false || hideHeadline ? '' : title,
+      opening: activeConfig.slots.opening === false || hideOpening ? '' : (body ?? ''),
+      handle: activeConfig.slots.handle === false || hideHandle ? '' : handle,
       source: activeConfig.slots.source === false || !showSource ? '' : formatSourceBadge(newsSource)
     }, [
-      ...(activeConfig.slots.headline === false ? ['headline' as const] : []),
-      ...(activeConfig.slots.opening === false ? ['opening' as const] : [])
+      ...(activeConfig.slots.headline === false || hideHeadline ? ['headline' as const] : []),
+      ...(activeConfig.slots.opening === false || hideOpening ? ['opening' as const] : [])
     ])
-  }, [activeConfig?.html, activeConfig?.slots.category, activeConfig?.slots.headline, activeConfig?.slots.opening, activeConfig?.slots.handle, activeConfig?.slots.source, category, title, body, handle, showSource, newsSource])
+  }, [activeConfig?.html, activeConfig?.slots.category, activeConfig?.slots.headline, activeConfig?.slots.opening, activeConfig?.slots.handle, activeConfig?.slots.source, category, showCategory, hideHeadline, hideOpening, hideHandle, title, body, handle, showSource, newsSource])
 
   const elementCss = buildCustomElementCss(activeConfig?.slotStyles)
   const offsetCss = buildCustomOffsetCss(activeConfig?.slotOffsets)
   const scopedCustomCss = useMemo(() => {
-    const raw = `${activeConfig?.css ?? ''}\n${SLOT_CSS}\n${offsetCss}\n${elementCss}`
+    const baseCss = (activeConfig?.css ?? '').replace(/\[data-role="cta"\]\s*\.tpl-source\s*\{\s*display\s*:\s*none\s*;?\s*\}/gi, '')
+    const raw = `${baseCss}\n${SLOT_CSS}\n${offsetCss}\n${elementCss}`
 
     return raw.replaceAll('.simedia-tpl-overlay', scopeSelector)
   }, [activeConfig?.css, offsetCss, elementCss, scopeSelector])
@@ -966,7 +983,7 @@ export const TemplateSlide = ({
             }}
           >
             <div className='flex max-w-[90%] flex-col gap-3' style={{ textAlign: customConfig.layout.textAlign }}>
-              {customConfig.slots.category ? (
+              {customConfig.slots.category && showCategory ? (
                 <span
                   className='w-fit rounded-full px-3 py-1 text-[1.8cqw] font-bold tracking-[0.08em] uppercase'
                   style={{ backgroundColor: customConfig.colors.tag, color: customConfig.colors.ink }}
@@ -974,7 +991,7 @@ export const TemplateSlide = ({
                   {category}
                 </span>
               ) : null}
-              {customConfig.slots.headline ? (
+              {customConfig.slots.headline && !hideHeadline ? (
                 <p
                   className='font-extrabold break-words'
                   style={{ color: customConfig.colors.ink, fontSize: `calc(${isContent ? t.contentTitleFont : t.titleFont} * var(--copy-fit, 1))`, lineHeight: 1.09 }}
@@ -982,7 +999,7 @@ export const TemplateSlide = ({
                   {title}
                 </p>
               ) : null}
-              {customConfig.slots.opening && body ? (
+              {customConfig.slots.opening && !hideOpening && body ? (
                 <p
                   className='break-words text-white'
                   style={{ fontSize: `calc(${isContent ? t.contentBodyFont : t.bodyFont} * var(--copy-fit, 1))`, lineHeight: 1.42 }}
@@ -990,7 +1007,7 @@ export const TemplateSlide = ({
                   {body}
                 </p>
               ) : null}
-              {customConfig.slots.handle ? (
+              {customConfig.slots.handle && !hideHandle ? (
                 <p className='text-[1.8cqw] font-medium tracking-[0.08em] uppercase' style={{ color: customConfig.colors.ink }}>
                   {handle}
                 </p>
@@ -1004,12 +1021,13 @@ export const TemplateSlide = ({
         <InstaDeckCard
           role={resolvedRole}
           title={title}
-          body={isContent ? (opening ?? '') : (isCta ? (opening ?? '') : '')}
-          handle={handle}
+          showTitle={!hideHeadline}
+          body={hideOpening ? '' : isContent ? (opening ?? '') : (isCta ? (opening ?? '') : '')}
+          handle={hideHandle ? '' : handle}
           t={t}
         />
       ) : isCta ? (
-        <ClosingPanel title={title} body={body ?? ''} t={t} />
+        <ClosingPanel title={title} showTitle={!hideHeadline} body={hideOpening ? '' : (body ?? '')} t={t} />
       ) : (
         <div
           className='relative z-10 grid h-full'
@@ -1032,24 +1050,26 @@ export const TemplateSlide = ({
               } as CSSProperties & { '--copy-fit': number }
             }
           >
-            {!isContent && <Tag t={t}>{category}</Tag>}
-            <p
-              className='w-full max-w-full font-extrabold break-words'
-              style={{
-                color: 'var(--template-ink)',
-                fontSize: `calc(${isContent ? t.contentTitleFont : t.titleFont} * var(--copy-fit, 1))`,
-                letterSpacing: isContent ? '-0.04em' : '-0.02em',
-                lineHeight: 1.09,
-                marginTop: isContent ? 0 : t.coverGap,
-                marginBottom: 0,
-                marginLeft: 0,
-                marginRight: 0,
-                textWrap: 'balance'
-              }}
-            >
-              {title}
-            </p>
-            {body && (
+            {!isContent && showCategory && <Tag t={t}>{category}</Tag>}
+            {!hideHeadline && (
+              <p
+                className='w-full max-w-full font-extrabold break-words'
+                style={{
+                  color: 'var(--template-ink)',
+                  fontSize: `calc(${isContent ? t.contentTitleFont : t.titleFont} * var(--copy-fit, 1))`,
+                  letterSpacing: isContent ? '-0.04em' : '-0.02em',
+                  lineHeight: 1.09,
+                  marginTop: isContent ? 0 : t.coverGap,
+                  marginBottom: 0,
+                  marginLeft: 0,
+                  marginRight: 0,
+                  textWrap: 'balance'
+                }}
+              >
+                {title}
+              </p>
+            )}
+            {!hideOpening && body && (
               <p
                 className='w-full max-w-full break-words text-white'
                 style={{
@@ -1071,7 +1091,7 @@ export const TemplateSlide = ({
           </div>
           <Footer
             label={resolvedRole === 'single' ? footerLabel : 'Geser'}
-            handle={handle}
+            handle={hideHandle ? '' : handle}
             t={t}
           />
         </div>

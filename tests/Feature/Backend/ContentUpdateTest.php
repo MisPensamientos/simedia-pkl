@@ -183,3 +183,62 @@ test('saving a draft preserves the target rendered media when the payload omits 
         ->and($target->rendered_video_url)->toBe('https://example.test/rendered.mp4')
         ->and($target->rendered_video_fingerprint)->toBe('fingerprint');
 });
+
+test('show_category false is persisted on the content version and returned by the resource', function () {
+    $user = User::factory()->create();
+    $account = InstagramAccount::factory()->for($user)->create();
+    $content = Content::factory()->for($user)->create();
+
+    $response = $this->actingAs($user)
+        ->patchJson("/api/v1/contents/{$content->id}", [
+            'title' => 'No label draft',
+            'content_type' => 'Single Image',
+            'aspect' => '4/5',
+            'headline' => 'Headline without category pill',
+            'caption' => 'Caption body',
+            'hashtags' => ['#news'],
+            'cover_category' => 'BERITA',
+            'show_category' => false,
+            'media_url' => 'https://example.test/cover.jpg',
+            'targets' => [[
+                'account_id' => $account->id,
+                'template_id' => 'simedia-carousel-instadeck',
+                'media_urls' => ['https://example.test/cover.jpg'],
+            ]],
+        ])
+        ->assertOk();
+
+    $version = $content->refresh()->versions()->latest('id')->firstOrFail();
+
+    expect($version->show_category)->toBeFalse()
+        ->and($response->json('data.versions.0.show_category'))->toBeFalse();
+});
+
+test('slide_hidden_slots is persisted per slide on the content version', function () {
+    $user = User::factory()->create();
+    $account = InstagramAccount::factory()->for($user)->create();
+    $content = Content::factory()->for($user)->create();
+
+    $response = $this->actingAs($user)
+        ->patchJson("/api/v1/contents/{$content->id}", [
+            'title' => 'Hidden slots draft',
+            'content_type' => 'Carousel',
+            'aspect' => '4/5',
+            'headline' => 'Cover headline',
+            'caption' => 'Caption body',
+            'hashtags' => ['#news'],
+            'slide_hidden_slots' => [['handle'], ['headline', 'opening']],
+            'media_url' => 'https://example.test/cover.jpg',
+            'targets' => [[
+                'account_id' => $account->id,
+                'template_id' => 'simedia-carousel-instadeck',
+                'media_urls' => ['https://example.test/cover.jpg', 'https://example.test/slide2.jpg'],
+            ]],
+        ])
+        ->assertOk();
+
+    $version = $content->refresh()->versions()->latest('id')->firstOrFail();
+
+    expect($version->slide_hidden_slots)->toBe([['handle'], ['headline', 'opening']])
+        ->and($response->json('data.versions.0.slide_hidden_slots'))->toBe([['handle'], ['headline', 'opening']]);
+});

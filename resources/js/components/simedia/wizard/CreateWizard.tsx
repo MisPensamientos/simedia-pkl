@@ -32,6 +32,7 @@ import { cn } from '@/lib/utils'
 import { captureVideoCover } from '@/lib/video'
 import type { ImportedMedia } from '@/hooks/use-media-scrape'
 import type { InstagramAccount, NarviaTemplate } from '@/types/narvia-types'
+import type { SlotKey } from '@/types/template-config'
 import type {
   MediaFraming,
   TextStyleKey,
@@ -84,6 +85,7 @@ const emptyDraft = (accountName: string, templateId: string | null): WizardDraft
   caption: '',
   hashtags: '',
   photoCredit: '',
+  showCategory: true,
   showSource: false,
   creditInCaption: false,
   imageStyle: null,
@@ -559,6 +561,35 @@ export const CreateWizard = ({ accounts, account, initialDraft, multiDrafts, isE
     setDraft((current) => ({ ...current, [field]: value }))
   }
 
+  const setShowCategory = (value: boolean) => {
+    setDirty(true)
+    setDraft((current) => ({ ...current, showCategory: value }))
+  }
+
+  const toggleSlideSlot = (slideIndex: number, slotKey: SlotKey, enabled: boolean) => {
+    setDirty(true)
+    setDraft((current) => {
+      const totalSlides = Math.max(1, current.media.length, current.slides.length)
+      const baseSlides = slidesFor(totalSlides, current.slides)
+      const slides = baseSlides.map((slide, idx) => {
+        if (idx !== slideIndex) {
+          return slide
+        }
+
+        const existing = Array.isArray(slide.hiddenSlots) ? slide.hiddenSlots : []
+        const nextHidden = enabled
+          ? existing.filter((key) => key !== slotKey)
+          : existing.includes(slotKey)
+            ? existing
+            : [...existing, slotKey]
+
+        return { ...slide, hiddenSlots: nextHidden }
+      })
+
+      return { ...current, slides }
+    })
+  }
+
   const setShowSource = (slideIndex: number, value: boolean) => {
     setDirty(true)
     setDraft((current) => {
@@ -569,15 +600,8 @@ export const CreateWizard = ({ accounts, account, initialDraft, multiDrafts, isE
         showSource: idx === slideIndex ? value : (slide.showSource ?? current.showSource)
       }))
       const anyEnabled = slides.some((slide) => slide.showSource === true)
-      const source = news.find((item) => String(item.id) === current.newsId)?.source ?? current.newsSource ?? null
-      const lines = creditLines({ showSource: true, newsSource: source })
-      const caption = current.creditInCaption
-        ? anyEnabled
-          ? appendCreditLines(current.caption, lines)
-          : removeCreditLines(current.caption, lines)
-        : current.caption
 
-      return { ...current, showSource: anyEnabled, slides, caption }
+      return { ...current, showSource: anyEnabled, slides }
     })
   }
 
@@ -585,7 +609,7 @@ export const CreateWizard = ({ accounts, account, initialDraft, multiDrafts, isE
     setDirty(true)
     setDraft((current) => {
       const source = news.find((item) => String(item.id) === current.newsId)?.source ?? current.newsSource ?? null
-      const lines = creditLines({ showSource: current.showSource, newsSource: source })
+      const lines = creditLines({ showSource: true, newsSource: source })
 
       return {
         ...current,
@@ -917,6 +941,8 @@ export const CreateWizard = ({ accounts, account, initialDraft, multiDrafts, isE
             onHashtags={(value) => patch({ hashtags: value })}
             onSlideField={setSlideField}
             onTextStyle={setTextStyle}
+            onShowCategory={setShowCategory}
+            onToggleSlideSlot={toggleSlideSlot}
             onShowSource={setShowSource}
             onCreditInCaption={setCreditInCaption}
             lockStaticFields={locksStaticFields(draft.templateId)}

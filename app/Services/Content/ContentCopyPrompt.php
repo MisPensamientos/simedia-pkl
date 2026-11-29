@@ -25,7 +25,8 @@ RULES;
     public const CAPTION_RULES = <<<'RULES'
 - The caption is the main text, not a summary of the slides: 600 to 1400 characters, at least four line breaks, blocks separated by a blank line.
 - Paragraph 1, two or three sentences: what happened, who did it, where and when, and the one figure that matters most.
-- Then three to five lines, each starting with "📌 " and carrying one different fact as a complete sentence.
+- Then three to five lines, each starting with "• " and carrying one different fact as a complete sentence.
+- Never use emojis or emoticons anywhere in the caption.
 - Then a closing paragraph of two or three sentences: what the news means for the reader or for the country.
 - Then one open question that invites a reply, one sentence, ending with a question mark.
 - The caption must make sense without the slides: every sentence carries its own actor or subject, and no pronoun points at something the reader cannot see.
@@ -82,5 +83,33 @@ Caption:
 
 {$cta}
 PROMPT;
+    }
+
+    /**
+     * Strips emojis from a generated caption while converting emoji-prefixed list lines (such as
+     * "📌 ...") into clean "• " bullet points.
+     */
+    public static function sanitizeCaption(string $caption): string
+    {
+        $emojiCluster = '(?:[\x{1F000}-\x{1FAFF}\x{2600}-\x{27BF}\x{FE0E}\x{FE0F}\x{200D}]+)';
+        $lines = preg_split('/\R/u', $caption) ?: [$caption];
+
+        $cleaned = array_map(static function (string $line) use ($emojiCluster): string {
+            $trimmed = ltrim($line);
+
+            if (preg_match('/^'.$emojiCluster.'\s*(.+)$/u', $trimmed, $matches) === 1) {
+                $body = preg_replace('/'.$emojiCluster.'/u', '', $matches[1]) ?? $matches[1];
+                $body = trim(preg_replace('/[ \t]{2,}/u', ' ', $body) ?? $body);
+
+                return $body !== '' ? '• '.$body : '';
+            }
+
+            $withoutEmoji = preg_replace('/'.$emojiCluster.'/u', '', $line) ?? $line;
+            $withoutEmoji = preg_replace('/[ \t]{2,}/u', ' ', $withoutEmoji) ?? $withoutEmoji;
+
+            return rtrim($withoutEmoji);
+        }, $lines);
+
+        return trim(implode("\n", $cleaned));
     }
 }

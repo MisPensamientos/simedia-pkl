@@ -6,6 +6,8 @@
  * mapping to a real endpoint stays a single function.
  */
 
+import type { SlotKey } from '@/types/template-config'
+
 export type ReferenceKind = 'news' | 'instagram' | 'url'
 
 export type WizardSourceMode = 'news' | 'instagram' | 'manual'
@@ -109,6 +111,8 @@ export type WizardSlide = {
   showSource?: boolean
   /** Optional per-slide source label (e.g. from URL media scrape); falls back to draft.newsSource. */
   source?: string | null
+  /** Template slots explicitly hidden on this slide (e.g. headline, opening, handle). */
+  hiddenSlots?: SlotKey[]
 }
 
 export type WizardVersion = {
@@ -144,6 +148,7 @@ export type WizardDraft = {
   accountName: string
   title: string
   category: string
+  showCategory: boolean
   format: WizardFormat
   aspect: WizardAspect
   slideCount: number
@@ -178,6 +183,7 @@ export type WizardSavePayload = {
   image_style: string | null
   supporting_text: string | null
   cover_category: string | null
+  show_category: boolean
   cover_handle: string | null
   photo_credit: string | null
   show_source: boolean
@@ -194,5 +200,6 @@ export type WizardSavePayload = {
   slide_covers: (string | null)[]
   slide_cover_selected: (boolean | null)[]
   slide_template_enabled: boolean[]
+  slide_hidden_slots: SlotKey[][]
   draft_ready: true
 }

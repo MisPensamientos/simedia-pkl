@@ -207,13 +207,13 @@ export const CreateSetupDialog = ({
     onStart({
       accounts: selectedAccounts,
       mode,
-      stance,
+      stance: hasPresetReference ? stance : 'neutral',
       kind,
       slideCount,
       scope,
       assignments: overrideAssignments ?? effectiveAssignments,
       imageStyle,
-      customInstructions
+      customInstructions: hasPresetReference ? customInstructions : ''
     })
   }
 
@@ -351,7 +351,7 @@ export const CreateSetupDialog = ({
                 onSelect={onModeChange}
               />
 
-              {mode === 'ai' || mode === 'google_image' ? (
+              {hasPresetReference && (mode === 'ai' || mode === 'google_image') ? (
                 <div className='border-border flex flex-col gap-3.5 border-t px-5 py-4'>
                   <div className='flex flex-col gap-1.5'>
                     <span className='text-muted-foreground text-xs font-medium'>{t('Angle / Stance')}</span>
@@ -440,8 +440,6 @@ export const CreateSetupDialog = ({
                 slideCount={slideCount}
                 imageStyle={imageStyle}
                 showImageStyle={mode === 'ai'}
-                customInstructions={customInstructions}
-                onCustomInstructionsChange={onCustomInstructionsChange}
                 onSlideCountChange={onSlideCountChange}
                 onImageStyleChange={onImageStyleChange}
                 onKindChange={onSourceChange}
