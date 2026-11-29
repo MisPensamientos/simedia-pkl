@@ -7,6 +7,7 @@ final readonly class ScrapedPostData
     /**
      * @param  list<string>  $hashtags
      * @param  list<string>  $imageUrls
+     * @param  list<array{type: 'image'|'video', url: string, cover_url: ?string}>  $mediaItems
      */
     public function __construct(
         public string $platform,
@@ -27,5 +28,6 @@ final readonly class ScrapedPostData
         public ?string $pendingCoverUrl = null,
         public ?string $pendingVideoUrl = null,
         public ?string $pendingVideoImportMode = null,
+        public array $mediaItems = [],
     ) {}
 }

@@ -38,17 +38,20 @@ const MODES: { value: CreateMode; label: string; description: string; icon: type
 export const CreateModeDialog = ({
   selected,
   multiAccount = false,
+  hideManual = false,
   onSelect
 }: {
   selected: CreateMode | null
   multiAccount?: boolean
+  hideManual?: boolean
   onSelect: (mode: CreateMode) => void
 }) => {
   const { t, tText } = useLocale()
+  const visibleModes = hideManual ? MODES.filter((mode) => mode.value !== 'manual') : MODES
 
   return (
   <ul className='border-border my-auto flex flex-col'>
-    {MODES.map((mode) => {
+    {visibleModes.map((mode) => {
       const disabled = !mode.available || (multiAccount && mode.value === 'manual')
       const active = selected === mode.value && !disabled
 

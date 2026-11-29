@@ -112,6 +112,50 @@ test('social search scopes serper organic query to the chosen platform', functio
         ->assertJsonPath('data.0.source', '@narvianews');
 });
 
+test('social search uses serper videos endpoint with thumbnails for video platforms', function () {
+    Http::fake([
+        'https://serper.test/videos' => Http::sequence()
+            ->push([
+                'videos' => [
+                    [
+                        'title' => 'Reel Instagram',
+                        'link' => 'https://www.instagram.com/reel/ABC123/',
+                        'snippet' => 'Cuplikan reel.',
+                        'imageUrl' => 'https://encrypted-tbn0.gstatic.com/images?q=tbn:ig1',
+                    ],
+                ],
+            ])
+            ->push([
+                'videos' => [
+                    [
+                        'title' => 'Video TikTok',
+                        'link' => 'https://www.tiktok.com/@warga/video/123456',
+                        'snippet' => 'Cuplikan TikTok.',
+                        'imageUrl' => 'https://encrypted-tbn0.gstatic.com/images?q=tbn:tt1',
+                    ],
+                ],
+            ]),
+    ]);
+
+    $user = User::factory()->create();
+
+    $this->actingAs($user)
+        ->postJson('/api/v1/search/references', [
+            'keyword' => 'haji isam',
+            'platform' => 'instagram',
+        ])
+        ->assertOk()
+        ->assertJsonPath('data.0.image_url', 'https://encrypted-tbn0.gstatic.com/images?q=tbn:ig1');
+
+    $this->actingAs($user)
+        ->postJson('/api/v1/search/references', [
+            'keyword' => 'haji isam',
+            'platform' => 'tiktok',
+        ])
+        ->assertOk()
+        ->assertJsonPath('data.0.image_url', 'https://encrypted-tbn0.gstatic.com/images?q=tbn:tt1');
+});
+
 test('all platform search prioritizes articles before social posts', function () {
     Http::fake([
         'https://serper.test/news' => Http::response([

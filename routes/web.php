@@ -8,7 +8,6 @@ use App\Http\Controllers\Simedia\DashboardController;
 use App\Http\Controllers\Simedia\LogController;
 use App\Http\Controllers\Simedia\ScheduleController;
 use App\Http\Controllers\Simedia\SearchController;
-use App\Http\Controllers\Simedia\SentimentController;
 use App\Http\Controllers\Simedia\TemplateController;
 use Illuminate\Support\Facades\Route;
 
@@ -29,7 +28,7 @@ Route::middleware('auth')->prefix('simedia')->name('simedia.')->group(function (
     Route::get('/analytics', [AnalyticsController::class, 'index'])->name('analytics');
     Route::redirect('/batch', '/simedia/content?create=1')->name('batch');
     Route::get('/search', [SearchController::class, 'index'])->name('search');
-    Route::get('/sentiment', [SentimentController::class, 'index'])->name('sentiment');
+    Route::redirect('/sentiment', '/simedia/search')->name('sentiment');
     Route::get('/logs', [LogController::class, 'index'])->name('logs');
     Route::get('/templates', [TemplateController::class, 'index'])->name('templates');
 });

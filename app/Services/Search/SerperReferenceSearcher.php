@@ -4,6 +4,8 @@ namespace App\Services\Search;
 
 use App\Services\News\NewsFetcher;
 use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Http\Client\Pool;
+use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use RuntimeException;
@@ -18,12 +20,11 @@ use RuntimeException;
 final class SerperReferenceSearcher
 {
     public const PLATFORMS = [
-        'articles',
         'all',
+        'articles',
         'instagram',
         'tiktok',
         'x',
-        'youtube',
         'facebook',
         'threads',
     ];
@@ -33,9 +34,15 @@ final class SerperReferenceSearcher
         'instagram' => 'instagram.com',
         'tiktok' => 'tiktok.com',
         'x' => 'x.com',
-        'youtube' => 'youtube.com',
         'facebook' => 'facebook.com',
         'threads' => 'threads.net',
+    ];
+
+    /** @var list<string> */
+    private const VIDEO_PLATFORMS = [
+        'instagram',
+        'tiktok',
+        'facebook',
     ];
 
     public function __construct(private readonly ?NewsFetcher $fetcher = null) {}
@@ -57,8 +64,8 @@ final class SerperReferenceSearcher
         }
 
         $normalizedKeyword = trim((string) preg_replace('/\s+/u', ' ', $keyword));
-        $normalizedPlatform = in_array($platform, self::PLATFORMS, true) ? $platform : 'articles';
-        $cacheKey = 'serper-ref-search:v2:'.sha1($normalizedPlatform.'|'.mb_strtolower($normalizedKeyword));
+        $normalizedPlatform = in_array($platform, self::PLATFORMS, true) ? $platform : 'all';
+        $cacheKey = 'serper-ref-search:v5:'.sha1($normalizedPlatform.'|'.mb_strtolower($normalizedKeyword));
         $ttlMinutes = max(1, (int) config('services.serper.cache_minutes', 60));
 
         /** @var list<array<string, mixed>>|null $cached */
@@ -70,7 +77,7 @@ final class SerperReferenceSearcher
         $items = match ($normalizedPlatform) {
             'articles' => $this->searchNews($normalizedKeyword, 20),
             'all' => $this->searchAll($normalizedKeyword),
-            default => $this->searchSocial($normalizedKeyword, $normalizedPlatform, 15),
+            default => $this->searchSocial($normalizedKeyword, $normalizedPlatform, 10),
         };
 
         Cache::put($cacheKey, $items, now()->addMinutes($ttlMinutes));
@@ -85,11 +92,25 @@ final class SerperReferenceSearcher
     {
         $articles = $this->searchNews($keyword, 12);
 
-        $siteFilter = implode(' OR ', array_map(
-            static fn (string $domain): string => "site:{$domain}",
-            array_values(self::SOCIAL_DOMAINS),
-        ));
-        $social = $this->searchOrganic("({$siteFilter}) {$keyword}", null, 10);
+        $videoDomains = array_map(
+            static fn (string $platform): string => 'site:'.self::SOCIAL_DOMAINS[$platform],
+            self::VIDEO_PLATFORMS,
+        );
+        $social = [];
+
+        try {
+            $social = $this->searchVideos('('.implode(' OR ', $videoDomains).") {$keyword}", null, 10);
+        } catch (RuntimeException) {
+            // Fall back to organic web search below.
+        }
+
+        if ($social === []) {
+            $siteFilter = implode(' OR ', array_map(
+                static fn (string $domain): string => "site:{$domain}",
+                array_values(self::SOCIAL_DOMAINS),
+            ));
+            $social = $this->searchOrganic("({$siteFilter}) {$keyword}", null, 10);
+        }
 
         $merged = [];
         $seen = [];
@@ -131,7 +152,7 @@ final class SerperReferenceSearcher
             $url = $this->cleanUrl($entry['link'] ?? null);
             $title = trim((string) ($entry['title'] ?? ''));
 
-            if ($url === null || $title === '' || isset($seen[$url])) {
+            if ($url === null || $title === '' || isset($seen[$url]) || $this->isGoogleRedirect($url)) {
                 continue;
             }
 
@@ -202,7 +223,78 @@ final class SerperReferenceSearcher
             return [];
         }
 
+        if (in_array($platform, self::VIDEO_PLATFORMS, true)) {
+            try {
+                $videos = $this->searchVideos("site:{$domain} {$keyword}", $platform, $num);
+
+                if ($videos !== []) {
+                    return $videos;
+                }
+            } catch (RuntimeException) {
+                // Fall back to organic web search if `/videos` is unavailable or returns an error.
+            }
+        }
+
         return $this->searchOrganic("site:{$domain} {$keyword}", $platform, $num);
+    }
+
+    /**
+     * Searches Serper's `/videos` endpoint which returns Google-hosted thumbnails directly for
+     * TikTok, YouTube, Instagram, and Facebook posts.
+     *
+     * @return list<array<string, mixed>>
+     */
+    private function searchVideos(string $query, ?string $forcedPlatform, int $num): array
+    {
+        $payload = $this->post('/videos', [
+            'q' => $query,
+            'gl' => (string) config('services.serper.country', 'id'),
+            'hl' => (string) config('services.serper.language', 'id'),
+            'num' => $num,
+        ]);
+
+        $entries = is_array($payload['videos'] ?? null) ? $payload['videos'] : [];
+        $items = [];
+        $seen = [];
+
+        foreach ($entries as $entry) {
+            if (! is_array($entry)) {
+                continue;
+            }
+
+            $url = $this->cleanUrl($entry['link'] ?? null);
+            $title = trim((string) ($entry['title'] ?? ''));
+
+            if ($url === null || $title === '' || isset($seen[$url]) || $this->isGoogleRedirect($url)) {
+                continue;
+            }
+
+            $seen[$url] = true;
+            $platform = $forcedPlatform ?? $this->detectPlatform($url);
+            $channel = trim((string) ($entry['channel'] ?? ''));
+            $source = $channel !== '' ? $channel : $this->sourceForUrl($url, $platform);
+
+            $items[] = [
+                'id' => substr(sha1($url), 0, 16),
+                'title' => $title,
+                'snippet' => trim((string) ($entry['snippet'] ?? '')),
+                'source' => $source,
+                'url' => $url,
+                'image_url' => $this->cleanUrl($entry['imageUrl'] ?? $entry['thumbnailUrl'] ?? null),
+                'published_at' => trim((string) ($entry['date'] ?? '')) ?: null,
+                'platform' => $platform,
+            ];
+        }
+
+        return $this->enrichSocialImages($items);
+    }
+
+    private function isGoogleRedirect(string $url): bool
+    {
+        $host = strtolower((string) parse_url($url, PHP_URL_HOST));
+        $path = (string) parse_url($url, PHP_URL_PATH);
+
+        return str_contains($host, 'google.') && str_starts_with($path, '/goto');
     }
 
     /**
@@ -229,7 +321,7 @@ final class SerperReferenceSearcher
             $url = $this->cleanUrl($entry['link'] ?? null);
             $title = trim((string) ($entry['title'] ?? ''));
 
-            if ($url === null || $title === '' || isset($seen[$url])) {
+            if ($url === null || $title === '' || isset($seen[$url]) || $this->isGoogleRedirect($url)) {
                 continue;
             }
 
@@ -248,7 +340,101 @@ final class SerperReferenceSearcher
             ];
         }
 
+        return $this->enrichSocialImages($items);
+    }
+
+    /**
+     * Best-effort thumbnail enrichment for social results: instant YouTube ID thumbnails,
+     * concurrent TikTok oEmbed lookups, and short-timeout og:image extraction for other URLs.
+     *
+     * @param  list<array<string, mixed>>  $items
+     * @return list<array<string, mixed>>
+     */
+    private function enrichSocialImages(array $items): array
+    {
+        if ($items === []) {
+            return [];
+        }
+
+        $tiktokIndexes = [];
+        $ogIndexes = [];
+
+        foreach ($items as $index => $item) {
+            if (is_string($item['image_url'] ?? null) && $item['image_url'] !== '') {
+                continue;
+            }
+
+            $url = (string) ($item['url'] ?? '');
+            $platform = (string) ($item['platform'] ?? '');
+
+            if ($platform === 'tiktok') {
+                $tiktokIndexes[$index] = $url;
+
+                continue;
+            }
+
+            if ($url !== '') {
+                $ogIndexes[$index] = $url;
+            }
+        }
+
+        if ($tiktokIndexes !== []) {
+            $responses = Http::pool(function (Pool $pool) use ($tiktokIndexes): void {
+                foreach ($tiktokIndexes as $index => $url) {
+                    $pool->as((string) $index)
+                        ->acceptJson()
+                        ->timeout(4)
+                        ->get('https://www.tiktok.com/oembed', ['url' => $url]);
+                }
+            });
+
+            foreach ($tiktokIndexes as $index => $url) {
+                $response = $responses[(string) $index] ?? null;
+
+                if ($response instanceof Response && $response->successful()) {
+                    $thumb = $this->cleanUrl($response->json('thumbnail_url'));
+
+                    if ($thumb !== null) {
+                        $items[$index]['image_url'] = $thumb;
+                    }
+                }
+            }
+        }
+
+        if ($ogIndexes !== []) {
+            $fetcher = $this->fetcher ?? app(NewsFetcher::class);
+            $bodies = $fetcher->fetchMany(array_values($ogIndexes), 4);
+
+            foreach ($ogIndexes as $index => $url) {
+                $html = $bodies[$url] ?? null;
+
+                if (! is_string($html) || $html === '') {
+                    continue;
+                }
+
+                $meta = $fetcher->articleMeta($html);
+                $thumb = $this->cleanUrl($meta['imageUrl'] ?? null);
+
+                if ($thumb !== null && ! $this->isGenericSocialAsset($thumb)) {
+                    $items[$index]['image_url'] = $thumb;
+                }
+            }
+        }
+
         return $items;
+    }
+
+    private function isGenericSocialAsset(string $url): bool
+    {
+        $lower = strtolower($url);
+
+        foreach (['static.cdninstagram.com', 'rsrc.php', 'static.xx.fbcdn.net', 'abs.twimg.com', 'favicon', 'apple-touch-icon'] as $needle) {
+            if (str_contains($lower, $needle)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**
@@ -282,7 +468,10 @@ final class SerperReferenceSearcher
         }
 
         if (! $response->successful()) {
-            throw new RuntimeException('The search provider returned HTTP '.$response->status().'.');
+            $detail = trim((string) ($response->json('message') ?? ''));
+            $suffix = $detail !== '' ? " ({$detail})" : '';
+
+            throw new RuntimeException('The search provider returned HTTP '.$response->status().$suffix.'.');
         }
 
         $decoded = $response->json();

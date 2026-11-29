@@ -7,7 +7,7 @@ import { useLocale } from '@/components/LocaleProvider'
 import { AccountAvatar } from '@/components/simedia/accounts/AccountAvatar'
 import AiProcessView from '@/components/simedia/create/AiProcessView'
 import { assignmentKey, type ArticleScopeFilter, type DraftAssignment } from '@/components/simedia/create/CreatePickDialog'
-import CreateSetupDialog, { type SetupResult, type SetupStep } from '@/components/simedia/create/CreateSetupDialog'
+import CreateSetupDialog, { type CreateStance, type SetupResult, type SetupStep } from '@/components/simedia/create/CreateSetupDialog'
 import CreateWizard, { type MultiDraftEntry, type MultiDraftSaveItem } from '@/components/simedia/wizard/CreateWizard'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -71,24 +71,6 @@ export type CreateFlowProps = {
 }
 
 type Stage = 'setup' | 'ai-process' | 'batch-process' | 'wizard'
-
-/** The drawn slides as wizard media, in their original positions, skipping any the provider failed. */
-const mediaFromGenerated = (urls: (string | null)[]): WizardMedia[] =>
-  urls.flatMap((url, index) =>
-    url === null
-      ? []
-      : [
-          {
-            id: `ai-${index}-${Date.now()}`,
-            name: `generated-${index + 1}`,
-            size: 0,
-            mime: 'image/jpeg',
-            url,
-            source: 'ai' as const,
-            framing: DEFAULT_FRAMING
-          }
-        ]
-  )
 
 /**
  * One JSON call, tagged so Laravel's CSRF middleware accepts it.
@@ -195,6 +177,7 @@ export const CreateFlow = ({
     return matched ? [matched] : []
   })
   const [mode, setMode] = useState<CreateMode | null>(initialReference ? 'ai' : null)
+  const [stance, setStance] = useState<CreateStance>('neutral')
   const [setupResume, setSetupResume] = useState<SetupStep>('account')
   const [kind, setKind] = useState<ReferenceKind | null>(initialReference ? 'url' : null)
   const [assignments, setAssignments] = useState<DraftAssignment[]>([])
@@ -264,11 +247,31 @@ export const CreateFlow = ({
       }
 
       const isReel = seed.format === 'Reels' && (ai.mediaUrls?.length ?? 0) <= 1
-      const seedVideo = seed.media?.[0]?.kind === 'video' ? seed.media[0] : null
-      const drawn = seedVideo
-        ? mediaFromGenerated((ai.mediaUrls ?? []).slice(1))
-        : mediaFromGenerated(ai.mediaUrls ?? [])
-      const media = isReel ? (seed.media ?? []) : seedVideo ? [seedVideo, ...drawn] : drawn.length > 0 ? drawn : (seed.media ?? [])
+      const seedMediaList = seed.media ?? []
+      const mergedFromAi = (ai.mediaUrls ?? []).flatMap((url, index): WizardMedia[] => {
+        const seeded = seedMediaList[index]
+
+        if (seeded && seeded.kind === 'video') {
+          return [seeded]
+        }
+
+        if (url === null) {
+          return seeded ? [seeded] : []
+        }
+
+        return [
+          {
+            id: `ai-${index}-${Date.now()}`,
+            name: `generated-${index + 1}`,
+            size: 0,
+            mime: 'image/jpeg',
+            url,
+            source: 'ai' as const,
+            framing: DEFAULT_FRAMING
+          }
+        ]
+      })
+      const media = isReel ? seedMediaList : mergedFromAi.length > 0 ? mergedFromAi : seedMediaList
       const format = isReel ? 'Reels' : formatForMediaCount(media.length)
       const slides = slidesFor(media.length, [], carouselSlideCount({ format, slideCount: media.length, media }))
 
@@ -453,6 +456,7 @@ export const CreateFlow = ({
         image_style: result.slideCount > 1 && result.mode === 'ai' ? result.imageStyle : null,
         image_source: result.mode === 'google_image' ? 'google_image' : 'ai',
         custom_instructions: result.customInstructions.trim() || null,
+        stance: result.stance === 'neutral' ? null : result.stance,
         assignments: apiAssignments
       })
 
@@ -681,6 +685,7 @@ export const CreateFlow = ({
           posts={instagramPosts}
           selectedAccounts={selectedAccounts}
           mode={mode}
+          stance={stance}
           assignments={assignments}
           presetReference={presetReference}
           kind={kind}
@@ -691,6 +696,7 @@ export const CreateFlow = ({
           hasPresetReference={initialReference !== null}
           onImageStyleChange={setImageStyle}
           onCustomInstructionsChange={setCustomInstructions}
+          onStanceChange={setStance}
           initialStep={setupResume}
           onToggleAccount={(toggled) => {
             setSelectedAccounts((current) => {
@@ -792,7 +798,11 @@ export const CreateFlow = ({
               result.assignments[0].reference,
               draftContentId,
               imageStyle,
-              result.mode === 'google_image' ? 'google_image' : 'ai'
+              result.mode === 'google_image' ? 'google_image' : 'ai',
+              {
+                instructions: result.customInstructions,
+                stance: result.stance === 'neutral' ? undefined : result.stance
+              }
             )
           }}
           onClose={leave}
@@ -837,7 +847,11 @@ export const CreateFlow = ({
                   primaryReference,
                   draftContentId,
                   imageStyle,
-                  mode === 'google_image' ? 'google_image' : 'ai'
+                  mode === 'google_image' ? 'google_image' : 'ai',
+                  {
+                    instructions: customInstructions,
+                    stance: stance === 'neutral' ? undefined : stance
+                  }
                 )
               }}
               onMinimize={onMinimize}

@@ -95,3 +95,27 @@ test('batch endpoint accepts url reference_type for multiple connected accounts'
 
     Queue::assertPushed(GenerateContentBatchJob::class);
 });
+
+test('reference scrape skips youtube video downloads while returning thumbnail and image_urls', function () {
+    Storage::fake('public');
+    config(['filesystems.media_disk' => 'public']);
+
+    $png = (string) base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=');
+
+    Http::fake([
+        'https://www.youtube.com/oembed*' => Http::response([
+            'title' => 'Liputan Khusus Kalimantan',
+            'author_name' => 'Kanal Berita',
+            'thumbnail_url' => 'https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg',
+        ]),
+        'https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg' => Http::response($png, 200, ['Content-Type' => 'image/png']),
+    ]);
+
+    $this->actingAs(User::factory()->create())
+        ->postJson('/api/v1/references/scrape', ['url' => 'https://www.youtube.com/watch?v=dQw4w9WgXcQ'])
+        ->assertOk()
+        ->assertJsonPath('data.platform', 'youtube')
+        ->assertJsonPath('data.video_url', null)
+        ->assertJsonCount(1, 'data.image_urls')
+        ->assertJsonPath('data.media_items.0.type', 'image');
+});

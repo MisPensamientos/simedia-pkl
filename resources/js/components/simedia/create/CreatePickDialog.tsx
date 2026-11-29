@@ -350,6 +350,9 @@ export const CreatePickDialog = ({
           source: string
           url: string
           image_url: string | null
+          image_urls?: string[]
+          video_url?: string | null
+          media_items?: { type: 'image' | 'video'; url: string; cover_url: string | null }[]
           published_at: string | null
           platform: string
         }
@@ -367,6 +370,13 @@ export const CreatePickDialog = ({
         source: payload.data.source,
         url: payload.data.url,
         imageUrl: payload.data.image_url,
+        imageUrls: payload.data.image_urls ?? (payload.data.image_url ? [payload.data.image_url] : []),
+        videoUrl: payload.data.video_url ?? null,
+        mediaItems: (payload.data.media_items ?? []).map((entry) => ({
+          type: entry.type,
+          url: entry.url,
+          coverUrl: entry.cover_url
+        })),
         publishedAt: payload.data.published_at,
         platform: payload.data.platform
       }
@@ -730,7 +740,7 @@ export const CreatePickDialog = ({
                             quality={null}
                             active={isReferenceActive(ref)}
                             kind='url'
-                            isVideo={false}
+                            isVideo={Boolean(scraped.videoUrl)}
                             onSelect={() => toggleWithLimit(ref)}
                           />
                         </li>

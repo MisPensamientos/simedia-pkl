@@ -119,6 +119,9 @@ final class SentimentPostScraper
         $directVideoUrl = $this->text($item['videoUrl'] ?? null);
         $isVideo = ($type === 'Video' || $type === 'Reels') && $directVideoUrl !== '';
 
+        /** @var list<array{type: 'image'|'video', url: string, cover_url: ?string}> $mediaItems */
+        $mediaItems = [];
+
         if ($deferMedia) {
             $cover = ['urls' => $displayUrl !== '' ? [$displayUrl] : [], 'width' => null, 'height' => null];
             $videoUrl = null;
@@ -131,6 +134,51 @@ final class SentimentPostScraper
             $pendingCoverUrl = null;
             $pendingVideoUrl = null;
             $pendingVideoMode = null;
+
+            if (! $isVideo && is_array($item['childPosts'] ?? null) && count($item['childPosts']) > 1) {
+                $childUrls = [];
+
+                foreach (array_slice($item['childPosts'], 0, 5) as $child) {
+                    if (! is_array($child)) {
+                        continue;
+                    }
+
+                    $childDisplay = $this->text($child['displayUrl'] ?? null);
+                    $childVideoSource = $this->text($child['videoUrl'] ?? null);
+                    $importedCover = $childDisplay !== '' ? ($this->cover($childDisplay, $url)['urls'][0] ?? null) : null;
+
+                    if ($childVideoSource !== '') {
+                        $importedVideo = $this->video($childVideoSource, $url, 'http');
+
+                        if ($importedVideo !== null) {
+                            $mediaItems[] = [
+                                'type' => 'video',
+                                'url' => $importedVideo,
+                                'cover_url' => $importedCover,
+                            ];
+
+                            if ($importedCover !== null) {
+                                $childUrls[] = $importedCover;
+                            }
+
+                            continue;
+                        }
+                    }
+
+                    if ($importedCover !== null) {
+                        $childUrls[] = $importedCover;
+                        $mediaItems[] = [
+                            'type' => 'image',
+                            'url' => $importedCover,
+                            'cover_url' => null,
+                        ];
+                    }
+                }
+
+                if ($childUrls !== []) {
+                    $cover['urls'] = $childUrls;
+                }
+            }
         }
 
         $firstChild = is_array($item['childPosts'][0] ?? null) ? $item['childPosts'][0] : [];
@@ -158,6 +206,7 @@ final class SentimentPostScraper
             pendingCoverUrl: $pendingCoverUrl,
             pendingVideoUrl: $pendingVideoUrl,
             pendingVideoImportMode: $pendingVideoMode,
+            mediaItems: $mediaItems,
         );
     }
 
@@ -196,7 +245,8 @@ final class SentimentPostScraper
         }
 
         $thumbnail = $this->text($data['thumbnail_url'] ?? null);
-        $isVideo = $platform !== 'x';
+        $isVideo = $platform !== 'x' && $platform !== 'youtube';
+        $videoUrl = null;
 
         if ($deferMedia) {
             $cover = ['urls' => $thumbnail !== '' ? [$thumbnail] : [], 'width' => null, 'height' => null];
@@ -205,6 +255,11 @@ final class SentimentPostScraper
             $pendingVideoMode = $isVideo ? 'yt-dlp' : null;
         } else {
             $cover = $thumbnail === '' ? ['urls' => [], 'width' => null, 'height' => null] : $this->cover($thumbnail, $url);
+
+            if ($platform !== 'youtube' && ($isVideo || $platform === 'x') && $this->ytDlp->supports($url)) {
+                $videoUrl = $this->video($url, $url, 'yt-dlp');
+            }
+
             $pendingCoverUrl = null;
             $pendingVideoUrl = null;
             $pendingVideoMode = null;
@@ -225,12 +280,12 @@ final class SentimentPostScraper
             hashtags: $this->hashtags($caption),
             likes: 0,
             comments: 0,
-            type: $isVideo ? 'Video' : 'Image',
+            type: $videoUrl !== null || $isVideo ? 'Video' : 'Image',
             slideCount: 1,
             imageUrls: $cover['urls'],
             publishedAt: null,
             aspect: $aspect,
-            videoUrl: null,
+            videoUrl: $videoUrl,
             pendingCoverUrl: $pendingCoverUrl,
             pendingVideoUrl: $pendingVideoUrl,
             pendingVideoImportMode: $pendingVideoMode,

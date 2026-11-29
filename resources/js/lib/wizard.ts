@@ -427,8 +427,57 @@ export const draftSeedForReference = (
 
   if (reference?.kind === 'url') {
     const item = reference.scraped
-    const media = item.imageUrl ? mediaFrom([item.imageUrl], 'news') : []
-    const format = formatForMediaCount(media.length)
+    const scrapedItems = item.mediaItems ?? []
+    const video = item.videoUrl ?? null
+    const images = item.imageUrls && item.imageUrls.length > 0
+      ? item.imageUrls
+      : item.imageUrl
+        ? [item.imageUrl]
+        : []
+    const media: WizardDraft['media'] = scrapedItems.length > 0
+      ? scrapedItems.slice(0, 5).map((entry, index) =>
+          entry.type === 'video'
+            ? {
+                id: `url-video-${item.id}-${index}-${Date.now()}`,
+                name: `reference-video-${index + 1}.mp4`,
+                size: 0,
+                mime: 'video/mp4',
+                url: entry.url,
+                source: 'news' as const,
+                framing: DEFAULT_FRAMING,
+                kind: 'video' as const,
+                coverUrl: entry.coverUrl ?? undefined,
+                coverSelected: false
+              }
+            : {
+                id: `url-image-${item.id}-${index}-${Date.now()}`,
+                name: `reference-${index + 1}`,
+                size: 0,
+                mime: 'image/jpeg',
+                url: entry.url,
+                source: 'news' as const,
+                framing: DEFAULT_FRAMING
+              }
+        )
+      : video
+        ? [{
+            id: `url-video-${item.id}-${Date.now()}`,
+            name: 'reference-video.mp4',
+            size: 0,
+            mime: 'video/mp4',
+            url: video,
+            source: 'news' as const,
+            framing: DEFAULT_FRAMING,
+            kind: 'video' as const,
+            coverUrl: images[0] ?? undefined,
+            coverSelected: false
+          }]
+        : images.length > 0
+          ? mediaFrom(images, 'news')
+          : []
+    const onlyVideo = media.length === 1 && media[0]?.kind === 'video'
+    const format = onlyVideo ? 'Reels' : formatForMediaCount(media.length)
+    const aspect = onlyVideo ? '9/16' : undefined
 
     return {
       sourceMode: 'news',
@@ -441,6 +490,7 @@ export const draftSeedForReference = (
       caption: item.summary,
       media,
       format,
+      ...(aspect ? { aspect } : {}),
       slideCount: Math.max(1, media.length),
       slides: slidesFor(media.length, [], carouselSlideCount({ format, slideCount: media.length, media }))
     }

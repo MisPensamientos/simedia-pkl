@@ -46,7 +46,8 @@ export const useAiGeneration = ({
     picked?: WizardReference,
     existingContentId?: number | null,
     imageStyle?: string | null,
-    imageSource?: ImageSource
+    imageSource?: ImageSource,
+    options?: { instructions?: string; stance?: 'pro' | 'contra' }
   ) => {
     const chosen = picked ?? reference
 
@@ -67,15 +68,39 @@ export const useAiGeneration = ({
     const post = chosen?.kind === 'instagram' ? posts.find((entry) => String(entry.id) === chosen.id) ?? null : null
     const scraped = chosen?.kind === 'url' ? chosen.scraped : null
     const title = article?.title ?? scraped?.title ?? post?.headline ?? 'Untitled draft'
-    const isReel = post?.type === 'Reels' && typeof post.video_url === 'string' && post.video_url.startsWith('https://')
+    const isValidMediaUrl = (url: string | null | undefined): url is string =>
+      typeof url === 'string' && (url.startsWith('https://') || url.startsWith('http://') || url.startsWith('/'))
+    const scrapedItems = (scraped?.mediaItems ?? []).filter((entry) => isValidMediaUrl(entry.url))
+    const sourceVideoUrl =
+      post?.type === 'Reels' && isValidMediaUrl(post.video_url)
+        ? post.video_url
+        : scrapedItems.length === 1 && scrapedItems[0].type === 'video'
+          ? scrapedItems[0].url
+          : isValidMediaUrl(scraped?.videoUrl)
+            ? scraped.videoUrl
+            : null
+    const isReel = sourceVideoUrl !== null && scrapedItems.length <= 1
     const reelCarousel = isReel && slideCount > 1
-    const isCarousel = slideCount > 1
-    const slides = isCarousel ? Math.max(2, slideCount) : 1
-    const cover = article?.imageUrl ?? scraped?.imageUrl ?? post?.image_urls[0] ?? null
-    const seedMedia = isReel
-      ? [post.video_url as string]
-      : cover !== null && (cover.startsWith('https://') || cover.startsWith('http://') || cover.startsWith('/'))
-        ? [cover]
+    const isCarousel = slideCount > 1 || scrapedItems.length > 1
+    const slides = isCarousel ? Math.max(2, slideCount, scrapedItems.length) : 1
+    const scrapedImages = (scraped?.imageUrls ?? []).filter(isValidMediaUrl).slice(0, slides)
+    const cover = article?.imageUrl ?? scrapedImages[0] ?? scraped?.imageUrl ?? post?.image_urls[0] ?? null
+    const seedMedia = scrapedItems.length > 0
+      ? scrapedItems.slice(0, slides).map((entry) => entry.url)
+      : isReel
+        ? [sourceVideoUrl]
+        : scrapedImages.length > 0
+          ? scrapedImages
+          : isValidMediaUrl(cover)
+            ? [cover]
+            : []
+    const slideMediaTypes = scrapedItems.length > 0
+      ? Array.from({ length: slides }, (_, index) => scrapedItems[index]?.type ?? 'image')
+      : undefined
+    const slideCovers = scrapedItems.length > 0
+      ? Array.from({ length: slides }, (_, index) => scrapedItems[index]?.coverUrl ?? '')
+      : isReel && cover !== null
+        ? [cover, ...Array.from({ length: Math.max(0, slides - 1) }, () => '')]
         : []
 
     try {
@@ -95,7 +120,8 @@ export const useAiGeneration = ({
         slide_headlines: isCarousel ? Array.from({ length: slides }, () => '') : [],
         slide_bodies: isCarousel ? Array.from({ length: slides }, () => '') : [],
         slide_media_urls: isCarousel ? Array.from({ length: slides }, (_, index) => seedMedia[index] ?? '') : [],
-        slide_covers: isReel && cover !== null ? [cover, ...Array.from({ length: Math.max(0, slides - 1) }, () => '')] : [],
+        ...(slideMediaTypes ? { slide_media_types: slideMediaTypes } : {}),
+        slide_covers: slideCovers,
         targets:
           accountId === null
             ? []
@@ -130,6 +156,8 @@ export const useAiGeneration = ({
         seedMedia,
         style: imageStyle ?? undefined,
         imageSource,
+        instructions: options?.instructions?.trim() || undefined,
+        stance: options?.stance,
         onProgress: (progress) => {
           if (cancelled()) {
             return

@@ -26,7 +26,7 @@ class ReferenceSearchController extends Controller
         ]);
 
         $keyword = trim((string) $validated['keyword']);
-        $platform = (string) ($validated['platform'] ?? 'articles');
+        $platform = (string) ($validated['platform'] ?? 'all');
 
         try {
             $result = $recorder->recordSync(

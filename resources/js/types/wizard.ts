@@ -10,6 +10,12 @@ export type ReferenceKind = 'news' | 'instagram' | 'url'
 
 export type WizardSourceMode = 'news' | 'instagram' | 'manual'
 
+export type ScrapedMediaItem = {
+  type: 'image' | 'video'
+  url: string
+  coverUrl: string | null
+}
+
 export type ScrapedReference = {
   id: string
   title: string
@@ -17,6 +23,9 @@ export type ScrapedReference = {
   source: string
   url: string
   imageUrl: string | null
+  imageUrls?: string[]
+  videoUrl?: string | null
+  mediaItems?: ScrapedMediaItem[]
   publishedAt: string | null
   platform: string
 }

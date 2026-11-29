@@ -10,6 +10,7 @@ import { useLocale } from '@/components/LocaleProvider'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
+import { Textarea } from '@/components/ui/textarea'
 import { MAX_SLIDES, clampSlideCount } from '@/lib/ai-process'
 import { flowSetupCount, flowSteps } from '@/lib/wizard'
 import { cn } from '@/lib/utils'
@@ -17,10 +18,12 @@ import type { InstagramAccount, InstagramPost, NewsItem } from '@/types/narvia-t
 import type { ReferenceKind, WizardReference } from '@/types/wizard'
 
 export type SetupStep = 'account' | 'how' | 'reference'
+export type CreateStance = 'neutral' | 'pro' | 'contra'
 
 export type SetupResult = {
   accounts: InstagramAccount[]
   mode: CreateMode
+  stance: CreateStance
   kind: ReferenceKind | null
   slideCount: number
   scope: ArticleScopeFilter
@@ -28,6 +31,12 @@ export type SetupResult = {
   imageStyle: string
   customInstructions: string
 }
+
+const STANCES: { value: CreateStance; label: string }[] = [
+  { value: 'neutral', label: 'Neutral' },
+  { value: 'pro', label: 'Pro' },
+  { value: 'contra', label: 'Contra' }
+]
 
 const STEP_ORDER: SetupStep[] = ['account', 'how', 'reference']
 
@@ -65,6 +74,7 @@ export const CreateSetupDialog = ({
   posts,
   selectedAccounts,
   mode,
+  stance,
   assignments,
   presetReference = null,
   kind,
@@ -78,6 +88,7 @@ export const CreateSetupDialog = ({
   onSelectAllAccounts,
   onClearAccounts,
   onModeChange,
+  onStanceChange,
   onSourceChange,
   onSlideCountChange,
   onImageStyleChange,
@@ -95,6 +106,7 @@ export const CreateSetupDialog = ({
   posts: InstagramPost[]
   selectedAccounts: InstagramAccount[]
   mode: CreateMode | null
+  stance: CreateStance
   assignments: DraftAssignment[]
   presetReference?: WizardReference
   kind: ReferenceKind | null
@@ -110,6 +122,7 @@ export const CreateSetupDialog = ({
   onSelectAllAccounts: (accounts: InstagramAccount[]) => void
   onClearAccounts: () => void
   onModeChange: (mode: CreateMode) => void
+  onStanceChange: (stance: CreateStance) => void
   onSourceChange: (kind: ReferenceKind) => void
   onSlideCountChange: (count: number) => void
   onImageStyleChange: (value: string) => void
@@ -194,6 +207,7 @@ export const CreateSetupDialog = ({
     onStart({
       accounts: selectedAccounts,
       mode,
+      stance,
       kind,
       slideCount,
       scope,
@@ -329,40 +343,84 @@ export const CreateSetupDialog = ({
           )}
 
           {current === 'how' && (
-            <div className='flex flex-col'>
+            <div className='flex flex-col overflow-y-auto'>
               <CreateModeDialog
                 selected={mode}
                 multiAccount={selectedAccounts.length > 1}
+                hideManual={hasPresetReference}
                 onSelect={onModeChange}
               />
 
-              {hasPresetReference && (mode === 'ai' || mode === 'google_image') && presetReference?.kind === 'url' ? (
-                <div className='border-border flex flex-col gap-3 border-t px-5 py-4'>
-                  <div className='bg-muted/60 flex flex-col gap-0.5 rounded-lg px-3 py-2 text-xs'>
-                    <span className='text-muted-foreground font-medium'>{presetReference.scraped.source}</span>
-                    <span className='line-clamp-1 font-medium'>{presetReference.scraped.title}</span>
+              {mode === 'ai' || mode === 'google_image' ? (
+                <div className='border-border flex flex-col gap-3.5 border-t px-5 py-4'>
+                  <div className='flex flex-col gap-1.5'>
+                    <span className='text-muted-foreground text-xs font-medium'>{t('Angle / Stance')}</span>
+                    <div role='group' aria-label={t('Angle / Stance')} className='grid grid-cols-3 gap-1.5'>
+                      {STANCES.map((option) => {
+                        const active = stance === option.value
+
+                        return (
+                          <button
+                            key={option.value}
+                            type='button'
+                            aria-pressed={active}
+                            onClick={() => onStanceChange(option.value)}
+                            className={cn(
+                              'h-8 rounded-lg border text-xs font-medium transition-colors',
+                              active
+                                ? 'border-primary bg-primary text-primary-foreground'
+                                : 'border-border bg-background text-muted-foreground hover:text-foreground'
+                            )}
+                          >
+                            {tText(option.label)}
+                          </button>
+                        )
+                      })}
+                    </div>
                   </div>
 
-                  <div className='flex flex-wrap items-center justify-between gap-3'>
-                    <label htmlFor='preset-reference-slides' className='flex items-center gap-2 text-sm'>
-                      <span className='text-muted-foreground text-xs font-medium'>{t('Slides')}</span>
-                      <Input
-                        id='preset-reference-slides'
-                        type='number'
-                        inputMode='numeric'
-                        min={1}
-                        max={MAX_SLIDES}
-                        step={1}
-                        value={slideCount > 0 ? String(slideCount) : ''}
-                        onChange={(event) => onSlideCountChange(Number(clampSlideCount(event.target.value)))}
-                        className='h-8 w-16 text-center tabular-nums'
-                      />
-                    </label>
+                  <label htmlFor='create-custom-prompt' className='flex flex-col gap-1.5'>
+                    <span className='text-muted-foreground text-xs font-medium'>{t('Custom prompt (optional)')}</span>
+                    <Textarea
+                      id='create-custom-prompt'
+                      value={customInstructions}
+                      onChange={(event) => onCustomInstructionsChange(event.target.value)}
+                      maxLength={1000}
+                      rows={2}
+                      placeholder={t('Optional instructions for AI (tone, angle, focus)…')}
+                      className='min-h-0 resize-none text-xs'
+                    />
+                  </label>
 
-                    {mode === 'ai' ? (
-                      <ImageStylePopover value={imageStyle} onChange={onImageStyleChange} align='end' />
-                    ) : null}
-                  </div>
+                  {hasPresetReference && presetReference?.kind === 'url' ? (
+                    <>
+                      <div className='bg-muted/60 flex flex-col gap-0.5 rounded-lg px-3 py-2 text-xs'>
+                        <span className='text-muted-foreground font-medium'>{presetReference.scraped.source}</span>
+                        <span className='line-clamp-1 font-medium'>{presetReference.scraped.title}</span>
+                      </div>
+
+                      <div className='flex flex-wrap items-center justify-between gap-3'>
+                        <label htmlFor='preset-reference-slides' className='flex items-center gap-2 text-sm'>
+                          <span className='text-muted-foreground text-xs font-medium'>{t('Slides')}</span>
+                          <Input
+                            id='preset-reference-slides'
+                            type='number'
+                            inputMode='numeric'
+                            min={1}
+                            max={MAX_SLIDES}
+                            step={1}
+                            value={slideCount > 0 ? String(slideCount) : ''}
+                            onChange={(event) => onSlideCountChange(Number(clampSlideCount(event.target.value)))}
+                            className='h-8 w-16 text-center tabular-nums'
+                          />
+                        </label>
+
+                        {mode === 'ai' ? (
+                          <ImageStylePopover value={imageStyle} onChange={onImageStyleChange} align='end' />
+                        ) : null}
+                      </div>
+                    </>
+                  ) : null}
                 </div>
               ) : null}
             </div>

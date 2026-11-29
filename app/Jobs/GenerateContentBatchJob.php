@@ -22,6 +22,7 @@ use App\Services\ImageGeneration\GoogleImageScraper;
 use App\Services\ImageGeneration\ImageBatchRateLimiter;
 use App\Services\ImageGeneration\ImagePromptBuilder;
 use App\Services\ImageGeneration\ImagePromptGuard;
+use App\Services\Sentiment\StancePrompt;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Support\Facades\DB;
@@ -187,7 +188,9 @@ class GenerateContentBatchJob implements ShouldQueue
                 'cta' => CtaCopy::CONTEXT,
             ];
 
-            $validated = $this->generateAndValidateItemCopy($generator, $context, $format, $slideCount, $referenceImage);
+            $stance = StancePrompt::fromInput($batch->stance);
+            $systemPrompt = $stance === null ? null : StancePrompt::system($stance);
+            $validated = $this->generateAndValidateItemCopy($generator, $context, $format, $slideCount, $referenceImage, $systemPrompt);
             $headline = $validated['headline'];
             $caption = $validated['caption'];
             $opening = $validated['opening'];
@@ -516,6 +519,7 @@ class GenerateContentBatchJob implements ShouldQueue
         ContentType $format,
         int $slideCount,
         ?string $referenceImage,
+        ?string $systemPrompt = null,
     ): array {
         $lastError = null;
 
@@ -527,7 +531,7 @@ class GenerateContentBatchJob implements ShouldQueue
                     'repair_instructions' => "Your previous draft failed validation: {$lastError}. Return a complete valid JSON object that fixes this issue.",
                 ];
 
-            $output = $generator->generate($payload);
+            $output = $generator->generate($payload, $systemPrompt);
 
             try {
                 $headline = $this->text($output['headline'] ?? null, 'headline');

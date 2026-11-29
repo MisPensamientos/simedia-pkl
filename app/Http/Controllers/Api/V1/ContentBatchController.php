@@ -24,6 +24,7 @@ class ContentBatchController extends Controller
             'image_style' => ['nullable', 'string', Rule::enum(ImageStyle::class)],
             'image_source' => ['nullable', 'string', Rule::enum(ImageSource::class)],
             'custom_instructions' => ['nullable', 'string', 'max:1000'],
+            'stance' => ['nullable', 'string', Rule::in(['pro', 'contra'])],
             'assignments' => ['required', 'array', 'min:1', 'max:20'],
             'assignments.*.account_id' => ['required', 'integer'],
             'assignments.*.reference_id' => ['nullable', 'integer'],
@@ -58,6 +59,7 @@ class ContentBatchController extends Controller
             'custom_instructions' => isset($validated['custom_instructions']) && trim((string) $validated['custom_instructions']) !== ''
                 ? trim((string) $validated['custom_instructions'])
                 : null,
+            'stance' => $validated['stance'] ?? null,
             'format' => $validated['format'],
             'slide_count' => $validated['slide_count'] ?? null,
             'image_style' => $validated['format'] === 'Carousel' ? ($validated['image_style'] ?? ImageStyle::Photo->value) : null,

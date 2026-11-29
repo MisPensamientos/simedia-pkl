@@ -5,17 +5,12 @@ import {
   CheckIcon,
   CopyIcon,
   GlobeHemisphereWestIcon,
-  InstagramLogoIcon,
+  LinkSimpleIcon,
   MagnifyingGlassIcon,
   NewspaperClippingIcon,
   PlusIcon,
   SpinnerGapIcon,
-  ThreadsLogoIcon,
-  TiktokLogoIcon,
-  WarningCircleIcon,
-  XLogoIcon,
-  YoutubeLogoIcon,
-  FacebookLogoIcon
+  WarningCircleIcon
 } from '@phosphor-icons/react'
 import { toast } from 'sonner'
 
@@ -28,10 +23,7 @@ import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
 import AppLayout from '@/layouts/AppLayout'
 import { apiHeaders } from '@/lib/http'
-import { cn } from '@/lib/utils'
 import type { ScrapedReference } from '@/types/wizard'
-
-type SearchPlatform = 'articles' | 'all' | 'instagram' | 'tiktok' | 'x' | 'youtube' | 'facebook' | 'threads'
 
 type SearchResultItem = {
   id: string
@@ -46,21 +38,10 @@ type SearchResultItem = {
 
 type SearchMeta = {
   keyword: string
-  platform: SearchPlatform
+  platform: string
   cached: boolean
   total: number
 }
-
-const PLATFORMS: { value: SearchPlatform; label: string; icon: typeof NewspaperClippingIcon }[] = [
-  { value: 'articles', label: 'Articles', icon: NewspaperClippingIcon },
-  { value: 'all', label: 'All', icon: GlobeHemisphereWestIcon },
-  { value: 'instagram', label: 'Instagram', icon: InstagramLogoIcon },
-  { value: 'tiktok', label: 'TikTok', icon: TiktokLogoIcon },
-  { value: 'x', label: 'X', icon: XLogoIcon },
-  { value: 'youtube', label: 'YouTube', icon: YoutubeLogoIcon },
-  { value: 'facebook', label: 'Facebook', icon: FacebookLogoIcon },
-  { value: 'threads', label: 'Threads', icon: ThreadsLogoIcon }
-]
 
 const platformLabel = (platform: string): string => {
   switch (platform) {
@@ -73,8 +54,6 @@ const platformLabel = (platform: string): string => {
       return 'TikTok'
     case 'x':
       return 'X'
-    case 'youtube':
-      return 'YouTube'
     case 'facebook':
       return 'Facebook'
     case 'threads':
@@ -88,7 +67,6 @@ const SEARCH_STORAGE_KEY = 'simedia:search-state'
 
 type PersistedSearchState = {
   keyword: string
-  platform: SearchPlatform
   items: SearchResultItem[]
   meta: SearchMeta | null
 }
@@ -111,7 +89,6 @@ const readPersistedSearch = (): PersistedSearchState | null => {
 
     return {
       keyword: parsed.keyword,
-      platform: (parsed.platform as SearchPlatform) ?? 'articles',
       items: parsed.items as SearchResultItem[],
       meta: parsed.meta ?? null
     }
@@ -125,7 +102,6 @@ const SearchPage = ({ configured }: { configured: boolean }) => {
   const { openCreateWithReference } = useCreate()
   const [persisted] = useState<PersistedSearchState | null>(() => readPersistedSearch())
   const [keyword, setKeyword] = useState(persisted?.keyword ?? '')
-  const [platform, setPlatform] = useState<SearchPlatform>(persisted?.platform ?? 'articles')
   const [status, setStatus] = useState<'idle' | 'loading' | 'error' | 'populated'>(
     persisted ? 'populated' : 'idle'
   )
@@ -133,10 +109,13 @@ const SearchPage = ({ configured }: { configured: boolean }) => {
   const [meta, setMeta] = useState<SearchMeta | null>(persisted?.meta ?? null)
   const [error, setError] = useState<string | null>(null)
   const [creatingId, setCreatingId] = useState<string | null>(null)
+  const [scrapingDirectUrl, setScrapingDirectUrl] = useState(false)
   const [copiedId, setCopiedId] = useState<string | null>(null)
   const [failedImages, setFailedImages] = useState<Record<string, boolean>>({})
+  const trimmedInput = keyword.trim()
+  const isDirectUrl = /^https?:\/\/\S+/i.test(trimmedInput)
 
-  const runSearch = async (nextKeyword: string, nextPlatform: SearchPlatform) => {
+  const runSearch = async (nextKeyword: string) => {
     const trimmed = nextKeyword.trim()
 
     if (trimmed.length < 2) {
@@ -152,7 +131,7 @@ const SearchPage = ({ configured }: { configured: boolean }) => {
         method: 'POST',
         credentials: 'same-origin',
         headers: apiHeaders(),
-        body: JSON.stringify({ keyword: trimmed, platform: nextPlatform })
+        body: JSON.stringify({ keyword: trimmed, platform: 'all' })
       })
 
       const payload = (await response.json().catch(() => null)) as {
@@ -175,7 +154,6 @@ const SearchPage = ({ configured }: { configured: boolean }) => {
           SEARCH_STORAGE_KEY,
           JSON.stringify({
             keyword: trimmed,
-            platform: nextPlatform,
             items: payload.data,
             meta: payload.meta ?? null
           } satisfies PersistedSearchState)
@@ -190,17 +168,73 @@ const SearchPage = ({ configured }: { configured: boolean }) => {
     }
   }
 
-  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault()
-    void runSearch(keyword, platform)
+  const scrapeDirectUrl = async (rawUrl: string) => {
+    setScrapingDirectUrl(true)
+    setError(null)
+
+    try {
+      const response = await fetch('/api/v1/references/scrape', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: apiHeaders(),
+        body: JSON.stringify({ url: rawUrl })
+      })
+
+      const payload = (await response.json().catch(() => null)) as {
+        data?: {
+          id: string
+          title: string
+          summary: string
+          source: string
+          url: string
+          image_url: string | null
+          image_urls?: string[]
+          video_url?: string | null
+          media_items?: { type: 'image' | 'video'; url: string; cover_url: string | null }[]
+          published_at: string | null
+          platform: string
+        }
+        message?: string
+      } | null
+
+      if (!response.ok || !payload?.data) {
+        throw new Error(payload?.message ?? tText('The link could not be scraped.'))
+      }
+
+      openCreateWithReference({
+        id: payload.data.id,
+        title: payload.data.title,
+        summary: payload.data.summary,
+        source: payload.data.source,
+        url: payload.data.url,
+        imageUrl: payload.data.image_url,
+        imageUrls: payload.data.image_urls ?? (payload.data.image_url ? [payload.data.image_url] : []),
+        videoUrl: payload.data.video_url ?? null,
+        mediaItems: (payload.data.media_items ?? []).map((entry) => ({
+          type: entry.type,
+          url: entry.url,
+          coverUrl: entry.cover_url
+        })),
+        publishedAt: payload.data.published_at,
+        platform: payload.data.platform
+      })
+    } catch (caught) {
+      toast.error(caught instanceof Error ? caught.message : tText('The link could not be scraped.'))
+    } finally {
+      setScrapingDirectUrl(false)
+    }
   }
 
-  const handlePlatformChange = (next: SearchPlatform) => {
-    setPlatform(next)
+  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
 
-    if (keyword.trim().length >= 2 && status !== 'idle') {
-      void runSearch(keyword, next)
+    if (isDirectUrl) {
+      void scrapeDirectUrl(trimmedInput)
+
+      return
     }
+
+    void runSearch(keyword)
   }
 
   const handleCopy = async (item: SearchResultItem) => {
@@ -237,6 +271,9 @@ const SearchPage = ({ configured }: { configured: boolean }) => {
           source: string
           url: string
           image_url: string | null
+          image_urls?: string[]
+          video_url?: string | null
+          media_items?: { type: 'image' | 'video'; url: string; cover_url: string | null }[]
           published_at: string | null
           platform: string
         }
@@ -250,6 +287,13 @@ const SearchPage = ({ configured }: { configured: boolean }) => {
           source: payload.data.source,
           url: payload.data.url,
           imageUrl: payload.data.image_url,
+          imageUrls: payload.data.image_urls ?? (payload.data.image_url ? [payload.data.image_url] : []),
+          videoUrl: payload.data.video_url ?? null,
+          mediaItems: (payload.data.media_items ?? []).map((entry) => ({
+            type: entry.type,
+            url: entry.url,
+            coverUrl: entry.cover_url
+          })),
           publishedAt: payload.data.published_at,
           platform: payload.data.platform
         }
@@ -290,7 +334,7 @@ const SearchPage = ({ configured }: { configured: boolean }) => {
     <div className='flex flex-col gap-6'>
       <SimediaPageHeader
         title={tText('Search')}
-        description={tText('Search relevant news articles and social media posts by keyword.')}
+        description={tText('Search news and social posts by keyword, or paste any link to create content.')}
       />
 
       {!configured ? (
@@ -308,48 +352,47 @@ const SearchPage = ({ configured }: { configured: boolean }) => {
       <div className='border-border bg-card flex flex-col gap-3 rounded-xl border p-4'>
         <form onSubmit={handleSubmit} className='flex flex-col gap-2 sm:flex-row'>
           <div className='relative min-w-0 flex-1'>
-            <MagnifyingGlassIcon
-              aria-hidden='true'
-              className='text-muted-foreground pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2'
-            />
+            {isDirectUrl ? (
+              <LinkSimpleIcon
+                aria-hidden='true'
+                className='text-primary pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2'
+              />
+            ) : (
+              <MagnifyingGlassIcon
+                aria-hidden='true'
+                className='text-muted-foreground pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2'
+              />
+            )}
             <Input
               type='search'
               value={keyword}
               onChange={(event) => setKeyword(event.target.value)}
-              placeholder={tText('Search topic, news event, or keyword...')}
+              placeholder={tText('Search a keyword, or paste http(s):// link to create content...')}
               aria-label={tText('Search keyword')}
               className='h-10 pl-9'
             />
           </div>
-          <Button type='submit' className='h-10 shrink-0 gap-1.5 px-5' disabled={status === 'loading' || !configured}>
-            {status === 'loading' ? (
+          <Button
+            type='submit'
+            className='h-10 shrink-0 gap-1.5 px-5'
+            disabled={status === 'loading' || scrapingDirectUrl || (!isDirectUrl && !configured)}
+          >
+            {status === 'loading' || scrapingDirectUrl ? (
               <SpinnerGapIcon aria-hidden='true' className='size-4 animate-spin' />
+            ) : isDirectUrl ? (
+              <PlusIcon aria-hidden='true' className='size-4' />
             ) : (
               <MagnifyingGlassIcon aria-hidden='true' className='size-4' />
             )}
-            {status === 'loading' ? tText('Searching…') : tText('Search')}
+            {scrapingDirectUrl
+              ? tText('Scraping…')
+              : status === 'loading'
+                ? tText('Searching…')
+                : isDirectUrl
+                  ? tText('Create')
+                  : tText('Search')}
           </Button>
         </form>
-
-        <div role='group' aria-label={tText('Platform filter')} className='flex flex-wrap items-center gap-1.5'>
-          {PLATFORMS.map(({ value, label, icon: Icon }) => (
-            <button
-              key={value}
-              type='button'
-              aria-pressed={platform === value}
-              onClick={() => handlePlatformChange(value)}
-              className={cn(
-                'inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full px-3 text-xs font-medium transition-colors',
-                platform === value
-                  ? 'bg-primary text-primary-foreground'
-                  : 'bg-muted text-muted-foreground hover:text-foreground'
-              )}
-            >
-              <Icon aria-hidden='true' className='size-3.5' />
-              {tText(label)}
-            </button>
-          ))}
-        </div>
       </div>
 
       {status === 'loading' ? (
@@ -365,7 +408,7 @@ const SearchPage = ({ configured }: { configured: boolean }) => {
             <p className='text-sm font-medium'>{tText('Search failed')}</p>
             <p className='text-muted-foreground max-w-md text-xs'>{error}</p>
           </div>
-          <Button type='button' variant='outline' size='sm' onClick={() => void runSearch(keyword, platform)}>
+          <Button type='button' variant='outline' size='sm' onClick={() => void runSearch(keyword)}>
             {tText('Try again')}
           </Button>
         </div>
@@ -373,13 +416,13 @@ const SearchPage = ({ configured }: { configured: boolean }) => {
         <SimediaEmptyState
           icon={<MagnifyingGlassIcon aria-hidden='true' className='size-6' />}
           title={tText('Search across news and social platforms')}
-          description={tText('Articles are prioritized by default. Switch platforms anytime to find relevant posts on Instagram, TikTok, X, YouTube, Facebook, or Threads.')}
+          description={tText('Enter a keyword to search across news articles, Instagram, TikTok, X, Facebook, and Threads at once.')}
         />
       ) : items.length === 0 ? (
         <SimediaEmptyState
           icon={<MagnifyingGlassIcon aria-hidden='true' className='size-6' />}
           title={tText('No results found')}
-          description={tText('Try a broader keyword or switch to another platform filter.')}
+          description={tText('Try a broader or different keyword.')}
         />
       ) : (
         <div className='flex flex-col gap-3'>

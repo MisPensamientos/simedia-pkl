@@ -183,10 +183,13 @@ final class MediaImporter
         $ffmpeg = (string) config('services.ffmpeg.path', 'ffmpeg');
         $command = [
             (string) config('services.yt_dlp.path', 'yt-dlp'),
+            '--force-ipv4',
             '--no-playlist',
-            '-f', 'bestvideo[ext=mp4][height<=1080]+bestaudio[ext=m4a]/best[ext=mp4]/best',
+            '--force-overwrites',
+            '--no-part',
+            '-f', 'bestvideo[ext=mp4][height<=720]+bestaudio[ext=m4a]/best[ext=mp4][height<=720]/best[ext=mp4]/best',
             '--merge-output-format', 'mp4',
-            '--max-filesize', '300M',
+            '--max-filesize', '150M',
             '-o', $temp,
         ];
 

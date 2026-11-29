@@ -728,5 +728,13 @@ export const idDictionary = {
   'Finding & matching Google images': 'Mencari & memilih gambar Google',
   '{completed} / {total} images': '{completed} / {total} gambar',
   'Finding Google images ({completed}/{total})': 'Mencari gambar Google ({completed}/{total})',
-  'Drawing images ({completed}/{total})': 'Menggambar ({completed}/{total})'
+  'Drawing images ({completed}/{total})': 'Menggambar ({completed}/{total})',
+  'Angle / Stance': 'Sudut pandang',
+  Neutral: 'Netral',
+  Pro: 'Pro',
+  'Custom prompt (optional)': 'Prompt kustom (opsional)',
+  'Search news and social posts by keyword, or paste any link to create content.':
+    'Cari berita dan pos media sosial berdasarkan kata kunci, atau tempel tautan untuk membuat konten.',
+  'Search a keyword, or paste http(s):// link to create content...':
+    'Cari kata kunci, atau tempel tautan http(s):// untuk membuat konten…'
 } as const

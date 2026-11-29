@@ -24,7 +24,7 @@ class ReferenceScrapeController extends Controller
         ]);
 
         $url = trim((string) $validated['url']);
-        $cacheKey = 'reference-scrape:v1:'.sha1($url);
+        $cacheKey = 'reference-scrape:v3:'.sha1($url);
         $ttlMinutes = max(1, (int) config('services.serper.cache_minutes', 60));
 
         /** @var array<string, mixed>|null $cached */
@@ -41,10 +41,50 @@ class ReferenceScrapeController extends Controller
 
         $firstLine = trim((string) (preg_split('/\R+/', trim($data->caption), 2)[0] ?? $data->caption));
         $title = Str::limit($firstLine !== '' ? $firstLine : $data->url, 180, '…');
-        $rawImage = $data->imageUrls[0] ?? null;
-        $imageUrl = is_string($rawImage) && $rawImage !== ''
-            ? (str_starts_with($rawImage, '/') ? url($rawImage) : $rawImage)
+        $normalizeMedia = static fn (?string $raw): ?string => is_string($raw) && trim($raw) !== ''
+            ? (str_starts_with(trim($raw), '/') ? url(trim($raw)) : trim($raw))
             : null;
+        $imageUrls = array_values(array_filter(array_map(
+            static fn (mixed $entry): ?string => is_string($entry) ? $normalizeMedia($entry) : null,
+            array_slice($data->imageUrls, 0, 5),
+        )));
+        $imageUrl = $imageUrls[0] ?? null;
+        $videoUrl = $data->platform !== 'youtube' ? $normalizeMedia($data->videoUrl) : null;
+        $mediaItems = [];
+
+        foreach (array_slice($data->mediaItems, 0, 5) as $entry) {
+            $normalizedUrl = $normalizeMedia($entry['url'] ?? null);
+
+            if ($normalizedUrl === null) {
+                continue;
+            }
+
+            $entryType = ($entry['type'] ?? 'image') === 'video' && $data->platform !== 'youtube' ? 'video' : 'image';
+            $mediaItems[] = [
+                'type' => $entryType,
+                'url' => $normalizedUrl,
+                'cover_url' => $normalizeMedia($entry['cover_url'] ?? null),
+            ];
+        }
+
+        if ($mediaItems === []) {
+            if ($videoUrl !== null) {
+                $mediaItems[] = [
+                    'type' => 'video',
+                    'url' => $videoUrl,
+                    'cover_url' => $imageUrl,
+                ];
+            } else {
+                foreach ($imageUrls as $entryUrl) {
+                    $mediaItems[] = [
+                        'type' => 'image',
+                        'url' => $entryUrl,
+                        'cover_url' => null,
+                    ];
+                }
+            }
+        }
+
         $host = strtolower((string) parse_url($data->url, PHP_URL_HOST));
         $source = $data->author !== '' ? $data->author : (preg_replace('/^www\./', '', $host) ?? $host);
 
@@ -55,9 +95,12 @@ class ReferenceScrapeController extends Controller
             'source' => $source,
             'url' => $data->url,
             'image_url' => $imageUrl,
+            'image_urls' => $imageUrls,
+            'video_url' => $videoUrl,
+            'media_items' => $mediaItems,
             'published_at' => $data->publishedAt,
             'platform' => $data->platform,
-            'type' => $data->type,
+            'type' => $videoUrl !== null ? 'Video' : $data->type,
         ];
 
         Cache::put($cacheKey, $payload, now()->addMinutes($ttlMinutes));
