@@ -9,7 +9,6 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
-use Throwable;
 
 /**
  * Copies a post's pictures onto the media disk.
@@ -24,12 +23,19 @@ class PostImageStore
 
     private const MAX_BYTES = 10_485_760;
 
-    private const POOL_CONCURRENCY = 5;
+    private const POOL_CONCURRENCY = 10;
+
+    private const TIMEOUT_SECONDS = 8;
 
     private const HEADERS = [
         'User-Agent' => HttpUserAgent::BROWSER,
         'Accept' => 'image/jpeg,image/png,image/webp,*/*;q=0.8',
         'Referer' => 'https://www.instagram.com/',
+    ];
+
+    private const FALLBACK_HEADERS = [
+        'User-Agent' => HttpUserAgent::BROWSER,
+        'Accept' => 'image/avif,image/webp,image/jpeg,image/png,*/*;q=0.8',
     ];
 
     /**
@@ -80,7 +86,7 @@ class PostImageStore
 
         $responses = Http::pool(
             static fn (Pool $pool): array => array_map(
-                static fn (array $job) => $pool->as($job['key'])->withHeaders(self::HEADERS)->timeout(20)->get($job['url']),
+                static fn (array $job) => $pool->as($job['key'])->withHeaders(self::HEADERS)->timeout(self::TIMEOUT_SECONDS)->get($job['url']),
                 $primaryJobs,
             ),
             self::POOL_CONCURRENCY,
@@ -94,60 +100,46 @@ class PostImageStore
             }
         }
 
-        // Retry failed primary URLs once, then try fallback URLs for any post still missing a cover.
+        // One concurrent fallback pass for posts whose primary cover failed, trying the next
+        // candidate URL when available (or retrying the primary once with alternate headers).
+        $fallbackJobs = [];
+
         foreach ($validByPost as $index => $httpsUrls) {
             if (count($stored[$index]) >= self::MAX_IMAGES) {
                 continue;
             }
 
-            $savedUrl = null;
-            foreach ($httpsUrls as $url) {
-                $savedUrl = $this->fetchAndStore($url, $disk);
+            $fallbackUrl = $httpsUrls[1] ?? $httpsUrls[0] ?? null;
+
+            if ($fallbackUrl !== null) {
+                $fallbackJobs[] = ['post' => $index, 'key' => 'fb:'.$index, 'url' => $fallbackUrl];
+            }
+        }
+
+        if ($fallbackJobs !== []) {
+            $fallbackResponses = Http::pool(
+                static fn (Pool $pool): array => array_map(
+                    static fn (array $job) => $pool->as($job['key'])->withHeaders(self::FALLBACK_HEADERS)->timeout(self::TIMEOUT_SECONDS)->get($job['url']),
+                    $fallbackJobs,
+                ),
+                self::POOL_CONCURRENCY,
+            );
+
+            foreach ($fallbackJobs as $job) {
+                $savedUrl = $this->storeResponse($fallbackResponses[$job['key']] ?? null, $disk);
 
                 if ($savedUrl !== null) {
-                    $stored[$index][] = $savedUrl;
-                    break;
+                    $stored[$job['post']][] = $savedUrl;
+                } else {
+                    Log::warning('Instagram reference image download failed after fallback.', [
+                        'post_index' => $job['post'],
+                        'candidates' => count($validByPost[$job['post']] ?? []),
+                    ]);
                 }
-            }
-
-            if ($savedUrl === null) {
-                Log::warning('Instagram reference image download failed after fallbacks.', [
-                    'post_index' => $index,
-                    'candidates' => count($httpsUrls),
-                ]);
             }
         }
 
         return $stored;
-    }
-
-    private function fetchAndStore(string $url, string $disk): ?string
-    {
-        $headerSets = [
-            self::HEADERS,
-            [
-                'User-Agent' => HttpUserAgent::BROWSER,
-                'Accept' => 'image/avif,image/webp,image/jpeg,image/png,*/*;q=0.8',
-            ],
-        ];
-
-        foreach ($headerSets as $headers) {
-            try {
-                $response = Http::withHeaders($headers)
-                    ->timeout(20)
-                    ->get($url);
-            } catch (Throwable) {
-                continue;
-            }
-
-            $storedUrl = $this->storeResponse($response, $disk);
-
-            if ($storedUrl !== null) {
-                return $storedUrl;
-            }
-        }
-
-        return null;
     }
 
     private function storeResponse(mixed $response, string $disk): ?string

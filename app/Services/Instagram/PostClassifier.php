@@ -16,7 +16,7 @@ use RuntimeException;
  */
 class PostClassifier
 {
-    private const CHUNK = 10;
+    private const CHUNK = 20;
 
     /**
      * The system instruction for this task, which is not the copy writer's.

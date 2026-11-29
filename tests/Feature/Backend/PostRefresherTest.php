@@ -1,5 +1,6 @@
 <?php
 
+use App\Jobs\RehostInstagramPostVideosJob;
 use App\Models\InstagramPost;
 use App\Services\Instagram\ApifyInstagramClient;
 use App\Services\Instagram\PostClassifier;
@@ -8,6 +9,7 @@ use App\Services\Instagram\PostNormalizer;
 use App\Services\Instagram\PostRefresher;
 use App\Services\Instagram\PostVideoStore;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Queue;
 
 uses(RefreshDatabase::class);
 
@@ -70,7 +72,9 @@ test('a video post is stored as a Reels reference with its video URL', function 
     $this->mock(ApifyInstagramClient::class, fn ($mock) => $mock->shouldReceive('fetchPosts')->andReturn($video));
     $this->mock(PostClassifier::class, fn ($mock) => $mock->shouldReceive('keep')->andReturn(['REEL-1']));
     $this->mock(PostImageStore::class, fn ($mock) => $mock->shouldReceive('downloadMany')->andReturn([['https://cdn.test/reel-cover.jpg']]));
-    $this->mock(PostVideoStore::class, fn ($mock) => $mock->shouldReceive('downloadMany')->andReturn([0 => 'https://app.test/storage/media/instagram/reels/reel.mp4']));
+    $this->mock(PostVideoStore::class, fn ($mock) => $mock->shouldReceive('downloadMany')->andReturnUsing(
+        static fn (array $urls): array => array_fill_keys(array_keys($urls), 'https://app.test/storage/media/instagram/reels/reel.mp4'),
+    ));
 
     app(PostRefresher::class)->refresh('Aceh', force: true);
 
@@ -79,6 +83,37 @@ test('a video post is stored as a Reels reference with its video URL', function 
     expect($post->type)->toBe('Reels')
         ->and($post->video_url)->toBe('https://app.test/storage/media/instagram/reels/reel.mp4')
         ->and($post->image_urls)->toBe(['https://cdn.test/reel-cover.jpg']);
+});
+
+test('reels video rehosting is dispatched asynchronously so refresh does not block on video downloads', function () {
+    Queue::fake();
+
+    $video = [[
+        'shortCode' => 'REEL-ASYNC',
+        'type' => 'Video',
+        'caption' => 'Warga Banda Aceh menyusuri pantai.',
+        'likesCount' => 10,
+        'commentsCount' => 2,
+        'timestamp' => now()->subDay()->toIso8601String(),
+        'displayUrl' => 'https://cdn.test/reel-cover.jpg',
+        'videoUrl' => 'https://cdn.test/reel.mp4',
+        'hashtags' => ['#aceh'],
+        'ownerUsername' => 'aceh.newsroom',
+    ]];
+
+    $this->mock(ApifyInstagramClient::class, fn ($mock) => $mock->shouldReceive('fetchPosts')->andReturn($video));
+    $this->mock(PostClassifier::class, fn ($mock) => $mock->shouldReceive('keep')->andReturn(['REEL-ASYNC']));
+    $this->mock(PostImageStore::class, fn ($mock) => $mock->shouldReceive('downloadMany')->andReturn([['https://cdn.test/reel-cover.jpg']]));
+    $this->mock(PostVideoStore::class, fn ($mock) => $mock->shouldNotReceive('downloadMany'));
+
+    app(PostRefresher::class)->refresh('Aceh', force: true);
+
+    $post = InstagramPost::where('short_code', 'REEL-ASYNC')->firstOrFail();
+
+    expect($post->type)->toBe('Reels')
+        ->and($post->video_url)->toBe('https://cdn.test/reel.mp4');
+
+    Queue::assertPushed(RehostInstagramPostVideosJob::class, fn (RehostInstagramPostVideosJob $job): bool => $job->videoUrls === [(int) $post->id => 'https://cdn.test/reel.mp4']);
 });
 
 test('a refused classification still fills the quota and says so', function () {

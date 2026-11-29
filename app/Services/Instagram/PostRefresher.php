@@ -2,6 +2,7 @@
 
 namespace App\Services\Instagram;
 
+use App\Jobs\RehostInstagramPostVideosJob;
 use App\Models\InstagramPost;
 use Illuminate\Support\Facades\DB;
 use Throwable;
@@ -37,7 +38,6 @@ class PostRefresher
         private readonly PostNormalizer $normalizer,
         private readonly PostClassifier $classifier,
         private readonly PostImageStore $images,
-        private readonly PostVideoStore $videos,
     ) {}
 
     /**
@@ -119,27 +119,12 @@ class PostRefresher
             $selected,
         ));
 
-        $videoUrls = [];
-
-        foreach ($selected as $index => $post) {
-            if ($post['type'] === 'Video' && is_string($post['video_url'] ?? null)) {
-                $videoUrls[$index] = $post['video_url'];
-            }
-        }
-
-        $videos = $this->videos->downloadMany($videoUrls);
         $rows = [];
-        $droppedVideos = 0;
 
         foreach ($selected as $index => $post) {
-            $videoUrl = $post['type'] === 'Video' ? ($videos[$index] ?? null) : null;
-
-            // A Reels row without a local video is a dead player after the CDN URL expires.
-            if ($post['type'] === 'Video' && $videoUrl === null) {
-                $droppedVideos++;
-
-                continue;
-            }
+            $videoUrl = $post['type'] === 'Video' && is_string($post['video_url'] ?? null)
+                ? $post['video_url']
+                : null;
 
             $rows[] = [
                 'short_code' => $post['short_code'],
@@ -158,20 +143,28 @@ class PostRefresher
             ];
         }
 
-        DB::transaction(function () use ($province, $rows): void {
+        /** @var array<int, string> $videosToRehost */
+        $videosToRehost = [];
+
+        DB::transaction(function () use ($province, $rows, &$videosToRehost): void {
             InstagramPost::query()->where('location', $province)->delete();
 
             foreach ($rows as $row) {
-                InstagramPost::query()->create(['location' => $province, ...$row]);
+                $created = InstagramPost::query()->create(['location' => $province, ...$row]);
+
+                if ($created->type === 'Reels' && is_string($created->video_url) && $created->video_url !== '') {
+                    $videosToRehost[(int) $created->id] = $created->video_url;
+                }
             }
         });
 
-        $warning = null;
-
-        if ($droppedVideos > 0) {
-            $notice = "{$droppedVideos} Reels ".($droppedVideos === 1 ? 'video' : 'videos').' could not be rehosted and were skipped';
-            $warnings[] = $notice;
+        // Rehost Reels MP4s asynchronously so refresh completes right away instead of blocking on
+        // large video downloads.
+        if ($videosToRehost !== []) {
+            RehostInstagramPostVideosJob::dispatch($videosToRehost);
         }
+
+        $warning = null;
 
         if (count($rows) < self::KEEP) {
             $warning = "{$province}: only ".count($rows).' posts were found in '.$rounds.' '.($rounds === 1 ? 'round' : 'rounds').'.';
