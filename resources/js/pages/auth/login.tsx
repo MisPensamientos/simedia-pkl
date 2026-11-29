@@ -1,4 +1,6 @@
 import BackgroundPaths from '@/components/kokonutui/background-paths'
+import LanguageToggle from '@/components/layout/LanguageToggle'
+import ModeToggle from '@/components/layout/ModeToggle'
 import { useLocale } from '@/components/LocaleProvider'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
@@ -62,8 +64,12 @@ const Login = ({ status }: { status?: string | null }) => {
   }
 
   return (
-    <main className='min-h-svh'>
-      <BackgroundPaths className='min-h-svh bg-muted/40 px-4 py-10' count={40} spread={0.55} angle={-12} speed={0.35} interactive>
+    <main className='min-h-svh bg-background text-foreground'>
+      <div className='fixed top-3 right-4 z-20 flex items-center gap-1.5 sm:right-6'>
+        <LanguageToggle />
+        <ModeToggle />
+      </div>
+      <BackgroundPaths className='min-h-svh bg-background px-4 py-10' count={40} spread={0.55} angle={-12} speed={0.35} interactive>
       <div className='relative z-10 flex w-full max-w-[25rem] flex-col gap-8'>
         {/* The wordmark carries the product name. It is a wordmark, not a picture, so it is set
             in the heading face at bold weight and needs no per-theme image variant. */}

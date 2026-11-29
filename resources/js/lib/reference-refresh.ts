@@ -3,6 +3,9 @@ import type { TranslationKey, TranslationParams } from '@/lib/i18n'
 
 export const SIMEDIA_REFERENCES_REFRESHED_EVENT = 'simedia:references-refreshed'
 
+const REFRESH_TIMEOUT_MS = 120_000
+const REFRESH_POLL_INTERVAL_MS = 1_500
+
 export type RefreshOrigin = 'create' | 'batch'
 
 export const notifyReferencesRefreshed = (kind: 'news' | 'instagram', origin: RefreshOrigin = 'create'): void => {
@@ -72,11 +75,11 @@ export const refreshReferenceFeed = async ({
 
   if (isPost && response.status === 202) {
     const queued = (await response.json()) as { data: { status_url: string } }
-    const deadline = Date.now() + 120_000
+    const deadline = Date.now() + REFRESH_TIMEOUT_MS
     let finished = false
 
     while (Date.now() < deadline) {
-      await new Promise((resolve) => window.setTimeout(resolve, 1_500))
+      await new Promise((resolve) => window.setTimeout(resolve, REFRESH_POLL_INTERVAL_MS))
       const statusResponse = await fetch(queued.data.status_url, {
         headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' }
       })

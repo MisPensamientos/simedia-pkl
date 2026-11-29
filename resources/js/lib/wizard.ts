@@ -25,6 +25,8 @@ import { slideUrls } from '@/lib/content-grid'
 import { normalizeTextStyle } from '@/lib/text-style'
 import { appendCreditLines, creditLines } from '@/lib/photo-credit'
 
+export const DEFAULT_COVER_CATEGORY = 'BERITA'
+
 export const WIZARD_STEPS = ['Media', 'Detail', 'Publication'] as const
 
 /** The questions answered before the wizard opens, in the order the setup asks them. */

@@ -22,6 +22,10 @@ use RuntimeException;
  */
 class InstagramPublisher
 {
+    private const REEL_PUBLISH_WAIT_SECONDS = 300;
+
+    private const IMAGE_PUBLISH_WAIT_SECONDS = 90;
+
     public function __construct(
         private readonly ComposioClient $client,
         private readonly ComposioUserIdResolver $userIds,
@@ -77,7 +81,7 @@ class InstagramPublisher
             $containerId,
             $connectedAccountId,
             $userId,
-            maxWaitSeconds: $isReel ? 300 : 90,
+            maxWaitSeconds: $isReel ? self::REEL_PUBLISH_WAIT_SECONDS : self::IMAGE_PUBLISH_WAIT_SECONDS,
         );
         $postId = (string) ($published['data']['id'] ?? '');
 

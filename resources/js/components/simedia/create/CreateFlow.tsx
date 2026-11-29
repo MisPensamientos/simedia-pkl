@@ -31,8 +31,9 @@ import {
 } from '@/lib/wizard'
 import { aiProcessProgress } from '@/lib/ai-process'
 import { renderSlides, uploadMedia, uploadVideoCovers, uploadVideoOverlays } from '@/lib/draft-export'
-import { apiHeaders } from '@/lib/http'
+import { apiRequest } from '@/lib/http'
 import { useAiGeneration } from '@/lib/use-ai-generation'
+import { useBatchRun } from '@/hooks/use-batch-run'
 import { TEMPLATES } from '@/configs/templates'
 import { cn } from '@/lib/utils'
 import type { InstagramAccount, InstagramPost, NarviaTemplate, NewsItem } from '@/types/narvia-types'
@@ -71,32 +72,6 @@ export type CreateFlowProps = {
 }
 
 type Stage = 'setup' | 'ai-process' | 'batch-process' | 'wizard'
-
-/**
- * One JSON call, tagged so Laravel's CSRF middleware accepts it.
- */
-const apiRequest = async <T,>(method: string, url: string, body?: unknown): Promise<T> => {
-  const response = await fetch(url, {
-    method,
-    headers: apiHeaders(),
-    ...(body !== undefined ? { body: JSON.stringify(body) } : {})
-  })
-
-  if (!response.ok) {
-    const payload = (await response.json().catch(() => null)) as {
-      message?: string
-      errors?: Record<string, string[]>
-    } | null
-
-    throw new Error(
-      Object.values(payload?.errors ?? {})[0]?.[0] ??
-        payload?.message ??
-        `The request could not be completed (HTTP ${response.status}).`
-    )
-  }
-
-  return (await response.json()) as T
-}
 
 /**
  * Overlay the model's slide copy onto the seeded slides.
@@ -190,9 +165,6 @@ export const CreateFlow = ({
   const [scope, setScope] = useState<ArticleScopeFilter>('all')
   const [generated, setGenerated] = useState<Partial<WizardDraft> | null>(initialDraft)
   const [multiDrafts, setMultiDrafts] = useState<MultiDraftEntry[] | null>(null)
-  const [batchRun, setBatchRun] = useState<BatchRun | null>(null)
-  const [batchError, setBatchError] = useState<string | null>(null)
-  const [retryingBatch, setRetryingBatch] = useState(false)
   const [draftContentId, setDraftContentId] = useState<number | null>(() => {
     const id = Number(editId)
 
@@ -212,8 +184,7 @@ export const CreateFlow = ({
 
   const resumeSetup = () => {
     setSetupResume(mode === 'manual' || initialReference !== null ? 'how' : isAiMode ? 'reference' : 'account')
-    setBatchRun(null)
-    setBatchError(null)
+    resetBatch()
     setStage('setup')
   }
 
@@ -333,163 +304,29 @@ export const CreateFlow = ({
     setStage('wizard')
   }
 
-  useEffect(() => {
-    if (stage !== 'batch-process' || !batchRun) {
-      return
+  const {
+    batchRun,
+    batchError,
+    retryingBatch,
+    startBatch: triggerBatch,
+    retryFailedBatch,
+    resetBatch
+  } = useBatchRun({
+    active: stage === 'batch-process',
+    news,
+    instagramPosts,
+    onCompleted: openBatchInWizard,
+    messages: {
+      pollError: t('Could not check batch progress.'),
+      startError: t('The batch could not be started.'),
+      retryError: t('Could not retry failed drafts.')
     }
-
-    if (!['queued', 'running'].includes(batchRun.status)) {
-      return
-    }
-
-    let cancelled = false
-    const timer = window.setTimeout(async () => {
-      try {
-        const payload = await apiRequest<{ data: BatchRun }>('GET', `/api/v1/batches/${batchRun.id}`)
-
-        if (cancelled) {
-          return
-        }
-
-        setBatchRun(payload.data)
-
-        if (payload.data.status === 'completed') {
-          openBatchInWizard(payload.data)
-        }
-      } catch (caught) {
-        if (!cancelled) {
-          setBatchError(caught instanceof Error ? caught.message : t('Could not check batch progress.'))
-        }
-      }
-    }, 2500)
-
-    return () => {
-      cancelled = true
-      window.clearTimeout(timer)
-    }
-  }, [stage, batchRun])
+  })
 
   const startBatch = async (result: SetupResult) => {
-    setBatchError(null)
-    setBatchRun(null)
     setMultiDrafts(null)
     setStage('batch-process')
-
-    type BatchAssignment = {
-      account_id: number
-      reference_id?: number
-      reference_label: string
-      reference_source: string | null
-      reference_url: string | null
-      reference_image: string | null
-      reference_summary: string
-    }
-
-    const apiAssignments: BatchAssignment[] = result.assignments.flatMap<BatchAssignment>(({ accountId, reference: ref }) => {
-      const acct = result.accounts.find((entry) => entry.id === accountId)
-
-      if (!acct) {
-        return []
-      }
-
-      if (ref.kind === 'news') {
-        const item = news.find((entry) => String(entry.id) === ref.id)
-
-        if (!item) {
-          return []
-        }
-
-        return [
-          {
-            account_id: Number(acct.id),
-            reference_id: item.id,
-            reference_label: item.title,
-            reference_source: item.source,
-            reference_url: item.url,
-            reference_image: item.imageUrl,
-            reference_summary: item.summary || item.title
-          }
-        ]
-      }
-
-      if (ref.kind === 'instagram') {
-        const post = instagramPosts.find((entry) => String(entry.id) === ref.id)
-
-        if (!post) {
-          return []
-        }
-
-        return [
-          {
-            account_id: Number(acct.id),
-            reference_id: post.id,
-            reference_label: post.headline,
-            reference_source: post.handle ?? 'Instagram',
-            reference_url: post.short_code ? `https://www.instagram.com/p/${post.short_code}/` : null,
-            reference_image: post.preview_urls[0] ?? post.image_urls[0] ?? null,
-            reference_summary: post.caption || post.headline
-          }
-        ]
-      }
-
-      if (ref.kind !== 'url') {
-        return []
-      }
-
-      return [
-        {
-          account_id: Number(acct.id),
-          reference_label: ref.scraped.title,
-          reference_source: ref.scraped.source,
-          reference_url: ref.scraped.url,
-          reference_image: ref.scraped.imageUrl,
-          reference_summary: ref.scraped.summary || ref.scraped.title
-        }
-      ]
-    })
-
-    try {
-      const payload = await apiRequest<{ data: BatchRun }>('POST', '/api/v1/batches', {
-        reference_type: 'multi',
-        format: result.slideCount > 1 ? 'Carousel' : 'Single Image',
-        slide_count: result.slideCount > 1 ? result.slideCount : null,
-        image_style: result.slideCount > 1 && result.mode === 'ai' ? result.imageStyle : null,
-        image_source: result.mode === 'google_image' ? 'google_image' : 'ai',
-        custom_instructions: result.customInstructions.trim() || null,
-        stance: result.stance === 'neutral' ? null : result.stance,
-        assignments: apiAssignments
-      })
-
-      setBatchRun(payload.data)
-
-      if (payload.data.status === 'completed') {
-        openBatchInWizard(payload.data)
-      }
-    } catch (caught) {
-      const message = caught instanceof Error ? caught.message : t('The batch could not be started.')
-      setBatchError(message)
-      toast.error(message)
-    }
-  }
-
-  const retryFailedBatch = async () => {
-    if (!batchRun) {
-      return
-    }
-
-    setRetryingBatch(true)
-    setBatchError(null)
-
-    try {
-      const payload = await apiRequest<{ data: BatchRun }>('POST', `/api/v1/batches/${batchRun.id}/retry`)
-      setBatchRun(payload.data)
-    } catch (caught) {
-      const message = caught instanceof Error ? caught.message : t('Could not retry failed drafts.')
-      setBatchError(message)
-      toast.error(message)
-    } finally {
-      setRetryingBatch(false)
-    }
+    await triggerBatch(result)
   }
 
   const persistDraft = async (

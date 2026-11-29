@@ -22,7 +22,7 @@ import { TEXT_REWRITE_LIMITS, useTextRewrite, type RewriteField } from '@/hooks/
 import type { ImportedMedia } from '@/hooks/use-media-scrape'
 import { useSlideSwipe } from '@/hooks/use-slide-swipe'
 import { toast } from 'sonner'
-import { canvasContainClass, carouselSlideCount, displayAccountHandle, isSlideShowSource, isSlideSlotEnabled, isSlideTemplateEnabled, isTemplateSlotEnabled, slideHiddenSlots, slideNewsSource } from '@/lib/wizard'
+import { DEFAULT_COVER_CATEGORY, canvasContainClass, carouselSlideCount, displayAccountHandle, isSlideShowSource, isSlideSlotEnabled, isSlideTemplateEnabled, isTemplateSlotEnabled, slideHiddenSlots, slideNewsSource } from '@/lib/wizard'
 import { formatSourceBadge } from '@/lib/photo-credit'
 import { resolveRoleTemplateConfig } from '@/lib/template-role-config'
 import { videoMaxSeconds } from '@/lib/video-limits'
@@ -240,7 +240,7 @@ export const DetailStep = ({
                     onVideoTimeUpdate={activeForSlide ? setPlayhead : undefined}
                     onVideoPlayingChange={activeForSlide ? setVideoPlaying : undefined}
                     framing={media.framing}
-                    category={draft.category || 'BERITA'}
+                    category={draft.category.trim() || DEFAULT_COVER_CATEGORY}
                     headline={isCover ? draft.headline : (row?.headline ?? '')}
                     opening={isCover ? draft.opening : (row?.body ?? '')}
                     handle={displayAccountHandle(draft.accountName)}
@@ -300,7 +300,7 @@ export const DetailStep = ({
                     draft.media[slideIndex]?.framing ??
                     row?.framing ?? { fit: 'cover', x: 50, y: 50, zoom: 1 }
                   }
-                  category={draft.category || 'BERITA'}
+                  category={draft.category.trim() || DEFAULT_COVER_CATEGORY}
                   headline={isCover ? draft.headline : (row?.headline ?? '')}
                   opening={isCover ? draft.opening : (row?.body ?? '')}
                   handle={displayAccountHandle(draft.accountName)}

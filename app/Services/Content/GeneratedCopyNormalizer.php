@@ -244,6 +244,19 @@ final class GeneratedCopyNormalizer
     }
 
     /**
+     * Normalizes hashtags from raw model output with fallback recovery from caption, headline, and
+     * category so single AI and batch AI share the exact same hashtag contract.
+     *
+     * @return list<string>
+     */
+    public function hashtagsFromOutput(mixed $value, string $caption = '', string $headline = '', ?string $category = null): array
+    {
+        $normalized = $this->normalizeHashtags($this->parseHashtagInput($value));
+
+        return $this->recoverHashtags($normalized, $caption, $headline, $category);
+    }
+
+    /**
      * Recovers hashtags from inline `#tags` in the caption or keywords from the headline/category
      * when the model omitted or emptied the `hashtags` array.
      *

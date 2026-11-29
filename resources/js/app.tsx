@@ -7,17 +7,20 @@ import '../css/app.css'
 import { createInertiaApp } from '@inertiajs/react'
 
 import LocaleProvider from './components/LocaleProvider'
+import { ThemeProvider } from './components/ThemeProvider'
 import CreateProvider from './components/simedia/create/CreateProvider'
 import PageLoadingBoundary from './components/simedia/loading/PageLoadingBoundary'
 
 createInertiaApp({
-  // The provider is above the page component so every page can call `useCreate`; `AppLayout`
-  // then keeps the shell, and the modal's overlay covers the whole viewport.
+  // The providers live above the page component so every page — including `/login` — shares the
+  // same theme, locale, and Create modal overlay across Inertia visits.
   withApp: (app) => (
-    <LocaleProvider>
-      <CreateProvider>
-        <PageLoadingBoundary>{app}</PageLoadingBoundary>
-      </CreateProvider>
-    </LocaleProvider>
+    <ThemeProvider>
+      <LocaleProvider>
+        <CreateProvider>
+          <PageLoadingBoundary>{app}</PageLoadingBoundary>
+        </CreateProvider>
+      </LocaleProvider>
+    </ThemeProvider>
   )
 })

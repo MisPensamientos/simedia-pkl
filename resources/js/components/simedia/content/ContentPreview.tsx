@@ -7,7 +7,7 @@ import { VideoPlayToggle } from '@/components/simedia/VideoPlayToggle'
 import { TEMPLATES } from '@/configs/templates'
 import { slideUrls } from '@/lib/content-grid'
 import { normalizeTextStyle } from '@/lib/text-style'
-import { DEFAULT_FRAMING, displayAccountHandle, isSlideTemplateEnabled, normalizeFraming } from '@/lib/wizard'
+import { DEFAULT_COVER_CATEGORY, DEFAULT_FRAMING, displayAccountHandle, isSlideTemplateEnabled, normalizeFraming } from '@/lib/wizard'
 import { displayMediaUrl, displayMediaUrls } from '@/lib/media-preview'
 import { cn } from '@/lib/utils'
 import type { Content } from '@/types/narvia-types'
@@ -99,7 +99,7 @@ export const ContentPreview = ({
       videoRef={playable && videoUrl ? videoRef : undefined}
       onVideoPlayingChange={playable && videoUrl ? setPlaying : undefined}
       framing={normalizeFraming(version?.slide_framings?.[slideIndex] ?? DEFAULT_FRAMING)}
-      category={version?.cover_category?.trim() || 'BERITA'}
+      category={version?.cover_category?.trim() || DEFAULT_COVER_CATEGORY}
       headline={slideHeadline(content, slideIndex)}
       opening={isCover ? (version?.supporting_text ?? '') : slideBody(content, slideIndex)}
       handle={displayAccountHandle(handle ?? version?.cover_handle ?? '')}

@@ -2,7 +2,6 @@
 
 namespace App\Jobs;
 
-use App\Contracts\ImageGeneration\ImageGenerationInput;
 use App\Enums\ContentType;
 use App\Enums\ImageSource;
 use App\Enums\ImageStyle;
@@ -16,13 +15,8 @@ use App\Services\Ai\GoogleAiTextGenerator;
 use App\Services\Content\ContentCopyPrompt;
 use App\Services\Content\CtaCopy;
 use App\Services\Content\GeneratedCopyNormalizer;
-use App\Services\ImageGeneration\CloudflareImageGenerator;
-use App\Services\ImageGeneration\GeneratedImageStore;
-use App\Services\ImageGeneration\GoogleImageQueryBuilder;
-use App\Services\ImageGeneration\GoogleImageScraper;
 use App\Services\ImageGeneration\ImageBatchRateLimiter;
-use App\Services\ImageGeneration\ImagePromptBuilder;
-use App\Services\ImageGeneration\ImagePromptGuard;
+use App\Services\ImageGeneration\SlideVisualResolver;
 use App\Services\Sentiment\StancePrompt;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
@@ -36,6 +30,10 @@ use Throwable;
 class GenerateContentBatchJob implements ShouldQueue
 {
     use Queueable;
+
+    private const MAX_RATE_LIMIT_WAIT_SECONDS = 65;
+
+    private const MAX_RATE_LIMIT_ATTEMPTS = 3;
 
     private const DEFAULT_FRAMING = [
         'fit' => 'cover',
@@ -323,14 +321,10 @@ class GenerateContentBatchJob implements ShouldQueue
         $urls = is_array($version->slide_media_urls) ? $version->slide_media_urls : array_fill(0, $slideCount, null);
         $urls = array_pad($urls, $slideCount, null);
 
-        if ($imageSource === ImageSource::GoogleImage) {
-            /** @var GoogleImageQueryBuilder $queryBuilder */
-            $queryBuilder = app(GoogleImageQueryBuilder::class);
-            /** @var GoogleImageScraper $scraper */
-            $scraper = app(GoogleImageScraper::class);
-            /** @var GeneratedImageStore $store */
-            $store = app(GeneratedImageStore::class);
+        /** @var SlideVisualResolver $resolver */
+        $resolver = app(SlideVisualResolver::class);
 
+        if ($imageSource === ImageSource::GoogleImage) {
             /** @var list<string> $usedUrls */
             $usedUrls = [];
             /** @var list<array{full: string, inner: string}> $usedHashes */
@@ -338,8 +332,8 @@ class GenerateContentBatchJob implements ShouldQueue
             /** @var list<string> $usedThumbnails */
             $usedThumbnails = [];
 
-            $scraper->seedExistingMedia($urls, $usedUrls, $usedHashes, $usedThumbnails);
-            $sharedQuery = $queryBuilder->buildStoryQuery($content, $version);
+            $resolver->seedGoogleMedia($urls, $usedUrls, $usedHashes, $usedThumbnails);
+            $sharedQuery = $resolver->buildGoogleStoryQuery($content, $version);
 
             for ($index = 0; $index < $slideCount; $index++) {
                 if (is_string($urls[$index] ?? null) && $urls[$index] !== '') {
@@ -347,24 +341,15 @@ class GenerateContentBatchJob implements ShouldQueue
                 }
 
                 try {
-                    $query = $queryBuilder->build($content, $version, $index);
-                    $slideContext = trim(implode(' — ', array_filter([
-                        $version->slide_headlines[$index] ?? null,
-                        $version->slide_bodies[$index] ?? null,
-                        $content->title,
-                    ], static fn (mixed $v): bool => is_string($v) && trim($v) !== '')));
-
-                    $image = $scraper->fetch(
-                        $query,
+                    $urls[$index] = $resolver->fetchGoogleSlideUrl(
+                        $content,
+                        $version,
+                        $index,
                         $usedUrls,
                         $usedHashes,
                         $usedThumbnails,
-                        $slideContext !== '' ? $slideContext : $query,
                         $sharedQuery,
                     );
-
-                    $stored = $store->storeJpeg($this->encodeJpeg($image->contents));
-                    $urls[$index] = $stored['url'];
                 } catch (Throwable $exception) {
                     Log::warning('GenerateContentBatchJob Google slide failed; falling back to reference photo', [
                         'content_id' => $content->id,
@@ -373,76 +358,49 @@ class GenerateContentBatchJob implements ShouldQueue
                     ]);
                 }
             }
-        } else {
-            /** @var CloudflareImageGenerator $imageGenerator */
-            $imageGenerator = app(CloudflareImageGenerator::class);
+        } elseif (! $quotaExhausted && $resolver->isAiAvailable()) {
+            /** @var ImageBatchRateLimiter $limiter */
+            $limiter = app(ImageBatchRateLimiter::class);
 
-            if (! $quotaExhausted && (bool) config('services.image_generation.enabled', true) && $imageGenerator->isConfigured()) {
-                /** @var ImageBatchRateLimiter $limiter */
-                $limiter = app(ImageBatchRateLimiter::class);
-                /** @var ImagePromptBuilder $promptBuilder */
-                $promptBuilder = app(ImagePromptBuilder::class);
-                /** @var ImagePromptGuard $promptGuard */
-                $promptGuard = app(ImagePromptGuard::class);
-                /** @var GeneratedImageStore $store */
-                $store = app(GeneratedImageStore::class);
+            for ($index = 0; $index < $slideCount; $index++) {
+                if (is_string($urls[$index] ?? null) && $urls[$index] !== '') {
+                    continue;
+                }
 
-                for ($index = 0; $index < $slideCount; $index++) {
-                    if (is_string($urls[$index] ?? null) && $urls[$index] !== '') {
-                        continue;
-                    }
-
+                $wait = $limiter->reserve();
+                $attempts = 0;
+                while ($wait > 0 && $wait <= self::MAX_RATE_LIMIT_WAIT_SECONDS && $attempts < self::MAX_RATE_LIMIT_ATTEMPTS) {
+                    Sleep::sleep($wait);
                     $wait = $limiter->reserve();
-                    $attempts = 0;
-                    while ($wait > 0 && $wait <= 65 && $attempts < 3) {
-                        Sleep::sleep($wait);
-                        $wait = $limiter->reserve();
-                        $attempts++;
-                    }
+                    $attempts++;
+                }
 
-                    if ($wait > 0) {
-                        Log::warning('GenerateContentBatchJob skipped AI slide due to rate limit', [
-                            'content_id' => $content->id,
-                            'slide_index' => $index,
-                            'wait_seconds' => $wait,
-                        ]);
-                        break;
-                    }
+                if ($wait > 0) {
+                    Log::warning('GenerateContentBatchJob skipped AI slide due to rate limit', [
+                        'content_id' => $content->id,
+                        'slide_index' => $index,
+                        'wait_seconds' => $wait,
+                    ]);
+                    break;
+                }
 
-                    try {
-                        $prompt = $promptBuilder->build(
-                            $content,
-                            $version,
-                            $index,
-                            $style,
-                            anonymousPeople: $index >= 1,
-                        );
-                        $promptGuard->assertSafe($prompt);
+                try {
+                    $urls[$index] = $resolver->generateAiSlideUrl($content, $version, $index, $style);
+                } catch (ImageProviderQuotaExhaustedException $exception) {
+                    $quotaExhausted = true;
 
-                        $image = $imageGenerator->generate(new ImageGenerationInput(
-                            prompt: $prompt,
-                            aspect: $content->aspect,
-                            style: $style,
-                        ));
-
-                        $stored = $store->storeJpeg($this->encodeJpeg($image->contents));
-                        $urls[$index] = $stored['url'];
-                    } catch (ImageProviderQuotaExhaustedException $exception) {
-                        $quotaExhausted = true;
-
-                        Log::warning('GenerateContentBatchJob image quota exhausted; falling back to reference photo', [
-                            'content_id' => $content->id,
-                            'slide_index' => $index,
-                            'message' => $exception->getMessage(),
-                        ]);
-                        break;
-                    } catch (Throwable $exception) {
-                        Log::warning('GenerateContentBatchJob AI slide failed; falling back to reference photo', [
-                            'content_id' => $content->id,
-                            'slide_index' => $index,
-                            'message' => $exception->getMessage(),
-                        ]);
-                    }
+                    Log::warning('GenerateContentBatchJob image quota exhausted; falling back to reference photo', [
+                        'content_id' => $content->id,
+                        'slide_index' => $index,
+                        'message' => $exception->getMessage(),
+                    ]);
+                    break;
+                } catch (Throwable $exception) {
+                    Log::warning('GenerateContentBatchJob AI slide failed; falling back to reference photo', [
+                        'content_id' => $content->id,
+                        'slide_index' => $index,
+                        'message' => $exception->getMessage(),
+                    ]);
                 }
             }
         }
@@ -470,35 +428,6 @@ class GenerateContentBatchJob implements ShouldQueue
         }
 
         $content->targets()->update(['media_urls' => $finalUrls]);
-    }
-
-    private function encodeJpeg(string $contents): string
-    {
-        $image = @imagecreatefromstring($contents);
-
-        if ($image === false) {
-            throw new RuntimeException('The image from the provider could not be read.');
-        }
-
-        $width = imagesx($image);
-        $height = imagesy($image);
-
-        if ($width < 1 || $height < 1 || ($width * $height) > 40_000_000) {
-            imagedestroy($image);
-
-            throw new RuntimeException('The image from the provider had invalid dimensions.');
-        }
-
-        ob_start();
-        $ok = imagejpeg($image, null, 90);
-        $jpeg = ob_get_clean();
-        imagedestroy($image);
-
-        if (! $ok || ! is_string($jpeg) || $jpeg === '') {
-            throw new RuntimeException('The image from the provider could not be encoded.');
-        }
-
-        return $jpeg;
     }
 
     /**
@@ -541,8 +470,13 @@ class GenerateContentBatchJob implements ShouldQueue
                 $headline = $this->text($output['headline'] ?? null, 'headline');
                 $caption = ContentCopyPrompt::sanitizeCaption($this->text($output['caption'] ?? null, 'caption'));
                 $opening = $this->text($output['supporting_text'] ?? null, 'supporting_text');
-                $category = mb_substr((string) ($output['cover_category'] ?? 'NEWS'), 0, 24);
-                $hashtags = $this->tags($output['hashtags'] ?? [], $caption, $headline, $category);
+                $category = mb_substr((string) ($output['cover_category'] ?? 'BERITA'), 0, 24);
+                $hashtags = app(GeneratedCopyNormalizer::class)->hashtagsFromOutput(
+                    $output['hashtags'] ?? [],
+                    $caption,
+                    $headline,
+                    $category,
+                );
 
                 $slideHeadlines = null;
                 $slideBodies = null;
@@ -601,87 +535,6 @@ class GenerateContentBatchJob implements ShouldQueue
         }
 
         return $value;
-    }
-
-    /**
-     * @return list<string>
-     */
-    private function tags(mixed $value, string $caption = '', string $headline = '', string $category = ''): array
-    {
-        $raw = [];
-
-        if (is_string($value)) {
-            $raw = preg_split('/[\s,]+/u', trim($value), -1, PREG_SPLIT_NO_EMPTY) ?: [];
-        } elseif (is_array($value)) {
-            foreach ($value as $entry) {
-                if (! is_string($entry) || trim($entry) === '') {
-                    continue;
-                }
-
-                foreach (preg_split('/[\s,]+/u', trim($entry), -1, PREG_SPLIT_NO_EMPTY) ?: [] as $part) {
-                    $raw[] = $part;
-                }
-            }
-        }
-
-        $tags = $this->normalizeTags($raw);
-
-        if ($tags === [] && $caption !== '' && preg_match_all('/#([\p{L}\p{N}_]{2,32})/u', $caption, $matches) > 0) {
-            $tags = $this->normalizeTags($matches[1]);
-        }
-
-        if ($tags === []) {
-            $candidates = [];
-
-            if (trim($category) !== '') {
-                $candidates[] = $category;
-            }
-
-            foreach (preg_split('/[^\p{L}\p{N}]+/u', $headline, -1, PREG_SPLIT_NO_EMPTY) ?: [] as $word) {
-                if (mb_strlen($word) >= 4) {
-                    $candidates[] = $word;
-                }
-                if (count($candidates) >= 4) {
-                    break;
-                }
-            }
-
-            $tags = $this->normalizeTags($candidates);
-        }
-
-        return $tags !== [] ? $tags : ['#Berita', '#Informasi'];
-    }
-
-    /**
-     * @param  array<int, string>  $tokens
-     * @return list<string>
-     */
-    private function normalizeTags(array $tokens): array
-    {
-        $seen = [];
-        $tags = [];
-
-        foreach ($tokens as $token) {
-            $cleaned = preg_replace('/[^\p{L}\p{N}_]+/u', '', ltrim(trim($token), '#'));
-            if (! is_string($cleaned) || mb_strlen($cleaned) < 2) {
-                continue;
-            }
-
-            $cleaned = mb_substr($cleaned, 0, 32);
-            $lower = mb_strtolower($cleaned);
-            if (isset($seen[$lower])) {
-                continue;
-            }
-
-            $seen[$lower] = true;
-            $tags[] = '#'.$cleaned;
-
-            if (count($tags) >= 8) {
-                break;
-            }
-        }
-
-        return $tags;
     }
 
     /** @return array<int, string> */

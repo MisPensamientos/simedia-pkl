@@ -16,6 +16,7 @@ use App\Models\InstagramAccount;
 use App\Models\Schedule;
 use App\Services\Cache\SimediaCache;
 use App\Services\Content\ContentDraftReadiness;
+use App\Services\Content\ContentVersionBuilder;
 use App\Services\Publishing\PublicationService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -32,6 +33,7 @@ class ContentController extends Controller
 {
     public function __construct(
         private readonly ContentDraftReadiness $draftReadiness,
+        private readonly ContentVersionBuilder $versionBuilder,
         private readonly PublicationService $publications,
         private readonly SimediaCache $cache,
     ) {}
@@ -228,46 +230,7 @@ class ContentController extends Controller
      */
     protected function versionPayload(array $validated): array
     {
-        $payload = [
-            'label' => 'Versi User #1',
-            'source' => VersionSource::User,
-            'headline' => $validated['headline'],
-            'caption' => $validated['caption'],
-            'hashtags' => $validated['hashtags'],
-            'user_edited' => true,
-        ];
-
-        foreach (['supporting_text', 'cover_category', 'show_category', 'cover_handle', 'photo_credit', 'show_source', 'slide_show_source', 'slide_sources', 'credit_in_caption', 'slide_headlines', 'slide_bodies', 'slide_media_urls', 'slide_framings', 'slide_media_types', 'slide_clips', 'slide_audio', 'slide_covers', 'slide_cover_selected', 'slide_template_overlays', 'slide_template_enabled', 'slide_hidden_slots'] as $element) {
-            if (array_key_exists($element, $validated)) {
-                $payload[$element] = $element === 'slide_hidden_slots' && is_array($validated[$element])
-                    ? array_map(
-                        static fn (mixed $slots): array => is_array($slots) ? array_values($slots) : [],
-                        $validated[$element],
-                    )
-                    : $this->normalizeEmptySlots($validated[$element]);
-            }
-        }
-
-        return $payload;
-    }
-
-    /**
-     * Write empty slide slots back as empty strings.
-     *
-     * A seed sends `['', '', '']` and Laravel's `ConvertEmptyStringsToNull` turns each into null
-     * before validation. Null and '' mean the same thing here, but only '' keeps the list the shape
-     * the AI prompt and the wizard read, so the array is restored to strings on the way in.
-     */
-    protected function normalizeEmptySlots(mixed $value): mixed
-    {
-        if (! is_array($value)) {
-            return $value;
-        }
-
-        return array_map(
-            static fn (mixed $slot): mixed => $slot === null ? '' : $slot,
-            $value,
-        );
+        return $this->versionBuilder->fromValidated($validated);
     }
 
     /**

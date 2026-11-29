@@ -15,7 +15,7 @@ import { Label } from '@/components/ui/label'
 import { Separator } from '@/components/ui/separator'
 import { Switch } from '@/components/ui/switch'
 import { useSlideSwipe } from '@/hooks/use-slide-swipe'
-import { canvasContainClass, carouselSlideCount, displayAccountHandle, isSlideShowSource, isSlideTemplateEnabled, slideHiddenSlots, slideNewsSource, slidesFor, todayIsoDate } from '@/lib/wizard'
+import { DEFAULT_COVER_CATEGORY, canvasContainClass, carouselSlideCount, displayAccountHandle, isSlideShowSource, isSlideTemplateEnabled, slideHiddenSlots, slideNewsSource, slidesFor, todayIsoDate } from '@/lib/wizard'
 import { formatSourceBadge } from '@/lib/photo-credit'
 import { cn } from '@/lib/utils'
 import type { InstagramAccount, NarviaTemplate } from '@/types/narvia-types'
@@ -187,7 +187,7 @@ export const PublicationStep = ({
                 videoClipEnd={media?.clipEnd}
                 videoRef={playingSlide && media?.kind === 'video' ? previewVideo : undefined}
                 onVideoPlayingChange={playingSlide && media?.kind === 'video' ? setVideoPlaying : undefined}
-                category={draft.category || 'BERITA'}
+                category={draft.category.trim() || DEFAULT_COVER_CATEGORY}
                 headline={cover || closing ? draft.headline : (row?.headline ?? '')}
                 opening={cover ? draft.opening : (row?.body ?? '')}
                 handle={accountLabel}

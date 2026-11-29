@@ -8,7 +8,7 @@ import BottomNav from '@/components/layout/BottomNav'
 import Footer from '@/components/layout/Footer'
 import Header from '@/components/layout/Header'
 import SidebarNav from '@/components/layout/Sidebar'
-import { ThemeProvider, useTheme } from '@/components/ThemeProvider'
+import { useTheme } from '@/components/ThemeProvider'
 import { SidebarInset, SidebarProvider } from '@/components/ui/sidebar'
 import { Toaster } from '@/components/ui/sonner'
 import { TooltipProvider } from '@/components/ui/tooltip'
@@ -52,14 +52,13 @@ const Shell = ({ children, sidebarPinned, onToggleSidebar }: { children: ReactNo
 }
 
 /**
- * Wraps every module page. The theme provider lives here rather than in `app.tsx` so the shell owns
- * its own theme and the login page stays untouched.
+ * Wraps every authenticated module page. `ThemeProvider` lives in `app.tsx` so the login screen
+ * and every dashboard page stay in sync on the same theme state.
  */
 const AppLayout = ({ children }: { children: ReactNode }) => {
   const [sidebarPinned, setSidebarPinned] = useState(false)
 
   return (
-  <ThemeProvider>
     <TooltipProvider>
       {/* The rail can be pinned open. Hover still previews the labels; the header toggle keeps them
           open after the pointer leaves. The icon rail is 4.5rem wide so a 44px touch target fits. */}
@@ -73,7 +72,6 @@ const AppLayout = ({ children }: { children: ReactNode }) => {
         </Shell>
       </SidebarProvider>
     </TooltipProvider>
-  </ThemeProvider>
   )
 }
 

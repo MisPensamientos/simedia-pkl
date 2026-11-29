@@ -15,24 +15,23 @@ export const apiHeaders = (json = true): Record<string, string> => ({
 })
 
 /**
- * Send one JSON request to a Laravel API route and return its `data` payload.
+ * Send one JSON request to a Laravel API route and return the full parsed JSON payload.
  *
  * Extracts the first validation error, then `message`, then `fallbackError` on non-2xx responses.
  */
-export const apiJson = async <T = unknown>(
+export const apiRequest = async <T = unknown>(
   method: string,
   url: string,
   body?: unknown,
-  fallbackError = 'Request failed.'
+  fallbackError = 'The request could not be completed'
 ): Promise<T> => {
   const response = await fetch(url, {
     method,
     headers: apiHeaders(body !== undefined),
-    body: body === undefined ? undefined : JSON.stringify(body)
+    ...(body !== undefined ? { body: JSON.stringify(body) } : {})
   })
 
   const payload = (await response.json().catch(() => null)) as {
-    data?: T
     message?: string
     errors?: Record<string, string[]>
   } | null
@@ -44,6 +43,22 @@ export const apiJson = async <T = unknown>(
         `${fallbackError} (HTTP ${response.status}).`
     )
   }
+
+  return payload as T
+}
+
+/**
+ * Send one JSON request to a Laravel API route and return its `data` payload.
+ *
+ * Extracts the first validation error, then `message`, then `fallbackError` on non-2xx responses.
+ */
+export const apiJson = async <T = unknown>(
+  method: string,
+  url: string,
+  body?: unknown,
+  fallbackError = 'Request failed.'
+): Promise<T> => {
+  const payload = await apiRequest<{ data?: T } | null>(method, url, body, fallbackError)
 
   return payload?.data as T
 }

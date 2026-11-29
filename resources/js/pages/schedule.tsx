@@ -11,7 +11,7 @@ import { useLocale } from '@/components/LocaleProvider'
 import { SimediaEmptyState, SimediaPageHeader } from '@/components/simedia/SimediaUi'
 import { Button } from '@/components/ui/button'
 import AppLayout from '@/layouts/AppLayout'
-import { apiHeaders } from '@/lib/http'
+import { apiRequest as sendApiRequest } from '@/lib/http'
 import { useDayRollover } from '@/hooks/use-day-rollover'
 import { usePublicationWatch } from '@/hooks/use-publication-watch'
 import {
@@ -38,26 +38,9 @@ type SchedulePageProps = {
   lastDay: string
 }
 
-/** One JSON call tagged so Laravel's CSRF middleware accepts it; the same helper Content uses. */
+/** One JSON call tagged so Laravel's CSRF middleware accepts it; delegates to shared http helper. */
 const apiRequest = async (method: string, url: string, body: unknown): Promise<void> => {
-  const response = await fetch(url, {
-    method,
-    headers: apiHeaders(),
-    body: JSON.stringify(body)
-  })
-
-  if (!response.ok) {
-    const payload = (await response.json().catch(() => null)) as {
-      message?: string
-      errors?: Record<string, string[]>
-    } | null
-
-    throw new Error(
-      Object.values(payload?.errors ?? {})[0]?.[0] ??
-        payload?.message ??
-        `The publication could not be scheduled (HTTP ${response.status}).`
-    )
-  }
+  await sendApiRequest(method, url, body, 'The publication could not be scheduled')
 }
 
 const dateKey = (iso: string): string => {
