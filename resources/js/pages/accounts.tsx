@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { Fragment, useEffect, useMemo, useState } from 'react'
 
 import { UsersThreeIcon } from '@phosphor-icons/react'
 import { router, usePage } from '@inertiajs/react'
@@ -86,6 +86,39 @@ const Accounts = () => {
   const rows = accounts
   const selected = rows.find((row) => row.id === selectedId) ?? null
   const editingTemplateAccount = rows.find((row) => row.id === editingTemplateAccountId) ?? null
+
+  const groupedRows = useMemo(() => {
+    const islandByProvince = new Map<string, string>()
+    const islandOrder: string[] = []
+
+    for (const province of provinces) {
+      islandByProvince.set(province.name.toLowerCase(), province.island)
+      if (!islandOrder.includes(province.island)) {
+        islandOrder.push(province.island)
+      }
+    }
+
+    const buckets = new Map<string, AccountRow[]>()
+    for (const row of rows) {
+      const loc = row.location?.trim() ?? ''
+      const island = loc !== '' ? (islandByProvince.get(loc.toLowerCase()) ?? t('Other')) : t('Unassigned')
+      const list = buckets.get(island) ?? []
+      list.push(row)
+      buckets.set(island, list)
+    }
+
+    const orderedKeys = [
+      ...islandOrder.filter((island) => buckets.has(island)),
+      ...[...buckets.keys()].filter((key) => !islandOrder.includes(key))
+    ]
+
+    return orderedKeys.map((region) => ({
+      region,
+      items: [...(buckets.get(region) ?? [])].sort((a, b) =>
+        (a.location ?? '').localeCompare(b.location ?? '') || a.handle.localeCompare(b.handle)
+      )
+    }))
+  }, [provinces, rows, t])
 
   // An account the wizard ran for, or one that came back from the provider incomplete. `location`
   // is the raw column: empty until step one is saved, so it separates "not set up yet" from
@@ -292,7 +325,7 @@ const Accounts = () => {
         }
         />
 
-        <div className='grid grid-cols-2 gap-3 lg:grid-cols-4'>
+        <div className='grid grid-cols-1 gap-3 sm:grid-cols-3'>
           {kpis.map((kpi) => (
             <Card key={tText(kpi.label)} size='sm' className='flex-1'>
               <CardHeader>
@@ -313,25 +346,39 @@ const Accounts = () => {
           </div>
         ) : (
           <>
-            <div className='flex flex-col gap-2 sm:hidden'>
-              {rows.map((row) => (
-                <button
-                  key={row.id}
-                  type='button'
-                  onClick={() => setSelectedId(row.id)}
-                  aria-label={`View ${row.handle} details`}
-                  className='border-border hover:bg-muted/40 focus-visible:bg-muted/40 flex min-h-16 w-full items-center gap-3 rounded-xl border p-3 text-left outline-none'
-                >
-                  <AccountAvatar src={row.profilePictureUrl} className='size-9' />
-                  <span className='flex min-w-0 flex-1 flex-col gap-0.5'>
-                    <span className='truncate text-sm font-medium'>{row.handle}</span>
-                    <span className='text-muted-foreground truncate text-xs'>{row.location}</span>
-                  </span>
-                  <span className='flex shrink-0 items-center gap-1.5 text-xs'>
-                    <span aria-hidden='true' className={cn('size-1.5 rounded-full', row.connected ? 'bg-brand' : 'bg-destructive')} />
-                    {row.connected ? t('Connected') : t('Disconnected')}
-                  </span>
-                </button>
+            <div className='flex flex-col gap-4 sm:hidden'>
+              {groupedRows.map((group) => (
+                <section key={group.region} className='flex flex-col gap-2'>
+                  <div className='flex items-center justify-between px-1'>
+                    <h2 className='text-muted-foreground text-xs font-semibold tracking-wider uppercase'>
+                      {group.region}
+                    </h2>
+                    <span className='text-muted-foreground text-xs tabular-nums'>
+                      {group.items.length === 1
+                        ? t('1 account')
+                        : t('{count} accounts', { count: group.items.length })}
+                    </span>
+                  </div>
+                  {group.items.map((row) => (
+                    <button
+                      key={row.id}
+                      type='button'
+                      onClick={() => setSelectedId(row.id)}
+                      aria-label={`View ${row.handle} details`}
+                      className='border-border hover:bg-muted/40 focus-visible:bg-muted/40 flex min-h-16 w-full items-center gap-3 rounded-xl border p-3 text-left outline-none'
+                    >
+                      <AccountAvatar src={row.profilePictureUrl} className='size-9' />
+                      <span className='flex min-w-0 flex-1 flex-col gap-0.5'>
+                        <span className='truncate text-sm font-medium'>{row.handle}</span>
+                        <span className='text-muted-foreground truncate text-xs'>{row.location}</span>
+                      </span>
+                      <span className='flex shrink-0 items-center gap-1.5 text-xs'>
+                        <span aria-hidden='true' className={cn('size-1.5 rounded-full', row.connected ? 'bg-brand' : 'bg-destructive')} />
+                        {row.connected ? t('Connected') : t('Disconnected')}
+                      </span>
+                    </button>
+                  ))}
+                </section>
               ))}
             </div>
 
@@ -350,43 +397,65 @@ const Accounts = () => {
                 </tr>
               </thead>
               <tbody>
-                {rows.map((row) => (
-                  <tr
-                    key={row.id}
-                    role='button'
-                    tabIndex={0}
-                    aria-label={`View ${row.handle} details`}
-                    onClick={() => setSelectedId(row.id)}
-                    onKeyDown={(event) => {
-                      if (event.key === 'Enter' || event.key === ' ') {
-                        event.preventDefault()
-                        setSelectedId(row.id)
-                      }
-                    }}
-                    className='border-border hover:bg-muted/40 focus-visible:bg-muted/40 cursor-pointer border-t outline-none'
-                  >
-                    <td className='min-w-0 px-3 py-2 sm:px-4'>
-                      <div className='flex min-w-0 items-center gap-2'>
-                        <AccountAvatar src={row.profilePictureUrl} className='size-8' />
-                        <span className='truncate font-medium'>{row.handle}</span>
-                      </div>
-                    </td>
+                {groupedRows.map((group) => (
+                  <Fragment key={group.region}>
+                    <tr className='border-border bg-muted/30 border-t'>
+                      <th
+                        colSpan={3}
+                        scope='colgroup'
+                        className='px-3 py-2 text-left sm:px-4'
+                      >
+                        <div className='flex items-center justify-between gap-2'>
+                          <span className='text-muted-foreground text-xs font-semibold tracking-wider uppercase'>
+                            {group.region}
+                          </span>
+                          <span className='text-muted-foreground text-xs font-normal tabular-nums'>
+                            {group.items.length === 1
+                              ? t('1 account')
+                              : t('{count} accounts', { count: group.items.length })}
+                          </span>
+                        </div>
+                      </th>
+                    </tr>
+                    {group.items.map((row) => (
+                      <tr
+                        key={row.id}
+                        role='button'
+                        tabIndex={0}
+                        aria-label={`View ${row.handle} details`}
+                        onClick={() => setSelectedId(row.id)}
+                        onKeyDown={(event) => {
+                          if (event.key === 'Enter' || event.key === ' ') {
+                            event.preventDefault()
+                            setSelectedId(row.id)
+                          }
+                        }}
+                        className='border-border hover:bg-muted/40 focus-visible:bg-muted/40 cursor-pointer border-t outline-none'
+                      >
+                        <td className='min-w-0 px-3 py-2 sm:px-4'>
+                          <div className='flex min-w-0 items-center gap-2'>
+                            <AccountAvatar src={row.profilePictureUrl} className='size-8' />
+                            <span className='truncate font-medium'>{row.handle}</span>
+                          </div>
+                        </td>
 
-                    <td className='truncate px-3 py-2 sm:px-4' title={row.location}>{row.location}</td>
+                        <td className='truncate px-3 py-2 sm:px-4' title={row.location}>{row.location}</td>
 
-                    <td className='px-3 py-2 sm:px-4'>
-                      <span className='flex items-center gap-1.5'>
-                        <span
-                          aria-hidden='true'
-                          className={cn(
-                            'size-1.5 rounded-full',
-                            row.connected ? 'bg-brand' : 'bg-destructive'
-                          )}
-                        />
-                        {row.connected ? t('Connected') : t('Disconnected')}
-                      </span>
-                    </td>
-                  </tr>
+                        <td className='px-3 py-2 sm:px-4'>
+                          <span className='flex items-center gap-1.5'>
+                            <span
+                              aria-hidden='true'
+                              className={cn(
+                                'size-1.5 rounded-full',
+                                row.connected ? 'bg-brand' : 'bg-destructive'
+                              )}
+                            />
+                            {row.connected ? t('Connected') : t('Disconnected')}
+                          </span>
+                        </td>
+                      </tr>
+                    ))}
+                  </Fragment>
                 ))}
               </tbody>
             </table>

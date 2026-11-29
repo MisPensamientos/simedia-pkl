@@ -736,5 +736,8 @@ export const idDictionary = {
   'Search news and social posts by keyword, or paste any link to create content.':
     'Cari berita dan pos media sosial berdasarkan kata kunci, atau tempel tautan untuk membuat konten.',
   'Search a keyword, or paste http(s):// link to create content...':
-    'Cari kata kunci, atau tempel tautan http(s):// untuk membuat konten…'
+    'Cari kata kunci, atau tempel tautan http(s):// untuk membuat konten…',
+  '1 account': '1 akun',
+  '{count} accounts': '{count} akun',
+  Other: 'Lainnya'
 } as const
