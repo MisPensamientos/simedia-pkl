@@ -36,7 +36,10 @@ class PublishPublicationJob implements ShouldQueue
     /** Must stay below the queue's `retry_after`, or a slow publish could be reserved twice. */
     public int $timeout = 80;
 
-    public function __construct(public readonly int $scheduleId) {}
+    public function __construct(public readonly int $scheduleId)
+    {
+        $this->onQueue('publish');
+    }
 
     public function handle(InstagramPublisher $publisher): void
     {

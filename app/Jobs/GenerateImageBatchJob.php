@@ -49,7 +49,10 @@ class GenerateImageBatchJob implements ShouldQueue
 
     public int $timeout = 900;
 
-    public function __construct(public readonly int $batchId) {}
+    public function __construct(public readonly int $batchId)
+    {
+        $this->onQueue('batch');
+    }
 
     /**
      * @return array<int, object>

@@ -48,7 +48,10 @@ class GenerateContentBatchJob implements ShouldQueue
 
     public int $timeout = 900;
 
-    public function __construct(public readonly int $batchId) {}
+    public function __construct(public readonly int $batchId)
+    {
+        $this->onQueue('batch');
+    }
 
     public function handle(GoogleAiTextGenerator $generator): void
     {

@@ -1,7 +1,5 @@
 'use client'
 
-import { useState } from 'react'
-
 import { useLocale } from '@/components/LocaleProvider'
 import { useCreate } from '@/components/simedia/create/CreateProvider'
 
@@ -18,7 +16,6 @@ import {
   SidebarMenuItem
 } from '@/components/ui/sidebar'
 import themeConfig from '@/configs/themeConfig'
-import PlatformFlyout from '@/components/simedia/PlatformFlyout'
 import { createIconWeight, isItemActive, navItems } from '@/configs/navConfig'
 import { cn } from '@/lib/utils'
 
@@ -78,19 +75,15 @@ const collapsedLabelClass = cn(
  * the panel.
  */
 const SidebarNav = ({ pathname, pinned }: { pathname: string; pinned: boolean }) => {
-  const { isOpen } = useCreate()
+  const { isOpen, openCreate } = useCreate()
   const { t, tText } = useLocale()
-  const [createOpen, setCreateOpen] = useState(false)
   const labelClass = pinned ? 'min-w-0 truncate max-w-48! transition-[max-width] duration-200 ease-linear' : collapsedLabelClass
   const pinnedRow = pinned ? 'group-data-[collapsible=icon]:w-full! group-data-[collapsible=icon]:p-2!' : undefined
-  const [rail, setRail] = useState<HTMLDivElement | null>(null)
 
   return (
     <Sidebar
       collapsible='icon'
       variant='sidebar'
-      ref={setRail}
-      data-create-open={createOpen ? '' : undefined}
       className={cn(
         'group/sidenav top-[3.3125rem]! bottom-auto! z-30 h-[calc(100svh-3.3125rem)]!',
         'group-data-[side=left]:border-r-0',
@@ -98,10 +91,9 @@ const SidebarNav = ({ pathname, pinned }: { pathname: string; pinned: boolean })
         'group-data-[collapsible=icon]:hover:shadow-xl',
         '[&_[data-slot=sidebar-inner]]:group-data-[collapsible=icon]:group-hover/sidenav:bg-card',
         '[&_[data-slot=sidebar-inner]]:transition-colors',
-        // Held open while the Create menu is up, on the same width and curve as the hover state.
-        (createOpen || pinned) && 'group-data-[collapsible=icon]:w-(--sidebar-width)!',
-        (createOpen || pinned) && 'shadow-xl',
-        (createOpen || pinned) && '[&_[data-slot=sidebar-inner]]:bg-card'
+        pinned && 'group-data-[collapsible=icon]:w-(--sidebar-width)!',
+        pinned && 'shadow-xl',
+        pinned && '[&_[data-slot=sidebar-inner]]:bg-card'
       )}
     >
       <SidebarHeader className='px-2 pt-4 pb-3'>
@@ -133,31 +125,22 @@ const SidebarNav = ({ pathname, pinned }: { pathname: string; pinned: boolean })
                 {navItems.map((item) => {
                   const active = isItemActive(item, pathname)
 
-                  // Create opens the platform fly-out rather than navigating; the page exists for
-                  // direct links and back navigation, not as the click target.
+                  // Create opens account selection directly rather than the platform menu.
                   if (item.href === '/simedia/content/create') {
                     return (
                       <SidebarMenuItem key={item.href}>
-                        <PlatformFlyout
-                          open={createOpen}
-                          onOpenChange={setCreateOpen}
-                          container={rail}
-                          trigger={
-                            <SidebarMenuButton
-                              className={cn(menuButtonClass, pinnedRow)}
-                              // The Create page renders outside this shell, so the menu being open is
-                              // the only moment the rail can show Create as engaged; the bold stroke
-                              // follows it.
-                              isActive={active || createOpen || isOpen}
-                              aria-label={t('Create content')}
-                            />
-                          }
+                        <SidebarMenuButton
+                          type='button'
+                          className={cn(menuButtonClass, pinnedRow)}
+                          isActive={active || isOpen}
+                          aria-label={t('Create content')}
+                          onClick={() => openCreate()}
                         >
                           <span className={iconColumnClass} aria-hidden='true'>
-                            <item.icon size={20} weight={createIconWeight(active || createOpen || isOpen)} />
+                            <item.icon size={20} weight={createIconWeight(active || isOpen)} />
                           </span>
                           <span className={labelClass}>{tText(item.label)}</span>
-                        </PlatformFlyout>
+                        </SidebarMenuButton>
                       </SidebarMenuItem>
                     )
                   }

@@ -22,7 +22,10 @@ class RehostInstagramPostVideosJob implements ShouldQueue
     /**
      * @param  array<int, string>  $videoUrls  map of InstagramPost ID => remote CDN video URL
      */
-    public function __construct(public readonly array $videoUrls) {}
+    public function __construct(public readonly array $videoUrls)
+    {
+        $this->onQueue('batch');
+    }
 
     public function handle(PostVideoStore $videos): void
     {
