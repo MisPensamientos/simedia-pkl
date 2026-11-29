@@ -50,6 +50,15 @@ test('the closing copy rejects the source publication passed by the content', fu
         ->toThrow(RuntimeException::class);
 });
 
+test('the closing copy does not false-positive on common Indonesian words that share a publisher name', function () {
+    expect(fn () => CtaCopy::validate('Kerja sama antara kedua pihak mulai berlaku tahun depan.', 'Antara'))
+        ->not->toThrow(RuntimeException::class);
+    expect(fn () => CtaCopy::validate('Suara warga pesisir menjadi penentu arah kebijakan baru.', 'Suara'))
+        ->not->toThrow(RuntimeException::class);
+    expect(fn () => CtaCopy::validate('Laporan Antara News menegaskan target baru pemerintah.', 'Antara'))
+        ->toThrow(RuntimeException::class);
+});
+
 test('every content prompt carries the closing-slide contract', function () {
     $default = ContentCopyPrompt::system();
     $stance = StancePrompt::system(Stance::Pro);

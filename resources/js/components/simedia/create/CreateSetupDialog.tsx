@@ -294,7 +294,7 @@ export const CreateSetupDialog = ({
             <div className='flex flex-col'>
               <CreateModeDialog selected={mode} onSelect={onModeChange} />
 
-              {hasPresetReference && mode === 'ai' && reference?.kind === 'url' ? (
+              {hasPresetReference && (mode === 'ai' || mode === 'google_image') && reference?.kind === 'url' ? (
                 <div className='border-border flex flex-col gap-3 border-t px-5 py-4'>
                   <div className='bg-muted/60 flex flex-col gap-0.5 rounded-lg px-3 py-2 text-xs'>
                     <span className='text-muted-foreground font-medium'>{reference.scraped.source}</span>
@@ -317,7 +317,9 @@ export const CreateSetupDialog = ({
                       />
                     </label>
 
-                    <ImageStylePopover value={imageStyle} onChange={onImageStyleChange} align='end' />
+                    {mode === 'ai' ? (
+                      <ImageStylePopover value={imageStyle} onChange={onImageStyleChange} align='end' />
+                    ) : null}
                   </div>
                 </div>
               ) : null}
@@ -337,6 +339,7 @@ export const CreateSetupDialog = ({
                 selectedId={reference?.id ?? null}
                 slideCount={slideCount}
                 imageStyle={imageStyle}
+                showImageStyle={mode === 'ai'}
                 onSlideCountChange={onSlideCountChange}
                 onImageStyleChange={onImageStyleChange}
                 onKindChange={onSourceChange}

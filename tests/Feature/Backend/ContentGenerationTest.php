@@ -459,7 +459,7 @@ test('contra and pro use different system prompts', function () {
             'supporting_text' => 'S',
             'cover_category' => 'C',
             'caption' => 'C',
-            'hashtags' => ['#x'],
+            'hashtags' => ['#News'],
             'slide_headlines' => ['H'],
             'slide_bodies' => ['B'],
         ]));
@@ -482,12 +482,15 @@ test('contra and pro use different system prompts', function () {
         (new GenerateContentTextJob($generation->id))->handle(app(GoogleAiTextGenerator::class));
     }
 
-    expect($seen[0])->toContain('Thesis you reject')
-        ->and($seen[0])->toContain('Attack the claim, never the person')
-        ->and($seen[0])->not->toContain('Thesis you defend')
-        ->and($seen[1])->toContain('Thesis you defend')
-        ->and($seen[1])->toContain('Argue, never celebrate')
-        ->and($seen[1])->not->toContain('Thesis you reject');
+    $contra = $seen[0];
+    $pro = $seen[array_key_last($seen)];
+
+    expect($contra)->toContain('Thesis you reject')
+        ->and($contra)->toContain('Attack the claim, never the person')
+        ->and($contra)->not->toContain('Thesis you defend')
+        ->and($pro)->toContain('Thesis you defend')
+        ->and($pro)->toContain('Argue, never celebrate')
+        ->and($pro)->not->toContain('Thesis you reject');
 });
 
 test('each stance plans its slides around a different question', function () {
@@ -500,9 +503,9 @@ test('each stance plans its slides around a different question', function () {
             'supporting_text' => 'S',
             'cover_category' => 'C',
             'caption' => 'C',
-            'hashtags' => ['#x'],
-            'slide_headlines' => ['H'],
-            'slide_bodies' => ['B'],
+            'hashtags' => ['#News', '#Policy'],
+            'slide_headlines' => ['H1', 'H2', 'H3'],
+            'slide_bodies' => ['Warga melihat perubahan baru.', 'Pemerintah menyiapkan aturan lanjutan.', 'Keputusan itu menutup polemik yang panjang.'],
         ]));
     });
 
@@ -519,15 +522,17 @@ test('each stance plans its slides around a different question', function () {
         (new GenerateContentTextJob($generation->id))->handle(app(GoogleAiTextGenerator::class));
     }
 
+    $contra = $contexts[0];
+    $pro = $contexts[array_key_last($contexts)];
     $cover = fn (array $context): string => (string) $context['slide_contexts'][0]['focus'];
     $closing = fn (array $context): string => (string) array_slice($context['slide_contexts'], -1)[0]['focus'];
 
-    expect($cover($contexts[0]))->toContain('claim being rejected')
-        ->and($cover($contexts[1]))->toContain('action the actor took')
-        ->and($closing($contexts[0]))->toContain('what would have to be shown')
-        ->and($closing($contexts[1]))->toContain('the condition the actor must still meet')
-        ->and($contexts[0]['story']['claim'])->not->toBe('')
-        ->and($contexts[0]['story']['claim'])->toBe($contexts[1]['story']['claim']);
+    expect($cover($contra))->toContain('claim being rejected')
+        ->and($cover($pro))->toContain('action the actor took')
+        ->and($closing($contra))->toContain('what would have to be shown')
+        ->and($closing($pro))->toContain('the condition the actor must still meet')
+        ->and($contra['story']['claim'])->not->toBe('')
+        ->and($contra['story']['claim'])->toBe($pro['story']['claim']);
 });
 
 test('hashtags leave the job as prefixed pascal case tags', function () {
@@ -692,4 +697,84 @@ test('a stock phrase costs one repair pass but never the draft', function () {
     expect($calls)->toBe(2)
         ->and($generation->fresh()->status)->toBe(AiGenerationStatus::Completed)
         ->and($content->versions()->where('source', VersionSource::Ai)->count())->toBe(1);
+});
+
+test('the job recovers hashtags when the AI omits them and repairs a failing CTA in one pass', function () {
+    Http::fake([
+        'google.test/*' => Http::sequence()
+            ->push(aiReply([
+                'headline' => 'Pelabuhan baru resmi dibuka',
+                'supporting_text' => 'Aktivitas bongkar muat mulai berjalan pagi ini.',
+                'cover_category' => 'EKONOMI',
+                'caption' => 'Pelabuhan baru resmi beroperasi untuk mendorong ekspor. #Ekonomi #Pelabuhan',
+                'slide_headlines' => ['Pelabuhan baru resmi dibuka', 'Kapal mulai bersandar', 'Kesimpulan'],
+                'slide_bodies' => ['Aktivitas bongkar muat mulai berjalan pagi ini.', 'Tiga kapal kontainer besar langsung merapat.', 'Warga menantikan keputusan lanjutan dari Kompas.'],
+            ]))
+            ->push(aiReply([
+                'headline' => 'Pelabuhan baru resmi dibuka',
+                'supporting_text' => 'Aktivitas bongkar muat mulai berjalan pagi ini.',
+                'cover_category' => 'EKONOMI',
+                'caption' => 'Pelabuhan baru resmi beroperasi untuk mendorong ekspor. #Ekonomi #Pelabuhan',
+                'slide_headlines' => ['Pelabuhan baru resmi dibuka', 'Kapal mulai bersandar', 'Arah logistik baru'],
+                'slide_bodies' => [
+                    'Aktivitas bongkar muat mulai berjalan pagi ini.',
+                    'Tiga kapal kontainer besar langsung merapat.',
+                    'Kehadiran pelabuhan ini diharapkan mempercepat arus logistik daerah sepanjang tahun.',
+                ],
+            ])),
+    ]);
+
+    $user = User::factory()->create();
+    $content = carouselDraft($user, 3);
+    $content->forceFill(['news_source' => 'Kompas'])->save();
+
+    $generation = ContentGeneration::factory()->for($content)->create([
+        'status' => AiGenerationStatus::Pending,
+        'scope' => 'all',
+        'input' => ['version_id' => $content->selected_version_id, 'scope' => 'all'],
+    ]);
+
+    (new GenerateContentTextJob($generation->id))->handle(app(GoogleAiTextGenerator::class));
+
+    $aiVersion = $content->versions()->where('source', VersionSource::Ai)->first();
+
+    expect($generation->refresh()->status)->toBe(AiGenerationStatus::Completed)
+        ->and($aiVersion)->not->toBeNull()
+        ->and($aiVersion->hashtags)->toContain('#Ekonomi', '#Pelabuhan');
+    Http::assertSentCount(2);
+});
+
+test('a lingering caption sentence overlap after repair keeps the draft instead of discarding it', function () {
+    $repeated = 'Tiga kapal kontainer besar langsung merapat di dermaga baru pagi ini.';
+    $payload = aiReply([
+        'headline' => 'Pelabuhan baru resmi dibuka',
+        'supporting_text' => 'Aktivitas bongkar muat mulai berjalan pagi ini.',
+        'cover_category' => 'EKONOMI',
+        'caption' => "{$repeated} Pemerintah menargetkan arus ekspor naik dua kali lipat.",
+        'hashtags' => ['#Ekonomi', '#Pelabuhan'],
+        'slide_headlines' => ['Pelabuhan baru resmi dibuka', 'Kapal mulai bersandar', 'Arah logistik baru'],
+        'slide_bodies' => [
+            'Aktivitas bongkar muat mulai berjalan pagi ini.',
+            $repeated,
+            'Kehadiran pelabuhan ini diharapkan mempercepat arus logistik daerah sepanjang tahun.',
+        ],
+    ]);
+
+    Http::fake([
+        'google.test/*' => Http::sequence()->push($payload)->push($payload),
+    ]);
+
+    $user = User::factory()->create();
+    $content = carouselDraft($user, 3);
+
+    $generation = ContentGeneration::factory()->for($content)->create([
+        'status' => AiGenerationStatus::Pending,
+        'scope' => 'all',
+        'input' => ['version_id' => $content->selected_version_id, 'scope' => 'all'],
+    ]);
+
+    (new GenerateContentTextJob($generation->id))->handle(app(GoogleAiTextGenerator::class));
+
+    expect($generation->refresh()->status)->toBe(AiGenerationStatus::Completed);
+    Http::assertSentCount(2);
 });

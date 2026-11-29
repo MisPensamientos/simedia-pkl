@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Api\V1;
 
+use App\Enums\ImageSource;
 use App\Enums\ImageStyle;
 use App\Models\Content;
 use Illuminate\Foundation\Http\FormRequest;
@@ -39,6 +40,7 @@ class StoreImageGenerationBatchRequest extends FormRequest
             ],
             'slide_indexes' => ['required', 'array', 'min:1', 'max:5'],
             'slide_indexes.*' => ['required', 'integer', 'min:0', 'max:4', 'distinct'],
+            'image_source' => ['sometimes', 'string', Rule::enum(ImageSource::class)],
             'style' => ['sometimes', 'string', Rule::enum(ImageStyle::class)],
             // A per-slide override: `{"2": "anime"}` draws slide 2 as anime and leaves the rest on
             // the batch style. Absent keys keep the older single-style behaviour.

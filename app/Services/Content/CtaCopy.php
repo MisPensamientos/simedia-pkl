@@ -47,6 +47,18 @@ RULES;
     ];
 
     /**
+     * Common Indonesian words that also happen to be news outlet names; matching them as bare
+     * substrings produces false positives on normal sentences ("antara kedua pihak", "suara warga").
+     *
+     * @var list<string>
+     */
+    private const COMMON_WORD_SOURCES = [
+        'antara', 'tempo', 'suara', 'fajar', 'surya', 'rakyat', 'bintang',
+        'media', 'berita', 'kabar', 'post', 'news', 'online', 'times',
+        'today', 'radar', 'dunia', 'publik', 'warta', 'harapan',
+    ];
+
+    /**
      * @throws RuntimeException when the closing copy points away from this post or account.
      */
     public static function validate(string $body, ?string $source = null): void
@@ -82,8 +94,25 @@ RULES;
             throw new RuntimeException('The closing text must name its subject.');
         }
 
-        if ($source !== null && mb_strlen(trim($source)) >= 3 && str_contains($lower, mb_strtolower(trim($source)))) {
+        if ($source !== null && self::mentionsSourcePublication($lower, $source)) {
             throw new RuntimeException('The closing text must not point to the source publication.');
         }
+    }
+
+    private static function mentionsSourcePublication(string $lowerBody, string $source): bool
+    {
+        $trimmed = mb_strtolower(trim($source));
+
+        if (mb_strlen($trimmed) < 3) {
+            return false;
+        }
+
+        if (in_array($trimmed, self::COMMON_WORD_SOURCES, true)) {
+            $escaped = preg_quote($trimmed, '/');
+
+            return preg_match('/\b'.$escaped.'(?:\.(?:com|co\.id|id|net|tv)|\s+(?:news|tv|online|media|dot\s*com))\b/u', $lowerBody) === 1;
+        }
+
+        return preg_match('/\b'.preg_quote($trimmed, '/').'\b/u', $lowerBody) === 1;
     }
 }

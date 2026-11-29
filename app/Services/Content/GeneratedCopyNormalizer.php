@@ -40,18 +40,14 @@ final class GeneratedCopyNormalizer
         ];
 
         if ($scope === 'all' || $scope === 'caption') {
-            if (! isset($output['caption']) || ! is_string($output['caption'])) {
+            if (! isset($output['caption']) || ! is_string($output['caption']) || trim($output['caption']) === '') {
                 throw new RuntimeException('The AI returned no caption.');
             }
 
-            if (mb_strlen($output['caption']) > 2200) {
-                throw new RuntimeException('The AI caption exceeds 2200 characters.');
-            }
-
-            $fields['caption'] = $output['caption'];
+            $fields['caption'] = $this->trimCaption($output['caption']);
 
             if (array_key_exists('hashtags', $output)) {
-                $fields['hashtags'] = $this->normalizeHashtags($this->stringArray($output['hashtags'], 'hashtags'));
+                $fields['hashtags'] = $this->normalizeHashtags($this->parseHashtagInput($output['hashtags']));
             }
         }
 
@@ -70,23 +66,22 @@ final class GeneratedCopyNormalizer
                 $fields['supporting_text'] = $output['supporting_text'];
             }
 
-            if (! array_key_exists('hashtags', $output)) {
-                throw new RuntimeException('The AI returned no hashtags.');
-            }
-
-            $fields['hashtags'] = $this->normalizeHashtags($this->stringArray($output['hashtags'], 'hashtags'));
-
-            if ($fields['hashtags'] === []) {
-                throw new RuntimeException('The AI returned no hashtags.');
-            }
-
             if (! $lockedStaticFields && array_key_exists('cover_category', $output) && $output['cover_category'] !== null) {
-                if (! is_string($output['cover_category']) || mb_strlen($output['cover_category']) > 24) {
+                if (! is_string($output['cover_category'])) {
                     throw new RuntimeException('The AI category label is invalid.');
                 }
 
-                $fields['cover_category'] = $output['cover_category'];
+                $category = trim($output['cover_category']);
+                $fields['cover_category'] = $category !== '' ? mb_substr($category, 0, 24) : null;
             }
+
+            $rawTags = array_key_exists('hashtags', $output) ? $this->parseHashtagInput($output['hashtags']) : [];
+            $fields['hashtags'] = $this->recoverHashtags(
+                $this->normalizeHashtags($rawTags),
+                $fields['caption'],
+                $fields['headline'],
+                $fields['cover_category'],
+            );
         }
 
         if (($scope === 'all' || $scope === 'slides') && $isCarousel) {
@@ -209,5 +204,84 @@ final class GeneratedCopyNormalizer
         }
 
         return array_slice(array_values($normalized), 0, 8);
+    }
+
+    private function trimCaption(string $caption): string
+    {
+        $caption = trim($caption);
+
+        if (mb_strlen($caption) <= 2200) {
+            return $caption;
+        }
+
+        $slice = mb_substr($caption, 0, 2190);
+        $lastBreak = max((int) mb_strrpos($slice, '.'), (int) mb_strrpos($slice, "\n"), (int) mb_strrpos($slice, ' '));
+
+        return trim($lastBreak > 1500 ? mb_substr($slice, 0, $lastBreak + 1) : $slice);
+    }
+
+    /**
+     * Accepts hashtags as either an array of strings or a single space/comma-separated string.
+     *
+     * @return list<string>
+     */
+    private function parseHashtagInput(mixed $value): array
+    {
+        if (is_array($value)) {
+            return array_values(array_filter(array_map(
+                static fn (mixed $item): string => is_string($item) ? trim($item) : '',
+                $value,
+            ), static fn (string $item): bool => $item !== ''));
+        }
+
+        if (is_string($value) && trim($value) !== '') {
+            $parts = preg_split('/[\s,;]+/u', trim($value)) ?: [];
+
+            return array_values(array_filter($parts, static fn (string $part): bool => $part !== ''));
+        }
+
+        return [];
+    }
+
+    /**
+     * Recovers hashtags from inline `#tags` in the caption or keywords from the headline/category
+     * when the model omitted or emptied the `hashtags` array.
+     *
+     * @param  list<string>  $normalized
+     * @return list<string>
+     */
+    private function recoverHashtags(array $normalized, string $caption, string $headline, ?string $category): array
+    {
+        if ($normalized !== []) {
+            return $normalized;
+        }
+
+        if (preg_match_all('/#([\p{L}\p{N}_]{2,40})/u', $caption, $matches) > 0) {
+            $fromCaption = $this->normalizeHashtags($matches[1]);
+            if ($fromCaption !== []) {
+                return $fromCaption;
+            }
+        }
+
+        $stopWords = ['yang', 'dan', 'di', 'ke', 'dari', 'untuk', 'dengan', 'pada', 'ini', 'itu', 'dalam', 'atau', 'oleh', 'akan', 'telah', 'sudah', 'bisa', 'dapat', 'juga', 'the', 'and', 'for', 'with'];
+        $candidates = [];
+
+        if (is_string($category) && trim($category) !== '') {
+            $candidates[] = trim($category);
+        }
+
+        $words = preg_split('/[^\p{L}\p{N}]+/u', $headline) ?: [];
+        foreach ($words as $word) {
+            if (mb_strlen($word) >= 3 && ! in_array(mb_strtolower($word), $stopWords, true)) {
+                $candidates[] = $word;
+            }
+            if (count($candidates) >= 5) {
+                break;
+            }
+        }
+
+        $recovered = $this->normalizeHashtags($candidates);
+
+        return $recovered !== [] ? $recovered : ['#Berita', '#Indonesia'];
     }
 }

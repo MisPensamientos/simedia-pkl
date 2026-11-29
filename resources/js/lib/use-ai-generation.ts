@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 
-import { contentRequest, generateContent } from '@/lib/content-generation'
+import { contentRequest, generateContent, type ImageSource } from '@/lib/content-generation'
 import type { AiGenerationStatus, InstagramPost, NewsItem } from '@/types/narvia-types'
 import type { WizardReference } from '@/types/wizard'
 
@@ -43,7 +43,8 @@ export const useAiGeneration = ({
   const start = useCallback(async (
     picked?: WizardReference,
     existingContentId?: number | null,
-    imageStyle?: string | null
+    imageStyle?: string | null,
+    imageSource?: ImageSource
   ) => {
     const chosen = picked ?? reference
 
@@ -118,7 +119,14 @@ export const useAiGeneration = ({
         throw new Error('The draft was saved without a text version.')
       }
 
-      const draft = await generateContent({ contentId, versionId, slides, seedMedia, style: imageStyle ?? undefined })
+      const draft = await generateContent({
+        contentId,
+        versionId,
+        slides,
+        seedMedia,
+        style: imageStyle ?? undefined,
+        imageSource
+      })
 
       if (cancelled()) {
         return

@@ -201,9 +201,11 @@ export const CreateFlow = ({
     onClose()
   }
 
+  const isAiMode = mode === 'ai' || mode === 'google_image'
+
   /** The wizard's Media step is the setup's next question, not a restart at Account. */
   const resumeSetup = () => {
-    setSetupResume(mode === 'manual' || initialReference !== null ? 'how' : mode === 'ai' ? 'reference' : 'account')
+    setSetupResume(mode === 'manual' || initialReference !== null ? 'how' : isAiMode ? 'reference' : 'account')
     setStage('setup')
   }
 
@@ -301,7 +303,7 @@ export const CreateFlow = ({
               setMode(next)
               if (initialReference === null) {
                 setReference(null)
-              } else if (next === 'ai') {
+              } else if (next === 'ai' || next === 'google_image') {
                 setKind('url')
                 setReference({ kind: 'url', id: initialReference.id, scraped: initialReference })
               }
@@ -339,7 +341,12 @@ export const CreateFlow = ({
               setStage('ai-process')
               // A retry for the same reference reuses the draft it already saved; only a different
               // pick starts a new seed. Otherwise every retry leaves a second, empty draft behind.
-              void generation.start(result.reference, draftContentId, imageStyle)
+              void generation.start(
+                result.reference,
+                draftContentId,
+                imageStyle,
+                result.mode === 'google_image' ? 'google_image' : 'ai'
+              )
             }}
             onClose={leave}
             // Reload the page props in place, without leaving the setup: the picker must stay open
@@ -353,7 +360,7 @@ export const CreateFlow = ({
           <Dialog open disablePointerDismissal onOpenChange={(open) => !open && resumeSetup()}>
             <DialogContent className='w-[770px]! max-w-[calc(100vw-2rem)]! gap-0 p-0'>
               <DialogTitle className='font-heading px-5 pt-5 text-2xl leading-8 font-semibold'>
-                Generate with AI
+                {t(mode === 'google_image' ? 'AI + Google Images' : 'Generate with AI')}
               </DialogTitle>
               <DialogDescription className='sr-only'>{t('Writing the draft from the chosen reference.')}</DialogDescription>
               <AiProcessView
@@ -367,7 +374,12 @@ export const CreateFlow = ({
                 }}
                 onRetry={() => {
                   generation.reset()
-                  void generation.start(reference, draftContentId)
+                  void generation.start(
+                    reference,
+                    draftContentId,
+                    imageStyle,
+                    mode === 'google_image' ? 'google_image' : 'ai'
+                  )
                 }}
               />
             </DialogContent>
@@ -382,8 +394,8 @@ export const CreateFlow = ({
               account={account}
               // The header names the active step from the whole flow, so the wizard continues one
               // journey instead of restarting the numbering at Media.
-              flowLabels={flowSteps(mode === 'ai')}
-              flowOffset={flowSetupCount(mode === 'ai')}
+              flowLabels={flowSteps(isAiMode)}
+              flowOffset={flowSetupCount(isAiMode)}
               initialDraft={wizardDraft}
               contentId={draftContentId}
               // An edited draft already has its pictures, so it opens on Detail and can step back to

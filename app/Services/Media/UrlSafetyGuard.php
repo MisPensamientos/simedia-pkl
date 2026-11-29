@@ -55,7 +55,30 @@ final class UrlSafetyGuard
             throw $this->invalid('The address host could not be resolved.');
         }
 
-        foreach ($addresses as $address) {
+        $ipv4 = array_values(array_filter(
+            $addresses,
+            static fn (string $address): bool => filter_var($address, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4) !== false,
+        ));
+        $ipv6 = array_values(array_filter(
+            $addresses,
+            static fn (string $address): bool => filter_var($address, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6) !== false,
+        ));
+
+        if ($ipv4 !== []) {
+            foreach ($ipv4 as $address) {
+                if (! $this->isPublicAddress($address)) {
+                    throw $this->invalid('The address must be on a public host.');
+                }
+            }
+
+            return;
+        }
+
+        if ($ipv6 === []) {
+            throw $this->invalid('The address must be on a public host.');
+        }
+
+        foreach ($ipv6 as $address) {
             if (! $this->isPublicAddress($address)) {
                 throw $this->invalid('The address must be on a public host.');
             }
@@ -90,7 +113,19 @@ final class UrlSafetyGuard
         $this->assertPublic($url);
 
         for ($hop = 0; $hop <= $maxRedirects; $hop++) {
-            $response = Http::withOptions(['allow_redirects' => false])
+            $options = ['allow_redirects' => false];
+
+            $host = trim((string) (parse_url($url, PHP_URL_HOST) ?? ''), '[]');
+            $hasIpv4 = $host !== '' && array_filter(
+                $this->resolve($host),
+                static fn (string $address): bool => filter_var($address, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4) !== false,
+            ) !== [];
+
+            if ($hasIpv4) {
+                $options['force_ip_resolve'] = 'v4';
+            }
+
+            $response = Http::withOptions($options)
                 ->withHeaders($headers)
                 ->timeout($timeoutSeconds)
                 ->{$method}($url);

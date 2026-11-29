@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\ImageGenerationBatchStatus;
+use App\Enums\ImageSource;
 use Database\Factories\ImageGenerationBatchFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -16,7 +17,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * `status` covers the batch, each slide carries its own row, and the batch's state is the roll-up.
  * `user_id` is not fillable: ownership comes from the session.
  */
-#[Fillable(['content_id', 'version_id', 'status', 'slide_count', 'scene_plan', 'error'])]
+#[Fillable(['content_id', 'version_id', 'status', 'image_source', 'slide_count', 'scene_plan', 'error'])]
 class ImageGenerationBatch extends Model
 {
     /** @use HasFactory<ImageGenerationBatchFactory> */
@@ -26,6 +27,7 @@ class ImageGenerationBatch extends Model
     {
         return [
             'status' => ImageGenerationBatchStatus::class,
+            'image_source' => ImageSource::class,
             'scene_plan' => 'array',
         ];
     }

@@ -72,7 +72,8 @@ final class TextUniqueness
 
         foreach ($captionSentences as $sentence) {
             if ($sentence !== '' && isset($slideSentences[$sentence])) {
-                $violations[] = 'The caption repeats a sentence from a slide.';
+                $snippet = mb_substr($sentence, 0, 80);
+                $violations[] = "The caption repeats a sentence from a slide (\"{$snippet}\"). Rewrite that sentence in the caption with fresh wording.";
 
                 break;
             }

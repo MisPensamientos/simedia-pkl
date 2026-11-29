@@ -501,6 +501,8 @@ export const idDictionary = {
   'The draft was saved without a text version.': 'Draf tersimpan tanpa versi teks.',
   'The draft could not be generated.': 'Draf tidak dapat dibuat.',
   'Generate with AI': 'Buat dengan AI',
+  'AI + Google Images': 'AI + Gambar Google',
+  'Let AI draft the copy and fetch matching images from Google': 'Biarkan AI menyusun teks dan mencari gambar relevan dari Google',
   'Writing the draft from “{title}”.': 'Menulis draf dari “{title}”.',
 
   'Choose a reference image first.': 'Pilih gambar referensi terlebih dahulu.',

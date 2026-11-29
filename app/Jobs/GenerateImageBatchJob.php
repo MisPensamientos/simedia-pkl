@@ -7,6 +7,7 @@ use App\Contracts\ImageGeneration\ImageGenerationInput;
 use App\Enums\ContentStatus;
 use App\Enums\ImageGenerationBatchStatus;
 use App\Enums\ImageGenerationStatus;
+use App\Enums\ImageSource;
 use App\Enums\ImageStyle;
 use App\Exceptions\ImageProviderQuotaExhaustedException;
 use App\Exceptions\ImageProviderRateLimitedException;
@@ -16,6 +17,8 @@ use App\Models\ImageGeneration;
 use App\Models\ImageGenerationBatch;
 use App\Services\ImageGeneration\CloudflareImageGenerator;
 use App\Services\ImageGeneration\GeneratedImageStore;
+use App\Services\ImageGeneration\GoogleImageQueryBuilder;
+use App\Services\ImageGeneration\GoogleImageScraper;
 use App\Services\ImageGeneration\ImageBatchRateLimiter;
 use App\Services\ImageGeneration\ImageDraftWriter;
 use App\Services\ImageGeneration\ImagePromptBuilder;
@@ -54,7 +57,7 @@ class GenerateImageBatchJob implements ShouldQueue
     public function middleware(): array
     {
         return [
-            (new WithoutOverlapping($this->batchId))->releaseAfter(5)->expireAfter(900),
+            (new WithoutOverlapping($this->batchId))->releaseAfter(5)->expireAfter(180),
         ];
     }
 
@@ -65,6 +68,8 @@ class GenerateImageBatchJob implements ShouldQueue
         ImageBatchRateLimiter $limiter,
         ImagePromptBuilder $promptBuilder,
         ImagePromptGuard $guard,
+        ?GoogleImageQueryBuilder $googleQueryBuilder = null,
+        ?GoogleImageScraper $googleScraper = null,
     ): void {
         /** @var ImageGenerationBatch|null $batch */
         $batch = ImageGenerationBatch::query()
@@ -96,6 +101,51 @@ class GenerateImageBatchJob implements ShouldQueue
             return;
         }
 
+        $isGoogleImage = $batch->image_source === ImageSource::GoogleImage;
+        $googleQueryBuilder ??= app(GoogleImageQueryBuilder::class);
+        $googleScraper ??= app(GoogleImageScraper::class);
+        /** @var list<string> $usedGoogleUrls */
+        $usedGoogleUrls = is_array($batch->scene_plan['used_google_urls'] ?? null)
+            ? array_values(array_filter($batch->scene_plan['used_google_urls'], 'is_string'))
+            : [];
+        /** @var list<array{full: string, inner: string}> $usedGoogleHashes */
+        $usedGoogleHashes = is_array($batch->scene_plan['used_google_hashes'] ?? null)
+            ? array_values(array_filter(
+                $batch->scene_plan['used_google_hashes'],
+                static fn (mixed $item): bool => is_array($item) && is_string($item['full'] ?? null) && is_string($item['inner'] ?? null),
+            ))
+            : [];
+
+        /** @var list<string> $usedGoogleThumbnails */
+        $usedGoogleThumbnails = [];
+
+        if ($isGoogleImage) {
+            $existingMedia = is_array($batch->version->slide_media_urls) ? $batch->version->slide_media_urls : [];
+
+            if (! (bool) ($batch->scene_plan['google_seeded'] ?? false)) {
+                $googleScraper->seedExistingMedia($existingMedia, $usedGoogleUrls, $usedGoogleHashes, $usedGoogleThumbnails);
+                $batch->forceFill([
+                    'scene_plan' => array_merge(
+                        is_array($batch->scene_plan) ? $batch->scene_plan : [],
+                        [
+                            'google_seeded' => true,
+                            'used_google_urls' => $usedGoogleUrls,
+                            'used_google_hashes' => $usedGoogleHashes,
+                        ],
+                    ),
+                ])->save();
+            } else {
+                // Rebuild in-memory thumbnails from already-stored slide media when resuming a waiting batch.
+                $tmpUrls = $usedGoogleUrls;
+                $tmpHashes = $usedGoogleHashes;
+                $googleScraper->seedExistingMedia($existingMedia, $tmpUrls, $tmpHashes, $usedGoogleThumbnails);
+            }
+        }
+
+        $sharedGoogleQuery = $isGoogleImage
+            ? $googleQueryBuilder->buildStoryQuery($batch->content, $batch->version)
+            : '';
+
         foreach ($pending as $generation) {
             $wait = $limiter->reserve();
 
@@ -105,14 +155,19 @@ class GenerateImageBatchJob implements ShouldQueue
                 return;
             }
 
-            $prompt = $promptBuilder->build(
-                $batch->content,
-                $batch->version,
-                $generation->slide_index,
-                $this->styleFor($batch),
-                anonymousPeople: $generation->slide_index >= 1,
-            );
-            $guard->assertSafe($prompt);
+            if ($isGoogleImage) {
+                $prompt = $googleQueryBuilder->build($batch->content, $batch->version, $generation->slide_index);
+            } else {
+                $prompt = $promptBuilder->build(
+                    $batch->content,
+                    $batch->version,
+                    $generation->slide_index,
+                    $this->styleFor($batch),
+                    anonymousPeople: $generation->slide_index >= 1,
+                );
+                $guard->assertSafe($prompt);
+            }
+
             $generation->forceFill([
                 'status' => ImageGenerationStatus::Processing,
                 'prompt' => $prompt,
@@ -120,11 +175,37 @@ class GenerateImageBatchJob implements ShouldQueue
             $startedAt = hrtime(true);
 
             try {
-                $image = $generator->generate(new ImageGenerationInput(
-                    prompt: $prompt,
-                    aspect: $batch->content->aspect,
-                    style: $this->styleFor($batch),
-                ));
+                if ($isGoogleImage) {
+                    $slideContext = trim(implode(' — ', array_filter([
+                        $batch->version->slide_headlines[$generation->slide_index] ?? null,
+                        $batch->version->slide_bodies[$generation->slide_index] ?? null,
+                        $batch->content->title,
+                    ], static fn (mixed $v): bool => is_string($v) && trim($v) !== '')));
+
+                    $image = $googleScraper->fetch(
+                        $prompt,
+                        $usedGoogleUrls,
+                        $usedGoogleHashes,
+                        $usedGoogleThumbnails,
+                        $slideContext !== '' ? $slideContext : $prompt,
+                        $sharedGoogleQuery,
+                    );
+                    $batch->forceFill([
+                        'scene_plan' => array_merge(
+                            is_array($batch->scene_plan) ? $batch->scene_plan : [],
+                            [
+                                'used_google_urls' => $usedGoogleUrls,
+                                'used_google_hashes' => $usedGoogleHashes,
+                            ],
+                        ),
+                    ])->save();
+                } else {
+                    $image = $generator->generate(new ImageGenerationInput(
+                        prompt: $prompt,
+                        aspect: $batch->content->aspect,
+                        style: $this->styleFor($batch),
+                    ));
+                }
             } catch (ImageProviderQuotaExhaustedException $exception) {
                 $this->failGeneration($batch, $generation, $exception, $startedAt);
                 $batch->forceFill(['error' => $exception->getMessage()])->save();

@@ -90,6 +90,7 @@ function runBatch(ImageGenerationBatch $batch): void
 beforeEach(function () {
     Storage::fake('public');
     config([
+        'services.ninerouter.api_key' => null,
         'services.image_generation.enabled' => true,
         'services.image_generation.cloudflare.account_id' => 'test-account',
         'services.image_generation.cloudflare.api_token' => 'test-token',

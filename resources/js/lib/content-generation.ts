@@ -153,12 +153,15 @@ export const generateSlideImage = async ({
  * Image generation is the only step whose errors are swallowed: the text is already saved, and a
  * provider outage must not throw it away.
  */
+export type ImageSource = 'ai' | 'google_image'
+
 export const generateContent = async ({
   contentId,
   versionId,
   slides,
   seedMedia,
   style,
+  imageSource,
   onPhase,
   instructions,
   stance
@@ -169,6 +172,8 @@ export const generateContent = async ({
   seedMedia: string[]
   /** The style chosen in the reference step; the server falls back to the content's own. */
   style?: string
+  /** Where slide images come from: AI artwork (`ai`) or Serper Google Images (`google_image`). */
+  imageSource?: ImageSource
   onPhase?: (phase: 'writing' | 'drawing') => void
   instructions?: string
   stance?: 'contra' | 'pro'
@@ -218,12 +223,17 @@ export const generateContent = async ({
   const missing = mediaUrls.map((url, index) => (url === null ? index : -1)).filter((index) => index >= 0)
   let imageError: string | null = null
 
-  if (isCarousel && missing.length > 0) {
+  if ((isCarousel || imageSource === 'google_image') && missing.length > 0) {
     try {
       const startedBatch = await contentRequest<{ data: ImageGenerationBatch }>(
         'POST',
         `/api/v1/contents/${contentId}/image-generations/batches`,
-        { version_id: aiVersionId, slide_indexes: missing, ...(style === undefined ? {} : { style }) }
+        {
+          version_id: aiVersionId,
+          slide_indexes: missing,
+          ...(imageSource === undefined ? {} : { image_source: imageSource }),
+          ...(style === undefined || imageSource === 'google_image' ? {} : { style })
+        }
       )
 
       let batch = startedBatch.data

@@ -1,9 +1,9 @@
 import { useLocale } from '@/components/LocaleProvider'
-import { PencilSimpleLineIcon, SparkleIcon } from '@phosphor-icons/react'
+import { GlobeIcon, PencilSimpleLineIcon, SparkleIcon } from '@phosphor-icons/react'
 
 import { cn } from '@/lib/utils'
 
-export type CreateMode = 'manual' | 'ai'
+export type CreateMode = 'manual' | 'ai' | 'google_image'
 
 const MODES: { value: CreateMode; label: string; description: string; icon: typeof PencilSimpleLineIcon; available: boolean }[] = [
   {
@@ -18,6 +18,13 @@ const MODES: { value: CreateMode; label: string; description: string; icon: type
     label: 'Generate with AI',
     description: 'Describe the post and let AI draft it',
     icon: SparkleIcon,
+    available: true
+  },
+  {
+    value: 'google_image',
+    label: 'AI + Google Images',
+    description: 'Let AI draft the copy and fetch matching images from Google',
+    icon: GlobeIcon,
     available: true
   }
 ]

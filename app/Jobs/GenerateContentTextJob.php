@@ -74,17 +74,28 @@ class GenerateContentTextJob implements ShouldQueue
                 $this->context($generation, $source, $validator),
                 $stance === null ? null : StancePrompt::system($stance),
             );
-            $fields = $normalizer->normalize($generation, $source, $output, $lockedStaticFields, $expectedSlides);
-            $violations = $validator->uniquenessViolations($generation, $source, $fields);
-            $quality = $validator->qualityViolations($generation, $source, $fields, $lockedStaticFields);
-            $validator->warnOnWeakCopy($generation, $fields);
 
-            if ($violations !== [] || $quality !== []) {
-                // One corrective pass: the model gets the offending fields and the rule it broke.
+            $fields = null;
+            $violations = [];
+            $quality = [];
+            $normalizeError = null;
+
+            try {
+                $fields = $normalizer->normalize($generation, $source, $output, $lockedStaticFields, $expectedSlides);
+                $violations = $validator->uniquenessViolations($generation, $source, $fields);
+                $quality = $validator->qualityViolations($generation, $source, $fields, $lockedStaticFields);
+                $validator->warnOnWeakCopy($generation, $fields);
+            } catch (RuntimeException $exception) {
+                $normalizeError = $exception->getMessage();
+            }
+
+            if ($normalizeError !== null || $violations !== [] || $quality !== []) {
+                // One unified corrective pass: handles normalization errors (CTA, slide count,
+                // empty slide) as well as uniqueness and style violations.
                 $repairContext = $this->context($generation, $source, $validator);
                 $repairContext['repair'] = [
-                    'violations' => [...$violations, ...$quality],
-                    'previous' => $fields,
+                    'violations' => array_values(array_filter([$normalizeError, ...$violations, ...$quality])),
+                    'previous' => $fields ?? $output,
                 ];
                 $output = $generator->generate(
                     $repairContext,
@@ -95,16 +106,26 @@ class GenerateContentTextJob implements ShouldQueue
                 $quality = $validator->qualityViolations($generation, $source, $fields, $lockedStaticFields);
             }
 
-            if ($violations !== []) {
-                throw new RuntimeException('The AI repeated copy: '.implode(' ', $violations));
+            $hardViolations = array_values(array_filter(
+                $violations,
+                static fn (string $msg): bool => ! str_starts_with($msg, 'The caption repeats a sentence from a slide'),
+            ));
+            $softCaptionViolations = array_values(array_filter(
+                $violations,
+                static fn (string $msg): bool => str_starts_with($msg, 'The caption repeats a sentence from a slide'),
+            ));
+
+            if ($hardViolations !== []) {
+                throw new RuntimeException('The AI repeated copy: '.implode(' ', $hardViolations));
             }
 
-            // Style and drift are quality signals, not corruption: keep the draft and say so.
-            if ($quality !== []) {
+            // Style, drift, and lingering caption-vs-slide overlap after repair are quality signals,
+            // not corruption: keep the draft so the operator can review and edit it in the wizard.
+            if ($quality !== [] || $softCaptionViolations !== []) {
                 Log::warning('The AI copy slipped past the style rules', [
                     'generation' => $generation->id,
                     'stance' => $stance?->value,
-                    'violations' => $quality,
+                    'violations' => [...$quality, ...$softCaptionViolations],
                 ]);
             }
 

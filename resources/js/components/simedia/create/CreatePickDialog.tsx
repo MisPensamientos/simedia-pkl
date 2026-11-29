@@ -82,6 +82,7 @@ export const CreatePickDialog = ({
   selectedId,
   slideCount,
   imageStyle,
+  showImageStyle = true,
   onSlideCountChange,
   onImageStyleChange,
   onKindChange,
@@ -98,6 +99,8 @@ export const CreatePickDialog = ({
   slideCount: number
   /** The style every slide starts from; the media tab can override it per slide later. */
   imageStyle: string
+  /** Hidden when the operator chose Google Images instead of AI-generated artwork. */
+  showImageStyle?: boolean
   onSlideCountChange: (count: number) => void
   onImageStyleChange: (value: string) => void
   onKindChange: (kind: ReferenceKind) => void
@@ -259,7 +262,9 @@ export const CreatePickDialog = ({
         </TabsList>
 
         <div className='ml-auto flex items-center gap-2'>
-          <ImageStylePopover value={imageStyle} onChange={onImageStyleChange} align='end' />
+          {showImageStyle ? (
+            <ImageStylePopover value={imageStyle} onChange={onImageStyleChange} align='end' />
+          ) : null}
 
           <label htmlFor='reference-slides' className='flex items-center gap-2 text-sm'>
             <span className='text-muted-foreground text-xs font-medium'>{t('Slides')}</span>
