@@ -1,6 +1,8 @@
 import { CheckIcon } from '@phosphor-icons/react'
 
 import { AccountAvatar } from '@/components/simedia/accounts/AccountAvatar'
+import { useLocale } from '@/components/LocaleProvider'
+import { Button } from '@/components/ui/button'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { cn } from '@/lib/utils'
 import type { InstagramAccount } from '@/types/narvia-types'
@@ -10,80 +12,119 @@ const usable = (account: InstagramAccount) => account.connected && account.statu
 /**
  * Account step of the setup.
  *
- * One row per account: handle, province, and a written status. The chosen row gets a check on the
- * right — the row's background does not change, so selection never competes with hover. An account
- * that cannot publish says why in its own row instead of failing silently further on.
- *
- * Clicking a row only selects it. Moving to the next question belongs to the setup's footer, so
- * there is one way forward on every screen.
- *
- * Nothing is preselected: publishing is irreversible, so the operator has to name the account
- * themselves rather than accept one the flow guessed.
+ * Supports choosing one or many connected accounts so the operator can create a single post or a
+ * multi-account batch in the same flow.
  */
-import { useLocale } from '@/components/LocaleProvider'
-
 export const CreateAccountDialog = ({
   accounts,
-  selectedId,
-  onSelect
+  selectedIds,
+  onToggle,
+  onSelectAll,
+  onClear
 }: {
   accounts: InstagramAccount[]
-  /** The account the page already holds, so coming back to this step shows the current choice. */
-  selectedId: string | null
-  onSelect: (account: InstagramAccount) => void
+  selectedIds: string[]
+  onToggle: (account: InstagramAccount) => void
+  onSelectAll: (accounts: InstagramAccount[]) => void
+  onClear: () => void
 }) => {
   const { t } = useLocale()
-  const activeId = selectedId
+  const usableAccounts = accounts.filter(usable)
+  const selectedSet = new Set(selectedIds)
+  const allSelected = usableAccounts.length > 0 && usableAccounts.every((account) => selectedSet.has(account.id))
 
   if (accounts.length === 0) {
     return (
       <p className='text-muted-foreground px-5 py-8 text-center text-sm'>
-        No accounts yet. Connect an Instagram account first.
+        {t('No accounts yet. Connect an Instagram account first.')}
       </p>
     )
   }
 
   return (
-    <ScrollArea className='my-auto max-h-full min-h-0 w-full overflow-hidden'>
-      <ul role='listbox' aria-label={t('Accounts')} className='pr-3'>
-      {accounts.map((account) => {
-        const active = account.id === activeId
-        const disabled = !usable(account)
-        const location = account.location?.trim()
+    <div className='flex min-h-0 flex-1 flex-col'>
+      {usableAccounts.length > 1 ? (
+        <div className='border-border flex shrink-0 items-center justify-between gap-2 border-b px-5 py-2'>
+          <span className='text-muted-foreground text-xs tabular-nums'>
+            {t('{selected} of {total} selected', { selected: selectedIds.length, total: usableAccounts.length })}
+          </span>
 
-        return (
-          <li key={account.id} className='border-border border-b last:border-b-0'>
-            <button
-              type='button'
-              role='option'
-              aria-selected={active}
-              disabled={disabled}
-              onClick={() => {
-                onSelect(account)
-              }}
-              className={cn(
-                'focus-visible:ring-ring flex w-full items-center gap-3 px-5 py-2.5 text-left transition-colors focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset',
-                disabled ? 'cursor-not-allowed opacity-55' : 'hover:bg-muted/60'
-              )}
-            >
-              <AccountAvatar src={account.profile_picture_url} className='size-8' />
+          <div className='flex items-center gap-1'>
+            {!allSelected ? (
+              <Button
+                type='button'
+                variant='ghost'
+                size='sm'
+                className='h-7 px-2 text-xs'
+                onClick={() => onSelectAll(usableAccounts)}
+              >
+                {t('Select all')}
+              </Button>
+            ) : null}
+            {selectedIds.length > 0 ? (
+              <Button
+                type='button'
+                variant='ghost'
+                size='sm'
+                className='text-muted-foreground h-7 px-2 text-xs'
+                onClick={onClear}
+              >
+                {t('Clear')}
+              </Button>
+            ) : null}
+          </div>
+        </div>
+      ) : null}
 
-              <span className='flex min-w-0 flex-1 flex-col'>
-                <span className='text-foreground truncate text-sm font-medium'>{account.handle}</span>
-                <span className='text-muted-foreground truncate text-xs'>
-                  {location ? location : t('No location set')}
-                  {' · '}
-                  {disabled ? t('Needs reconnect') : t('Connected')}
-                </span>
-              </span>
+      <ScrollArea className='my-auto max-h-full min-h-0 w-full flex-1 overflow-hidden'>
+        <ul role='listbox' aria-multiselectable='true' aria-label={t('Accounts')} className='pr-3'>
+          {accounts.map((account) => {
+            const active = selectedSet.has(account.id)
+            const disabled = !usable(account)
+            const location = account.location?.trim()
 
-              {active ? <CheckIcon aria-hidden='true' className='size-4 shrink-0' weight='bold' /> : null}
-            </button>
-          </li>
-        )
-      })}
-      </ul>
-    </ScrollArea>
+            return (
+              <li key={account.id} className='border-border border-b last:border-b-0'>
+                <button
+                  type='button'
+                  role='option'
+                  aria-selected={active}
+                  disabled={disabled}
+                  onClick={() => onToggle(account)}
+                  className={cn(
+                    'focus-visible:ring-ring flex w-full items-center gap-3 px-5 py-2.5 text-left transition-colors focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset',
+                    disabled ? 'cursor-not-allowed opacity-55' : 'hover:bg-muted/60'
+                  )}
+                >
+                  <span
+                    aria-hidden='true'
+                    className={cn(
+                      'flex size-4 shrink-0 items-center justify-center rounded-sm border transition-colors',
+                      active
+                        ? 'border-primary bg-primary text-primary-foreground'
+                        : 'border-border bg-background'
+                    )}
+                  >
+                    {active ? <CheckIcon className='size-3' weight='bold' /> : null}
+                  </span>
+
+                  <AccountAvatar src={account.profile_picture_url} className='size-8' />
+
+                  <span className='flex min-w-0 flex-1 flex-col'>
+                    <span className='text-foreground truncate text-sm font-medium'>{account.handle}</span>
+                    <span className='text-muted-foreground truncate text-xs'>
+                      {location ? location : t('No location set')}
+                      {' · '}
+                      {disabled ? t('Needs reconnect') : t('Connected')}
+                    </span>
+                  </span>
+                </button>
+              </li>
+            )
+          })}
+        </ul>
+      </ScrollArea>
+    </div>
   )
 }
 

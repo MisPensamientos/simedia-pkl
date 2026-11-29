@@ -4,7 +4,7 @@ import { ArrowLeftIcon, ArrowRightIcon, XIcon } from '@phosphor-icons/react'
 
 import CreateAccountDialog from '@/components/simedia/create/CreateAccountDialog'
 import CreateModeDialog, { type CreateMode } from '@/components/simedia/create/CreateModeDialog'
-import CreatePickDialog, { type ArticleScopeFilter } from '@/components/simedia/create/CreatePickDialog'
+import CreatePickDialog, { MAX_BATCH_POSTS, type ArticleScopeFilter, type DraftAssignment } from '@/components/simedia/create/CreatePickDialog'
 import { ImageStylePopover } from '@/components/simedia/create/ImageStylePicker'
 import { useLocale } from '@/components/LocaleProvider'
 import { Button } from '@/components/ui/button'
@@ -19,29 +19,30 @@ import type { ReferenceKind, WizardReference } from '@/types/wizard'
 export type SetupStep = 'account' | 'how' | 'reference'
 
 export type SetupResult = {
-  account: InstagramAccount
+  accounts: InstagramAccount[]
   mode: CreateMode
   kind: ReferenceKind | null
   slideCount: number
   scope: ArticleScopeFilter
-  reference: WizardReference
+  assignments: DraftAssignment[]
   imageStyle: string
+  customInstructions: string
 }
 
 const STEP_ORDER: SetupStep[] = ['account', 'how', 'reference']
 
 const STEP_COPY: Record<SetupStep, { title: string; description: string }> = {
   account: {
-    title: 'Choose the account',
-    description: 'This post will be published to the account you pick.'
+    title: 'Choose accounts',
+    description: 'Select one account for a single post, or multiple accounts to create in batch.'
   },
   how: {
     title: 'How will this post be made?',
-    description: 'Write it yourself, or let AI draft it from a reference.'
+    description: 'Write it yourself, or let AI draft it from one or more references.'
   },
   reference: {
-    title: 'Choose a reference',
-    description: 'Start from an article or an Instagram post, or start from scratch.'
+    title: 'Choose references',
+    description: 'Pick one or more articles, Instagram posts, or links (up to 20 posts total).'
   }
 }
 
@@ -62,21 +63,28 @@ export const CreateSetupDialog = ({
   accounts,
   news,
   posts,
-  account,
+  selectedAccounts,
   mode,
-  reference,
+  assignments,
+  presetReference = null,
   kind,
   scope,
   slideCount,
   imageStyle,
+  customInstructions,
   hasPresetReference = false,
   initialStep,
-  onAccountChange,
+  onToggleAccount,
+  onSelectAllAccounts,
+  onClearAccounts,
   onModeChange,
   onSourceChange,
   onSlideCountChange,
   onImageStyleChange,
-  onReferenceChange,
+  onCustomInstructionsChange,
+  onToggleAssignment,
+  onRemoveAssignment,
+  onClearAssignments,
   onScopeChange,
   onStart,
   onClose,
@@ -85,23 +93,30 @@ export const CreateSetupDialog = ({
   accounts: InstagramAccount[]
   news: NewsItem[]
   posts: InstagramPost[]
-  account: InstagramAccount | null
+  selectedAccounts: InstagramAccount[]
   mode: CreateMode | null
-  reference: WizardReference
+  assignments: DraftAssignment[]
+  presetReference?: WizardReference
   kind: ReferenceKind | null
   scope: ArticleScopeFilter
   slideCount: number
   imageStyle: string
+  customInstructions: string
   /** True when opened from Search with a reference already chosen, skipping the reference step. */
   hasPresetReference?: boolean
   /** The setup question to reopen when the wizard steps back; defaults to the first. */
   initialStep?: SetupStep
-  onAccountChange: (account: InstagramAccount) => void
+  onToggleAccount: (account: InstagramAccount) => void
+  onSelectAllAccounts: (accounts: InstagramAccount[]) => void
+  onClearAccounts: () => void
   onModeChange: (mode: CreateMode) => void
   onSourceChange: (kind: ReferenceKind) => void
   onSlideCountChange: (count: number) => void
   onImageStyleChange: (value: string) => void
-  onReferenceChange: (reference: WizardReference) => void
+  onCustomInstructionsChange: (value: string) => void
+  onToggleAssignment: (accountIds: string[], reference: NonNullable<WizardReference>) => void
+  onRemoveAssignment: (accountId: string, reference: NonNullable<WizardReference>) => void
+  onClearAssignments: () => void
   onScopeChange: (scope: ArticleScopeFilter) => void
   onStart: (result: SetupResult) => void
   onClose: () => void
@@ -117,6 +132,12 @@ export const CreateSetupDialog = ({
   const index = Math.max(0, steps.indexOf(step))
   const current = steps[index] ?? 'account'
   const isLast = index === steps.length - 1
+  const effectiveAssignments: DraftAssignment[] =
+    hasPresetReference && presetReference
+      ? selectedAccounts.map((account) => ({ accountId: account.id, reference: presetReference }))
+      : assignments
+  const totalPosts = effectiveAssignments.length
+  const overLimit = totalPosts > MAX_BATCH_POSTS
 
   // The two labels the setup owns, followed by the wizard's three: one journey, not two steppers.
   const flow = flowSteps(aiPath)
@@ -129,14 +150,14 @@ export const CreateSetupDialog = ({
     const entry = steps[position]
 
     if (entry === 'account') {
-      return account !== null
+      return selectedAccounts.length > 0 && selectedAccounts.length <= MAX_BATCH_POSTS
     }
 
     if (entry === 'how') {
-      return mode !== null
+      return mode !== null && !(selectedAccounts.length > 1 && mode === 'manual')
     }
 
-    return reference !== null
+    return effectiveAssignments.length > 0 && !overLimit
   })
 
   const canAdvance = complete[index] ?? false
@@ -165,13 +186,28 @@ export const CreateSetupDialog = ({
     setStep(steps[index - 1] as SetupStep)
   }
 
-  const finish = () => {
-    if (account === null || mode === null) {
+  const finish = (overrideAssignments?: DraftAssignment[]) => {
+    if (selectedAccounts.length === 0 || mode === null) {
       return
     }
 
-    onStart({ account, mode, kind, slideCount, scope, reference, imageStyle })
+    onStart({
+      accounts: selectedAccounts,
+      mode,
+      kind,
+      slideCount,
+      scope,
+      assignments: overrideAssignments ?? effectiveAssignments,
+      imageStyle,
+      customInstructions
+    })
   }
+
+  const startLabel = isLast
+    ? totalPosts > 1
+      ? t('Generate {count} posts', { count: totalPosts })
+      : t('Start')
+    : t('Next')
 
   const copy = STEP_COPY[current]
 
@@ -239,7 +275,7 @@ export const CreateSetupDialog = ({
             disabled={!canAdvance}
             onClick={next}
           >
-            {isLast ? t('Start') : t('Next')}
+            {startLabel}
           </Button>
         </header>
 
@@ -285,20 +321,26 @@ export const CreateSetupDialog = ({
           {current === 'account' && (
             <CreateAccountDialog
               accounts={accounts}
-              selectedId={account?.id ?? null}
-              onSelect={onAccountChange}
+              selectedIds={selectedAccounts.map((entry) => entry.id)}
+              onToggle={onToggleAccount}
+              onSelectAll={onSelectAllAccounts}
+              onClear={onClearAccounts}
             />
           )}
 
           {current === 'how' && (
             <div className='flex flex-col'>
-              <CreateModeDialog selected={mode} onSelect={onModeChange} />
+              <CreateModeDialog
+                selected={mode}
+                multiAccount={selectedAccounts.length > 1}
+                onSelect={onModeChange}
+              />
 
-              {hasPresetReference && (mode === 'ai' || mode === 'google_image') && reference?.kind === 'url' ? (
+              {hasPresetReference && (mode === 'ai' || mode === 'google_image') && presetReference?.kind === 'url' ? (
                 <div className='border-border flex flex-col gap-3 border-t px-5 py-4'>
                   <div className='bg-muted/60 flex flex-col gap-0.5 rounded-lg px-3 py-2 text-xs'>
-                    <span className='text-muted-foreground font-medium'>{reference.scraped.source}</span>
-                    <span className='line-clamp-1 font-medium'>{reference.scraped.title}</span>
+                    <span className='text-muted-foreground font-medium'>{presetReference.scraped.source}</span>
+                    <span className='line-clamp-1 font-medium'>{presetReference.scraped.title}</span>
                   </div>
 
                   <div className='flex flex-wrap items-center justify-between gap-3'>
@@ -333,37 +375,41 @@ export const CreateSetupDialog = ({
               <CreatePickDialog
                 kind={kind}
                 scope={scope}
-                location={account?.location ?? null}
+                selectedAccounts={selectedAccounts}
                 news={news}
                 posts={posts}
-                selectedId={reference?.id ?? null}
+                assignments={assignments}
                 slideCount={slideCount}
                 imageStyle={imageStyle}
                 showImageStyle={mode === 'ai'}
+                customInstructions={customInstructions}
+                onCustomInstructionsChange={onCustomInstructionsChange}
                 onSlideCountChange={onSlideCountChange}
                 onImageStyleChange={onImageStyleChange}
                 onKindChange={onSourceChange}
-                onSelect={onReferenceChange}
+                onToggleAssignment={onToggleAssignment}
+                onRemoveAssignment={onRemoveAssignment}
+                onClearAssignments={onClearAssignments}
                 onScopeChange={onScopeChange}
                 onRefreshed={onRefreshed}
               />
 
-              {/* The desktop footer carries this; the phone header has no room for a second action,
-                  so the same escape hatch sits under the strip. */}
-              <div className='border-border shrink-0 border-t px-4 py-2 md:hidden'>
-                <Button
-                  type='button'
-                  variant='ghost'
-                  size='sm'
-                  className='h-9 w-full px-2 text-sm'
-                  onClick={() => {
-                    onReferenceChange(null)
-                    finish()
-                  }}
-                >
-                  Start from scratch
-                </Button>
-              </div>
+              {selectedAccounts.length === 1 ? (
+                <div className='border-border shrink-0 border-t px-4 py-2 md:hidden'>
+                  <Button
+                    type='button'
+                    variant='ghost'
+                    size='sm'
+                    className='h-9 w-full px-2 text-sm'
+                    onClick={() => {
+                      onClearAssignments()
+                      finish([])
+                    }}
+                  >
+                    {t('Start from scratch')}
+                  </Button>
+                </div>
+              ) : null}
             </>
           )}
         </div>
@@ -374,19 +420,18 @@ export const CreateSetupDialog = ({
           </Button>
 
           <div className='flex items-center gap-2'>
-            {current === 'reference' && (
+            {current === 'reference' && selectedAccounts.length === 1 && (
               <Button
                 type='button'
                 variant='ghost'
                 size='sm'
                 className='h-8 px-2 text-sm'
                 onClick={() => {
-                  // Starting from scratch is a complete answer to this step: no reference, then done.
-                  onReferenceChange(null)
-                  finish()
+                  onClearAssignments()
+                  finish([])
                 }}
               >
-                Start from scratch
+                {t('Start from scratch')}
               </Button>
             )}
 
@@ -397,7 +442,7 @@ export const CreateSetupDialog = ({
               disabled={!canAdvance}
               onClick={next}
             >
-              {isLast ? t('Start') : t('Next')}
+              {startLabel}
               <ArrowRightIcon aria-hidden='true' className='size-4' />
             </Button>
           </div>

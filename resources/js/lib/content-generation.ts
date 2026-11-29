@@ -6,6 +6,12 @@ export const GENERATION_POLL_MS = 1500
 /** A queued row that never moves usually means no worker is running. */
 export const GENERATION_WAIT_MS = 3 * 60 * 1000
 
+export type GenerationProgress = {
+  /** 0 = reading, 1 = sending, 2 = writing, 3 = images, 4 = applying. */
+  stageIndex: number
+  imageProgress?: { completed: number; total: number } | null
+}
+
 export type GeneratedContent = {
   versionId: number
   title: string
@@ -163,6 +169,7 @@ export const generateContent = async ({
   style,
   imageSource,
   onPhase,
+  onProgress,
   instructions,
   stance
 }: {
@@ -175,10 +182,12 @@ export const generateContent = async ({
   /** Where slide images come from: AI artwork (`ai`) or Serper Google Images (`google_image`). */
   imageSource?: ImageSource
   onPhase?: (phase: 'writing' | 'drawing') => void
+  onProgress?: (progress: GenerationProgress) => void
   instructions?: string
   stance?: 'contra' | 'pro'
 }): Promise<GeneratedContent> => {
   onPhase?.('writing')
+  onProgress?.({ stageIndex: 1, imageProgress: null })
   const started = await contentRequest<{ data: ContentGeneration }>(
     'POST',
     `/api/v1/contents/${contentId}/generations`,
@@ -191,6 +200,9 @@ export const generateContent = async ({
   )
 
   let generation = started.data
+  if (generation.status === 'processing') {
+    onProgress?.({ stageIndex: 2, imageProgress: null })
+  }
   const deadline = Date.now() + GENERATION_WAIT_MS
 
   while (generation.status === 'pending' || generation.status === 'processing') {
@@ -207,6 +219,10 @@ export const generateContent = async ({
         `/api/v1/contents/${contentId}/generations/${generation.id}`
       )
     ).data
+
+    if (generation.status === 'processing') {
+      onProgress?.({ stageIndex: 2, imageProgress: null })
+    }
   }
 
   if (generation.status === 'failed' || generation.output === null || generation.version_id === null) {
@@ -216,14 +232,22 @@ export const generateContent = async ({
   const aiVersionId = generation.version_id
   onPhase?.('drawing')
 
-  await contentRequest('PATCH', `/api/v1/contents/${contentId}/selected-version`, { version_id: aiVersionId })
-
   const isCarousel = slides > 1
   const mediaUrls: (string | null)[] = Array.from({ length: slides }, (_, index) => seedMedia[index] ?? null)
   const missing = mediaUrls.map((url, index) => (url === null ? index : -1)).filter((index) => index >= 0)
+  const needsImages = (isCarousel || imageSource === 'google_image') && missing.length > 0
+
+  if (needsImages) {
+    onProgress?.({ stageIndex: 3, imageProgress: { completed: 0, total: missing.length } })
+  } else {
+    onProgress?.({ stageIndex: 4, imageProgress: null })
+  }
+
+  await contentRequest('PATCH', `/api/v1/contents/${contentId}/selected-version`, { version_id: aiVersionId })
+
   let imageError: string | null = null
 
-  if ((isCarousel || imageSource === 'google_image') && missing.length > 0) {
+  if (needsImages) {
     try {
       const startedBatch = await contentRequest<{ data: ImageGenerationBatch }>(
         'POST',
@@ -237,6 +261,11 @@ export const generateContent = async ({
       )
 
       let batch = startedBatch.data
+      const reportBatch = (current: ImageGenerationBatch) => {
+        const done = current.items.filter((item) => item.status === 'completed' || item.status === 'failed').length
+        onProgress?.({ stageIndex: 3, imageProgress: { completed: done, total: missing.length } })
+      }
+      reportBatch(batch)
 
       while (batch.status !== 'completed' && batch.status !== 'partial' && batch.status !== 'failed') {
         await sleep(GENERATION_POLL_MS)
@@ -246,6 +275,7 @@ export const generateContent = async ({
             `/api/v1/contents/${contentId}/image-generations/batches/${batch.id}`
           )
         ).data
+        reportBatch(batch)
       }
 
       batch.items.forEach((item) => {
@@ -262,6 +292,8 @@ export const generateContent = async ({
       imageError = caught instanceof Error ? caught.message : 'The slide images could not be generated.'
     }
   }
+
+  onProgress?.({ stageIndex: 4, imageProgress: null })
 
   const output = generation.output
 

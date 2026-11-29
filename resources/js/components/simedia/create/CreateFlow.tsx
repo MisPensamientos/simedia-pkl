@@ -1,19 +1,27 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 
+import { CheckCircleIcon, ClockIcon, SpinnerGapIcon, XCircleIcon, XIcon } from '@phosphor-icons/react'
 import { toast } from 'sonner'
 
 import { useLocale } from '@/components/LocaleProvider'
+import { AccountAvatar } from '@/components/simedia/accounts/AccountAvatar'
 import AiProcessView from '@/components/simedia/create/AiProcessView'
-import type { ArticleScopeFilter } from '@/components/simedia/create/CreatePickDialog'
+import { assignmentKey, type ArticleScopeFilter, type DraftAssignment } from '@/components/simedia/create/CreatePickDialog'
 import CreateSetupDialog, { type SetupResult, type SetupStep } from '@/components/simedia/create/CreateSetupDialog'
-import CreateWizard from '@/components/simedia/wizard/CreateWizard'
+import CreateWizard, { type MultiDraftEntry, type MultiDraftSaveItem } from '@/components/simedia/wizard/CreateWizard'
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
+import { ScrollArea } from '@/components/ui/scroll-area'
 import type { CreateMode } from '@/components/simedia/create/CreateModeDialog'
-import type { ReferenceKind } from '@/types/wizard'
+import type { BatchRun } from '@/components/simedia/batch/types'
+import { batchStatusLabel } from '@/components/simedia/batch/BatchProgressView'
+import type { ReferenceKind, ScrapedReference, WizardDraft, WizardMedia, WizardReference, WizardStep, WizardSubmission } from '@/types/wizard'
 import {
   DEFAULT_FRAMING,
   buildSavePayload,
   carouselSlideCount,
+  draftFromContent,
   draftSeedForReference,
   flowSetupCount,
   flowSteps,
@@ -21,10 +29,13 @@ import {
   renderFingerprint,
   slidesFor
 } from '@/lib/wizard'
+import { aiProcessProgress } from '@/lib/ai-process'
 import { renderSlides, uploadMedia, uploadVideoCovers, uploadVideoOverlays } from '@/lib/draft-export'
 import { apiHeaders } from '@/lib/http'
 import { useAiGeneration } from '@/lib/use-ai-generation'
 import { TEMPLATES } from '@/configs/templates'
+import { cn } from '@/lib/utils'
+import type { InstagramAccount, InstagramPost, NarviaTemplate, NewsItem } from '@/types/narvia-types'
 
 const allTemplates = (custom: NarviaTemplate[]): NarviaTemplate[] => {
   const byId = new Map(custom.map((template) => [template.id, template]))
@@ -37,8 +48,12 @@ const allTemplates = (custom: NarviaTemplate[]): NarviaTemplate[] => {
 
   return [...byId.values()]
 }
-import type { InstagramAccount, InstagramPost, NarviaTemplate, NewsItem } from '@/types/narvia-types'
-import type { ScrapedReference, WizardDraft, WizardMedia, WizardReference, WizardStep } from '@/types/wizard'
+
+export type BackgroundGenerationStatus = {
+  state: 'running' | 'completed' | 'partial' | 'failed'
+  label: string
+  progress: number
+}
 
 export type CreateFlowProps = {
   accounts: InstagramAccount[]
@@ -47,12 +62,15 @@ export type CreateFlowProps = {
   customTemplates?: NarviaTemplate[]
   initialDraftId: number | null
   initialReference?: ScrapedReference | null
+  hidden?: boolean
   onClose: () => void
+  onMinimize?: () => void
+  onBackgroundStatusChange?: (status: BackgroundGenerationStatus | null) => void
   onRefresh: () => void
   onSaved: (contentId: number) => void
 }
 
-type Stage = 'setup' | 'ai-process' | 'wizard'
+type Stage = 'setup' | 'ai-process' | 'batch-process' | 'wizard'
 
 /** The drawn slides as wizard media, in their original positions, skipping any the provider failed. */
 const mediaFromGenerated = (urls: (string | null)[]): WizardMedia[] =>
@@ -74,15 +92,12 @@ const mediaFromGenerated = (urls: (string | null)[]): WizardMedia[] =>
 
 /**
  * One JSON call, tagged so Laravel's CSRF middleware accepts it.
- *
- * These endpoints answer JSON, never a page. Going through Inertia's router left a raw JSON body on
- * screen whenever a call failed, because the router expects a page back.
  */
-const apiRequest = async <T,>(method: string, url: string, body: unknown): Promise<T> => {
+const apiRequest = async <T,>(method: string, url: string, body?: unknown): Promise<T> => {
   const response = await fetch(url, {
     method,
     headers: apiHeaders(),
-    body: JSON.stringify(body)
+    ...(body !== undefined ? { body: JSON.stringify(body) } : {})
   })
 
   if (!response.ok) {
@@ -94,7 +109,7 @@ const apiRequest = async <T,>(method: string, url: string, body: unknown): Promi
     throw new Error(
       Object.values(payload?.errors ?? {})[0]?.[0] ??
         payload?.message ??
-        `The draft could not be saved (HTTP ${response.status}).`
+        `The request could not be completed (HTTP ${response.status}).`
     )
   }
 
@@ -103,9 +118,6 @@ const apiRequest = async <T,>(method: string, url: string, body: unknown): Promi
 
 /**
  * Overlay the model's slide copy onto the seeded slides.
- *
- * The seed already has the right number of slides and their media; only the words change, and the
- * closing slide keeps its call to action when the model left it blank.
  */
 const slidesFromSeed = (
   seed: Partial<WizardDraft>,
@@ -118,12 +130,16 @@ const slidesFromSeed = (
     body: bodies?.[index] ?? slide.body
   }))
 
+const batchItemIcon = (status: string) => {
+  if (status === 'completed') return <CheckCircleIcon aria-hidden='true' className='text-primary size-4 shrink-0' weight='bold' />
+  if (status === 'failed') return <XCircleIcon aria-hidden='true' className='text-destructive size-4 shrink-0' weight='bold' />
+  if (status === 'running') return <SpinnerGapIcon aria-hidden='true' className='text-primary size-4 shrink-0 animate-spin' />
+  return <ClockIcon aria-hidden='true' className='text-muted-foreground size-4 shrink-0' />
+}
+
 /**
- * Create page.
- *
- * The account comes first, then the mode: the operator names where the post goes before deciding
- * how it is made. A generated draft asks for a source and a slide count, runs the generation, then
- * opens the wizard on Media. A manual draft goes straight to the wizard.
+ * Create flow: supports both single-post creation and multi-account / multi-reference batch
+ * creation in one unified journey, opening generated results directly in CreateWizard.
  */
 export const CreateFlow = ({
   accounts,
@@ -132,13 +148,14 @@ export const CreateFlow = ({
   customTemplates = [],
   initialDraftId,
   initialReference = null,
+  hidden = false,
   onClose,
+  onMinimize,
+  onBackgroundStatusChange,
   onRefresh,
   onSaved
 }: CreateFlowProps) => {
-  const { t } = useLocale()
-  // Editing an existing draft: the opening page stashed it under this id. Read once, so a later
-  // state change does not re-seed the flow.
+  const { t, tText } = useLocale()
   const editId = initialDraftId === null ? null : String(initialDraftId)
   const [initialDraft] = useState<Partial<WizardDraft> | null>(() => {
     if (!editId) {
@@ -166,68 +183,74 @@ export const CreateFlow = ({
 
     return value === 'media' ? 0 : null
   })
+
   const [stage, setStage] = useState<Stage>(initialDraft ? 'wizard' : 'setup')
-  const [account, setAccount] = useState<InstagramAccount | null>(() => {
+  const [selectedAccounts, setSelectedAccounts] = useState<InstagramAccount[]>(() => {
     if (!initialDraft) {
-      return null
+      return []
     }
 
-    return accounts.find((entry) => entry.handle === initialDraft.accountName) ?? accounts[0] ?? null
+    const matched = accounts.find((entry) => entry.handle === initialDraft.accountName) ?? accounts[0] ?? null
+
+    return matched ? [matched] : []
   })
   const [mode, setMode] = useState<CreateMode | null>(initialReference ? 'ai' : null)
-  /** Which setup question the wizard's Prev returns to. */
   const [setupResume, setSetupResume] = useState<SetupStep>('account')
-  // Null until the operator picks one: the source step must open with nothing selected, or Next
-  // would carry a reply they never gave.
   const [kind, setKind] = useState<ReferenceKind | null>(initialReference ? 'url' : null)
-  const [reference, setReference] = useState<WizardReference>(
-    initialReference ? { kind: 'url', id: initialReference.id, scraped: initialReference } : null
-  )
+  const [assignments, setAssignments] = useState<DraftAssignment[]>([])
+  const presetReference: WizardReference = initialReference
+    ? { kind: 'url', id: initialReference.id, scraped: initialReference }
+    : null
   const [slideCount, setSlideCount] = useState(1)
-  // Null means "the operator has not chosen here": an edited draft keeps the style it was saved
-  // with, and a new draft falls back to the default.
   const [imageStyle, setImageStyle] = useState<string | null>(null)
+  const [customInstructions, setCustomInstructions] = useState('')
   const [scope, setScope] = useState<ArticleScopeFilter>('all')
   const [generated, setGenerated] = useState<Partial<WizardDraft> | null>(initialDraft)
-  // The row being edited. Seeded from `?draft=`, or every save fell through to POST and left a
-  // second identical draft behind — the pile on the Content page.
+  const [multiDrafts, setMultiDrafts] = useState<MultiDraftEntry[] | null>(null)
+  const [batchRun, setBatchRun] = useState<BatchRun | null>(null)
+  const [batchError, setBatchError] = useState<string | null>(null)
+  const [retryingBatch, setRetryingBatch] = useState(false)
   const [draftContentId, setDraftContentId] = useState<number | null>(() => {
     const id = Number(editId)
 
     return Number.isInteger(id) && id > 0 ? id : null
   })
 
+  const primaryAccount =
+    (assignments[0] ? selectedAccounts.find((entry) => entry.id === assignments[0].accountId) : null) ??
+    selectedAccounts[0] ??
+    null
+  const primaryReference: WizardReference = assignments[0]?.reference ?? presetReference
+  const isAiMode = mode === 'ai' || mode === 'google_image'
+
   const leave = () => {
     onClose()
   }
 
-  const isAiMode = mode === 'ai' || mode === 'google_image'
-
-  /** The wizard's Media step is the setup's next question, not a restart at Account. */
   const resumeSetup = () => {
     setSetupResume(mode === 'manual' || initialReference !== null ? 'how' : isAiMode ? 'reference' : 'account')
+    setBatchRun(null)
+    setBatchError(null)
     setStage('setup')
   }
 
   const sourceTitle =
-    (reference?.kind === 'url'
-      ? reference.scraped.title
-      : reference?.kind === 'news'
-        ? news.find((item) => String(item.id) === reference.id)?.title
-        : instagramPosts.find((post) => String(post.id) === reference?.id)?.headline) ?? ''
+    (primaryReference?.kind === 'url'
+      ? primaryReference.scraped.title
+      : primaryReference?.kind === 'news'
+        ? news.find((item) => String(item.id) === primaryReference.id)?.title
+        : instagramPosts.find((post) => String(post.id) === primaryReference?.id)?.headline) ?? ''
 
-  // The generated draft comes from the server: the dialog polls a real request, and the seed below
-  // fills the wizard from what the model actually wrote and the image batch drew.
   const generation = useAiGeneration({
-    accountId: account === null ? null : Number(account.id),
-    templateId: account?.template_id ?? null,
+    accountId: primaryAccount === null ? null : Number(primaryAccount.id),
+    templateId: primaryAccount?.template_id ?? null,
     news,
     posts: instagramPosts,
-    reference,
+    reference: primaryReference,
     slideCount,
     onContentCreated: setDraftContentId,
     onGenerated: (draft) => {
-      const seed = draftSeedForReference(reference, news, instagramPosts)
+      const seed = draftSeedForReference(primaryReference, news, instagramPosts)
       const ai = draft as {
         versionId?: number
         headline?: string
@@ -240,8 +263,6 @@ export const CreateFlow = ({
         mediaUrls?: (string | null)[]
       }
 
-      // Drawn slides win; a provider outage leaves the reference's own picture in place, so the
-      // wizard still opens with something to look at.
       const isReel = seed.format === 'Reels' && (ai.mediaUrls?.length ?? 0) <= 1
       const seedVideo = seed.media?.[0]?.kind === 'video' ? seed.media[0] : null
       const drawn = seedVideo
@@ -253,10 +274,8 @@ export const CreateFlow = ({
 
       setGenerated({
         ...seed,
-        accountName: account?.handle ?? seed.accountName ?? '',
-        // The seed row already carries the account's template; the wizard must agree with it, or
-        // the preview draws one design while the saved target holds another.
-        templateId: account?.template_id ?? null,
+        accountName: primaryAccount?.handle ?? seed.accountName ?? '',
+        templateId: primaryAccount?.template_id ?? null,
         media,
         format,
         aspect: isReel ? '9/16' : '4/5',
@@ -265,8 +284,6 @@ export const CreateFlow = ({
         headline: ai.headline ?? seed.headline,
         opening: ai.opening ?? seed.opening,
         caption: ai.caption ?? seed.caption,
-        // The pipeline already joined the server's array into one space-separated string; joining
-        // again here threw `join is not a function` and killed the whole generation callback.
         hashtags: ai.hashtags ?? seed.hashtags,
         category: ai.category ?? seed.category,
         selectedVersionId: ai.versionId !== undefined ? String(ai.versionId) : null
@@ -274,209 +291,742 @@ export const CreateFlow = ({
     }
   })
 
-  const wizardSeed = generated ?? draftSeedForReference(reference, news, instagramPosts)
-  // A style picked in the setup wins; an edited draft keeps the style it was saved with.
+  const openBatchInWizard = (run: BatchRun) => {
+    const entries: MultiDraftEntry[] = (run.items ?? []).flatMap((item) => {
+      if (!item.content) {
+        return []
+      }
+
+      const matchedAccount =
+        accounts.find((entry) => Number(entry.id) === item.account.id) ??
+        selectedAccounts.find((entry) => entry.handle === item.account.handle) ??
+        primaryAccount
+
+      if (!matchedAccount) {
+        return []
+      }
+
+      const seedDraft = draftFromContent(item.content, matchedAccount.handle)
+
+      return [
+        {
+          contentId: item.content.id,
+          account: matchedAccount,
+          label: item.reference_label ?? item.content.title ?? matchedAccount.handle,
+          draft: {
+            ...seedDraft,
+            templateId: seedDraft.templateId ?? matchedAccount.template_id ?? null,
+            imageStyle: imageStyle ?? seedDraft.imageStyle ?? 'photo'
+          }
+        }
+      ]
+    })
+
+    if (entries.length === 0) {
+      return
+    }
+
+    setMultiDrafts(entries)
+    setStage('wizard')
+  }
+
+  useEffect(() => {
+    if (stage !== 'batch-process' || !batchRun) {
+      return
+    }
+
+    if (!['queued', 'running'].includes(batchRun.status)) {
+      return
+    }
+
+    let cancelled = false
+    const timer = window.setTimeout(async () => {
+      try {
+        const payload = await apiRequest<{ data: BatchRun }>('GET', `/api/v1/batches/${batchRun.id}`)
+
+        if (cancelled) {
+          return
+        }
+
+        setBatchRun(payload.data)
+
+        if (payload.data.status === 'completed') {
+          openBatchInWizard(payload.data)
+        }
+      } catch (caught) {
+        if (!cancelled) {
+          setBatchError(caught instanceof Error ? caught.message : t('Could not check batch progress.'))
+        }
+      }
+    }, 2500)
+
+    return () => {
+      cancelled = true
+      window.clearTimeout(timer)
+    }
+  }, [stage, batchRun])
+
+  const startBatch = async (result: SetupResult) => {
+    setBatchError(null)
+    setBatchRun(null)
+    setMultiDrafts(null)
+    setStage('batch-process')
+
+    type BatchAssignment = {
+      account_id: number
+      reference_id?: number
+      reference_label: string
+      reference_source: string | null
+      reference_url: string | null
+      reference_image: string | null
+      reference_summary: string
+    }
+
+    const apiAssignments: BatchAssignment[] = result.assignments.flatMap<BatchAssignment>(({ accountId, reference: ref }) => {
+      const acct = result.accounts.find((entry) => entry.id === accountId)
+
+      if (!acct) {
+        return []
+      }
+
+      if (ref.kind === 'news') {
+        const item = news.find((entry) => String(entry.id) === ref.id)
+
+        if (!item) {
+          return []
+        }
+
+        return [
+          {
+            account_id: Number(acct.id),
+            reference_id: item.id,
+            reference_label: item.title,
+            reference_source: item.source,
+            reference_url: item.url,
+            reference_image: item.imageUrl,
+            reference_summary: item.summary || item.title
+          }
+        ]
+      }
+
+      if (ref.kind === 'instagram') {
+        const post = instagramPosts.find((entry) => String(entry.id) === ref.id)
+
+        if (!post) {
+          return []
+        }
+
+        return [
+          {
+            account_id: Number(acct.id),
+            reference_id: post.id,
+            reference_label: post.headline,
+            reference_source: post.handle ?? 'Instagram',
+            reference_url: post.short_code ? `https://www.instagram.com/p/${post.short_code}/` : null,
+            reference_image: post.preview_urls[0] ?? post.image_urls[0] ?? null,
+            reference_summary: post.caption || post.headline
+          }
+        ]
+      }
+
+      if (ref.kind !== 'url') {
+        return []
+      }
+
+      return [
+        {
+          account_id: Number(acct.id),
+          reference_label: ref.scraped.title,
+          reference_source: ref.scraped.source,
+          reference_url: ref.scraped.url,
+          reference_image: ref.scraped.imageUrl,
+          reference_summary: ref.scraped.summary || ref.scraped.title
+        }
+      ]
+    })
+
+    try {
+      const payload = await apiRequest<{ data: BatchRun }>('POST', '/api/v1/batches', {
+        reference_type: 'multi',
+        format: result.slideCount > 1 ? 'Carousel' : 'Single Image',
+        slide_count: result.slideCount > 1 ? result.slideCount : null,
+        image_style: result.slideCount > 1 && result.mode === 'ai' ? result.imageStyle : null,
+        image_source: result.mode === 'google_image' ? 'google_image' : 'ai',
+        custom_instructions: result.customInstructions.trim() || null,
+        assignments: apiAssignments
+      })
+
+      setBatchRun(payload.data)
+
+      if (payload.data.status === 'completed') {
+        openBatchInWizard(payload.data)
+      }
+    } catch (caught) {
+      const message = caught instanceof Error ? caught.message : t('The batch could not be started.')
+      setBatchError(message)
+      toast.error(message)
+    }
+  }
+
+  const retryFailedBatch = async () => {
+    if (!batchRun) {
+      return
+    }
+
+    setRetryingBatch(true)
+    setBatchError(null)
+
+    try {
+      const payload = await apiRequest<{ data: BatchRun }>('POST', `/api/v1/batches/${batchRun.id}/retry`)
+      setBatchRun(payload.data)
+    } catch (caught) {
+      const message = caught instanceof Error ? caught.message : t('Could not retry failed drafts.')
+      setBatchError(message)
+      toast.error(message)
+    } finally {
+      setRetryingBatch(false)
+    }
+  }
+
+  const persistDraft = async (
+    draft: WizardDraft,
+    targetAccount: InstagramAccount | null,
+    targetContentId: number | null
+  ): Promise<number> => {
+    const newsItem = news.find((item) => String(item.id) === draft.newsId) ?? null
+    const newsSource = newsItem
+      ? { source: newsItem.source, url: newsItem.url }
+      : draft.newsSource
+        ? { source: draft.newsSource, url: draft.newsUrl }
+        : null
+    const payload = buildSavePayload(draft, newsSource)
+    const media = await uploadMedia(draft)
+    const mediaUrls = media.slide_media_urls as (string | null)[]
+    const expectedSlides = draft.format === 'Reels' ? 1 : Math.max(1, draft.media.length)
+    const fingerprint = renderFingerprint(draft, newsSource?.source ?? null, mediaUrls)
+    const existingRendered = Array.isArray(draft.renderedMediaUrls) ? draft.renderedMediaUrls : []
+    const reuseRendered = draft.format !== 'Reels'
+      && draft.renderedFingerprint === fingerprint
+      && existingRendered.length === expectedSlides
+    const templates = allTemplates(customTemplates)
+
+    const [rendered, overlays, covers] = await Promise.all([
+      reuseRendered
+        ? existingRendered
+        : renderSlides(draft, targetAccount, mediaUrls, newsSource?.source ?? null, templates),
+      reuseRendered ? [] : uploadVideoOverlays(draft, targetAccount, newsSource?.source ?? null, templates),
+      reuseRendered ? [] : uploadVideoCovers(draft)
+    ])
+
+    if (rendered.length !== expectedSlides) {
+      throw new Error(t('Every slide needs a rendered image before this can be saved.'))
+    }
+
+    const body = {
+      ...payload,
+      ...media,
+      slide_template_overlays: overlays,
+      slide_covers: covers,
+      targets: targetAccount
+        ? [
+            {
+              account_id: Number(targetAccount.id),
+              template_id: draft.templateId,
+              media_urls: media.slide_media_urls,
+              rendered_media_urls: rendered,
+              rendered_fingerprint: fingerprint
+            }
+          ]
+        : []
+    }
+
+    const saved = await apiRequest<{ data: { id: number } }>(
+      targetContentId === null ? 'POST' : 'PATCH',
+      targetContentId === null ? '/api/v1/contents' : `/api/v1/contents/${targetContentId}`,
+      body
+    )
+
+    return targetContentId ?? saved.data.id
+  }
+
+  const wizardSeed = generated ?? draftSeedForReference(primaryReference, news, instagramPosts)
   const wizardStyle = imageStyle ?? wizardSeed.imageStyle ?? 'photo'
-  const wizardDraft = account
-    ? { ...wizardSeed, accountName: account.handle, imageStyle: wizardStyle }
+  const wizardDraft = primaryAccount
+    ? { ...wizardSeed, accountName: primaryAccount.handle, imageStyle: wizardStyle }
     : { ...wizardSeed, imageStyle: wizardStyle }
+
+  const batchCompletedCount = batchRun
+    ? (batchRun.items ? batchRun.items.filter((item) => item.status === 'completed').length : batchRun.completed)
+    : 0
+  const batchFailedCount = batchRun
+    ? (batchRun.items ? batchRun.items.filter((item) => item.status === 'failed').length : batchRun.failed)
+    : 0
+  const batchPercentage = batchRun && batchRun.total > 0
+    ? Math.round(((batchCompletedCount + batchFailedCount) / batchRun.total) * 100)
+    : 0
+  const batchRunning = batchRun === null || ['queued', 'running'].includes(batchRun.status)
+
+  useEffect(() => {
+    if (!onBackgroundStatusChange) {
+      return
+    }
+
+    if (stage === 'ai-process') {
+      if (generation.status === 'failed') {
+        onBackgroundStatusChange({
+          state: 'failed',
+          label: t('Draft generation failed'),
+          progress: 0
+        })
+      } else if (generation.status === 'completed') {
+        onBackgroundStatusChange({
+          state: 'completed',
+          label: t('Draft ready'),
+          progress: 100
+        })
+      } else {
+        onBackgroundStatusChange({
+          state: 'running',
+          label:
+            generation.activeStage === 3 && generation.imageProgress && generation.imageProgress.total > 0
+              ? t(mode === 'google_image' ? 'Finding Google images ({completed}/{total})' : 'Drawing images ({completed}/{total})', {
+                  completed: generation.imageProgress.completed,
+                  total: generation.imageProgress.total
+                })
+              : t('Generating draft…'),
+          progress: aiProcessProgress(generation.activeStage, generation.imageProgress)
+        })
+      }
+
+      return
+    }
+
+    if (stage === 'batch-process') {
+      const total = batchRun?.total ?? assignments.length
+
+      if (batchRun && !batchRunning) {
+        if (batchRun.status === 'failed') {
+          onBackgroundStatusChange({
+            state: 'failed',
+            label: t('Batch generation failed'),
+            progress: 100
+          })
+        } else if (batchRun.status === 'partial') {
+          onBackgroundStatusChange({
+            state: 'partial',
+            label: t('{completed} ready · {failed} failed', {
+              completed: batchCompletedCount,
+              failed: batchFailedCount
+            }),
+            progress: 100
+          })
+        } else {
+          onBackgroundStatusChange({
+            state: 'completed',
+            label: t('{count} drafts ready', { count: batchCompletedCount }),
+            progress: 100
+          })
+        }
+      } else {
+        onBackgroundStatusChange({
+          state: 'running',
+          label: t('Generating {done}/{total} posts', {
+            done: batchCompletedCount + batchFailedCount,
+            total
+          }),
+          progress: batchPercentage
+        })
+      }
+
+      return
+    }
+
+    if (stage === 'wizard' && hidden) {
+      const readyCount = multiDrafts ? multiDrafts.length : 1
+
+      onBackgroundStatusChange({
+        state: 'completed',
+        label: readyCount > 1 ? t('{count} drafts ready', { count: readyCount }) : t('Draft ready'),
+        progress: 100
+      })
+
+      return
+    }
+
+    onBackgroundStatusChange(null)
+  }, [
+    stage,
+    hidden,
+    mode,
+    generation.status,
+    generation.activeStage,
+    generation.imageProgress,
+    batchRun,
+    batchRunning,
+    batchCompletedCount,
+    batchFailedCount,
+    batchPercentage,
+    multiDrafts,
+    assignments.length,
+    onBackgroundStatusChange,
+    t
+  ])
 
   return (
     <>
-        {stage === 'setup' && (
-          <CreateSetupDialog
-            accounts={accounts}
-            news={news}
-            posts={instagramPosts}
-            account={account}
-            mode={mode}
-            reference={reference}
-            kind={kind}
-            scope={scope}
-            slideCount={slideCount}
-            imageStyle={imageStyle ?? 'photo'}
-            hasPresetReference={initialReference !== null}
-            onImageStyleChange={setImageStyle}
-            initialStep={setupResume}
-            onAccountChange={setAccount}
-            onModeChange={(next) => {
-              setMode(next)
-              if (initialReference === null) {
-                setReference(null)
-              } else if (next === 'ai' || next === 'google_image') {
-                setKind('url')
-                setReference({ kind: 'url', id: initialReference.id, scraped: initialReference })
-              }
-              setScope('all')
-              setGenerated(null)
-            }}
-            onSourceChange={(selected) => {
-              // The tab is a source choice, not a scope change: the article scope survives a trip
-              // through Instagram so switching back does not silently narrow the list.
-              setKind(selected)
-              setReference(null)
-            }}
-            onSlideCountChange={setSlideCount}
-            onScopeChange={(nextScope) => {
-              setScope(nextScope)
-              // An article from the other edition is no longer on screen, so the pick it stood for
-              // is gone too.
-              setReference(null)
-            }}
-            // Picking a reference only records it. The setup's own Start is what leaves the dialog,
-            // so the operator can step back and change the pick without losing it.
-            onReferenceChange={(selected) => {
-              setReference(selected)
-              generation.reset()
-            }}
-            onStart={(result: SetupResult) => {
-              // Manual work has no reference to generate from; it goes straight to the wizard.
-              if (result.mode === 'manual' || result.reference === null) {
-                setGenerated(null)
-                setStage('wizard')
+      {stage === 'setup' && !hidden && (
+        <CreateSetupDialog
+          accounts={accounts}
+          news={news}
+          posts={instagramPosts}
+          selectedAccounts={selectedAccounts}
+          mode={mode}
+          assignments={assignments}
+          presetReference={presetReference}
+          kind={kind}
+          scope={scope}
+          slideCount={slideCount}
+          imageStyle={imageStyle ?? 'photo'}
+          customInstructions={customInstructions}
+          hasPresetReference={initialReference !== null}
+          onImageStyleChange={setImageStyle}
+          onCustomInstructionsChange={setCustomInstructions}
+          initialStep={setupResume}
+          onToggleAccount={(toggled) => {
+            setSelectedAccounts((current) => {
+              const exists = current.some((entry) => entry.id === toggled.id)
+              const next = exists
+                ? current.filter((entry) => entry.id !== toggled.id)
+                : [...current, toggled]
 
+              if (exists) {
+                setAssignments((prev) => prev.filter((item) => item.accountId !== toggled.id))
+              }
+
+              if (next.length > 1 && mode === 'manual') {
+                setMode(null)
+              }
+
+              return next
+            })
+          }}
+          onSelectAllAccounts={(all) => {
+            setSelectedAccounts(all)
+            if (all.length > 1 && mode === 'manual') {
+              setMode(null)
+            }
+          }}
+          onClearAccounts={() => {
+            setSelectedAccounts([])
+            setAssignments([])
+          }}
+          onModeChange={(next) => {
+            setMode(next)
+            setAssignments([])
+            if (initialReference !== null && (next === 'ai' || next === 'google_image')) {
+              setKind('url')
+            }
+            setScope('all')
+            setGenerated(null)
+            setMultiDrafts(null)
+          }}
+          onSourceChange={(selected) => {
+            setKind(selected)
+          }}
+          onSlideCountChange={setSlideCount}
+          onScopeChange={(nextScope) => {
+            setScope(nextScope)
+          }}
+          onToggleAssignment={(accountIds, reference) => {
+            setAssignments((current) => {
+              const existingKeys = new Set(current.map((entry) => assignmentKey(entry.accountId, entry.reference)))
+              const allPresent = accountIds.every((id) => existingKeys.has(assignmentKey(id, reference)))
+
+              if (allPresent) {
+                const removeKeys = new Set(accountIds.map((id) => assignmentKey(id, reference)))
+
+                return current.filter((entry) => !removeKeys.has(assignmentKey(entry.accountId, entry.reference)))
+              }
+
+              const next = [...current]
+              for (const id of accountIds) {
+                const key = assignmentKey(id, reference)
+                if (!existingKeys.has(key)) {
+                  next.push({ accountId: id, reference })
+                }
+              }
+
+              return next
+            })
+            generation.reset()
+          }}
+          onRemoveAssignment={(accountId, reference) => {
+            const target = assignmentKey(accountId, reference)
+            setAssignments((current) =>
+              current.filter((entry) => assignmentKey(entry.accountId, entry.reference) !== target)
+            )
+            generation.reset()
+          }}
+          onClearAssignments={() => {
+            setAssignments([])
+            generation.reset()
+          }}
+          onStart={(result: SetupResult) => {
+            if (result.mode === 'manual' || result.assignments.length === 0) {
+              setGenerated(null)
+              setMultiDrafts(null)
+              setStage('wizard')
+
+              return
+            }
+
+            if (result.assignments.length > 1) {
+              void startBatch(result)
+
+              return
+            }
+
+            setMultiDrafts(null)
+            setStage('ai-process')
+            void generation.start(
+              result.assignments[0].reference,
+              draftContentId,
+              imageStyle,
+              result.mode === 'google_image' ? 'google_image' : 'ai'
+            )
+          }}
+          onClose={leave}
+          onRefreshed={onRefresh}
+        />
+      )}
+
+      {stage === 'ai-process' && (
+        <Dialog
+          open={!hidden}
+          disablePointerDismissal
+          onOpenChange={(open) => {
+            if (!open) {
+              if (generation.status === 'failed' || !onMinimize) {
+                resumeSetup()
+              } else {
+                onMinimize()
+              }
+            }
+          }}
+        >
+          <DialogContent className='w-[770px]! max-w-[calc(100vw-2rem)]! gap-0 p-0'>
+            <DialogTitle className='font-heading px-5 pt-5 text-2xl leading-8 font-semibold'>
+              {t(mode === 'google_image' ? 'AI + Google Images' : 'Generate with AI')}
+            </DialogTitle>
+            <DialogDescription className='sr-only'>{t('Writing the draft from the chosen reference.')}</DialogDescription>
+            <AiProcessView
+              sourceTitle={sourceTitle}
+              status={generation.status}
+              activeStage={generation.activeStage}
+              imageSource={mode === 'google_image' ? 'google_image' : 'ai'}
+              imageProgress={generation.imageProgress}
+              error={generation.error}
+              onDone={() => setStage('wizard')}
+              onCancel={() => {
+                generation.reset()
+                resumeSetup()
+              }}
+              onRetry={() => {
+                generation.reset()
+                void generation.start(
+                  primaryReference,
+                  draftContentId,
+                  imageStyle,
+                  mode === 'google_image' ? 'google_image' : 'ai'
+                )
+              }}
+              onMinimize={onMinimize}
+            />
+          </DialogContent>
+        </Dialog>
+      )}
+
+      {stage === 'batch-process' && (
+        <Dialog
+          open={!hidden}
+          disablePointerDismissal
+          onOpenChange={(open) => {
+            if (!open) {
+              if (batchRunning && onMinimize) {
+                onMinimize()
+              } else {
+                resumeSetup()
+              }
+            }
+          }}
+        >
+          <DialogContent showCloseButton={false} className='flex max-h-[calc(100dvh-2rem)] w-[640px]! max-w-[calc(100vw-2rem)]! flex-col gap-0 overflow-hidden p-0'>
+            <div className='border-border flex shrink-0 items-start justify-between gap-3 border-b px-5 py-4'>
+              <div className='flex min-w-0 flex-col gap-1'>
+                <DialogTitle className='font-heading text-xl leading-7 font-semibold'>
+                  {t('Generating {count} posts', { count: batchRun?.total ?? assignments.length })}
+                </DialogTitle>
+                <DialogDescription className='text-muted-foreground text-xs'>
+                  {batchRun
+                    ? t('{completed} completed · {failed} failed · {total} total', {
+                        completed: batchCompletedCount,
+                        failed: batchFailedCount,
+                        total: batchRun.total
+                      })
+                    : t('Starting batch generation…')}
+                </DialogDescription>
+              </div>
+              <div className='flex shrink-0 items-center gap-2'>
+                {batchRun ? (
+                  <Badge variant={batchRun.status === 'failed' ? 'destructive' : 'outline'}>
+                    {tText(batchStatusLabel(batchRun.status))}
+                  </Badge>
+                ) : null}
+                <Button
+                  type='button'
+                  variant='ghost'
+                  size='icon-sm'
+                  className='text-muted-foreground rounded-full'
+                  aria-label={batchRunning && onMinimize ? t('Run in background') : t('Close')}
+                  onClick={batchRunning && onMinimize ? onMinimize : resumeSetup}
+                >
+                  <XIcon aria-hidden='true' className='size-4' />
+                </Button>
+              </div>
+            </div>
+
+            <div className='flex min-h-0 flex-1 flex-col gap-4 p-5'>
+              <div className='flex flex-col gap-1.5'>
+                <div className='text-muted-foreground flex items-center justify-between text-xs'>
+                  <span>{batchRunning ? t('Generating drafts…') : t('Finished')}</span>
+                  <span className='font-mono tabular-nums'>{batchPercentage}%</span>
+                </div>
+                <div className='bg-muted h-2 overflow-hidden rounded-full'>
+                  <div
+                    className='bg-primary h-full rounded-full transition-[width] duration-500'
+                    style={{ width: `${batchPercentage}%` }}
+                  />
+                </div>
+              </div>
+
+              {batchError ? (
+                <p role='alert' className='bg-destructive/10 text-destructive rounded-lg px-3 py-2 text-xs'>
+                  {batchError}
+                </p>
+              ) : null}
+
+              <ScrollArea className='max-h-72 min-h-0 flex-1'>
+                <ul className='flex flex-col gap-2 pr-3'>
+                  {(batchRun?.items ?? []).map((item) => {
+                    const acct = accounts.find((entry) => Number(entry.id) === item.account.id)
+
+                    return (
+                      <li
+                        key={item.id}
+                        className='border-border bg-card flex items-center gap-3 rounded-lg border px-3 py-2'
+                      >
+                        <AccountAvatar src={acct?.profile_picture_url} className='size-7 shrink-0' />
+                        <div className='flex min-w-0 flex-1 flex-col'>
+                          <span className='text-foreground truncate text-xs font-medium'>
+                            {item.account.handle ?? 'account'}
+                            {item.reference_label ? ` · ${item.reference_label}` : ''}
+                          </span>
+                          {item.error ? (
+                            <span className='text-destructive line-clamp-1 text-[11px]'>{item.error}</span>
+                          ) : (
+                            <span className={cn('text-[11px]', item.status === 'completed' ? 'text-primary' : 'text-muted-foreground')}>
+                              {item.status === 'completed' ? t('Draft ready') : tText(batchStatusLabel(item.status))}
+                            </span>
+                          )}
+                        </div>
+                        {batchItemIcon(item.status)}
+                      </li>
+                    )
+                  })}
+                </ul>
+              </ScrollArea>
+            </div>
+
+            <div className='border-border flex shrink-0 items-center justify-between gap-2 border-t px-5 py-3'>
+              <Button type='button' variant='ghost' size='sm' onClick={resumeSetup}>
+                {t('Back')}
+              </Button>
+
+              <div className='flex items-center gap-2'>
+                {batchRunning && onMinimize ? (
+                  <Button type='button' variant='outline' size='sm' onClick={onMinimize}>
+                    {t('Run in background')}
+                  </Button>
+                ) : null}
+
+                {batchRun && batchRun.failed > 0 && !batchRunning ? (
+                  <Button type='button' variant='outline' size='sm' disabled={retryingBatch} onClick={() => void retryFailedBatch()}>
+                    {retryingBatch ? t('Retrying…') : t('Retry failed')}
+                  </Button>
+                ) : null}
+
+                {batchRun && batchRun.completed > 0 && !batchRunning ? (
+                  <Button type='button' size='sm' onClick={() => openBatchInWizard(batchRun)}>
+                    {t('Open {count} drafts in editor', { count: batchRun.completed })}
+                  </Button>
+                ) : null}
+              </div>
+            </div>
+          </DialogContent>
+        </Dialog>
+      )}
+
+      {stage === 'wizard' && (
+        <Dialog open={!hidden} disablePointerDismissal onOpenChange={(open) => !open && leave()}>
+          <CreateWizard
+            embedded
+            accounts={accounts}
+            account={primaryAccount}
+            multiDrafts={multiDrafts ?? undefined}
+            isExistingDraft={initialDraftId !== null}
+            hasUnsavedGenerated={initialDraftId === null && (multiDrafts !== null || generated !== null)}
+            flowLabels={flowSteps(isAiMode)}
+            flowOffset={flowSetupCount(isAiMode)}
+            initialDraft={wizardDraft}
+            contentId={draftContentId}
+            startAt={multiDrafts ? 1 : generated ? (initialDraft ? (initialStep ?? 1) : 0) : undefined}
+            templates={allTemplates(customTemplates)}
+            news={news}
+            onClose={leave}
+            onDiscard={async () => {
+              if (initialDraftId !== null) {
                 return
               }
 
-              setStage('ai-process')
-              // A retry for the same reference reuses the draft it already saved; only a different
-              // pick starts a new seed. Otherwise every retry leaves a second, empty draft behind.
-              void generation.start(
-                result.reference,
-                draftContentId,
-                imageStyle,
-                result.mode === 'google_image' ? 'google_image' : 'ai'
-              )
-            }}
-            onClose={leave}
-            // Reload the page props in place, without leaving the setup: the picker must stay open
-            // while the operator is choosing. `only` keeps it to the one list being browsed, and
-            // the picker only renders once a source was picked, so `kind` is set by then.
-            onRefreshed={onRefresh}
-          />
-        )}
-
-        {stage === 'ai-process' && (
-          <Dialog open disablePointerDismissal onOpenChange={(open) => !open && resumeSetup()}>
-            <DialogContent className='w-[770px]! max-w-[calc(100vw-2rem)]! gap-0 p-0'>
-              <DialogTitle className='font-heading px-5 pt-5 text-2xl leading-8 font-semibold'>
-                {t(mode === 'google_image' ? 'AI + Google Images' : 'Generate with AI')}
-              </DialogTitle>
-              <DialogDescription className='sr-only'>{t('Writing the draft from the chosen reference.')}</DialogDescription>
-              <AiProcessView
-                sourceTitle={sourceTitle}
-                status={generation.status}
-                error={generation.error}
-                onDone={() => setStage('wizard')}
-                onCancel={() => {
-                  generation.reset()
-                  resumeSetup()
-                }}
-                onRetry={() => {
-                  generation.reset()
-                  void generation.start(
-                    reference,
-                    draftContentId,
-                    imageStyle,
-                    mode === 'google_image' ? 'google_image' : 'ai'
-                  )
-                }}
-              />
-            </DialogContent>
-          </Dialog>
-        )}
-
-        {stage === 'wizard' && (
-          <Dialog open disablePointerDismissal onOpenChange={(open) => !open && leave()}>
-            <CreateWizard
-              embedded
-              accounts={accounts}
-              account={account}
-              // The header names the active step from the whole flow, so the wizard continues one
-              // journey instead of restarting the numbering at Media.
-              flowLabels={flowSteps(isAiMode)}
-              flowOffset={flowSetupCount(isAiMode)}
-              initialDraft={wizardDraft}
-              contentId={draftContentId}
-              // An edited draft already has its pictures, so it opens on Detail and can step back to
-              // Media; a fresh draft starts wherever its seed puts it.
-              startAt={generated ? (initialDraft ? (initialStep ?? 1) : 0) : undefined}
-              templates={allTemplates(customTemplates)}
-              news={news}
-              onClose={leave}
-              onBack={resumeSetup}
-            onSave={async (draft, submission) => {
-              // The wizard's own finish: the media it collected (an upload preview, a news photo) is
-              // sent to the server first, because the save payload only accepts public https URLs.
-              const newsItem = news.find((item) => String(item.id) === draft.newsId) ?? null
-              const newsSource = newsItem
-                ? { source: newsItem.source, url: newsItem.url }
-                : draft.newsSource
-                  ? { source: draft.newsSource, url: draft.newsUrl }
-                  : null
-              const payload = buildSavePayload(draft, newsSource)
-              const media = await uploadMedia(draft)
-              const mediaUrls = media.slide_media_urls as (string | null)[]
-              const expectedSlides = draft.format === 'Reels' ? 1 : Math.max(1, draft.media.length)
-              const fingerprint = renderFingerprint(draft, newsSource?.source ?? null, mediaUrls)
-              const existingRendered = Array.isArray(draft.renderedMediaUrls) ? draft.renderedMediaUrls : []
-              const reuseRendered = draft.format !== 'Reels'
-                && draft.renderedFingerprint === fingerprint
-                && existingRendered.length === expectedSlides
-
-              // Every Save draft must end with rendered media, otherwise Schedule/Publish from
-              // Content has nothing to send. Reuse the last render when the inputs are unchanged.
-              const [rendered, overlays, covers] = await Promise.all([
-                reuseRendered
-                  ? existingRendered
-                  : renderSlides(draft, account, mediaUrls, newsSource?.source ?? null, allTemplates(customTemplates)),
-                reuseRendered ? [] : uploadVideoOverlays(draft, account, newsSource?.source ?? null, allTemplates(customTemplates)),
-                reuseRendered ? [] : uploadVideoCovers(draft)
-              ])
-
-              if (rendered.length !== expectedSlides) {
-                throw new Error(t('Every slide needs a rendered image before this can be saved.'))
-              }
-
-              // A generated draft already exists on the server; the wizard fills that row rather than
-              // leaving the seed behind as a second, invisible draft. The target carries the same
-              // links the version holds: publishing checks the target's own media list.
-              const body = {
-                ...payload,
-                ...media,
-                slide_template_overlays: overlays,
-                slide_covers: covers,
-                targets: account
-                  ? [
-                      {
-                        account_id: Number(account.id),
-                        template_id: draft.templateId,
-                        media_urls: media.slide_media_urls,
-                        rendered_media_urls: rendered,
-                        rendered_fingerprint: fingerprint
-                      }
-                    ]
+              const ids = multiDrafts
+                ? multiDrafts.map((entry) => entry.contentId)
+                : draftContentId !== null
+                  ? [draftContentId]
                   : []
+
+              if (ids.length === 0) {
+                return
               }
 
-              // These are JSON endpoints; Inertia's `router` expects a page back and renders a raw
-              // JSON body when one fails. The draft is saved, then the operator lands on Content
-              // with the new row among the drafts, which is where they would go to find it anyway.
               try {
-                const saved = await apiRequest<{ data: { id: number } }>(
-                  draftContentId === null ? 'POST' : 'PATCH',
-                  draftContentId === null ? '/api/v1/contents' : `/api/v1/contents/${draftContentId}`,
-                  body
-                )
-                const contentId = draftContentId ?? saved.data.id
+                await apiRequest('DELETE', '/api/v1/contents/bulk', { ids })
+                setDraftContentId(null)
+                setMultiDrafts(null)
+                setGenerated(null)
+                onRefresh()
+              } catch {
+                // Best-effort cleanup so the operator is never trapped in the dialog.
+              }
+            }}
+            onBack={resumeSetup}
+            onSave={async (draft, submission: WizardSubmission) => {
+              try {
+                const contentId = await persistDraft(draft, primaryAccount, draftContentId)
 
-                // Saving and going out are two steps: the row has to exist (and be ready) before
-                // the server can queue a publication for it.
                 if (submission.action === 'publish') {
                   await apiRequest('POST', '/api/v1/contents/publish', { ids: [contentId] })
                   toast.success(t('Publication queued.'))
                 } else if (submission.action === 'schedule' && submission.scheduledAt) {
-                  // The picker's value is wall-clock time in the operator's zone; the server stores UTC.
                   await apiRequest('POST', `/api/v1/contents/${contentId}/schedule`, {
                     scheduled_at: new Date(submission.scheduledAt).toISOString()
                   })
@@ -487,14 +1037,51 @@ export const CreateFlow = ({
 
                 onSaved(contentId)
               } catch (caught) {
-                // The draft is already saved, so a failed publication still leaves the operator
-                // with their text instead of sending them back to an empty wizard.
                 toast.error(caught instanceof Error ? caught.message : t('The draft could not be saved.'))
               }
             }}
-            />
-          </Dialog>
-        )}
+            onSaveAll={async (items: MultiDraftSaveItem[], submission: WizardSubmission) => {
+              try {
+                const savedIds: number[] = []
+
+                for (const item of items) {
+                  const id = await persistDraft(item.draft, item.account, item.contentId)
+                  savedIds.push(id)
+
+                  if (submission.action === 'schedule') {
+                    const scheduled = item.draft.schedule.enabled && item.draft.schedule.date && item.draft.schedule.time
+                      ? `${item.draft.schedule.date}T${item.draft.schedule.time}`
+                      : submission.scheduledAt
+
+                    if (scheduled) {
+                      await apiRequest('POST', `/api/v1/contents/${id}/schedule`, {
+                        scheduled_at: new Date(scheduled).toISOString()
+                      })
+                    }
+                  }
+                }
+
+                if (submission.action === 'publish' && savedIds.length > 0) {
+                  await apiRequest('POST', '/api/v1/contents/publish', { ids: savedIds })
+                  toast.success(t('{count} publications queued.', { count: savedIds.length }))
+                } else if (submission.action === 'schedule') {
+                  toast.success(t('{count} posts scheduled.', { count: savedIds.length }))
+                } else {
+                  toast.success(t('{count} drafts saved.', { count: savedIds.length }))
+                }
+
+                if (savedIds[0] !== undefined) {
+                  onSaved(savedIds[0])
+                } else {
+                  onClose()
+                }
+              } catch (caught) {
+                toast.error(caught instanceof Error ? caught.message : t('The drafts could not be saved.'))
+              }
+            }}
+          />
+        </Dialog>
+      )}
     </>
   )
 }

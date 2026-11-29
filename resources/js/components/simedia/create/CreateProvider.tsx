@@ -2,9 +2,12 @@ import { useLocale } from '@/components/LocaleProvider'
 import { createContext, lazy, Suspense, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 
 import { router } from '@inertiajs/react'
+import { ArrowsOutSimpleIcon, CheckCircleIcon, SpinnerGapIcon, WarningCircleIcon, XIcon } from '@phosphor-icons/react'
 import { toast } from 'sonner'
 
+import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
+import type { BackgroundGenerationStatus } from '@/components/simedia/create/CreateFlow'
 import type { InstagramAccount, InstagramPost, NarviaTemplate, NewsItem } from '@/types/narvia-types'
 import type { ScrapedReference } from '@/types/wizard'
 
@@ -65,6 +68,9 @@ export const CreateProvider = ({ children }: { children: ReactNode }) => {
   const { t } = useLocale()
   const initial = useRef(readCreate())
   const [open, setOpen] = useState(initial.current.open)
+  const [minimized, setMinimized] = useState(false)
+  const [bgStatus, setBgStatus] = useState<BackgroundGenerationStatus | null>(null)
+  const prevBgState = useRef<BackgroundGenerationStatus['state'] | null>(null)
   const [draftId, setDraftId] = useState<number | null>(initial.current.draftId)
   const [initialReference, setInitialReference] = useState<ScrapedReference | null>(null)
   const [data, setData] = useState<CreateData | null>(null)
@@ -130,8 +136,50 @@ export const CreateProvider = ({ children }: { children: ReactNode }) => {
     return () => window.removeEventListener('popstate', onPopState)
   }, [])
 
+  const restoreCreate = useCallback(() => {
+    setMinimized(false)
+  }, [])
+
+  const minimizeCreate = useCallback(() => {
+    setMinimized(true)
+    window.history.replaceState(window.history.state, '', urlWithoutCreate())
+  }, [])
+
+  useEffect(() => {
+    const current = bgStatus?.state ?? null
+    const previous = prevBgState.current
+    prevBgState.current = current
+
+    if (!minimized || !bgStatus || previous !== 'running' || current === 'running') {
+      return
+    }
+
+    if (current === 'completed') {
+      toast.success(bgStatus.label, {
+        duration: 8000,
+        action: { label: t('Open editor'), onClick: restoreCreate }
+      })
+    } else if (current === 'partial') {
+      toast.warning(bgStatus.label, {
+        duration: 8000,
+        action: { label: t('View'), onClick: restoreCreate }
+      })
+    } else if (current === 'failed') {
+      toast.error(bgStatus.label, {
+        duration: 8000,
+        action: { label: t('View'), onClick: restoreCreate }
+      })
+    }
+  }, [bgStatus, minimized, restoreCreate, t])
+
   const openCreate = useCallback(
     (id?: number) => {
+      if (open && minimized) {
+        setMinimized(false)
+
+        return
+      }
+
       const params = new URLSearchParams(window.location.search)
       params.set('create', '1')
 
@@ -146,13 +194,20 @@ export const CreateProvider = ({ children }: { children: ReactNode }) => {
 
       setDraftId(id ?? null)
       setInitialReference(null)
+      setMinimized(false)
       setOpen(true)
     },
-    []
+    [minimized, open]
   )
 
   const openCreateWithReference = useCallback(
     (reference: ScrapedReference) => {
+      if (open && minimized) {
+        setMinimized(false)
+
+        return
+      }
+
       const params = new URLSearchParams(window.location.search)
       params.set('create', '1')
       params.delete('draft')
@@ -162,13 +217,16 @@ export const CreateProvider = ({ children }: { children: ReactNode }) => {
 
       setDraftId(null)
       setInitialReference(reference)
+      setMinimized(false)
       setOpen(true)
     },
-    []
+    [minimized, open]
   )
 
   const closeCreate = useCallback(() => {
     setOpen(false)
+    setMinimized(false)
+    setBgStatus(null)
     setInitialReference(null)
     setData(null)
     setError(null)
@@ -178,6 +236,8 @@ export const CreateProvider = ({ children }: { children: ReactNode }) => {
   const finishCreate = () => {
     window.history.replaceState({}, '', urlWithoutCreate())
     setOpen(false)
+    setMinimized(false)
+    setBgStatus(null)
     setData(null)
     setError(null)
 
@@ -225,11 +285,74 @@ export const CreateProvider = ({ children }: { children: ReactNode }) => {
             customTemplates={data.customTemplates ?? []}
             initialDraftId={draftId}
             initialReference={initialReference}
+            hidden={minimized}
             onClose={closeCreate}
+            onMinimize={minimizeCreate}
+            onBackgroundStatusChange={setBgStatus}
             onRefresh={() => void load(true)}
             onSaved={finishCreate}
           />
         </Suspense>
+      ) : null}
+
+      {open && minimized && bgStatus ? (
+        <div
+          role='status'
+          aria-live='polite'
+          className='border-border bg-card fixed right-4 bottom-20 z-50 flex w-80 max-w-[calc(100vw-2rem)] flex-col gap-2 rounded-xl border p-3 shadow-lg md:bottom-4'
+        >
+          <div className='flex items-center gap-2.5'>
+            {bgStatus.state === 'running' ? (
+              <SpinnerGapIcon aria-hidden='true' className='text-primary size-4 shrink-0 animate-spin' />
+            ) : bgStatus.state === 'completed' ? (
+              <CheckCircleIcon aria-hidden='true' className='text-primary size-4 shrink-0' weight='bold' />
+            ) : (
+              <WarningCircleIcon aria-hidden='true' className='text-destructive size-4 shrink-0' weight='bold' />
+            )}
+
+            <span className='text-foreground min-w-0 flex-1 truncate text-xs font-medium'>
+              {bgStatus.label}
+            </span>
+
+            {bgStatus.state === 'running' ? (
+              <Button
+                type='button'
+                variant='ghost'
+                size='icon-sm'
+                className='text-muted-foreground size-7 shrink-0 rounded-full'
+                aria-label={t('Expand')}
+                onClick={restoreCreate}
+              >
+                <ArrowsOutSimpleIcon aria-hidden='true' className='size-3.5' />
+              </Button>
+            ) : (
+              <div className='flex shrink-0 items-center gap-1'>
+                <Button type='button' size='sm' className='h-7 px-2.5 text-xs' onClick={restoreCreate}>
+                  {bgStatus.state === 'completed' ? t('Open editor') : t('View')}
+                </Button>
+                <Button
+                  type='button'
+                  variant='ghost'
+                  size='icon-sm'
+                  className='text-muted-foreground size-7 rounded-full'
+                  aria-label={t('Dismiss')}
+                  onClick={closeCreate}
+                >
+                  <XIcon aria-hidden='true' className='size-3.5' />
+                </Button>
+              </div>
+            )}
+          </div>
+
+          {bgStatus.state === 'running' ? (
+            <div className='bg-muted h-1.5 overflow-hidden rounded-full'>
+              <div
+                className='bg-primary h-full rounded-full transition-[width] duration-500'
+                style={{ width: `${Math.max(6, bgStatus.progress)}%` }}
+              />
+            </div>
+          ) : null}
+        </div>
       ) : null}
     </CreateContext.Provider>
   )

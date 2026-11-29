@@ -4,6 +4,7 @@ namespace App\Jobs;
 
 use App\Contracts\ImageGeneration\ImageGenerationInput;
 use App\Enums\ContentType;
+use App\Enums\ImageSource;
 use App\Enums\ImageStyle;
 use App\Enums\VersionSource;
 use App\Exceptions\ImageProviderQuotaExhaustedException;
@@ -16,6 +17,8 @@ use App\Services\Content\CtaCopy;
 use App\Services\Content\GeneratedCopyNormalizer;
 use App\Services\ImageGeneration\CloudflareImageGenerator;
 use App\Services\ImageGeneration\GeneratedImageStore;
+use App\Services\ImageGeneration\GoogleImageQueryBuilder;
+use App\Services\ImageGeneration\GoogleImageScraper;
 use App\Services\ImageGeneration\ImageBatchRateLimiter;
 use App\Services\ImageGeneration\ImagePromptBuilder;
 use App\Services\ImageGeneration\ImagePromptGuard;
@@ -265,11 +268,14 @@ class GenerateContentBatchJob implements ShouldQueue
             });
 
             if ($format === ContentType::Carousel) {
+                $imageSource = $batch->image_source instanceof ImageSource ? $batch->image_source : ImageSource::Ai;
+
                 $this->drawCarouselSlides(
                     $created['content'],
                     $created['version'],
                     $slideCount,
                     $imageStyle,
+                    $imageSource,
                     $referenceImage,
                     $quotaExhausted,
                 );
@@ -303,80 +309,133 @@ class GenerateContentBatchJob implements ShouldQueue
         ContentVersion $version,
         int $slideCount,
         ImageStyle $style,
+        ImageSource $imageSource,
         ?string $referenceImage,
         bool &$quotaExhausted,
     ): void {
         $urls = is_array($version->slide_media_urls) ? $version->slide_media_urls : array_fill(0, $slideCount, null);
         $urls = array_pad($urls, $slideCount, null);
 
-        /** @var CloudflareImageGenerator $imageGenerator */
-        $imageGenerator = app(CloudflareImageGenerator::class);
-
-        if (! $quotaExhausted && (bool) config('services.image_generation.enabled', true) && $imageGenerator->isConfigured()) {
-            /** @var ImageBatchRateLimiter $limiter */
-            $limiter = app(ImageBatchRateLimiter::class);
-            /** @var ImagePromptBuilder $promptBuilder */
-            $promptBuilder = app(ImagePromptBuilder::class);
-            /** @var ImagePromptGuard $promptGuard */
-            $promptGuard = app(ImagePromptGuard::class);
+        if ($imageSource === ImageSource::GoogleImage) {
+            /** @var GoogleImageQueryBuilder $queryBuilder */
+            $queryBuilder = app(GoogleImageQueryBuilder::class);
+            /** @var GoogleImageScraper $scraper */
+            $scraper = app(GoogleImageScraper::class);
             /** @var GeneratedImageStore $store */
             $store = app(GeneratedImageStore::class);
+
+            /** @var list<string> $usedUrls */
+            $usedUrls = [];
+            /** @var list<array{full: string, inner: string}> $usedHashes */
+            $usedHashes = [];
+            /** @var list<string> $usedThumbnails */
+            $usedThumbnails = [];
+
+            $scraper->seedExistingMedia($urls, $usedUrls, $usedHashes, $usedThumbnails);
+            $sharedQuery = $queryBuilder->buildStoryQuery($content, $version);
 
             for ($index = 0; $index < $slideCount; $index++) {
                 if (is_string($urls[$index] ?? null) && $urls[$index] !== '') {
                     continue;
                 }
 
-                $wait = $limiter->reserve();
-                $attempts = 0;
-                while ($wait > 0 && $wait <= 65 && $attempts < 3) {
-                    Sleep::sleep($wait);
-                    $wait = $limiter->reserve();
-                    $attempts++;
-                }
-
-                if ($wait > 0) {
-                    Log::warning('GenerateContentBatchJob skipped AI slide due to rate limit', [
-                        'content_id' => $content->id,
-                        'slide_index' => $index,
-                        'wait_seconds' => $wait,
-                    ]);
-                    break;
-                }
-
                 try {
-                    $prompt = $promptBuilder->build(
-                        $content,
-                        $version,
-                        $index,
-                        $style,
-                        anonymousPeople: $index >= 1,
-                    );
-                    $promptGuard->assertSafe($prompt);
+                    $query = $queryBuilder->build($content, $version, $index);
+                    $slideContext = trim(implode(' — ', array_filter([
+                        $version->slide_headlines[$index] ?? null,
+                        $version->slide_bodies[$index] ?? null,
+                        $content->title,
+                    ], static fn (mixed $v): bool => is_string($v) && trim($v) !== '')));
 
-                    $image = $imageGenerator->generate(new ImageGenerationInput(
-                        prompt: $prompt,
-                        aspect: $content->aspect,
-                        style: $style,
-                    ));
+                    $image = $scraper->fetch(
+                        $query,
+                        $usedUrls,
+                        $usedHashes,
+                        $usedThumbnails,
+                        $slideContext !== '' ? $slideContext : $query,
+                        $sharedQuery,
+                    );
 
                     $stored = $store->storeJpeg($this->encodeJpeg($image->contents));
                     $urls[$index] = $stored['url'];
-                } catch (ImageProviderQuotaExhaustedException $exception) {
-                    $quotaExhausted = true;
-
-                    Log::warning('GenerateContentBatchJob image quota exhausted; falling back to reference photo', [
-                        'content_id' => $content->id,
-                        'slide_index' => $index,
-                        'message' => $exception->getMessage(),
-                    ]);
-                    break;
                 } catch (Throwable $exception) {
-                    Log::warning('GenerateContentBatchJob AI slide failed; falling back to reference photo', [
+                    Log::warning('GenerateContentBatchJob Google slide failed; falling back to reference photo', [
                         'content_id' => $content->id,
                         'slide_index' => $index,
                         'message' => $exception->getMessage(),
                     ]);
+                }
+            }
+        } else {
+            /** @var CloudflareImageGenerator $imageGenerator */
+            $imageGenerator = app(CloudflareImageGenerator::class);
+
+            if (! $quotaExhausted && (bool) config('services.image_generation.enabled', true) && $imageGenerator->isConfigured()) {
+                /** @var ImageBatchRateLimiter $limiter */
+                $limiter = app(ImageBatchRateLimiter::class);
+                /** @var ImagePromptBuilder $promptBuilder */
+                $promptBuilder = app(ImagePromptBuilder::class);
+                /** @var ImagePromptGuard $promptGuard */
+                $promptGuard = app(ImagePromptGuard::class);
+                /** @var GeneratedImageStore $store */
+                $store = app(GeneratedImageStore::class);
+
+                for ($index = 0; $index < $slideCount; $index++) {
+                    if (is_string($urls[$index] ?? null) && $urls[$index] !== '') {
+                        continue;
+                    }
+
+                    $wait = $limiter->reserve();
+                    $attempts = 0;
+                    while ($wait > 0 && $wait <= 65 && $attempts < 3) {
+                        Sleep::sleep($wait);
+                        $wait = $limiter->reserve();
+                        $attempts++;
+                    }
+
+                    if ($wait > 0) {
+                        Log::warning('GenerateContentBatchJob skipped AI slide due to rate limit', [
+                            'content_id' => $content->id,
+                            'slide_index' => $index,
+                            'wait_seconds' => $wait,
+                        ]);
+                        break;
+                    }
+
+                    try {
+                        $prompt = $promptBuilder->build(
+                            $content,
+                            $version,
+                            $index,
+                            $style,
+                            anonymousPeople: $index >= 1,
+                        );
+                        $promptGuard->assertSafe($prompt);
+
+                        $image = $imageGenerator->generate(new ImageGenerationInput(
+                            prompt: $prompt,
+                            aspect: $content->aspect,
+                            style: $style,
+                        ));
+
+                        $stored = $store->storeJpeg($this->encodeJpeg($image->contents));
+                        $urls[$index] = $stored['url'];
+                    } catch (ImageProviderQuotaExhaustedException $exception) {
+                        $quotaExhausted = true;
+
+                        Log::warning('GenerateContentBatchJob image quota exhausted; falling back to reference photo', [
+                            'content_id' => $content->id,
+                            'slide_index' => $index,
+                            'message' => $exception->getMessage(),
+                        ]);
+                        break;
+                    } catch (Throwable $exception) {
+                        Log::warning('GenerateContentBatchJob AI slide failed; falling back to reference photo', [
+                            'content_id' => $content->id,
+                            'slide_index' => $index,
+                            'message' => $exception->getMessage(),
+                        ]);
+                    }
                 }
             }
         }

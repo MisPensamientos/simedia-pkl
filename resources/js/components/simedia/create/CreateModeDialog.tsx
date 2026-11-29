@@ -37,9 +37,11 @@ const MODES: { value: CreateMode; label: string; description: string; icon: type
  */
 export const CreateModeDialog = ({
   selected,
+  multiAccount = false,
   onSelect
 }: {
   selected: CreateMode | null
+  multiAccount?: boolean
   onSelect: (mode: CreateMode) => void
 }) => {
   const { t, tText } = useLocale()
@@ -47,31 +49,36 @@ export const CreateModeDialog = ({
   return (
   <ul className='border-border my-auto flex flex-col'>
     {MODES.map((mode) => {
-      const active = selected === mode.value
+      const disabled = !mode.available || (multiAccount && mode.value === 'manual')
+      const active = selected === mode.value && !disabled
 
       return (
         <li key={mode.value} className='border-border border-b last:border-b-0'>
           <div
             className={cn(
               'flex w-full items-center gap-3 px-5 py-3 transition-colors',
-              mode.available ? (active ? 'bg-muted' : 'hover:bg-muted/60') : 'opacity-55'
+              !disabled ? (active ? 'bg-muted' : 'hover:bg-muted/60') : 'opacity-55'
             )}
           >
             <button
               type='button'
-              disabled={!mode.available}
+              disabled={disabled}
               aria-pressed={active}
               onClick={() => onSelect(mode.value)}
               className={cn(
                 'focus-visible:ring-ring flex min-w-0 flex-1 items-center gap-3 text-left focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset',
-                !mode.available && 'cursor-not-allowed'
+                disabled && 'cursor-not-allowed'
               )}
             >
               <mode.icon aria-hidden='true' className='text-muted-foreground size-4 shrink-0' />
 
               <span className='flex min-w-0 flex-1 flex-col'>
                 <span className='text-foreground text-sm font-medium'>{tText(mode.label)}</span>
-                <span className='text-muted-foreground text-xs'>{tText(mode.description)}</span>
+                <span className='text-muted-foreground text-xs'>
+                  {multiAccount && mode.value === 'manual'
+                    ? t('Available for a single account only')
+                    : tText(mode.description)}
+                </span>
               </span>
             </button>
 

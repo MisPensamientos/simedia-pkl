@@ -1,24 +1,50 @@
 import { useState } from 'react'
 
-import { ArrowsClockwiseIcon, FunnelIcon, InstagramLogoIcon, LinkSimpleIcon, MapPinIcon, NewspaperIcon, SpinnerGapIcon } from '@phosphor-icons/react'
+import {
+  ArrowsClockwiseIcon,
+  CaretDownIcon,
+  FunnelIcon,
+  InstagramLogoIcon,
+  LinkSimpleIcon,
+  MapPinIcon,
+  NewspaperIcon,
+  NotePencilIcon,
+  SpinnerGapIcon,
+  XIcon
+} from '@phosphor-icons/react'
 import { toast } from 'sonner'
 
 import { apiHeaders } from '@/lib/http'
 import { refreshReferenceFeed } from '@/lib/reference-refresh'
 
+import { AccountAvatar } from '@/components/simedia/accounts/AccountAvatar'
 import { ImageStylePopover } from '@/components/simedia/create/ImageStylePicker'
 import { ReferenceCard } from '@/components/simedia/reference/ReferenceCard'
 import { SimediaEmptyState } from '@/components/simedia/SimediaUi'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { ScrollArea } from '@/components/ui/scroll-area'
+import { Textarea } from '@/components/ui/textarea'
 import { useLocale } from '@/components/LocaleProvider'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { MAX_SLIDES, clampSlideCount } from '@/lib/ai-process'
 import { relativeTime } from '@/lib/relative-time'
 import { cn } from '@/lib/utils'
-import type { InstagramPost, NewsItem } from '@/types/narvia-types'
+import type { InstagramAccount, InstagramPost, NewsItem } from '@/types/narvia-types'
 import type { ReferenceKind, ScrapedReference, WizardReference } from '@/types/wizard'
+
+export type DraftAssignment = {
+  accountId: string
+  reference: NonNullable<WizardReference>
+}
+
+export const referenceKey = (ref: NonNullable<WizardReference>): string => `${ref.kind}:${ref.id}`
+
+export const assignmentKey = (accountId: string, ref: NonNullable<WizardReference>): string =>
+  `${accountId}::${referenceKey(ref)}`
+
+export const MAX_BATCH_POSTS = 20
 
 type PickItem = {
   id: string
@@ -35,7 +61,7 @@ const newsItems = (news: NewsItem[]): PickItem[] =>
   news.map((item) => ({
     id: String(item.id),
     title: item.title,
-    source: item.source,
+    source: item.scope === 'local' && item.category ? `${item.category} · ${item.source}` : item.source,
     ago: relativeTime(item.publishedAt),
     imageUrl: item.imageUrl,
     url: item.url,
@@ -43,21 +69,26 @@ const newsItems = (news: NewsItem[]): PickItem[] =>
     isVideo: false
   }))
 
-const postItems = (posts: InstagramPost[], location: string | null): PickItem[] =>
-  posts
-    .filter((post) => location !== null && post.location === location)
+const postItems = (posts: InstagramPost[], location: string | null): PickItem[] => {
+  if (!location) {
+    return []
+  }
+
+  return posts
+    .filter((post) => post.location === location)
     // A Reels row without a video URL can only seed a cover image; do not offer it as a Reel.
     .filter((post) => post.type !== 'Reels' || Boolean(post.video_url))
     .map((post) => ({
       id: String(post.id),
       title: post.headline,
-      source: `${post.type === 'Reels' ? 'Reels · ' : ''}${post.handle ?? 'Instagram'} · ${post.likes + post.comments} ${typeof window !== 'undefined' && window.localStorage.getItem('simedia.locale') === 'id' ? 'interaksi' : 'interactions'}`,
+      source: `${post.location ? `${post.location} · ` : ''}${post.type === 'Reels' ? 'Reels · ' : ''}${post.handle ?? 'Instagram'} · ${post.likes + post.comments} ${typeof window !== 'undefined' && window.localStorage.getItem('simedia.locale') === 'id' ? 'interaksi' : 'interactions'}`,
       ago: post.published_at === null ? '' : relativeTime(post.published_at),
       imageUrl: post.preview_urls[0] ?? post.image_urls[0] ?? null,
       url: post.short_code ? `https://www.instagram.com/p/${post.short_code}/` : null,
       quality: post.usable === true ? 'good' : post.usable === false ? 'poor' : null,
       isVideo: post.type === 'Reels'
     }))
+}
 
 export type ArticleScopeFilter = 'all' | 'national' | 'local'
 
@@ -68,43 +99,49 @@ const SCOPE_FILTERS: { value: ArticleScopeFilter; label: string }[] = [
 ]
 
 /**
- * Reference step: articles and Instagram posts in one tabbed grid.
- *
- * The tab is the source question, so the old Source screen is gone. The grid scrolls inside a fixed
- * dialog while the toolbar, tabs and slide count stay put.
+ * Reference step: articles, Instagram posts, and scraped links with per-account location targeting
+ * and a live summary popover of all selected account-reference pairs.
  */
 export const CreatePickDialog = ({
   kind,
   scope,
-  location,
+  selectedAccounts,
   news,
   posts,
-  selectedId,
+  assignments,
   slideCount,
   imageStyle,
   showImageStyle = true,
+  customInstructions,
+  onCustomInstructionsChange,
   onSlideCountChange,
   onImageStyleChange,
   onKindChange,
-  onSelect,
+  onToggleAssignment,
+  onRemoveAssignment,
+  onClearAssignments,
   onScopeChange,
   onRefreshed
 }: {
   kind: ReferenceKind | null
   scope: ArticleScopeFilter
-  location: string | null
+  selectedAccounts: InstagramAccount[]
   news: NewsItem[]
   posts: InstagramPost[]
-  selectedId: string | null
+  assignments: DraftAssignment[]
   slideCount: number
   /** The style every slide starts from; the media tab can override it per slide later. */
   imageStyle: string
   /** Hidden when the operator chose Google Images instead of AI-generated artwork. */
   showImageStyle?: boolean
+  customInstructions: string
+  onCustomInstructionsChange: (value: string) => void
   onSlideCountChange: (count: number) => void
   onImageStyleChange: (value: string) => void
   onKindChange: (kind: ReferenceKind) => void
-  onSelect: (reference: WizardReference) => void
+  onToggleAssignment: (accountIds: string[], reference: NonNullable<WizardReference>) => void
+  onRemoveAssignment: (accountId: string, reference: NonNullable<WizardReference>) => void
+  onClearAssignments: () => void
   onScopeChange: (scope: ArticleScopeFilter) => void
   onRefreshed?: () => void
 }) => {
@@ -113,20 +150,100 @@ export const CreatePickDialog = ({
   const [urlInput, setUrlInput] = useState('')
   const [scrapingUrl, setScrapingUrl] = useState(false)
   const [urlError, setUrlError] = useState<string | null>(null)
-  const [scrapedItem, setScrapedItem] = useState<ScrapedReference | null>(null)
+  const [scrapedItems, setScrapedItems] = useState<ScrapedReference[]>(() => {
+    const seen = new Set<string>()
+    const initial: ScrapedReference[] = []
+
+    for (const entry of assignments) {
+      if (entry.reference.kind === 'url' && !seen.has(entry.reference.scraped.id)) {
+        seen.add(entry.reference.scraped.id)
+        initial.push(entry.reference.scraped)
+      }
+    }
+
+    return initial
+  })
+  const [showInstructions, setShowInstructions] = useState(customInstructions.trim() !== '')
+  const [targetChoice, setTargetChoice] = useState<string | 'all'>(() =>
+    selectedAccounts.length > 1 ? 'all' : (selectedAccounts[0]?.id ?? 'all')
+  )
+
   const activeKind = kind ?? 'news'
-  const localMissing = activeKind === 'news' && scope === 'local' && !location
+  const isLocationScoped = activeKind === 'instagram' || (activeKind === 'news' && scope === 'local')
+  const allowAllTarget = selectedAccounts.length > 1 && !isLocationScoped
+
+  const effectiveTargetId: string | 'all' = (() => {
+    if (selectedAccounts.length === 0) {
+      return 'all'
+    }
+
+    if (selectedAccounts.length === 1) {
+      return selectedAccounts[0].id
+    }
+
+    if (targetChoice === 'all') {
+      return allowAllTarget ? 'all' : selectedAccounts[0].id
+    }
+
+    return selectedAccounts.some((account) => account.id === targetChoice)
+      ? targetChoice
+      : allowAllTarget
+        ? 'all'
+        : selectedAccounts[0].id
+  })()
+
+  const focusedAccount =
+    effectiveTargetId === 'all'
+      ? (selectedAccounts[0] ?? null)
+      : (selectedAccounts.find((account) => account.id === effectiveTargetId) ?? selectedAccounts[0] ?? null)
+  const targetAccountIds =
+    effectiveTargetId === 'all'
+      ? selectedAccounts.map((account) => account.id)
+      : [effectiveTargetId]
+
+  const allLocations = [
+    ...new Set(
+      selectedAccounts
+        .map((account) => account.location?.trim())
+        .filter((loc): loc is string => Boolean(loc))
+    )
+  ]
+  const focusedLocation = focusedAccount?.location?.trim() || null
+  const locationSet = new Set(effectiveTargetId === 'all' ? allLocations : focusedLocation ? [focusedLocation] : [])
+  const localMissing = activeKind === 'news' && scope === 'local' && !focusedLocation
+
+  const assignmentSet = new Set(assignments.map((entry) => assignmentKey(entry.accountId, entry.reference)))
+
+  const isReferenceActive = (ref: NonNullable<WizardReference>): boolean =>
+    targetAccountIds.length > 0 && targetAccountIds.every((id) => assignmentSet.has(assignmentKey(id, ref)))
+
+  const toggleWithLimit = (ref: NonNullable<WizardReference>) => {
+    const alreadyAll = isReferenceActive(ref)
+
+    if (!alreadyAll) {
+      const additions = targetAccountIds.filter((id) => !assignmentSet.has(assignmentKey(id, ref))).length
+
+      if (assignments.length + additions > MAX_BATCH_POSTS) {
+        toast.error(t('Maximum {max} posts per batch.', { max: MAX_BATCH_POSTS }))
+
+        return
+      }
+    }
+
+    onToggleAssignment(targetAccountIds, ref)
+  }
+
   const newsForScope = (() => {
     const matched = news.filter((item) => {
       if (scope === 'all') {
-        return item.scope === 'national' || (item.scope === 'local' && Boolean(location) && item.category === location)
+        return item.scope === 'national' || (item.scope === 'local' && item.category !== null && locationSet.has(item.category))
       }
 
       if (item.scope !== scope) {
         return false
       }
 
-      return scope === 'national' || item.category === location
+      return scope === 'national' || (item.category !== null && locationSet.has(item.category))
     })
 
     if (scope !== 'all') {
@@ -134,6 +251,7 @@ export const CreatePickDialog = ({
     }
 
     const seen = new Set<string>()
+
     return [...matched]
       .sort((a, b) => Date.parse(b.publishedAt) - Date.parse(a.publishedAt))
       .filter((item) => {
@@ -142,18 +260,43 @@ export const CreatePickDialog = ({
         return true
       })
   })()
+
   const articles = newsItems(newsForScope)
-  const instagram = postItems(posts, location)
+  const instagram = postItems(posts, focusedLocation)
   const items = activeKind === 'news' ? articles : instagram
 
   const emptyTitle = activeKind === 'news'
     ? (scope === 'all' ? t('No articles yet') : t('No {scope} articles yet', { scope: tText(scope) }))
-    : location ? t('No posts from {location} yet', { location }) : t('No province set for this account')
+    : focusedLocation
+      ? t('No posts from {location} yet', { location: focusedLocation })
+      : t('No province set for this account')
   const emptyDescription = activeKind === 'news'
     ? t('Press Refresh or switch the filter.')
-    : location
-      ? t('Press Refresh to search Instagram for posts about {location}.', { location })
+    : focusedLocation
+      ? t('Press Refresh to search Instagram for posts about {location}.', { location: focusedLocation })
       : t('Finish the account setup first: reference posts follow its province.')
+
+  const describeReference = (ref: NonNullable<WizardReference>): { title: string; badge: string } => {
+    if (ref.kind === 'url') {
+      return { title: ref.scraped.title, badge: t('Link / URL') }
+    }
+
+    if (ref.kind === 'news') {
+      const found = news.find((item) => String(item.id) === ref.id)
+
+      return {
+        title: found?.title ?? `#${ref.id}`,
+        badge: found?.scope === 'local' ? (found.category ?? t('Local')) : t('National')
+      }
+    }
+
+    const found = posts.find((post) => String(post.id) === ref.id)
+
+    return {
+      title: found?.headline ?? `#${ref.id}`,
+      badge: found?.location ? `IG · ${found.location}` : 'Instagram'
+    }
+  }
 
   const refresh = async () => {
     setRefreshing(true)
@@ -164,7 +307,7 @@ export const CreatePickDialog = ({
         kind: isPost ? 'instagram' : 'news',
         endpoint: isPost ? '/api/v1/instagram-posts/refresh' : '/api/v1/news/refresh',
         scope,
-        location,
+        location: focusedLocation,
         t
       })
 
@@ -228,8 +371,15 @@ export const CreatePickDialog = ({
         platform: payload.data.platform
       }
 
-      setScrapedItem(scraped)
-      onSelect({ kind: 'url', id: scraped.id, scraped })
+      setScrapedItems((current) =>
+        current.some((entry) => entry.id === scraped.id) ? current : [scraped, ...current]
+      )
+      setUrlInput('')
+
+      const ref: NonNullable<WizardReference> = { kind: 'url', id: scraped.id, scraped }
+      if (!isReferenceActive(ref)) {
+        toggleWithLimit(ref)
+      }
     } catch (caught) {
       const message = caught instanceof Error ? caught.message : t('The link could not be scraped.')
       setUrlError(message)
@@ -238,6 +388,100 @@ export const CreatePickDialog = ({
       setScrapingUrl(false)
     }
   }
+
+  const selectedSummaryControl = assignments.length > 0 ? (
+    <div className='flex items-center gap-1.5'>
+      <Popover>
+        <PopoverTrigger
+          render={
+            <button
+              type='button'
+              className='bg-primary/10 text-primary hover:bg-primary/15 inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium tabular-nums transition-colors'
+            />
+          }
+        >
+          <span>{t('{count} selected', { count: assignments.length })}</span>
+          <CaretDownIcon aria-hidden='true' className='size-3' weight='bold' />
+        </PopoverTrigger>
+        <PopoverContent align='end' className='w-80 p-0'>
+          <div className='border-border flex items-center justify-between border-b px-3 py-2'>
+            <span className='text-foreground text-xs font-semibold'>
+              {t('Selected sources ({count})', { count: assignments.length })}
+            </span>
+            <Button
+              type='button'
+              variant='ghost'
+              size='sm'
+              className='text-muted-foreground h-6 px-1.5 text-xs'
+              onClick={onClearAssignments}
+            >
+              {t('Clear')}
+            </Button>
+          </div>
+          <ScrollArea className='max-h-72'>
+            <div className='flex flex-col divide-y divide-border'>
+              {selectedAccounts.map((account) => {
+                const accountItems = assignments.filter((entry) => entry.accountId === account.id)
+
+                if (accountItems.length === 0) {
+                  return null
+                }
+
+                return (
+                  <div key={account.id} className='flex flex-col gap-1.5 p-3'>
+                    <div className='flex items-center gap-2'>
+                      <AccountAvatar src={account.profile_picture_url} className='size-5 shrink-0' />
+                      <span className='text-foreground min-w-0 flex-1 truncate text-xs font-semibold'>
+                        {account.handle}
+                      </span>
+                      {account.location ? (
+                        <span className='text-muted-foreground shrink-0 text-[11px]'>{account.location}</span>
+                      ) : null}
+                    </div>
+                    <ul className='flex flex-col gap-1'>
+                      {accountItems.map((entry) => {
+                        const info = describeReference(entry.reference)
+
+                        return (
+                          <li
+                            key={assignmentKey(entry.accountId, entry.reference)}
+                            className='bg-muted/50 flex items-start gap-2 rounded-md px-2 py-1.5'
+                          >
+                            <div className='flex min-w-0 flex-1 flex-col gap-0.5'>
+                              <span className='text-muted-foreground text-[10px] font-medium uppercase tracking-wide'>
+                                {info.badge}
+                              </span>
+                              <span className='text-foreground line-clamp-2 text-xs leading-snug'>
+                                {info.title}
+                              </span>
+                            </div>
+                            <button
+                              type='button'
+                              aria-label={t('Remove')}
+                              className='text-muted-foreground hover:text-destructive shrink-0 rounded p-0.5 transition-colors'
+                              onClick={() => onRemoveAssignment(entry.accountId, entry.reference)}
+                            >
+                              <XIcon aria-hidden='true' className='size-3.5' />
+                            </button>
+                          </li>
+                        )
+                      })}
+                    </ul>
+                  </div>
+                )
+              })}
+            </div>
+          </ScrollArea>
+        </PopoverContent>
+      </Popover>
+
+      <Button type='button' variant='ghost' size='sm' className='text-muted-foreground h-6 px-1.5 text-xs' onClick={onClearAssignments}>
+        {t('Clear')}
+      </Button>
+    </div>
+  ) : null
+
+  const showAccountStrip = selectedAccounts.length > 1 || isLocationScoped
 
   return (
     <Tabs
@@ -281,6 +525,17 @@ export const CreatePickDialog = ({
             />
           </label>
 
+          <Button
+            type='button'
+            variant={showInstructions || customInstructions.trim() !== '' ? 'secondary' : 'ghost'}
+            size='sm'
+            className='h-8 gap-1.5 px-2 text-xs'
+            onClick={() => setShowInstructions((value) => !value)}
+          >
+            <NotePencilIcon aria-hidden='true' className='size-3.5' />
+            {t('Instructions')}
+          </Button>
+
           {activeKind !== 'url' ? (
             <Button type='button' variant='ghost' size='sm' className='h-8 gap-1.5 px-2 text-sm' disabled={refreshing} onClick={() => void refresh()}>
               <ArrowsClockwiseIcon aria-hidden='true' className={cn('size-4', refreshing && 'animate-spin motion-reduce:animate-none')} />
@@ -290,46 +545,137 @@ export const CreatePickDialog = ({
         </div>
       </div>
 
-      {activeKind !== 'url' ? (
-      <div className='border-border flex h-11 shrink-0 flex-wrap items-center justify-between gap-2 border-b px-4 md:px-5'>
-        {activeKind === 'news' ? (
-          <div role='group' aria-label={t('Filter articles')} className='flex min-w-0 items-center gap-1.5'>
-            <FunnelIcon aria-hidden='true' className='text-muted-foreground mr-1 size-3.5 shrink-0' />
-            {SCOPE_FILTERS.map((option) => (
-              <button
-                key={option.value}
-                type='button'
-                aria-pressed={scope === option.value}
-                onClick={() => onScopeChange(option.value)}
-                className={cn(
-                  'rounded-full px-2.5 py-1 text-xs font-medium transition-colors',
-                  scope === option.value
-                    ? 'bg-primary text-primary-foreground'
-                    : 'bg-muted text-muted-foreground hover:text-foreground'
-                )}
-              >
-                {tText(option.label)}
-              </button>
-            ))}
-          </div>
-        ) : (
-          <span className='text-muted-foreground flex min-w-0 items-center gap-1 text-xs'>
-            <MapPinIcon aria-hidden='true' className='size-3.5 shrink-0' />
-            <span className='truncate'>
-              {t('Follows account province · {location}', { location: location ?? t('No province set') })}
-            </span>
-          </span>
-        )}
+      {showInstructions ? (
+        <div className='border-border bg-muted/30 shrink-0 border-b px-4 py-2.5 md:px-5'>
+          <Textarea
+            value={customInstructions}
+            onChange={(event) => onCustomInstructionsChange(event.target.value)}
+            maxLength={1000}
+            rows={2}
+            placeholder={t('Optional instructions for AI (tone, angle, focus)…')}
+            className='min-h-0 resize-none text-xs'
+          />
+        </div>
+      ) : null}
 
-        {activeKind === 'news' && (scope === 'local' || (scope === 'all' && Boolean(location))) ? (
-          <span className='text-muted-foreground flex min-w-0 items-center gap-1 text-xs'>
-            <MapPinIcon aria-hidden='true' className='size-3.5 shrink-0' />
-            <span className='truncate'>
-              {scope === 'local' ? t('Local edition · {location}', { location: location ?? t('No province set') }) : t('Includes local · {location}', { location: location ?? '' })}
+      {activeKind !== 'url' ? (
+        <div className='border-border flex min-h-11 shrink-0 flex-wrap items-center justify-between gap-2 border-b px-4 py-1.5 md:px-5'>
+          {activeKind === 'news' ? (
+            <div role='group' aria-label={t('Filter articles')} className='flex min-w-0 items-center gap-1.5'>
+              <FunnelIcon aria-hidden='true' className='text-muted-foreground mr-1 size-3.5 shrink-0' />
+              {SCOPE_FILTERS.map((option) => (
+                <button
+                  key={option.value}
+                  type='button'
+                  aria-pressed={scope === option.value}
+                  onClick={() => onScopeChange(option.value)}
+                  className={cn(
+                    'rounded-full px-2.5 py-1 text-xs font-medium transition-colors',
+                    scope === option.value
+                      ? 'bg-primary text-primary-foreground'
+                      : 'bg-muted text-muted-foreground hover:text-foreground'
+                  )}
+                >
+                  {tText(option.label)}
+                </button>
+              ))}
+            </div>
+          ) : (
+            <span className='text-muted-foreground flex min-w-0 items-center gap-1 text-xs'>
+              <MapPinIcon aria-hidden='true' className='size-3.5 shrink-0' />
+              <span className='truncate'>
+                {t('Follows account province · {location}', { location: focusedLocation ?? t('No province set') })}
+              </span>
             </span>
+          )}
+
+          <div className='ml-auto flex items-center gap-2'>
+            {activeKind === 'news' && (scope === 'local' || (scope === 'all' && Boolean(focusedLocation))) ? (
+              <span className='text-muted-foreground hidden min-w-0 items-center gap-1 text-xs sm:flex'>
+                <MapPinIcon aria-hidden='true' className='size-3.5 shrink-0' />
+                <span className='max-w-52 truncate'>
+                  {scope === 'local'
+                    ? t('Local edition · {location}', { location: focusedLocation ?? t('No province set') })
+                    : t('Includes local · {location}', {
+                        location: effectiveTargetId === 'all' ? allLocations.join(', ') : (focusedLocation ?? '')
+                      })}
+                </span>
+              </span>
+            ) : null}
+
+            {selectedSummaryControl}
+          </div>
+        </div>
+      ) : selectedSummaryControl ? (
+        <div className='border-border flex min-h-10 shrink-0 items-center justify-end border-b px-4 py-1 md:px-5'>
+          {selectedSummaryControl}
+        </div>
+      ) : null}
+
+      {showAccountStrip && selectedAccounts.length > 0 ? (
+        <div className='border-border bg-muted/25 flex shrink-0 items-center gap-2 border-b px-4 py-1.5 md:px-5'>
+          <span className='text-muted-foreground shrink-0 text-xs font-medium'>
+            {t('Picking for:')}
           </span>
-        ) : null}
-      </div>
+          <ScrollArea orientation='horizontal' className='min-w-0 flex-1'>
+            <div className='flex w-max items-center gap-1.5 pb-1.5'>
+              {allowAllTarget ? (
+                <button
+                  type='button'
+                  aria-pressed={effectiveTargetId === 'all'}
+                  onClick={() => setTargetChoice('all')}
+                  className={cn(
+                    'inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium transition-colors',
+                    effectiveTargetId === 'all'
+                      ? 'border-primary bg-primary text-primary-foreground'
+                      : 'border-border bg-background text-muted-foreground hover:text-foreground'
+                  )}
+                >
+                  <span>{t('All accounts')}</span>
+                  <span className='opacity-75 tabular-nums'>({selectedAccounts.length})</span>
+                </button>
+              ) : null}
+
+              {selectedAccounts.map((account) => {
+                const active = effectiveTargetId === account.id
+                const count = assignments.filter((entry) => entry.accountId === account.id).length
+
+                return (
+                  <button
+                    key={account.id}
+                    type='button'
+                    aria-pressed={active}
+                    onClick={() => setTargetChoice(account.id)}
+                    className={cn(
+                      'inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium transition-colors',
+                      active
+                        ? 'border-primary bg-primary text-primary-foreground'
+                        : 'border-border bg-background text-muted-foreground hover:text-foreground'
+                    )}
+                  >
+                    <AccountAvatar src={account.profile_picture_url} className='size-4' />
+                    <span className='max-w-36 truncate'>{account.handle}</span>
+                    {account.location ? (
+                      <span className={cn('text-[11px]', active ? 'opacity-80' : 'text-muted-foreground')}>
+                        · {account.location}
+                      </span>
+                    ) : null}
+                    {count > 0 ? (
+                      <span
+                        className={cn(
+                          'rounded-full px-1.5 text-[10px] font-semibold tabular-nums',
+                          active ? 'bg-primary-foreground/20 text-primary-foreground' : 'bg-primary/10 text-primary'
+                        )}
+                      >
+                        {count}
+                      </span>
+                    ) : null}
+                  </button>
+                )
+              })}
+            </div>
+          </ScrollArea>
+        </div>
       ) : null}
 
       <TabsContent value={activeKind} className='min-h-0 flex-1'>
@@ -368,21 +714,29 @@ export const CreatePickDialog = ({
 
                 {urlError !== null ? <p role='alert' className='text-destructive text-sm'>{urlError}</p> : null}
 
-                {scrapedItem !== null ? (
-                  <div className='max-w-xs'>
-                    <ReferenceCard
-                      title={scrapedItem.title}
-                      source={scrapedItem.source}
-                      ago={scrapedItem.publishedAt ? relativeTime(scrapedItem.publishedAt) : ''}
-                      imageUrl={scrapedItem.imageUrl}
-                      url={scrapedItem.url}
-                      quality={null}
-                      active={scrapedItem.id === selectedId}
-                      kind='url'
-                      isVideo={false}
-                      onSelect={() => onSelect({ kind: 'url', id: scrapedItem.id, scraped: scrapedItem })}
-                    />
-                  </div>
+                {scrapedItems.length > 0 ? (
+                  <ul className='grid grid-cols-2 gap-3 md:grid-cols-4'>
+                    {scrapedItems.map((scraped) => {
+                      const ref: NonNullable<WizardReference> = { kind: 'url', id: scraped.id, scraped }
+
+                      return (
+                        <li key={scraped.id} className='min-w-0'>
+                          <ReferenceCard
+                            title={scraped.title}
+                            source={scraped.source}
+                            ago={scraped.publishedAt ? relativeTime(scraped.publishedAt) : ''}
+                            imageUrl={scraped.imageUrl}
+                            url={scraped.url}
+                            quality={null}
+                            active={isReferenceActive(ref)}
+                            kind='url'
+                            isVideo={false}
+                            onSelect={() => toggleWithLimit(ref)}
+                          />
+                        </li>
+                      )
+                    })}
+                  </ul>
                 ) : (
                   <SimediaEmptyState
                     icon={<LinkSimpleIcon aria-hidden='true' className='size-5' />}
@@ -399,22 +753,26 @@ export const CreatePickDialog = ({
               />
             ) : (
               <ul className='grid grid-cols-2 gap-3 md:grid-cols-4' aria-label={t('Available {kind}', { kind: activeKind === 'news' ? t('articles') : t('posts') })}>
-                {items.map((item) => (
-                  <li key={item.id} className='min-w-0'>
-                    <ReferenceCard
-                      title={item.title}
-                      source={item.source}
-                      ago={item.ago}
-                      imageUrl={item.imageUrl}
-                      url={item.url}
-                      quality={item.quality}
-                      active={item.id === selectedId}
-                      kind={activeKind}
-                      isVideo={item.isVideo}
-                      onSelect={() => onSelect({ kind: activeKind, id: item.id })}
-                    />
-                  </li>
-                ))}
+                {items.map((item) => {
+                  const ref: NonNullable<WizardReference> = { kind: activeKind, id: item.id }
+
+                  return (
+                    <li key={item.id} className='min-w-0'>
+                      <ReferenceCard
+                        title={item.title}
+                        source={item.source}
+                        ago={item.ago}
+                        imageUrl={item.imageUrl}
+                        url={item.url}
+                        quality={item.quality}
+                        active={isReferenceActive(ref)}
+                        kind={activeKind}
+                        isVideo={item.isVideo}
+                        onSelect={() => toggleWithLimit(ref)}
+                      />
+                    </li>
+                  )
+                })}
               </ul>
             )}
           </div>

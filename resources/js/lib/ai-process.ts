@@ -18,9 +18,26 @@ export const AI_PROCESS_STAGES: { id: AiProcessStageId; label: string }[] = [
   { id: 'applying', label: 'Saving to the draft' }
 ]
 
+export const aiProcessStages = (imageSource?: 'ai' | 'google_image'): { id: AiProcessStageId; label: string }[] =>
+  AI_PROCESS_STAGES.map((stage) =>
+    stage.id === 'images' && imageSource === 'google_image'
+      ? { ...stage, label: 'Finding & matching Google images' }
+      : stage
+  )
+
 /** Percentage from finished stages only; not a time estimate. */
-export const aiProcessProgress = (stageIndex: number): number =>
-  Math.round((Math.min(Math.max(stageIndex, 0), AI_PROCESS_STAGES.length) / AI_PROCESS_STAGES.length) * 100)
+export const aiProcessProgress = (
+  stageIndex: number,
+  imageProgress?: { completed: number; total: number } | null
+): number => {
+  const base = Math.min(Math.max(stageIndex, 0), AI_PROCESS_STAGES.length)
+  const sub =
+    base === 3 && imageProgress && imageProgress.total > 0
+      ? Math.min(imageProgress.completed, imageProgress.total) / imageProgress.total
+      : 0
+
+  return Math.round(((base + sub) / AI_PROCESS_STAGES.length) * 100)
+}
 
 /** Slide count is a generated draft's own choice: one cover plus up to four slides. */
 export const MAX_SLIDES = 5

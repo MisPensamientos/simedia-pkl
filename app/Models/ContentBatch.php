@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\ImageSource;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -9,10 +10,18 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 #[Fillable([
     'user_id', 'title', 'reference_type', 'reference_label', 'reference_source', 'reference_url',
-    'reference_image', 'reference_summary', 'custom_instructions', 'format', 'slide_count', 'image_style', 'status', 'total', 'completed', 'failed', 'error',
+    'reference_image', 'reference_summary', 'custom_instructions', 'format', 'slide_count', 'image_style', 'image_source', 'status', 'total', 'completed', 'failed', 'error',
 ])]
 class ContentBatch extends Model
 {
+    /** @return array<string, string> */
+    protected function casts(): array
+    {
+        return [
+            'image_source' => ImageSource::class,
+        ];
+    }
+
     /** @return BelongsTo<User, $this> */
     public function user(): BelongsTo
     {

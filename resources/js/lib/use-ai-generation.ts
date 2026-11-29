@@ -35,6 +35,8 @@ export const useAiGeneration = ({
   onContentCreated: (contentId: number) => void
 }) => {
   const [status, setStatus] = useState<AiGenerationStatus | 'idle'>('idle')
+  const [activeStage, setActiveStage] = useState(0)
+  const [imageProgress, setImageProgress] = useState<{ completed: number; total: number } | null>(null)
   const [error, setError] = useState<string | null>(null)
   const running = useRef(false)
   // Bumped by `reset`, so a run the operator cancelled cannot write its result into the wizard.
@@ -54,6 +56,8 @@ export const useAiGeneration = ({
 
     running.current = true
     setStatus('pending')
+    setActiveStage(0)
+    setImageProgress(null)
     setError(null)
 
     const runId = run.current
@@ -125,7 +129,15 @@ export const useAiGeneration = ({
         slides,
         seedMedia,
         style: imageStyle ?? undefined,
-        imageSource
+        imageSource,
+        onProgress: (progress) => {
+          if (cancelled()) {
+            return
+          }
+
+          setActiveStage(progress.stageIndex)
+          setImageProgress(progress.imageProgress ?? null)
+        }
       })
 
       if (cancelled()) {
@@ -163,8 +175,10 @@ export const useAiGeneration = ({
     run.current += 1
     running.current = false
     setStatus('idle')
+    setActiveStage(0)
+    setImageProgress(null)
     setError(null)
   }, [])
 
-  return { status, error, start, reset }
+  return { status, activeStage, imageProgress, error, start, reset }
 }

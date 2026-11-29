@@ -1,5 +1,5 @@
 import type { Icon as PhosphorIcon } from '@phosphor-icons/react'
-import { ChartBarIcon, HouseIcon, MagnifyingGlassIcon, PlusIcon, FileTextIcon, CalendarDotsIcon, PulseIcon, StackIcon, SwatchesIcon, TerminalWindowIcon, UsersThreeIcon } from '@phosphor-icons/react'
+import { ChartBarIcon, HouseIcon, MagnifyingGlassIcon, PlusIcon, FileTextIcon, CalendarDotsIcon, PulseIcon, SwatchesIcon, TerminalWindowIcon, UsersThreeIcon } from '@phosphor-icons/react'
 
 export type NavItem = {
   icon: PhosphorIcon
@@ -19,7 +19,6 @@ export const navItems: NavItem[] = [
   { icon: FileTextIcon, label: 'Content', href: '/simedia/content', activePath: '/simedia/content' },
   { icon: PlusIcon, label: 'Create', href: '/simedia/content/create' },
   { icon: CalendarDotsIcon, label: 'Schedule', href: '/simedia/schedule', activePath: '/simedia/schedule' },
-  { icon: StackIcon, label: 'Batch', href: '/simedia/batch', activePath: '/simedia/batch' },
   { icon: MagnifyingGlassIcon, label: 'Search', href: '/simedia/search' },
   { icon: UsersThreeIcon, label: 'Accounts', href: '/simedia/accounts' },
   { icon: ChartBarIcon, label: 'Analytics', href: '/simedia/analytics' },
@@ -34,7 +33,7 @@ export const navItems: NavItem[] = [
  * destination from one never silently moves it into the other.
  */
 const MOBILE_PRIMARY = ['/simedia/home', '/simedia/content', '/simedia/schedule', '/simedia/accounts']
-const MOBILE_MORE = ['/simedia/batch', '/simedia/search', '/simedia/analytics', '/simedia/sentiment', '/simedia/templates', '/simedia/logs']
+const MOBILE_MORE = ['/simedia/search', '/simedia/analytics', '/simedia/sentiment', '/simedia/templates', '/simedia/logs']
 
 export const bottomNavItems: NavItem[] = navItems.filter((item) => MOBILE_PRIMARY.includes(item.href))
 

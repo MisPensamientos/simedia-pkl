@@ -363,7 +363,7 @@ test('batch creation validates image_style for carousels', function () {
 
 test('the batch page exposes format and slide count on recent batches', function () {
     $user = User::factory()->create();
-    ContentBatch::create([
+    $batch = ContentBatch::create([
         'user_id' => $user->id,
         'title' => 'Morning carousel batch',
         'reference_type' => 'national',
@@ -378,10 +378,13 @@ test('the batch page exposes format and slide count on recent batches', function
 
     $this->actingAs($user)
         ->get('/simedia/batch')
+        ->assertRedirect('/simedia/content?create=1');
+
+    $this->actingAs($user)
+        ->getJson("/api/v1/batches/{$batch->id}")
         ->assertOk()
-        ->assertInertia(fn ($page) => $page
-            ->where('batches.0.format', 'Carousel')
-            ->where('batches.0.slide_count', 4));
+        ->assertJsonPath('data.format', 'Carousel')
+        ->assertJsonPath('data.slide_count', 4);
 });
 
 test('the batch job recovers hashtags from caption or headline when the AI returns none', function () {
@@ -599,11 +602,55 @@ test('the batch page returns up to 20 instagram posts per province with owner ha
 
     $this->actingAs($user)
         ->get('/simedia/batch')
-        ->assertOk()
-        ->assertInertia(fn ($page) => $page
-            ->has('posts', 24)
-            ->where('posts.0.source', fn (string $source) => str_starts_with($source, '@'))
-            ->where('posts.0.usable', fn (mixed $usable) => is_bool($usable)));
+        ->assertRedirect('/simedia/content?create=1');
+});
+
+test('a single account can batch multiple references in one request', function () {
+    Queue::fake();
+    $user = User::factory()->create();
+    $account = batchAccounts($user, 1)[0];
+
+    $this->actingAs($user)->postJson('/api/v1/batches', [
+        'reference_type' => 'multi',
+        'format' => 'Carousel',
+        'slide_count' => 3,
+        'image_source' => 'google_image',
+        'assignments' => [
+            [
+                'account_id' => $account->id,
+                'reference_label' => 'Story Alpha',
+                'reference_summary' => 'Summary A.',
+            ],
+            [
+                'account_id' => $account->id,
+                'reference_label' => 'Story Beta',
+                'reference_summary' => 'Summary B.',
+            ],
+        ],
+    ])->assertCreated()
+        ->assertJsonPath('data.total', 2)
+        ->assertJsonPath('data.image_source', 'google_image')
+        ->assertJsonPath('data.items.0.reference_label', 'Story Alpha')
+        ->assertJsonPath('data.items.1.reference_label', 'Story Beta');
+
+    Queue::assertPushed(GenerateContentBatchJob::class);
+});
+
+test('a batch rejects more than 20 assignments', function () {
+    Queue::fake();
+    $user = User::factory()->create();
+    $account = batchAccounts($user, 1)[0];
+
+    $assignments = collect(range(1, 21))->map(fn (int $i) => [
+        'account_id' => $account->id,
+        'reference_label' => "Story {$i}",
+    ])->all();
+
+    $this->actingAs($user)->postJson('/api/v1/batches', [
+        'reference_type' => 'multi',
+        'format' => 'Single Image',
+        'assignments' => $assignments,
+    ])->assertUnprocessable();
 });
 
 test('news fetcher extracts sitemap image:loc, json-ld image, and normalizes protocol-relative URLs', function () {

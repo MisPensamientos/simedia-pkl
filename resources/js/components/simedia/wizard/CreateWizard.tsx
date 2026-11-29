@@ -1,10 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 
-import { ArrowLeftIcon, XIcon } from '@phosphor-icons/react'
+import { ArrowLeftIcon, CheckIcon, XIcon } from '@phosphor-icons/react'
 import { toast } from 'sonner'
 
+import { AccountAvatar } from '@/components/simedia/accounts/AccountAvatar'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
+import { ScrollArea } from '@/components/ui/scroll-area'
 import DetailStep from '@/components/simedia/wizard/DetailStep'
 import MediaStep from '@/components/simedia/wizard/MediaStep'
 import PublicationStep from '@/components/simedia/wizard/PublicationStep'
@@ -88,6 +90,28 @@ const emptyDraft = (accountName: string, templateId: string | null): WizardDraft
   schedule: { enabled: false, date: '', time: '' }
 })
 
+export type MultiDraftEntry = {
+  contentId: number
+  account: InstagramAccount
+  label: string
+  draft: Partial<WizardDraft>
+}
+
+export type MultiDraftSaveItem = {
+  contentId: number
+  account: InstagramAccount
+  draft: WizardDraft
+}
+
+const mergeDraft = (accountName: string, templateId: string | null, seed?: Partial<WizardDraft>): WizardDraft => {
+  const base = emptyDraft(accountName, templateId)
+  const merged = { ...base, ...seed }
+
+  return Object.fromEntries(
+    Object.entries(merged).filter(([, value]) => value !== undefined)
+  ) as WizardDraft
+}
+
 export type CreateWizardProps = {
   accounts: InstagramAccount[]
 
@@ -96,6 +120,15 @@ export type CreateWizardProps = {
 
   /** Values a chosen reference seeds the draft with; the wizard's screens are unchanged. */
   initialDraft?: Partial<WizardDraft>
+
+  /** Multiple generated drafts from a batch, shown with an account/draft switcher strip. */
+  multiDrafts?: MultiDraftEntry[]
+
+  /** True when editing an existing saved draft from Content (Discard keeps the saved row). */
+  isExistingDraft?: boolean
+
+  /** True when fresh AI/batch drafts exist in DB but have not been rendered & saved yet. */
+  hasUnsavedGenerated?: boolean
 
   /** The saved row this draft belongs to; a slide can only be drawn once it exists. */
   contentId?: number | null
@@ -106,10 +139,15 @@ export type CreateWizardProps = {
   news: { id: number; title: string; source: string; url: string; imageUrl: string | null }[]
   onClose: () => void
 
+  /** Called when the operator chooses Discard on unsaved new drafts, to clean up raw rows. */
+  onDiscard?: () => Promise<void> | void
+
   /** Leaves the wizard from the Media step, back to the screen that opened it. */
   onBack?: () => void
   /** `submission.action` is what the last step asked for: a draft, a schedule, or an immediate publish. */
   onSave?: (draft: WizardDraft, submission: WizardSubmission) => Promise<void> | void
+  /** Saves, schedules, or publishes all drafts in a multi-draft batch session. */
+  onSaveAll?: (items: MultiDraftSaveItem[], submission: WizardSubmission) => Promise<void> | void
 
   /**
    * Renders the wizard inside a dialog the caller already owns, so the setup and the wizard share
@@ -131,23 +169,54 @@ export type CreateWizardProps = {
  * Publication are wider because the canvas, the copy column, and each field's slider sit side by side.
  * `Prev` and `Next` are spelled out in the top bar.
  */
-export const CreateWizard = ({ accounts, account, initialDraft, contentId = null, startAt, templates, news, onClose, onBack, onSave, embedded = false, flowLabels, flowOffset = 0 }: CreateWizardProps) => {
+export const CreateWizard = ({ accounts, account, initialDraft, multiDrafts, isExistingDraft = false, hasUnsavedGenerated = false, contentId = null, startAt, templates, news, onClose, onDiscard, onBack, onSave, onSaveAll, embedded = false, flowLabels, flowOffset = 0 }: CreateWizardProps) => {
   const { t } = useLocale()
-  // A seeded draft already has its first step done, so it opens on Detail unless told otherwise.
-  const [step, setStep] = useState<WizardStep>(startAt ?? (initialDraft?.media?.length ? 1 : 0))
-  const [draft, setDraft] = useState<WizardDraft>(() => {
-    const base = emptyDraft(account?.handle ?? accounts[0]?.handle ?? '', account?.template_id ?? null)
-    const merged = { ...base, ...initialDraft }
+  const isMulti = Boolean(multiDrafts && multiDrafts.length > 1)
+  const [activeDraftIndex, setActiveDraftIndex] = useState(0)
+  const [reviewedIndices, setReviewedIndices] = useState<Set<number>>(() => new Set([0]))
+  const [draftList, setDraftList] = useState<WizardDraft[]>(() => {
+    if (multiDrafts && multiDrafts.length > 0) {
+      return multiDrafts.map((entry) =>
+        mergeDraft(entry.account.handle, entry.account.template_id ?? null, entry.draft)
+      )
+    }
 
-    // A generated seed may carry an explicitly undefined field; dropping those keeps the draft's
-    // required string defaults instead of letting save-time `.trim()` calls fail.
-    return Object.fromEntries(
-      Object.entries(merged).filter(([, value]) => value !== undefined)
-    ) as WizardDraft
+    return [mergeDraft(account?.handle ?? accounts[0]?.handle ?? '', account?.template_id ?? null, initialDraft)]
   })
-  const [mediaStage, setMediaStage] = useState<'upload' | 'crop'>(initialDraft?.media?.length ? 'crop' : 'upload')
+  const draft = draftList[activeDraftIndex] ?? draftList[0]
+  const activeContentId = multiDrafts && multiDrafts.length > 0
+    ? (multiDrafts[activeDraftIndex]?.contentId ?? contentId)
+    : contentId
+  const setDraft = (updater: WizardDraft | ((current: WizardDraft) => WizardDraft)) => {
+    setDraftList((list) =>
+      list.map((entry, idx) =>
+        idx === activeDraftIndex
+          ? (typeof updater === 'function' ? updater(entry) : updater)
+          : entry
+      )
+    )
+  }
+
+  // A seeded draft already has its first step done, so it opens on Detail unless told otherwise.
+  const [step, setStep] = useState<WizardStep>(startAt ?? (draft.media.length > 0 ? 1 : 0))
+  const [mediaStage, setMediaStage] = useState<'upload' | 'crop'>(draft.media.length > 0 ? 'crop' : 'upload')
   const [activeSlide, setActiveSlide] = useState(0)
+
+  const switchDraft = (index: number) => {
+    if (index === activeDraftIndex || index < 0 || index >= draftList.length) {
+      return
+    }
+
+    const nextDraft = draftList[index]
+
+    setActiveDraftIndex(index)
+    setReviewedIndices((current) => new Set(current).add(index))
+    setActiveSlide(0)
+    setNoticeVisible(false)
+    setMediaStage(nextDraft.media.length > 0 ? 'crop' : 'upload')
+  }
   const [saving, setSaving] = useState(false)
+  const [discarding, setDiscarding] = useState(false)
   const [dirty, setDirty] = useState(false)
   /** Which exit the discard dialog confirms: closing the wizard, or going back a stage. */
   const [confirmExit, setConfirmExit] = useState<'close' | 'back' | null>(null)
@@ -578,17 +647,37 @@ export const CreateWizard = ({ accounts, account, initialDraft, contentId = null
 
   /** Saves the draft, then reports whether it was kept as a draft, scheduled, or published now. */
   const submit = async (action: WizardSubmission['action']) => {
-    if (!onSave) {
+    if (!onSave && !onSaveAll) {
       return
     }
 
     setSaving(true)
 
     try {
-      await onSave(draft, {
+      const submission: WizardSubmission = {
         action,
         scheduledAt: action === 'schedule' ? `${draft.schedule.date}T${draft.schedule.time}` : null
-      })
+      }
+
+      if (isMulti && multiDrafts && onSaveAll) {
+        const items: MultiDraftSaveItem[] = multiDrafts.map((entry, idx) => {
+          const itemDraft = draftList[idx] ?? draft
+          const syncedSchedule =
+            action === 'schedule' && (!itemDraft.schedule.enabled || !itemDraft.schedule.date || !itemDraft.schedule.time)
+              ? draft.schedule
+              : itemDraft.schedule
+
+          return {
+            contentId: entry.contentId,
+            account: entry.account,
+            draft: { ...itemDraft, schedule: syncedSchedule }
+          }
+        })
+
+        await onSaveAll(items, submission)
+      } else if (onSave) {
+        await onSave(draft, submission)
+      }
       setDirty(false)
     } catch (caught) {
       toast.error(caught instanceof Error ? caught.message : t('The content could not be saved.'))
@@ -621,8 +710,13 @@ export const CreateWizard = ({ accounts, account, initialDraft, contentId = null
     await submit(draft.schedule.enabled ? 'schedule' : 'draft')
   }
 
+  const needsExitConfirm = dirty || hasUnsavedGenerated
+  const canSaveBeforeClose = isMulti
+    ? draftList.every((entry) => entry.media.length > 0)
+    : draft.media.length > 0
+
   const requestClose = () => {
-    if (dirty) {
+    if (needsExitConfirm) {
       setConfirmExit('close')
 
       return
@@ -643,7 +737,7 @@ export const CreateWizard = ({ accounts, account, initialDraft, contentId = null
       return
     }
 
-    if (dirty) {
+    if (needsExitConfirm) {
       setConfirmExit('back')
 
       return
@@ -652,7 +746,17 @@ export const CreateWizard = ({ accounts, account, initialDraft, contentId = null
     onBack()
   }
 
-  const nextLabel = step !== 2 ? t('Next') : draft.schedule.enabled ? t('Schedule') : t('Save draft')
+  const nextLabel = step !== 2
+    ? t('Next')
+    : isMulti && multiDrafts
+      ? draft.schedule.enabled
+        ? t('Schedule all ({count})', { count: multiDrafts.length })
+        : t('Save all ({count})', { count: multiDrafts.length })
+      : draft.schedule.enabled
+        ? t('Schedule')
+        : t('Save draft')
+
+  const distinctMultiAccounts = multiDrafts ? new Set(multiDrafts.map((entry) => entry.account.id)).size : 0
 
   const content = (
     <div className='flex min-h-0 flex-1 flex-col'>
@@ -738,6 +842,48 @@ export const CreateWizard = ({ accounts, account, initialDraft, contentId = null
         </div>
       </div>
 
+      {isMulti && multiDrafts ? (
+        <div className='border-border bg-muted/30 flex shrink-0 items-center gap-2 border-b px-3 py-1.5'>
+          <ScrollArea orientation='horizontal' className='min-w-0 flex-1'>
+            <div role='tablist' aria-label={t('Batch drafts')} className='flex w-max items-center gap-1.5 pb-2.5'>
+              {multiDrafts.map((entry, idx) => {
+                const selected = idx === activeDraftIndex
+                const reviewed = reviewedIndices.has(idx)
+                const shortLabel = entry.label.length > 26 ? `${entry.label.slice(0, 26)}…` : entry.label
+                const pillText = distinctMultiAccounts > 1
+                  ? (multiDrafts.length > distinctMultiAccounts ? `${entry.account.handle} · ${shortLabel}` : entry.account.handle)
+                  : `${idx + 1}. ${shortLabel}`
+
+                return (
+                  <button
+                    key={`${entry.contentId}-${idx}`}
+                    type='button'
+                    role='tab'
+                    aria-selected={selected}
+                    onClick={() => switchDraft(idx)}
+                    className={cn(
+                      'inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium transition-colors',
+                      selected
+                        ? 'border-primary bg-primary text-primary-foreground'
+                        : 'border-border bg-background text-muted-foreground hover:text-foreground'
+                    )}
+                  >
+                    <AccountAvatar src={entry.account.profile_picture_url} className='size-4' />
+                    <span className='max-w-44 truncate'>{pillText}</span>
+                    {reviewed && !selected ? (
+                      <CheckIcon aria-hidden='true' className='text-primary size-3 shrink-0' weight='bold' />
+                    ) : null}
+                  </button>
+                )
+              })}
+            </div>
+          </ScrollArea>
+          <span className='text-muted-foreground hidden shrink-0 self-start pt-1 text-xs tabular-nums sm:inline'>
+            {t('{reviewed}/{total} viewed', { reviewed: reviewedIndices.size, total: multiDrafts.length })}
+          </span>
+        </div>
+      ) : null}
+
       <div
         className={cn(
           'min-h-0 flex-1 overflow-hidden',
@@ -780,7 +926,7 @@ export const CreateWizard = ({ accounts, account, initialDraft, contentId = null
               media: current.media.map((item) => (item.id === id ? { ...item, ...patch } : item))
             }))}
             onReplaceSlideMedia={replaceSlideMediaFromUrl}
-            contentId={contentId}
+            contentId={activeContentId}
             imageStyle={draft.imageStyle ?? 'photo'}
             onImageStyleChange={(value) => patch({ imageStyle: value })}
             onSlideImageGenerated={applyGeneratedSlide}
@@ -871,33 +1017,83 @@ export const CreateWizard = ({ accounts, account, initialDraft, contentId = null
         </Dialog>
       )}
 
-      <Dialog open={confirmExit !== null} onOpenChange={(open) => !open && setConfirmExit(null)}>
-        <DialogContent className='sm:max-w-sm'>
-          <DialogTitle>{t('Discard this draft?')}</DialogTitle>
-          <DialogDescription>{t('Your unsaved changes will be lost.')}</DialogDescription>
-          <div className='flex justify-end gap-2'>
-            <button type='button' className='h-9 rounded-md px-3 text-sm' onClick={() => setConfirmExit(null)}>
-              {t('Keep editing')}
-            </button>
-            <button
+      <Dialog open={confirmExit !== null} onOpenChange={(open) => !open && !saving && !discarding && setConfirmExit(null)}>
+        <DialogContent className='sm:max-w-md'>
+          <DialogTitle>
+            {isExistingDraft
+              ? t('Unsaved changes')
+              : isMulti && multiDrafts
+                ? t('Leave before saving {count} drafts?', { count: multiDrafts.length })
+                : t('Leave before saving this draft?')}
+          </DialogTitle>
+          <DialogDescription>
+            {isExistingDraft
+              ? t('Save your changes before closing, or discard them.')
+              : isMulti
+                ? t('Save all drafts so they are ready in Content, or discard to remove them.')
+                : t('Save this draft so it is ready in Content, or discard it.')}
+          </DialogDescription>
+          <div className='flex flex-wrap items-center justify-end gap-2 pt-2'>
+            <Button
               type='button'
-              className='bg-destructive/10 text-destructive h-9 rounded-md px-3 text-sm'
-              onClick={() => {
+              variant='ghost'
+              size='sm'
+              disabled={saving || discarding}
+              onClick={() => setConfirmExit(null)}
+            >
+              {t('Keep editing')}
+            </Button>
+            <Button
+              type='button'
+              variant='ghost'
+              size='sm'
+              className='bg-destructive/10 text-destructive hover:bg-destructive/20 hover:text-destructive'
+              disabled={saving || discarding}
+              onClick={async () => {
                 const exit = confirmExit
 
-                setConfirmExit(null)
+                setDiscarding(true)
+                try {
+                  if (onDiscard && !isExistingDraft) {
+                    await onDiscard()
+                  }
+                  setConfirmExit(null)
 
-                if (exit === 'back') {
-                  onBack?.()
+                  if (exit === 'back') {
+                    onBack?.()
 
-                  return
+                    return
+                  }
+
+                  onClose()
+                } finally {
+                  setDiscarding(false)
                 }
-
-                onClose()
               }}
             >
-              {t('Discard')}
-            </button>
+              {discarding
+                ? t('Discarding…')
+                : isExistingDraft
+                  ? t('Discard changes')
+                  : t('Discard')}
+            </Button>
+            {canSaveBeforeClose ? (
+              <Button
+                type='button'
+                size='sm'
+                disabled={saving || discarding}
+                onClick={async () => {
+                  await submit('draft')
+                  setConfirmExit(null)
+                }}
+              >
+                {saving
+                  ? t('Saving…')
+                  : isMulti && multiDrafts
+                    ? t('Save all & close')
+                    : t('Save & close')}
+              </Button>
+            ) : null}
           </div>
         </DialogContent>
       </Dialog>

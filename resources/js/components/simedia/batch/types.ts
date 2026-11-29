@@ -30,6 +30,7 @@ export type BatchItem = {
   id: number
   status: string
   error: string | null
+  reference_label?: string | null
   account: { id: number | null; handle: string | null }
   content: Content | null
 }

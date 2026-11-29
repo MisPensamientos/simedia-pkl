@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\V1;
 
+use App\Enums\ImageSource;
 use App\Enums\ImageStyle;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\Api\V1\ContentResource;
@@ -17,13 +18,14 @@ class ContentBatchController extends Controller
     public function store(Request $request): JsonResponse
     {
         $validated = $request->validate([
-            'reference_type' => ['required', Rule::in(['national', 'local', 'instagram', 'url'])],
+            'reference_type' => ['required', Rule::in(['national', 'local', 'instagram', 'url', 'multi'])],
             'format' => ['required', Rule::in(['Single Image', 'Carousel'])],
             'slide_count' => ['nullable', 'integer', 'between:2,5', Rule::requiredIf($request->input('format') === 'Carousel')],
             'image_style' => ['nullable', 'string', Rule::enum(ImageStyle::class)],
+            'image_source' => ['nullable', 'string', Rule::enum(ImageSource::class)],
             'custom_instructions' => ['nullable', 'string', 'max:1000'],
             'assignments' => ['required', 'array', 'min:1', 'max:20'],
-            'assignments.*.account_id' => ['required', 'integer', 'distinct'],
+            'assignments.*.account_id' => ['required', 'integer'],
             'assignments.*.reference_id' => ['nullable', 'integer'],
             'assignments.*.reference_label' => ['required', 'string', 'max:255'],
             'assignments.*.reference_source' => ['nullable', 'string', 'max:120'],
@@ -32,7 +34,7 @@ class ContentBatchController extends Controller
             'assignments.*.reference_summary' => ['nullable', 'string', 'max:10000'],
         ]);
 
-        $accountIds = collect($validated['assignments'])->pluck('account_id')->all();
+        $accountIds = collect($validated['assignments'])->pluck('account_id')->unique()->values()->all();
         $accounts = InstagramAccount::query()
             ->where('user_id', $request->user()->id)
             ->where('status', InstagramAccount::STATUS_CONNECTED)
@@ -41,16 +43,6 @@ class ContentBatchController extends Controller
 
         if ($accounts->count() !== count($accountIds)) {
             return response()->json(['message' => 'Choose connected accounts only.'], 422);
-        }
-
-        if (in_array($validated['reference_type'], ['national', 'url'], true)) {
-            $first = $validated['assignments'][0];
-
-            foreach ($validated['assignments'] as $assignment) {
-                if (($assignment['reference_label'] ?? null) !== $first['reference_label']) {
-                    return response()->json(['message' => 'This batch mode uses one shared reference for all accounts.'], 422);
-                }
-            }
         }
 
         $first = $validated['assignments'][0];
@@ -69,6 +61,7 @@ class ContentBatchController extends Controller
             'format' => $validated['format'],
             'slide_count' => $validated['slide_count'] ?? null,
             'image_style' => $validated['format'] === 'Carousel' ? ($validated['image_style'] ?? ImageStyle::Photo->value) : null,
+            'image_source' => $validated['image_source'] ?? ImageSource::Ai->value,
             'status' => 'queued',
             'total' => count($validated['assignments']),
         ]);
@@ -125,6 +118,7 @@ class ContentBatchController extends Controller
             'total' => $batch->total,
             'slide_count' => $batch->slide_count,
             'image_style' => $batch->image_style,
+            'image_source' => $batch->image_source?->value ?? ImageSource::Ai->value,
             'completed' => $batch->completed,
             'failed' => $batch->failed,
             'created_at' => $batch->created_at?->toIso8601String(),
@@ -132,9 +126,12 @@ class ContentBatchController extends Controller
                 'id' => $item->id,
                 'status' => $item->status,
                 'error' => $item->error,
+                'reference_label' => $item->reference_label ?? $batch->reference_label,
                 'account' => [
                     'id' => $item->account?->id,
                     'handle' => $item->account?->displayHandle(),
+                    'template_id' => $item->account?->template_id,
+                    'profile_picture_url' => $item->account?->publicProfilePictureUrl(),
                 ],
                 'content' => $item->content ? ContentResource::make($item->content)->resolve() : null,
             ])->values(),

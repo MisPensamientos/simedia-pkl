@@ -4,7 +4,7 @@ import { useEffect } from 'react'
 import { CheckIcon, SpinnerIcon, WarningCircleIcon } from '@phosphor-icons/react'
 
 import { Button } from '@/components/ui/button'
-import { AI_PROCESS_STAGES, aiProcessProgress } from '@/lib/ai-process'
+import { aiProcessProgress, aiProcessStages } from '@/lib/ai-process'
 import { cn } from '@/lib/utils'
 import type { AiGenerationStatus } from '@/types/narvia-types'
 
@@ -24,7 +24,10 @@ export const AiProcessView = ({
   onDone,
   onCancel,
   onRetry,
-  activeStage
+  onMinimize,
+  activeStage,
+  imageSource = 'ai',
+  imageProgress = null
 }: {
   /** The chosen article or post, named in the description so the operator knows what is being read. */
   sourceTitle: string
@@ -33,12 +36,19 @@ export const AiProcessView = ({
   onDone: () => void
   onCancel: () => void
   onRetry: () => void
-  /** Optional server-driven stage override; Sentiment knows when drawing starts. */
+  /** Hides the modal while generation continues in the background. */
+  onMinimize?: () => void
+  /** Server-driven stage index (0..4). */
   activeStage?: number
+  /** Distinguishes AI-drawn artwork from Serper Google Images search. */
+  imageSource?: 'ai' | 'google_image'
+  /** Live slide image counter while stage 4 (images) is running. */
+  imageProgress?: { completed: number; total: number } | null
 }) => {
   const { t, tText } = useLocale()
   const failed = status === 'failed'
   const finished = status === 'completed'
+  const stages = aiProcessStages(imageSource)
 
   // The wizard opens one frame after the last stage, so the operator sees every tick.
   useEffect(() => {
@@ -53,12 +63,14 @@ export const AiProcessView = ({
 
   // A pending request has not started producing text yet; anything past that is mid-write.
   const stageIndex =
-    failed || finished ? AI_PROCESS_STAGES.length : (activeStage ?? (status === 'idle' ? 0 : 2))
+    failed || finished ? stages.length : (activeStage ?? (status === 'idle' ? 0 : 2))
 
   return (
     <>
       <div className='border-border flex flex-col gap-2 border-t px-5 py-4'>
-        <p className='text-sm font-medium'>{t('Generate with AI')}</p>
+        <p className='text-sm font-medium'>
+          {t(imageSource === 'google_image' ? 'AI + Google Images' : 'Generate with AI')}
+        </p>
         <p className='text-muted-foreground text-sm'>{t('Writing the draft from “{title}”.', { title: sourceTitle })}</p>
       </div>
 
@@ -72,9 +84,16 @@ export const AiProcessView = ({
         </div>
       ) : (
         <ol className='border-border flex flex-col border-t' aria-label={t('Generation stages')}>
-          {AI_PROCESS_STAGES.map((stage, index) => {
+          {stages.map((stage, index) => {
             const complete = finished || index < stageIndex
             const current = !finished && index === stageIndex
+            const imageCounter =
+              current && stage.id === 'images' && imageProgress && imageProgress.total > 0
+                ? t('{completed} / {total} images', {
+                    completed: imageProgress.completed,
+                    total: imageProgress.total
+                  })
+                : null
 
             return (
               <li
@@ -103,8 +122,8 @@ export const AiProcessView = ({
                   {tText(stage.label)}
                 </span>
 
-                <span className='text-muted-foreground shrink-0 text-xs'>
-                  {complete ? t('Done') : current ? t('In progress') : null}
+                <span className='text-muted-foreground shrink-0 text-xs tabular-nums'>
+                  {complete ? t('Done') : imageCounter ?? (current ? t('In progress') : null)}
                 </span>
               </li>
             )
@@ -116,20 +135,20 @@ export const AiProcessView = ({
         <div
           role='progressbar'
           aria-valuemin={0}
-          aria-valuemax={AI_PROCESS_STAGES.length}
-          aria-valuenow={Math.min(failed ? 0 : stageIndex, AI_PROCESS_STAGES.length)}
-          aria-valuetext={t('{current} of {total} stages', { current: Math.min(stageIndex, AI_PROCESS_STAGES.length), total: AI_PROCESS_STAGES.length })}
+          aria-valuemax={stages.length}
+          aria-valuenow={Math.min(failed ? 0 : stageIndex, stages.length)}
+          aria-valuetext={t('{current} of {total} stages', { current: Math.min(stageIndex, stages.length), total: stages.length })}
           aria-label={t('Draft generation progress')}
           className='bg-muted h-1.5 overflow-hidden rounded-full'
         >
           <div
             className='bg-primary h-full rounded-full transition-[width] duration-500 ease-out motion-reduce:transition-none'
-            style={{ width: `${aiProcessProgress(failed ? 0 : stageIndex)}%` }}
+            style={{ width: `${aiProcessProgress(failed ? 0 : stageIndex, failed ? null : imageProgress)}%` }}
           />
         </div>
 
         <span className='text-muted-foreground text-xs'>
-          {t('{current} of {total} stages', { current: Math.min(stageIndex, AI_PROCESS_STAGES.length), total: AI_PROCESS_STAGES.length })}
+          {t('{current} of {total} stages', { current: Math.min(stageIndex, stages.length), total: stages.length })}
         </span>
       </div>
 
@@ -141,6 +160,10 @@ export const AiProcessView = ({
         {failed ? (
           <Button type='button' size='sm' className='h-8 px-3 text-sm' onClick={onRetry}>
             {t('Try again')}
+          </Button>
+        ) : !finished && onMinimize ? (
+          <Button type='button' variant='outline' size='sm' className='h-8 px-3 text-sm' onClick={onMinimize}>
+            {t('Run in background')}
           </Button>
         ) : null}
       </div>
