@@ -205,7 +205,7 @@ export const computeResizeUpdate = (
     const sy = drag.handle.includes('s') ? 1 : -1
     const base = Math.max(8, (drag.originW + drag.originH) / 2)
     const factor = 1 + (dx * sx + dy * sy) / base
-    const fontSize = Math.round(Math.max(8, Math.min(120, drag.originFontSize * factor)))
+    const fontSize = Math.round(Math.max(1, Math.min(500, drag.originFontSize * factor)))
 
     return { stylePatch: { fontSize, height: null }, offsetPatch: null }
   }
@@ -242,7 +242,7 @@ export const buildCustomElementCss = (slotStyles?: Record<string, ElementColorSt
       const textDeclarations: string[] = []
       const boxDeclarations: string[] = []
 
-      if (typeof style?.fontSize === 'number' && style.fontSize >= 8 && style.fontSize <= 120) {
+      if (typeof style?.fontSize === 'number' && style.fontSize >= 1 && style.fontSize <= 500) {
         const cqw = Number((((style.fontSize * 4) / 3) / 10.8).toFixed(3))
         const scaled =
           key === 'headline'

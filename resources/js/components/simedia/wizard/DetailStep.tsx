@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 
-import { ArrowLeftIcon, ArrowRightIcon, CircleDashedIcon, ImageSquareIcon } from '@phosphor-icons/react'
+import { ArrowClockwiseIcon, ArrowCounterClockwiseIcon, ArrowLeftIcon, ArrowRightIcon, CircleDashedIcon, ImageSquareIcon } from '@phosphor-icons/react'
 
 import { useLocale } from '@/components/LocaleProvider'
 import CarouselArrow from '@/components/simedia/CarouselArrow'
@@ -87,7 +87,11 @@ export const DetailStep = ({
   onSlideImageGenerated,
   tab,
   onTabChange,
-  invalidFields = []
+  invalidFields = [],
+  canUndo = false,
+  canRedo = false,
+  onUndo,
+  onRedo
 }: {
   draft: WizardDraft
   template: NarviaTemplate | null
@@ -119,6 +123,10 @@ export const DetailStep = ({
   onTabChange: (tab: DetailTabKey) => void
   /** Ids of fields that are still empty after a blocked Next. */
   invalidFields?: string[]
+  canUndo?: boolean
+  canRedo?: boolean
+  onUndo?: () => void
+  onRedo?: () => void
 }) => {
   const { t, tText } = useLocale()
   const setTab = onTabChange
@@ -351,13 +359,42 @@ export const DetailStep = ({
         onValueChange={(next) => setTab(next as DetailTabKey)}
         className='flex min-h-0 w-full min-w-0 flex-1 flex-col gap-2 overflow-hidden md:flex-none md:w-[19.5rem] lg:w-[24rem]'
       >
-        <TabsList variant='line' aria-label={t('Detail sections')} className='h-auto min-h-14 w-full shrink-0 p-1'>
-          {tabs.map((item) => (
-            <TabsTrigger key={item.id} value={item.id} className='min-h-11 text-xs'>
-              {tText(item.label)}
-            </TabsTrigger>
-          ))}
-        </TabsList>
+        <div className='flex shrink-0 items-center justify-between gap-2'>
+          <TabsList variant='line' aria-label={t('Detail sections')} className='h-auto min-h-14 min-w-0 flex-1 p-1'>
+            {tabs.map((item) => (
+              <TabsTrigger key={item.id} value={item.id} className='min-h-11 text-xs'>
+                {tText(item.label)}
+              </TabsTrigger>
+            ))}
+          </TabsList>
+
+          {onUndo !== undefined && onRedo !== undefined && (
+            <div className='flex shrink-0 items-center gap-1 pr-1'>
+              <Button
+                type='button'
+                size='icon-sm'
+                variant='outline'
+                disabled={!canUndo}
+                onClick={onUndo}
+                title={t('Undo (Ctrl+Z)')}
+                aria-label={t('Undo')}
+              >
+                <ArrowCounterClockwiseIcon aria-hidden='true' className='size-4' />
+              </Button>
+              <Button
+                type='button'
+                size='icon-sm'
+                variant='outline'
+                disabled={!canRedo}
+                onClick={onRedo}
+                title={t('Redo (Ctrl+Y)')}
+                aria-label={t('Redo')}
+              >
+                <ArrowClockwiseIcon aria-hidden='true' className='size-4' />
+              </Button>
+            </div>
+          )}
+        </div>
 
         <div className='no-scrollbar min-h-0 flex-1 overflow-y-auto'>
           <TabsContent value='text'>

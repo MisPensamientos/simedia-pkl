@@ -121,7 +121,7 @@ HTML;
         $css = <<<'CSS'
 .tpl-root { position: absolute; inset: 0; z-index: 10; overflow: hidden; box-sizing: border-box; }
 .tpl-source { position: absolute; top: 2.2%; right: 4%; z-index: 20; max-width: 70%; font-size: 1.65cqw; line-height: 1.2; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; text-align: right; color: rgba(255,255,255,0.85); }
-.tpl-card { position: absolute; left: 4%; right: 4%; bottom: 9%; max-height: 72%; display: flex; flex-direction: column; overflow: hidden; background-color: #ffffff; color: #000000; padding: 4.5cqw; box-sizing: border-box; }
+.tpl-card { position: absolute; left: 4%; right: 4%; bottom: 9%; max-height: 72%; display: flex; flex-direction: column; overflow: visible; background-color: #ffffff; color: #000000; padding: 4.5cqw; box-sizing: border-box; }
 .tpl-badge { display: inline-flex; width: fit-content; align-items: center; background-color: #101010; color: #ffffff; font-size: 2cqw; font-weight: 700; letter-spacing: 0.08em; line-height: 1; padding: 1cqw 2.2cqw; margin-bottom: 2cqw; text-transform: uppercase; white-space: nowrap; box-sizing: border-box; }
 .tpl-headline { margin: 0; font-size: calc(8.2cqw * var(--simedia-headline-scale, 1)); font-weight: 600; line-height: 1.02; letter-spacing: -0.035em; color: #000000; overflow-wrap: break-word; text-wrap: balance; }
 .tpl-opening { margin: 2.4cqw 0 0 0; font-size: calc(2.75cqw * var(--simedia-body-scale, 1)); line-height: 1.38; color: #000000; overflow-wrap: break-word; text-wrap: pretty; }

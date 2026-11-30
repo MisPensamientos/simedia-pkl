@@ -86,6 +86,7 @@ export const TemplateBuilderDialog = ({
   const [samplePhoto, setSamplePhoto] = useState(true)
   const [selectedTarget, setSelectedTarget] = useState<StyleTargetKey | null>(null)
   const [selectedTargets, setSelectedTargets] = useState<StyleTargetKey[]>([])
+  const [fontSizeDraft, setFontSizeDraft] = useState<{ target: StyleTargetKey; value: string } | null>(null)
   const [availableTargets, setAvailableTargets] = useState<StyleTargetKey[]>([])
   const referenceInput = useRef<HTMLInputElement>(null)
   const [references, setReferences] = useState<Record<CustomTemplateFrameKey, { file: File | null; preview: string | null }>>({
@@ -182,6 +183,10 @@ export const TemplateBuilderDialog = ({
   const allSelected = availableTargets.length > 0 && availableTargets.every((item) => selectedTargets.includes(item))
 
   const toggleSelectAll = () => {
+    if (document.activeElement instanceof HTMLElement) {
+      document.activeElement.blur()
+    }
+
     if (allSelected) {
       setSelectedTargets([])
       setSelectedTarget(null)
@@ -453,7 +458,7 @@ export const TemplateBuilderDialog = ({
                 />
               </span>
             </div>
-            <p className='text-muted-foreground text-xs'>{activeConfig.html.trim() ? 'Click to edit, or Shift+click / Select all to drag elements together.' : 'Upload a reference image and click Generate template.'}</p>
+            <p className='text-muted-foreground text-xs'>{activeConfig.html.trim() ? 'Click to edit, Shift+click / Select all to group, or use Arrow keys to nudge.' : 'Upload a reference image and click Generate template.'}</p>
             <div className='flex items-center gap-3 text-xs'>
               <Button type='button' size='sm' variant='ghost' onClick={() => setSamplePhoto((current) => !current)}>
                 {samplePhoto ? 'Synthetic backdrop' : 'Sample photo'}
@@ -619,13 +624,25 @@ export const TemplateBuilderDialog = ({
                               Font size (pt)
                               <Input
                                 type='number'
-                                min={8}
-                                max={120}
-                                className='h-8 w-20'
-                                value={style.fontSize ?? 48}
+                                min={1}
+                                max={500}
+                                className='h-8 w-20 font-mono text-xs tabular-nums'
+                                value={fontSizeDraft?.target === selectedTarget ? fontSizeDraft.value : String(style.fontSize ?? 48)}
                                 onChange={(event) => {
-                                  const value = Number(event.target.value)
-                                  if (Number.isFinite(value)) update({ fontSize: Math.max(8, Math.min(120, value)) })
+                                  const raw = event.target.value
+                                  setFontSizeDraft({ target: selectedTarget, value: raw })
+
+                                  if (raw.trim() === '') return
+                                  const value = Number(raw)
+                                  if (Number.isFinite(value) && value > 0) {
+                                    update({ fontSize: Math.max(1, Math.min(500, value)) })
+                                  }
+                                }}
+                                onBlur={() => setFontSizeDraft(null)}
+                                onKeyDown={(event) => {
+                                  if (event.key === 'Enter') {
+                                    event.currentTarget.blur()
+                                  }
                                 }}
                               />
                             </span>
@@ -633,8 +650,11 @@ export const TemplateBuilderDialog = ({
                               type='range'
                               min={8}
                               max={120}
-                              value={style.fontSize ?? 48}
-                              onChange={(event) => update({ fontSize: Number(event.target.value) })}
+                              value={Math.max(8, Math.min(120, style.fontSize ?? 48))}
+                              onChange={(event) => {
+                                setFontSizeDraft(null)
+                                update({ fontSize: Number(event.target.value) })
+                              }}
                               className='accent-primary w-full'
                             />
                           </label>

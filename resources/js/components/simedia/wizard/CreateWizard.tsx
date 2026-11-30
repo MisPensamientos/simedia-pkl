@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
 import { ArrowLeftIcon, CheckIcon, XIcon } from '@phosphor-icons/react'
 import { toast } from 'sonner'
@@ -181,33 +181,137 @@ export const CreateWizard = ({ accounts, account, initialDraft, multiDrafts, isE
   const isMulti = Boolean(multiDrafts && multiDrafts.length > 1)
   const [activeDraftIndex, setActiveDraftIndex] = useState(0)
   const [reviewedIndices, setReviewedIndices] = useState<Set<number>>(() => new Set([0]))
-  const [draftList, setDraftList] = useState<WizardDraft[]>(() => {
-    if (multiDrafts && multiDrafts.length > 0) {
-      return multiDrafts.map((entry) =>
-        mergeDraft(entry.account.handle, entry.account.template_id ?? null, entry.draft)
-      )
-    }
+  const [draftState, setDraftState] = useState<{
+    list: WizardDraft[]
+    history: Record<number, { past: WizardDraft[]; future: WizardDraft[] }>
+  }>(() => {
+    const list = multiDrafts && multiDrafts.length > 0
+      ? multiDrafts.map((entry) =>
+          mergeDraft(entry.account.handle, entry.account.template_id ?? null, entry.draft)
+        )
+      : [mergeDraft(account?.handle ?? accounts[0]?.handle ?? '', account?.template_id ?? null, initialDraft)]
 
-    return [mergeDraft(account?.handle ?? accounts[0]?.handle ?? '', account?.template_id ?? null, initialDraft)]
+    return { list, history: {} }
   })
+  const draftList = draftState.list
   const draft = draftList[activeDraftIndex] ?? draftList[0]
+  const activeHistory = draftState.history[activeDraftIndex] ?? { past: [], future: [] }
+  const canUndo = activeHistory.past.length > 0
+  const canRedo = activeHistory.future.length > 0
+  const lastDraftEditRef = useRef<{ index: number; at: number }>({ index: -1, at: 0 })
   const activeContentId = multiDrafts && multiDrafts.length > 0
     ? (multiDrafts[activeDraftIndex]?.contentId ?? contentId)
     : contentId
-  const setDraft = (updater: WizardDraft | ((current: WizardDraft) => WizardDraft)) => {
-    setDraftList((list) =>
-      list.map((entry, idx) =>
-        idx === activeDraftIndex
-          ? (typeof updater === 'function' ? updater(entry) : updater)
-          : entry
-      )
-    )
-  }
+  const setDraft = useCallback((updater: WizardDraft | ((current: WizardDraft) => WizardDraft)) => {
+    const now = Date.now()
+    const shouldCoalesce =
+      lastDraftEditRef.current.index === activeDraftIndex &&
+      now - lastDraftEditRef.current.at < 450
+
+    lastDraftEditRef.current = { index: activeDraftIndex, at: now }
+
+    setDraftState((prev) => {
+      const current = prev.list[activeDraftIndex]
+      if (!current) return prev
+
+      const next = typeof updater === 'function' ? updater(current) : updater
+      if (next === current) return prev
+
+      const nextList = prev.list.map((entry, idx) => (idx === activeDraftIndex ? next : entry))
+      const slot = prev.history[activeDraftIndex] ?? { past: [], future: [] }
+      const nextPast =
+        shouldCoalesce && slot.past.length > 0
+          ? slot.past
+          : [...slot.past.slice(-49), current]
+
+      return {
+        list: nextList,
+        history: {
+          ...prev.history,
+          [activeDraftIndex]: { past: nextPast, future: [] }
+        }
+      }
+    })
+  }, [activeDraftIndex])
+
+  const undoDraft = useCallback(() => {
+    lastDraftEditRef.current = { index: -1, at: 0 }
+    setDraftState((prev) => {
+      const current = prev.list[activeDraftIndex]
+      const slot = prev.history[activeDraftIndex]
+      if (!current || !slot || slot.past.length === 0) return prev
+
+      const previous = slot.past[slot.past.length - 1]
+      const nextList = prev.list.map((entry, idx) => (idx === activeDraftIndex ? previous : entry))
+
+      return {
+        list: nextList,
+        history: {
+          ...prev.history,
+          [activeDraftIndex]: {
+            past: slot.past.slice(0, -1),
+            future: [current, ...slot.future.slice(0, 49)]
+          }
+        }
+      }
+    })
+  }, [activeDraftIndex])
+
+  const redoDraft = useCallback(() => {
+    lastDraftEditRef.current = { index: -1, at: 0 }
+    setDraftState((prev) => {
+      const current = prev.list[activeDraftIndex]
+      const slot = prev.history[activeDraftIndex]
+      if (!current || !slot || slot.future.length === 0) return prev
+
+      const [next, ...rest] = slot.future
+      const nextList = prev.list.map((entry, idx) => (idx === activeDraftIndex ? next : entry))
+
+      return {
+        list: nextList,
+        history: {
+          ...prev.history,
+          [activeDraftIndex]: {
+            past: [...slot.past.slice(-49), current],
+            future: rest
+          }
+        }
+      }
+    })
+  }, [activeDraftIndex])
 
   // A seeded draft already has its first step done, so it opens on Detail unless told otherwise.
   const [step, setStep] = useState<WizardStep>(startAt ?? (draft.media.length > 0 ? 1 : 0))
   const [mediaStage, setMediaStage] = useState<'upload' | 'crop'>(draft.media.length > 0 ? 'crop' : 'upload')
   const [activeSlide, setActiveSlide] = useState(0)
+
+  useEffect(() => {
+    if (step !== 1) return
+
+    const onKeyDown = (event: KeyboardEvent) => {
+      const target = event.target as HTMLElement | null
+      if (
+        target !== null &&
+        (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT' || target.isContentEditable)
+      ) {
+        return
+      }
+      if (!(event.ctrlKey || event.metaKey)) return
+
+      const key = event.key.toLowerCase()
+      if (key === 'z' && !event.shiftKey) {
+        event.preventDefault()
+        undoDraft()
+      } else if (key === 'y' || (key === 'z' && event.shiftKey)) {
+        event.preventDefault()
+        redoDraft()
+      }
+    }
+
+    window.addEventListener('keydown', onKeyDown)
+
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [step, undoDraft, redoDraft])
 
   const switchDraft = (index: number) => {
     if (index === activeDraftIndex || index < 0 || index >= draftList.length) {
@@ -966,6 +1070,10 @@ export const CreateWizard = ({ accounts, account, initialDraft, multiDrafts, isE
             tab={detailTab}
             onTabChange={setDetailTab}
             invalidFields={missing.map((field) => field.fieldId)}
+            canUndo={canUndo}
+            canRedo={canRedo}
+            onUndo={undoDraft}
+            onRedo={redoDraft}
           />
         )}
 

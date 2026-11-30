@@ -1,4 +1,4 @@
-import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { CSSProperties, RefObject } from 'react'
 
 import { renderCustomTemplateHtml, type SlotKey, type SlotOffset } from '@/lib/custom-template-render'
@@ -34,7 +34,7 @@ const REELS_BOTTOM_SAFE = '22%'
 const FONT_FAMILY = 'var(--font-template), ui-sans-serif, system-ui, sans-serif'
 const DEFAULT_CONTENT_BODY = 'Penjelasan singkat agar poin ini mudah diikuti.'
 const SLOT_KEYS = ['category', 'headline', 'opening', 'handle', 'source'] as const
-const SLOT_CSS = '.simedia-tpl-overlay { background: transparent !important; border: none !important; padding: 0 !important; font-size: 1cqw; line-height: 1; }\n' + SLOT_KEYS.map((key) => `.simedia-tpl-overlay [data-slot="${key}"] { translate: var(--slot-${key}-x, 0cqw) var(--slot-${key}-y, 0cqw) !important; }`).join('\n') + '\n.simedia-tpl-overlay span[data-slot] { display: inline-block; }\n.simedia-tpl-overlay [data-slot-hidden="true"] { display: none !important; }'
+const SLOT_CSS = '.simedia-tpl-overlay { background: transparent !important; border: none !important; padding: 0 !important; font-size: 1cqw; line-height: 1; }\n' + SLOT_KEYS.map((key) => `.simedia-tpl-overlay [data-slot="${key}"] { translate: var(--slot-${key}-x, 0cqw) var(--slot-${key}-y, 0cqw) !important; }`).join('\n') + '\n.simedia-tpl-overlay span[data-slot] { display: inline-block; }\n.simedia-tpl-overlay [data-part="card"] { overflow: visible !important; }\n.simedia-tpl-overlay [data-slot-hidden="true"] { display: none !important; }'
 
 export type TemplateRole = 'cover' | 'content' | 'cta' | 'single'
 
@@ -511,6 +511,93 @@ export const TemplateSlide = ({
     [selectedTargets, selectedTarget]
   )
 
+  const resolveRootTargets = useCallback((targets: StyleTargetKey[]): StyleTargetKey[] => {
+    const targetSet = new Set(targets)
+
+    return targets.filter((candidate) => {
+      const node = overlayRef.current?.querySelector<HTMLElement>(`[data-slot="${candidate}"], [data-part="${candidate}"]`)
+      let parent = node?.parentElement?.closest<HTMLElement>('[data-slot], [data-part]') ?? null
+      while (parent !== null) {
+        const parentKey = (parent.dataset.slot ?? parent.dataset.part) as StyleTargetKey | undefined
+        if (parentKey !== undefined && targetSet.has(parentKey)) {
+          return false
+        }
+        parent = parent.parentElement?.closest<HTMLElement>('[data-slot], [data-part]') ?? null
+      }
+
+      return true
+    })
+  }, [])
+
+  useEffect(() => {
+    if (activeSelection.length === 0) return
+    if (onSlotOffsetChange === undefined && onSlotOffsetsChange === undefined) return
+
+    const onKeyDown = (event: KeyboardEvent) => {
+      const target = event.target as HTMLElement | null
+      if (
+        target !== null &&
+        (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT' || target.isContentEditable)
+      ) {
+        return
+      }
+      if (event.ctrlKey || event.metaKey) return
+
+      if (event.key === 'Escape') {
+        event.preventDefault()
+        event.stopPropagation()
+        onSelectTargets?.([])
+        onSelectTarget?.(null)
+
+        return
+      }
+
+      const step = event.shiftKey ? 2 : event.altKey ? 0.1 : 0.5
+      let dx = 0
+      let dy = 0
+
+      if (event.key === 'ArrowLeft') dx = -step
+      else if (event.key === 'ArrowRight') dx = step
+      else if (event.key === 'ArrowUp') dy = -step
+      else if (event.key === 'ArrowDown') dy = step
+      else return
+
+      event.preventDefault()
+
+      const roots = resolveRootTargets(activeSelection)
+      if (roots.length === 0) return
+
+      const nudge = (item: StyleTargetKey): SlotOffset => {
+        const base = activeConfig?.slotOffsets?.[item] ?? { x: 0, y: 0 }
+
+        return {
+          x: Math.round(Math.max(-150, Math.min(150, base.x + dx)) * 10) / 10,
+          y: Math.round(Math.max(-200, Math.min(200, base.y + dy)) * 10) / 10
+        }
+      }
+
+      if (roots.length > 1 && onSlotOffsetsChange !== undefined) {
+        const updates: Partial<Record<StyleTargetKey, SlotOffset>> = {}
+        for (const item of roots) {
+          updates[item] = nudge(item)
+        }
+        onSlotOffsetsChange(updates)
+      } else {
+        const item = roots[0]
+        const next = nudge(item)
+        if (onSlotOffsetChange !== undefined) {
+          onSlotOffsetChange(item, next)
+        } else {
+          onSlotOffsetsChange?.({ [item]: next })
+        }
+      }
+    }
+
+    window.addEventListener('keydown', onKeyDown, true)
+
+    return () => window.removeEventListener('keydown', onKeyDown, true)
+  }, [activeSelection, activeConfig?.slotOffsets, onSlotOffsetChange, onSlotOffsetsChange, onSelectTarget, onSelectTargets, resolveRootTargets])
+
   const elementCss = buildCustomElementCss(activeConfig?.slotStyles)
   const offsetCss = buildCustomOffsetCss(activeConfig?.slotOffsets)
   const multiSelectCss = useMemo(() => {
@@ -724,6 +811,10 @@ export const TemplateSlide = ({
                   '--simedia-body-scale': textStyleScale(style, isContent ? 'slide_body' : 'cover_opening'),
                 } as CSSProperties}
                 onPointerDown={(event) => {
+                  if (document.activeElement instanceof HTMLElement) {
+                    document.activeElement.blur()
+                  }
+
                   const element = (event.target as HTMLElement).closest('[data-slot], [data-part]') as HTMLElement | null
                   const key = (element?.dataset.slot ?? element?.dataset.part) as StyleTargetKey | undefined
 
@@ -766,20 +857,7 @@ export const TemplateSlide = ({
                   )
 
                   // Avoid double-translating descendants when their parent container is also selected.
-                  const targetSet = new Set(nextTargets)
-                  const rootTargets = nextTargets.filter((candidate) => {
-                    const node = overlayRef.current?.querySelector<HTMLElement>(`[data-slot="${candidate}"], [data-part="${candidate}"]`)
-                    let parent = node?.parentElement?.closest<HTMLElement>('[data-slot], [data-part]') ?? null
-                    while (parent !== null) {
-                      const parentKey = (parent.dataset.slot ?? parent.dataset.part) as StyleTargetKey | undefined
-                      if (parentKey !== undefined && targetSet.has(parentKey)) {
-                        return false
-                      }
-                      parent = parent.parentElement?.closest<HTMLElement>('[data-slot], [data-part]') ?? null
-                    }
-
-                    return true
-                  })
+                  const rootTargets = resolveRootTargets(nextTargets)
 
                   const origins: Partial<Record<StyleTargetKey, SlotOffset>> = {}
                   for (const item of rootTargets) {

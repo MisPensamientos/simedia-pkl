@@ -16,15 +16,17 @@ export const TEXT_STYLE_FIELDS: readonly {
   minPercent: number
   maxPercent: number
 }[] = [
-  { key: 'cover_title', label: 'Cover title', baseCqw: 8.1, minPercent: 1, maxPercent: 200 },
-  { key: 'cover_opening', label: 'Opening text', baseCqw: 2.75, minPercent: 1, maxPercent: 200 },
-  { key: 'slide_title', label: 'Point title', baseCqw: 7, minPercent: 1, maxPercent: 200 },
-  { key: 'slide_body', label: 'Explanation', baseCqw: 2.75, minPercent: 1, maxPercent: 200 },
-  { key: 'cta_text', label: 'Closing text', baseCqw: 2.75, minPercent: 1, maxPercent: 200 }
+  { key: 'cover_title', label: 'Cover title', baseCqw: 8.1, minPercent: 1, maxPercent: 1000 },
+  { key: 'cover_opening', label: 'Opening text', baseCqw: 2.75, minPercent: 1, maxPercent: 1000 },
+  { key: 'slide_title', label: 'Point title', baseCqw: 7, minPercent: 1, maxPercent: 1000 },
+  { key: 'slide_body', label: 'Explanation', baseCqw: 2.75, minPercent: 1, maxPercent: 1000 },
+  { key: 'cta_text', label: 'Closing text', baseCqw: 2.75, minPercent: 1, maxPercent: 1000 }
 ]
 
-export const MIN_FONT_PT = 8
-export const MAX_FONT_PT = 120
+export const MIN_FONT_PT = 1
+export const MAX_FONT_PT = 500
+export const SLIDER_MIN_FONT_PT = 8
+export const SLIDER_MAX_FONT_PT = 120
 /** One container-width unit on the 1080 canvas, converted at 96 DPI. */
 export const CQW_TO_PT = 8.1
 
@@ -57,7 +59,10 @@ export const textStylePtRange = (
 ): { min: number; max: number } => {
   const base = baseFontPt(key, templateFontSizePt)
 
-  return { min: MIN_FONT_PT, max: Math.min(MAX_FONT_PT, Math.max(MIN_FONT_PT, Math.round(base * 2))) }
+  return {
+    min: SLIDER_MIN_FONT_PT,
+    max: Math.min(SLIDER_MAX_FONT_PT, Math.max(SLIDER_MIN_FONT_PT, Math.round(base * 2)))
+  }
 }
 
 export const textStylePt = (

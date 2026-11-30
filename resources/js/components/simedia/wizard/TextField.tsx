@@ -1,3 +1,5 @@
+import { useState } from 'react'
+
 import { AutoGrowTextarea } from '@/components/simedia/wizard/AutoGrowTextarea'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -90,6 +92,8 @@ export const TextField = ({
   const sizeId = `${id}-size`
   const range = textStylePtRange(fieldKey, baseFontSizePt)
   const fontPt = textStylePt(fieldKey, percent, baseFontSizePt)
+  const [sizeDraft, setSizeDraft] = useState<string | null>(null)
+  const sliderPt = Math.min(range.max, Math.max(range.min, fontPt))
   const textarea = (
     <AutoGrowTextarea
       id={id}
@@ -174,15 +178,25 @@ export const TextField = ({
                 <Input
                   id={sizeId}
                   type='number'
-                  min={range.min}
-                  max={range.max}
-                  value={fontPt}
+                  min={1}
+                  max={500}
+                  value={sizeDraft ?? String(fontPt)}
                   disabled={readOnly}
                   onChange={(event) => {
-                    const nextPt = Number(event.target.value)
+                    const raw = event.target.value
+                    setSizeDraft(raw)
 
-                    if (Number.isFinite(nextPt)) {
-                      onPercentChange(ptToTextStylePercent(fieldKey, nextPt, baseFontSizePt))
+                    if (raw.trim() === '') return
+                    const nextPt = Number(raw)
+
+                    if (Number.isFinite(nextPt) && nextPt > 0) {
+                      onPercentChange(ptToTextStylePercent(fieldKey, Math.min(500, Math.max(1, nextPt)), baseFontSizePt))
+                    }
+                  }}
+                  onBlur={() => setSizeDraft(null)}
+                  onKeyDown={(event) => {
+                    if (event.key === 'Enter') {
+                      event.currentTarget.blur()
                     }
                   }}
                   className='h-8 w-20 font-mono text-xs tabular-nums'
@@ -190,7 +204,7 @@ export const TextField = ({
               </div>
 
               <Slider
-                value={[fontPt]}
+                value={[sliderPt]}
                 min={range.min}
                 max={range.max}
                 step={1}
@@ -199,6 +213,7 @@ export const TextField = ({
                   const first = Array.isArray(next) ? next[0] : next
 
                   if (typeof first === 'number') {
+                    setSizeDraft(null)
                     onPercentChange(ptToTextStylePercent(fieldKey, first, baseFontSizePt))
                   }
                 }}
