@@ -421,8 +421,8 @@ export const CreatePickDialog = ({
               {t('Clear')}
             </Button>
           </div>
-          <ScrollArea className='max-h-72'>
-            <div className='flex flex-col divide-y divide-border'>
+          <ScrollArea className='[&_[data-slot=scroll-area-viewport]]:max-h-72'>
+            <div className='flex flex-col divide-y divide-border pr-2.5'>
               {selectedAccounts.map((account) => {
                 const accountItems = assignments.filter((entry) => entry.accountId === account.id)
 
