@@ -44,9 +44,14 @@ export type TemplateSlideProps = {
   customConfig?: CustomTemplateConfig | null
   /** When present, slot elements in the custom HTML become draggable. */
   onSlotOffsetChange?: (target: StyleTargetKey, offset: SlotOffset) => void
+  /** Batch offset update used when dragging multiple selected elements together. */
+  onSlotOffsetsChange?: (updates: Partial<Record<StyleTargetKey, SlotOffset>>) => void
   onElementStyleChange?: (target: StyleTargetKey, patch: Partial<ElementColorStyle>) => void
   selectedTarget?: StyleTargetKey | null
   onSelectTarget?: (target: StyleTargetKey | null) => void
+  selectedTargets?: StyleTargetKey[]
+  onSelectTargets?: (targets: StyleTargetKey[]) => void
+  onAvailableTargetsChange?: (targets: StyleTargetKey[]) => void
   slideIndex?: number
   slideCount?: number
   showCategory?: boolean
@@ -349,9 +354,13 @@ export const TemplateSlide = ({
   layout = 'narvia-default',
   customConfig = null,
   onSlotOffsetChange,
+  onSlotOffsetsChange,
   onElementStyleChange,
   selectedTarget = null,
   onSelectTarget,
+  selectedTargets,
+  onSelectTargets,
+  onAvailableTargetsChange,
   showCategory = true,
   hiddenSlots = [],
   showSource = false,
@@ -406,6 +415,7 @@ export const TemplateSlide = ({
   const overlayRef = useRef<HTMLDivElement>(null)
   const editorRef = useRef<HTMLDivElement>(null)
   const slotDrag = useRef<SlotDragState | null>(null)
+  const groupDragOrigins = useRef<Partial<Record<StyleTargetKey, SlotOffset>> | null>(null)
   const [activeGuides, setActiveGuides] = useState<ActiveSnapGuides>({
     vertical: null,
     horizontal: null
@@ -496,14 +506,55 @@ export const TemplateSlide = ({
     ])
   }, [activeConfig?.html, activeConfig?.slots.category, activeConfig?.slots.headline, activeConfig?.slots.opening, activeConfig?.slots.handle, activeConfig?.slots.source, category, showCategory, hideHeadline, hideOpening, hideHandle, title, body, handle, showSource, newsSource])
 
+  const activeSelection = useMemo<StyleTargetKey[]>(
+    () => (selectedTargets !== undefined ? selectedTargets : selectedTarget !== null ? [selectedTarget] : []),
+    [selectedTargets, selectedTarget]
+  )
+
   const elementCss = buildCustomElementCss(activeConfig?.slotStyles)
   const offsetCss = buildCustomOffsetCss(activeConfig?.slotOffsets)
+  const multiSelectCss = useMemo(() => {
+    if (activeSelection.length <= 1) {
+      return ''
+    }
+
+    return activeSelection
+      .map((key) => `.simedia-tpl-overlay [data-slot="${key}"], .simedia-tpl-overlay [data-part="${key}"] { outline: 1.5px dashed #3b82f6 !important; outline-offset: 2px !important; }`)
+      .join('\n')
+  }, [activeSelection])
   const scopedCustomCss = useMemo(() => {
     const baseCss = (activeConfig?.css ?? '').replace(/\[data-role="cta"\]\s*\.tpl-source\s*\{\s*display\s*:\s*none\s*;?\s*\}/gi, '')
-    const raw = `${baseCss}\n${SLOT_CSS}\n${offsetCss}\n${elementCss}`
+    const raw = `${baseCss}\n${SLOT_CSS}\n${offsetCss}\n${elementCss}\n${multiSelectCss}`
 
     return raw.replaceAll('.simedia-tpl-overlay', scopeSelector)
-  }, [activeConfig?.css, offsetCss, elementCss, scopeSelector])
+  }, [activeConfig?.css, offsetCss, elementCss, multiSelectCss, scopeSelector])
+
+  useEffect(() => {
+    if (onAvailableTargetsChange === undefined) {
+      return
+    }
+
+    const overlay = overlayRef.current
+    if (overlay === null) {
+      onAvailableTargetsChange([])
+
+      return
+    }
+
+    const found: StyleTargetKey[] = []
+    for (const el of overlay.querySelectorAll<HTMLElement>('[data-slot], [data-part]')) {
+      if (el.dataset.slotHidden === 'true') {
+        continue
+      }
+
+      const key = (el.dataset.slot ?? el.dataset.part) as StyleTargetKey | undefined
+      if (key !== undefined && !found.includes(key)) {
+        found.push(key)
+      }
+    }
+
+    onAvailableTargetsChange(found)
+  }, [customHtml, onAvailableTargetsChange])
 
   useLayoutEffect(() => {
     if (onElementStyleChange === undefined || selectedTarget === null || overlayRef.current === null || editorRef.current === null) {
@@ -675,9 +726,33 @@ export const TemplateSlide = ({
                 onPointerDown={(event) => {
                   const element = (event.target as HTMLElement).closest('[data-slot], [data-part]') as HTMLElement | null
                   const key = (element?.dataset.slot ?? element?.dataset.part) as StyleTargetKey | undefined
-                  onSelectTarget?.(key ?? null)
 
-                  if (onSlotOffsetChange === undefined || key === undefined || element === null) return
+                  if (key === undefined || element === null) {
+                    onSelectTarget?.(null)
+                    onSelectTargets?.([])
+
+                    return
+                  }
+
+                  let nextTargets: StyleTargetKey[]
+                  if (event.shiftKey) {
+                    nextTargets = activeSelection.includes(key)
+                      ? activeSelection.filter((item) => item !== key)
+                      : [...activeSelection, key]
+                    onSelectTargets?.(nextTargets)
+                    onSelectTarget?.(nextTargets[nextTargets.length - 1] ?? null)
+                    if (!nextTargets.includes(key)) {
+                      return
+                    }
+                  } else if (activeSelection.includes(key) && activeSelection.length > 1) {
+                    nextTargets = activeSelection
+                  } else {
+                    nextTargets = [key]
+                    onSelectTargets?.(nextTargets)
+                    onSelectTarget?.(key)
+                  }
+
+                  if (onSlotOffsetChange === undefined && onSlotOffsetsChange === undefined) return
                   const canvasRect = event.currentTarget.getBoundingClientRect()
                   const canvasWidth = Math.max(1, canvasRect.width)
                   const elRect = element.getBoundingClientRect()
@@ -689,6 +764,28 @@ export const TemplateSlide = ({
                     parentCard !== null ? parentCard.getBoundingClientRect() : null,
                     origin
                   )
+
+                  // Avoid double-translating descendants when their parent container is also selected.
+                  const targetSet = new Set(nextTargets)
+                  const rootTargets = nextTargets.filter((candidate) => {
+                    const node = overlayRef.current?.querySelector<HTMLElement>(`[data-slot="${candidate}"], [data-part="${candidate}"]`)
+                    let parent = node?.parentElement?.closest<HTMLElement>('[data-slot], [data-part]') ?? null
+                    while (parent !== null) {
+                      const parentKey = (parent.dataset.slot ?? parent.dataset.part) as StyleTargetKey | undefined
+                      if (parentKey !== undefined && targetSet.has(parentKey)) {
+                        return false
+                      }
+                      parent = parent.parentElement?.closest<HTMLElement>('[data-slot], [data-part]') ?? null
+                    }
+
+                    return true
+                  })
+
+                  const origins: Partial<Record<StyleTargetKey, SlotOffset>> = {}
+                  for (const item of rootTargets) {
+                    origins[item] = activeConfig?.slotOffsets?.[item] ?? { x: 0, y: 0 }
+                  }
+                  groupDragOrigins.current = origins
 
                   slotDrag.current = {
                     target: key,
@@ -705,15 +802,37 @@ export const TemplateSlide = ({
                 }}
                 onPointerMove={(event) => {
                   const drag = slotDrag.current
-                  if (drag === null || onSlotOffsetChange === undefined) return
+                  if (drag === null) return
                   const { x, y, vertical, horizontal } = resolveSnappedOffset(drag, event.clientX, event.clientY, event.altKey)
 
                   setActiveGuides((prev) => (prev.vertical === vertical && prev.horizontal === horizontal ? prev : { vertical, horizontal }))
-                  onSlotOffsetChange(drag.target, { x, y })
+
+                  const origins = groupDragOrigins.current
+                  const originKeys = origins ? (Object.keys(origins) as StyleTargetKey[]) : []
+
+                  if (originKeys.length > 1 && onSlotOffsetsChange !== undefined) {
+                    const dx = x - drag.originX
+                    const dy = y - drag.originY
+                    const updates: Partial<Record<StyleTargetKey, SlotOffset>> = {}
+
+                    for (const item of originKeys) {
+                      const base = origins?.[item] ?? { x: 0, y: 0 }
+                      updates[item] = {
+                        x: Math.round((base.x + dx) * 10) / 10,
+                        y: Math.round((base.y + dy) * 10) / 10
+                      }
+                    }
+
+                    onSlotOffsetsChange(updates)
+                  } else {
+                    onSlotOffsetChange?.(drag.target, { x, y })
+                  }
+
                   event.preventDefault()
                 }}
                 onPointerUp={(event) => {
                   slotDrag.current = null
+                  groupDragOrigins.current = null
                   setActiveGuides({ vertical: null, horizontal: null })
                   if (event.currentTarget.hasPointerCapture(event.pointerId)) {
                     event.currentTarget.releasePointerCapture(event.pointerId)
@@ -721,6 +840,7 @@ export const TemplateSlide = ({
                 }}
                 onPointerCancel={() => {
                   slotDrag.current = null
+                  groupDragOrigins.current = null
                   setActiveGuides({ vertical: null, horizontal: null })
                 }}
               >
@@ -728,7 +848,7 @@ export const TemplateSlide = ({
               </div>
               <TemplateSlideEditorOverlay
                 activeGuides={activeGuides}
-                showResizeEditor={onElementStyleChange !== undefined && selectedTarget !== null}
+                showResizeEditor={onElementStyleChange !== undefined && selectedTarget !== null && activeSelection.length <= 1}
                 editorRef={editorRef}
                 targetRect={targetRect}
                 resizeHandles={resizeHandles}

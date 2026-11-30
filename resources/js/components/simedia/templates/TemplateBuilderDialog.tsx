@@ -85,6 +85,8 @@ export const TemplateBuilderDialog = ({
   const [refining, setRefining] = useState(false)
   const [samplePhoto, setSamplePhoto] = useState(true)
   const [selectedTarget, setSelectedTarget] = useState<StyleTargetKey | null>(null)
+  const [selectedTargets, setSelectedTargets] = useState<StyleTargetKey[]>([])
+  const [availableTargets, setAvailableTargets] = useState<StyleTargetKey[]>([])
   const referenceInput = useRef<HTMLInputElement>(null)
   const [references, setReferences] = useState<Record<CustomTemplateFrameKey, { file: File | null; preview: string | null }>>({
     cover: { file: null, preview: null },
@@ -174,6 +176,21 @@ export const TemplateBuilderDialog = ({
   const selectRole = (next: TemplateRole) => {
     setRole(next)
     setSelectedTarget(null)
+    setSelectedTargets([])
+  }
+
+  const allSelected = availableTargets.length > 0 && availableTargets.every((item) => selectedTargets.includes(item))
+
+  const toggleSelectAll = () => {
+    if (allSelected) {
+      setSelectedTargets([])
+      setSelectedTarget(null)
+
+      return
+    }
+
+    setSelectedTargets(availableTargets)
+    setSelectedTarget(availableTargets[availableTargets.length - 1] ?? null)
   }
 
   const setDesignMode = (designMode: 'shared' | 'per-role') => {
@@ -321,7 +338,7 @@ export const TemplateBuilderDialog = ({
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent className='flex h-[min(56rem,calc(100dvh-2rem))] flex-col overflow-hidden p-0 max-md:h-dvh max-md:max-h-dvh max-md:w-full max-md:max-w-none max-md:rounded-none sm:max-w-5xl'>
-        <div className='border-border flex shrink-0 items-start justify-between border-b p-4 pr-12 md:p-5'>
+        <div className='border-border flex shrink-0 items-start justify-between gap-4 border-b p-4 pr-14 md:p-5 md:pr-14'>
           <div className='flex flex-col gap-1'>
             <DialogTitle className='text-xl'>{template !== null ? t('Edit template') : t('Create template')}</DialogTitle>
             <DialogDescription>{t('Upload a reference image, choose the input slots, then generate the overlay with AI Vision.')}</DialogDescription>
@@ -358,6 +375,18 @@ export const TemplateBuilderDialog = ({
                 ))}
               </div>
               <div className='flex items-center gap-1.5'>
+                {availableTargets.length > 1 ? (
+                  <Button
+                    type='button'
+                    size='sm'
+                    variant={selectedTargets.length > 1 ? 'secondary' : 'outline'}
+                    onClick={toggleSelectAll}
+                    className='h-8 px-2.5 text-xs'
+                  >
+                    {allSelected ? t('Clear') : t('Select all')}
+                    {selectedTargets.length > 1 ? ` (${selectedTargets.length})` : ''}
+                  </Button>
+                ) : null}
                 <Button type='button' size='icon-sm' variant='outline' onClick={undo} disabled={history.past.length === 0} aria-label={t('Undo')} title={t('Undo (Ctrl+Z)')}>
                   <ArrowCounterClockwiseIcon aria-hidden='true' />
                 </Button>
@@ -385,9 +414,13 @@ export const TemplateBuilderDialog = ({
                 showSource={activeConfig.slots.source !== false}
                 newsSource='Sumber: Kompas.com'
                 onSlotOffsetChange={(target, offset) => patchActive((current) => ({ ...current, slotOffsets: { ...current.slotOffsets, [target]: offset } }), true)}
+                onSlotOffsetsChange={(updates) => patchActive((current) => ({ ...current, slotOffsets: { ...current.slotOffsets, ...updates } }), true)}
                 onElementStyleChange={(target, patch) => patchActive((current) => ({ ...current, slotStyles: { ...current.slotStyles, [target]: { ...current.slotStyles?.[target], ...patch } } }), true)}
                 selectedTarget={selectedTarget}
                 onSelectTarget={setSelectedTarget}
+                selectedTargets={selectedTargets}
+                onSelectTargets={setSelectedTargets}
+                onAvailableTargetsChange={setAvailableTargets}
                 className='max-h-full w-auto shadow-lg'
               />
               <CarouselArrow
@@ -420,7 +453,7 @@ export const TemplateBuilderDialog = ({
                 />
               </span>
             </div>
-            <p className='text-muted-foreground text-xs'>{activeConfig.html.trim() ? 'Click any box, badge, ornament, or text to drag, resize, or change its style.' : 'Upload a reference image and click Generate template.'}</p>
+            <p className='text-muted-foreground text-xs'>{activeConfig.html.trim() ? 'Click to edit, or Shift+click / Select all to drag elements together.' : 'Upload a reference image and click Generate template.'}</p>
             <div className='flex items-center gap-3 text-xs'>
               <Button type='button' size='sm' variant='ghost' onClick={() => setSamplePhoto((current) => !current)}>
                 {samplePhoto ? 'Synthetic backdrop' : 'Sample photo'}
