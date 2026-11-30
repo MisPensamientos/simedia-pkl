@@ -89,7 +89,12 @@ export const ContentDetailDialog = ({
   const caption = version?.caption?.trim() ?? ''
   const opening = version?.supporting_text?.trim() ?? ''
   const handle = account?.handle ?? 'Unassigned'
-  const stateLabel = publication ? STATE_LABEL[publication.state] : 'Draft'
+  const stateLabel =
+    content.status === 'Draft' && publication?.state === 'CANCELLED'
+      ? 'Draft'
+      : publication
+        ? STATE_LABEL[publication.state]
+        : 'Draft'
   const size = detailCardSize(content.aspect)
 
   const retryPublication = async () => {

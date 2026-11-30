@@ -23,6 +23,7 @@ export const ContentGrid = ({
   visibleCount,
   onOpen,
   onEdit,
+  canEdit,
   onDelete,
   selectable = false,
   selectedIds = [],
@@ -37,6 +38,7 @@ export const ContentGrid = ({
   onOpen: (id: number) => void
   /** Drafts only; the Published grid leaves them undefined. */
   onEdit?: (id: number) => void
+  canEdit?: (id: number) => boolean
   onDelete?: (id: number) => void
   /** Bulk selection is on; every row gets a circular check indicator and breathing room. */
   selectable?: boolean
@@ -100,7 +102,7 @@ export const ContentGrid = ({
                 isReel={row.content?.content_type === 'Reels'}
                 stats={row.stats}
                 onOpen={() => onOpen(row.id)}
-                onEdit={selectable ? undefined : onEdit ? () => onEdit(row.id) : undefined}
+                onEdit={selectable ? undefined : onEdit && (canEdit === undefined || canEdit(row.id)) ? () => onEdit(row.id) : undefined}
                 onDelete={selectable ? undefined : onDelete ? () => onDelete(row.id) : undefined}
                 selectable={selectable}
                 selected={isSelected}

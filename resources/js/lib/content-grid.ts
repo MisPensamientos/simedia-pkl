@@ -15,8 +15,12 @@ export type PublishedRow = {
 }
 
 export type PublicationGrid = {
+  /** Every content with status `Draft`, including cancelled, failed, or pending schedules. */
   drafts: Content[]
+  /** Every content with status `Published`, paired with its representative publication. */
   published: PublishedRow[]
+  /** Representative publication for any content that has at least one attempt (including Drafts). */
+  publicationsByContent: Map<number, PublishedRow>
 }
 
 /** Flat row for the shared grid: three tab sources, one grid. */
@@ -156,22 +160,28 @@ export const buildPublicationGrid = (
   }
 
   const published: PublishedRow[] = []
+  const publicationsByContent = new Map<number, PublishedRow>()
 
   for (const [contentId, group] of groups) {
     const content = contentsById.get(contentId)
 
     if (content) {
       const publication = representative(group)
-
-      published.push({
+      const row: PublishedRow = {
         content,
         publication,
         account: accountsById.get(publication.account_id) ?? null
-      })
+      }
+
+      publicationsByContent.set(contentId, row)
+
+      if (content.status === 'Published') {
+        published.push(row)
+      }
     }
   }
 
-  const drafts = contents.filter((content) => !groups.has(content.id))
+  const drafts = contents.filter((content) => content.status === 'Draft')
 
   published.sort(
     (left, right) =>
@@ -180,7 +190,7 @@ export const buildPublicationGrid = (
   )
   drafts.sort((left, right) => byUpdatedAtDesc(left.updated_at, right.updated_at) || right.id - left.id)
 
-  return { drafts, published }
+  return { drafts, published, publicationsByContent }
 }
 
 export const findPublicationRow = (
@@ -190,7 +200,7 @@ export const findPublicationRow = (
   const draft = grid.drafts.find((content) => String(content.id) === id)
 
   if (draft) {
-    return { content: draft, publication: null }
+    return { content: draft, publication: grid.publicationsByContent.get(draft.id)?.publication ?? null }
   }
 
   const row = grid.published.find((entry) => String(entry.content.id) === id)

@@ -61,7 +61,9 @@ export const dashboardSnapshot = (
   const window = activityWindow(lastDay)
   const byDate = new Map(window.map((date) => [date, { date, published: 0, failed: 0 }]))
 
-  for (const row of grid.published) {
+  const allPublicationRows = Array.from(grid.publicationsByContent.values())
+
+  for (const row of allPublicationRows) {
     const at = publishedAt(row.publication)
 
     if (!at) {
@@ -81,22 +83,22 @@ export const dashboardSnapshot = (
     }
   }
 
-  const publishedCount = grid.published.filter((row) => row.publication.state === 'PUBLISHED').length
+  const publishedCount = grid.published.length
 
   return {
     kpis: {
       connected: accounts.connected,
       total: accounts.total,
       published: publishedCount,
-      inProcess: grid.published.filter((row) =>
+      inProcess: allPublicationRows.filter((row) =>
         ['PENDING', 'SUBMITTING', 'UNKNOWN'].includes(row.publication.state)
       ).length,
-      needsAttention: grid.published.filter((row) => row.publication.state === 'FAILED').length
+      needsAttention: allPublicationRows.filter((row) => row.publication.state === 'FAILED').length
     },
     breakdown: {
-      draft: grid.drafts.length + (grid.published.length - publishedCount),
+      draft: grid.drafts.length,
       published: publishedCount,
-      total: grid.drafts.length + grid.published.length
+      total: grid.drafts.length + publishedCount
     },
     activity: window.map((date) => byDate.get(date) ?? { date, published: 0, failed: 0 }),
     recent: grid.published.slice(0, RECENT_LIMIT)

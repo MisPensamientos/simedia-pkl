@@ -857,3 +857,37 @@ test('a template-off Reel renders without an overlay', function () {
     Http::assertSent(fn ($request) => str_contains($request->url(), 'INSTAGRAM_POST_IG_USER_MEDIA')
         && ($request['arguments']['video_url'] ?? null) === 'https://example.test/rendered-off-reel.mp4');
 });
+
+test('cancelling a scheduled publication keeps the content as a draft and allows rescheduling', function () {
+    Queue::fake();
+
+    $user = User::factory()->create();
+    $content = publishableContent($user);
+    $firstSlot = now()->addHours(2)->startOfMinute()->toIso8601String();
+    $secondSlot = now()->addHours(4)->startOfMinute()->toIso8601String();
+
+    $scheduled = $this->actingAs($user)
+        ->postJson("/api/v1/contents/{$content->id}/schedule", ['scheduled_at' => $firstSlot])
+        ->assertCreated();
+
+    $scheduleId = $scheduled->json('data.id');
+
+    $this->actingAs($user)
+        ->postJson("/api/v1/publications/{$scheduleId}/cancel")
+        ->assertOk()
+        ->assertJsonPath('data.state', PublicationState::Cancelled->value);
+
+    expect($content->fresh()->status)->toBe(ContentStatus::Draft);
+
+    $rescheduled = $this->actingAs($user)
+        ->postJson("/api/v1/contents/{$content->id}/schedule", ['scheduled_at' => $secondSlot])
+        ->assertCreated()
+        ->assertJsonPath('data.id', $scheduleId)
+        ->assertJsonPath('data.state', PublicationState::Pending->value)
+        ->assertJsonPath('data.latest_attempt.state', PublicationState::Pending->value);
+
+    $schedule = Schedule::query()->with('latestAttempt')->findOrFail($scheduleId);
+
+    expect($schedule->latestAttempt?->attempt_number)->toBe(2)
+        ->and($rescheduled->json('data.latest_attempt.state'))->toBe(PublicationState::Pending->value);
+});

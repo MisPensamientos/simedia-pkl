@@ -4,6 +4,7 @@ import { router, usePage } from '@inertiajs/react'
 import { CalendarDotsIcon } from '@phosphor-icons/react'
 import { toast } from 'sonner'
 
+import ContentDetailDialog from '@/components/simedia/content/ContentDetailDialog'
 import ScheduleAddDialog from '@/components/simedia/schedule/ScheduleAddDialog'
 import ScheduleCalendar from '@/components/simedia/schedule/ScheduleCalendar'
 import ScheduleDaySheet from '@/components/simedia/schedule/ScheduleDaySheet'
@@ -11,6 +12,7 @@ import { useLocale } from '@/components/LocaleProvider'
 import { SimediaEmptyState, SimediaPageHeader } from '@/components/simedia/SimediaUi'
 import { Button } from '@/components/ui/button'
 import AppLayout from '@/layouts/AppLayout'
+import { buildPublicationGrid, findPublicationRow } from '@/lib/content-grid'
 import { apiRequest as sendApiRequest } from '@/lib/http'
 import { useDayRollover } from '@/hooks/use-day-rollover'
 import { usePublicationWatch } from '@/hooks/use-publication-watch'
@@ -68,9 +70,18 @@ const Schedule = () => {
   const [view, setView] = useState<'week' | 'month' | 'list'>('week')
   const [addingDate, setAddingDate] = useState<string | null>(null)
   const [inspectingDate, setInspectingDate] = useState<string | null>(null)
+  const [selectedId, setSelectedId] = useState<number | null>(null)
   const [accountFilter, setAccountFilter] = useState<string>('all')
   const [hidePublished, setHidePublished] = useState(false)
   const [calendarState, setCalendarState] = useState<'ready' | 'loading' | 'error'>('ready')
+
+  const grid = useMemo(() => buildPublicationGrid(contents, publications, accounts), [contents, publications, accounts])
+  const selected = selectedId === null ? null : findPublicationRow(grid, String(selectedId))
+  const selectedAccount =
+    (selected?.publication &&
+      accounts.find((entry) => entry.id === selected.publication?.account_id)) ||
+    accounts.find((entry) => entry.id === selected?.content.targets?.[0]?.account_id) ||
+    null
 
   // A reload after a write brings the server's own rows, with their real ids; the local rows it
   // replaces were stand-ins with negative ids that no later move or cancel could act on.
@@ -435,7 +446,7 @@ const Schedule = () => {
               onMovePublication={(publicationId, date) => void moveDate(publicationId, date)}
               onOpenDay={(date) => setAddingDate(date)}
               onInspectDay={(date) => setInspectingDate(date)}
-              onOpenItem={() => router.visit('/simedia/content')}
+              onOpenItem={setSelectedId}
               onCancel={(publicationId) => void cancel(publicationId)}
               onTimeChange={(publicationId, time) => {
                 const publication = publications.find((candidate) => candidate.id === publicationId)
@@ -458,7 +469,7 @@ const Schedule = () => {
                 }
               }}
               onAddDrafts={(date) => setAddingDate(date)}
-              onOpenItem={() => router.visit('/simedia/content')}
+              onOpenItem={setSelectedId}
               onCancel={(publicationId) => void cancel(publicationId)}
               onTimeChange={(publicationId, time) => {
                 const publication = publications.find((candidate) => candidate.id === publicationId)
@@ -484,6 +495,17 @@ const Schedule = () => {
               }}
               onSubmit={(targetDate, contentIds, moments) => {
                 void placeMany(targetDate, contentIds, moments)
+              }}
+            />
+
+            <ContentDetailDialog
+              content={selected?.content ?? null}
+              publication={selected?.publication ?? null}
+              account={selectedAccount}
+              onOpenChange={(open) => {
+                if (!open) {
+                  setSelectedId(null)
+                }
               }}
             />
           </div>

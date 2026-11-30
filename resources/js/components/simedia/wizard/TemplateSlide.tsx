@@ -888,7 +888,7 @@ export const TemplateSlide = ({
                   const origins = groupDragOrigins.current
                   const originKeys = origins ? (Object.keys(origins) as StyleTargetKey[]) : []
 
-                  if (originKeys.length > 1 && onSlotOffsetsChange !== undefined) {
+                  if (originKeys.length > 0 && (originKeys.length > 1 || !originKeys.includes(drag.target))) {
                     const dx = x - drag.originX
                     const dy = y - drag.originY
                     const updates: Partial<Record<StyleTargetKey, SlotOffset>> = {}
@@ -896,12 +896,16 @@ export const TemplateSlide = ({
                     for (const item of originKeys) {
                       const base = origins?.[item] ?? { x: 0, y: 0 }
                       updates[item] = {
-                        x: Math.round((base.x + dx) * 10) / 10,
-                        y: Math.round((base.y + dy) * 10) / 10
+                        x: Math.round(Math.max(-150, Math.min(150, base.x + dx)) * 10) / 10,
+                        y: Math.round(Math.max(-200, Math.min(200, base.y + dy)) * 10) / 10
                       }
                     }
 
-                    onSlotOffsetsChange(updates)
+                    if (originKeys.length === 1 && onSlotOffsetChange !== undefined) {
+                      onSlotOffsetChange(originKeys[0], updates[originKeys[0]]!)
+                    } else {
+                      onSlotOffsetsChange?.(updates)
+                    }
                   } else {
                     onSlotOffsetChange?.(drag.target, { x, y })
                   }

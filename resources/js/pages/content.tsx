@@ -17,7 +17,7 @@ import { usePublicationWatch } from '@/hooks/use-publication-watch'
 import AppLayout from '@/layouts/AppLayout'
 import { useLocale } from '@/components/LocaleProvider'
 import { useCreate } from '@/components/simedia/create/CreateProvider'
-import { buildPublicationGrid, findPublicationRow, publishedGridRows, slideUrls, type GridRow } from '@/lib/content-grid'
+import { STATE_LABEL, buildPublicationGrid, findPublicationRow, publishedGridRows, slideUrls, type GridRow } from '@/lib/content-grid'
 import { activityWindow, witaDate } from '@/lib/dashboard'
 import { apiHeaders } from '@/lib/http'
 import { relativeTime } from '@/lib/relative-time'
@@ -95,7 +95,7 @@ const Content = () => {
 
   // The worker and the scheduler move a state without telling the page; the grid is the only place
   // that reads it, so this is where it is kept fresh.
-  usePublicationWatch(grid.published.map((row) => row.publication), ['contents', 'publications'])
+  usePublicationWatch(publications, ['contents', 'publications'])
 
   const initialTab: ContentTab = new URLSearchParams(window.location.search).get('tab') === 'drafts' ? 'drafts' : 'all'
   const [tab, setTab] = useState<ContentTab>(initialTab)
@@ -118,8 +118,28 @@ const Content = () => {
     accounts.find((entry) => entry.id === selected?.content.targets?.[0]?.account_id) ||
     null
 
+  const draftStateLabel = (id: number): string => {
+    const pub = grid.publicationsByContent.get(id)?.publication
+
+    if (!pub || pub.state === 'CANCELLED') {
+      return 'Draft'
+    }
+
+    return STATE_LABEL[pub.state]
+  }
+
+  const canEditDraft = (id: number): boolean => {
+    const state = grid.publicationsByContent.get(id)?.publication.state
+
+    return state !== 'PENDING' && state !== 'SUBMITTING'
+  }
+
   /** Editing re-opens the create wizard with this draft already filled in. */
   const editDraft = (id: number) => {
+    if (!canEditDraft(id)) {
+      return
+    }
+
     const draft = grid.drafts.find((content) => content.id === id)
 
     if (!draft) {
@@ -148,7 +168,7 @@ const Content = () => {
     title: content.title,
     imageUrl: content.media_url ?? content.targets?.[0]?.preview_url ?? null,
     content,
-    stateLabel: 'Draft',
+    stateLabel: draftStateLabel(content.id),
     time: ago(content.updated_at),
     platform: 'instagram',
     slideCount: slideUrls(content).length,
@@ -451,6 +471,8 @@ const Content = () => {
                   accounts={accounts}
                   onOpen={setSelectedId}
                   onEdit={editDraft}
+                  canEdit={canEditDraft}
+                  stateLabelFor={draftStateLabel}
                   onDelete={requestDelete}
                   selectable={selecting}
                   selectedIds={selectedIds}
@@ -472,6 +494,7 @@ const Content = () => {
                 visibleCount={visibleCount}
                 onOpen={setSelectedId}
                 onEdit={selecting ? undefined : isDraftsTab ? editDraft : undefined}
+                canEdit={isDraftsTab ? canEditDraft : undefined}
                 onDelete={selecting ? undefined : requestDelete}
                 selectable={selecting}
                 selectedIds={selectedIds}

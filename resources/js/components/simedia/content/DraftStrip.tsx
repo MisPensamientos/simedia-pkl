@@ -48,6 +48,8 @@ export const DraftStrip = ({
   accounts,
   onOpen,
   onEdit,
+  canEdit,
+  stateLabelFor,
   onDelete,
   selectable = false,
   selectedIds = [],
@@ -57,6 +59,8 @@ export const DraftStrip = ({
   accounts: InstagramAccount[]
   onOpen: (id: number) => void
   onEdit?: (id: number) => void
+  canEdit?: (id: number) => boolean
+  stateLabelFor?: (id: number) => string
   onDelete?: (id: number) => void
   selectable?: boolean
   selectedIds?: number[]
@@ -132,13 +136,13 @@ export const DraftStrip = ({
                 // The post as it will look, not the source photo: the account's template with this
                 // content's own copy.
                 preview={<ContentPreview content={content} handle={handle} className='h-full! w-full!' />}
-                stateLabel='Draft'
+                stateLabel={stateLabelFor ? stateLabelFor(content.id) : 'Draft'}
                 time={content.updated_at ? relativeTime(content.updated_at) : ''}
                 meta={content.title}
                 slideCount={slideUrls(content).length}
                 isReel={content.content_type === 'Reels'}
                 onOpen={() => onOpen(content.id)}
-                onEdit={selectable ? undefined : onEdit ? () => onEdit(content.id) : undefined}
+                onEdit={selectable ? undefined : onEdit && (canEdit === undefined || canEdit(content.id)) ? () => onEdit(content.id) : undefined}
                 onDelete={selectable ? undefined : onDelete ? () => onDelete(content.id) : undefined}
                 selectable={selectable}
                 selected={selectedIds.includes(content.id)}
