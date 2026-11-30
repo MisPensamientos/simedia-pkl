@@ -1,18 +1,19 @@
+import { useState } from 'react'
 import { CaretDownIcon } from '@phosphor-icons/react'
 
 import { Button } from '@/components/ui/button'
 import { useLocale } from '@/components/LocaleProvider'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
+import { ScrollArea } from '@/components/ui/scroll-area'
 import { Skeleton } from '@/components/ui/skeleton'
 import { imageStyleLabel, useImageStyles, type ImageStyleOption } from '@/hooks/use-image-styles'
 import { cn } from '@/lib/utils'
 
 /**
- * One swatch per family, built from theme tokens rather than shipped pictures.
+ * Fallback swatch per family, built from theme tokens.
  *
- * A style card has to look like something before any image exists, and sixteen generated previews
- * would cost sixteen credits and go stale the moment a prompt changes. The family colour does the
- * work: warm for photographs, dark for film, blue for illustration, bright for stylised.
+ * Shown behind each preview thumbnail while it loads, or if a newly added server style does not
+ * yet have a static preview asset under `/images/styles/{value}.webp`.
  */
 const FAMILY_SWATCH: Record<string, string> = {
   Photographic: 'bg-gradient-to-br from-chart-4 via-muted to-chart-1',
@@ -24,6 +25,37 @@ const FAMILY_SWATCH: Record<string, string> = {
 const FAMILY_ORDER = ['Photographic', 'Cinematic', 'Illustrated', 'Stylised']
 
 const swatchFor = (group: string): string => FAMILY_SWATCH[group] ?? 'bg-muted'
+
+const stylePreviewSrc = (value: string): string => `/images/styles/${value}.webp`
+
+const StyleThumb = ({
+  value,
+  group,
+  className
+}: {
+  value: string
+  group: string
+  className?: string
+}) => {
+  const [failedSrc, setFailedSrc] = useState<string | null>(null)
+  const src = stylePreviewSrc(value)
+  const failed = failedSrc === src
+
+  return (
+    <span aria-hidden='true' className={cn('relative block overflow-hidden', swatchFor(group), className)}>
+      {!failed && (
+        <img
+          src={src}
+          alt=''
+          loading='lazy'
+          decoding='async'
+          onError={() => setFailedSrc(src)}
+          className='size-full object-cover'
+        />
+      )}
+    </span>
+  )
+}
 
 /**
  * The style catalogue, grouped by family.
@@ -57,7 +89,7 @@ export const ImageStylePicker = ({
     return (
       <div className={cn('grid grid-cols-2 gap-2 sm:grid-cols-4', className)} aria-label={t('Loading image styles')}>
         {[0, 1, 2, 3, 4, 5, 6, 7].map((index) => (
-          <Skeleton key={index} className='h-[74px] w-full rounded-md' />
+          <Skeleton key={index} className='h-[124px] w-full rounded-md' />
         ))}
       </div>
     )
@@ -98,7 +130,7 @@ export const ImageStylePicker = ({
                     disabled && 'cursor-not-allowed opacity-60'
                   )}
                 >
-                  <span aria-hidden='true' className={cn('block h-8 w-full rounded-sm', swatchFor(option.group))} />
+                  <StyleThumb value={option.value} group={option.group} className='aspect-[4/3] w-full rounded-sm' />
                   <span className='text-xs leading-4 font-medium'>{option.label}</span>
                   <span className='text-muted-foreground line-clamp-2 text-[10px] leading-3'>{option.description}</span>
                 </button>
@@ -144,13 +176,21 @@ export const ImageStylePopover = ({
           />
         }
       >
-        <span aria-hidden='true' className={cn('size-3 shrink-0 rounded-full', swatchFor(current?.group ?? ''))} />
+        <StyleThumb
+          value={current?.value ?? 'photo'}
+          group={current?.group ?? ''}
+          className='size-4 shrink-0 rounded-sm'
+        />
         <span className='max-w-[8rem] truncate'>{imageStyleLabel(options, value)}</span>
         <CaretDownIcon aria-hidden='true' className='text-muted-foreground size-3.5' />
       </PopoverTrigger>
 
-      <PopoverContent align={align} className='w-[min(92vw,30rem)] p-3'>
-        <ImageStylePicker value={value} onChange={onChange} options={options} />
+      <PopoverContent align={align} className='w-[min(92vw,32rem)] p-0'>
+        <ScrollArea className='h-[min(70vh,28rem)]'>
+          <div className='p-3 pr-4'>
+            <ImageStylePicker value={value} onChange={onChange} options={options} />
+          </div>
+        </ScrollArea>
       </PopoverContent>
     </Popover>
   )
