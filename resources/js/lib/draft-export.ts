@@ -188,7 +188,7 @@ export const renderSlides = async (
           customConfig: (templates.find((entry) => entry.id === draft.templateId) ?? templates[0])?.customConfig ?? null
         })
 
-        return uploadBlob(blob, `slide-${index + 1}.png`)
+        return uploadBlob(blob, `slide-${index + 1}.jpg`)
       })
     )
   } catch (caught) {

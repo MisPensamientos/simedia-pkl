@@ -1,7 +1,7 @@
 import { createElement } from 'react'
 
 import { createRoot } from 'react-dom/client'
-import { toBlob } from 'html-to-image'
+import { toBlob, toCanvas } from 'html-to-image'
 
 import TemplateSlide, { type TemplateRole } from '@/components/simedia/wizard/TemplateSlide'
 import { TEMPLATES } from '@/configs/templates'
@@ -186,10 +186,14 @@ export const snapshotSlide = async (slide: SlideSnapshot): Promise<Blob> => {
     await makeImagesReadable(node as HTMLElement)
     await waitForImages(node as HTMLElement)
 
-    const blob = await toBlob(node as HTMLElement, {
+    const canvas = await toCanvas(node as HTMLElement, {
       width,
       height,
       pixelRatio: 1
+    })
+
+    const blob = await new Promise<Blob | null>((resolve) => {
+      canvas.toBlob((result) => resolve(result), 'image/jpeg', 0.92)
     })
 
     if (blob === null) {
