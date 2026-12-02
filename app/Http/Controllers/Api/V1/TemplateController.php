@@ -219,6 +219,40 @@ class TemplateController extends Controller
         ], 201);
     }
 
+    public function uploadAsset(Request $request): JsonResponse
+    {
+        $request->validate([
+            'file' => ['required', 'file', 'image', 'mimes:png,webp,jpg,jpeg', 'max:5120'],
+        ]);
+
+        $file = $request->file('file');
+        $realPath = $file->getRealPath();
+        $mime = is_string($realPath) ? (@mime_content_type($realPath) ?: '') : '';
+        $dimensions = is_string($realPath) ? @getimagesize($realPath) : false;
+
+        if (! in_array($mime, ['image/png', 'image/webp', 'image/jpeg'], true) || ! is_array($dimensions)) {
+            throw ValidationException::withMessages(['file' => 'The logo must be a PNG, WebP, or JPEG image.']);
+        }
+
+        $extension = match ($mime) {
+            'image/webp' => 'webp',
+            'image/jpeg' => 'jpg',
+            default => 'png',
+        };
+        $disk = config('filesystems.media_disk', 'public');
+        $disk = is_string($disk) && $disk !== '' ? $disk : 'public';
+        $path = $file->storeAs('media/templates/assets', Str::ulid().'.'.$extension, $disk);
+
+        return response()->json([
+            'data' => [
+                'path' => $path,
+                'url' => '/storage/'.$path,
+                'width' => (int) $dimensions[0],
+                'height' => (int) $dimensions[1],
+            ],
+        ], 201);
+    }
+
     /**
      * @param  array<string, mixed>  $config
      * @return array<string, mixed>

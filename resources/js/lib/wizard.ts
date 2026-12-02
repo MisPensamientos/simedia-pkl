@@ -61,7 +61,13 @@ export const isTemplateSlotEnabled = (
     return true
   }
 
-  return resolveRoleTemplateConfig(config, role ?? 'cover').slots[key] !== false
+  const resolved = resolveRoleTemplateConfig(config, role ?? 'cover')
+
+  if (!resolved.html.trim() && resolved.layers.length > 0) {
+    return resolved.layers.some((layer) => layer.type === 'slot' && layer.visible && layer.slotKey === key)
+  }
+
+  return resolved.slots[key] !== false
 }
 
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value))

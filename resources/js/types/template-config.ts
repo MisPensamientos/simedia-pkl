@@ -3,6 +3,57 @@ export type TemplateDesignMode = 'shared' | 'per-role'
 
 export type SlotOffset = { x: number; y: number }
 
+export type TemplateLayerType = 'slot' | 'logo' | 'text' | 'shape' | 'scrim'
+
+export type TemplateLayer = {
+  id: string
+  type: TemplateLayerType
+  name: string
+  visible: boolean
+  locked: boolean
+  /** Left position in cqw (1 cqw = 1% of 1080px canvas width). */
+  x: number
+  /** Top position in cqw (1 cqw = 1% of 1080px canvas width). */
+  y: number
+  /** Width in cqw. */
+  width: number
+  /** Height in cqw, or null for auto-height text/slot or full-bleed scrim. */
+  height: number | null
+  rotation?: number
+  opacity?: number
+
+  slotKey?: SlotKey
+  hideIfEmpty?: boolean
+
+  text?: string
+
+  fontSize?: number
+  fontWeight?: 400 | 500 | 600 | 700 | 800
+  textAlign?: 'left' | 'center' | 'right' | 'justify'
+  lineHeight?: number
+  letterSpacing?: number
+  uppercase?: boolean
+  color?: string | null
+
+  shapeKind?: 'rectangle' | 'circle' | 'line'
+  background?: string | null
+  borderColor?: string | null
+  borderWidth?: number
+  borderRadius?: number
+  paddingX?: number
+  paddingY?: number
+
+  src?: string
+  objectFit?: 'contain' | 'cover'
+  lockAspectRatio?: boolean
+  naturalWidth?: number | null
+  naturalHeight?: number | null
+
+  scrimDirection?: 'bottom' | 'top' | 'full'
+  scrimColor?: string
+  scrimCoverage?: number
+}
+
 export type StyleTargetKey =
   | 'category'
   | 'headline'
@@ -28,6 +79,7 @@ export type CustomTemplateFrameKey = 'cover' | 'content' | 'cta'
 export type RoleTemplateDesign = {
   html?: string
   css?: string
+  layers?: TemplateLayer[]
   slotOffsets?: Partial<Record<StyleTargetKey, SlotOffset>>
   slotStyles?: Partial<Record<StyleTargetKey, ElementColorStyle>>
   slots?: Partial<CustomTemplateConfig['slots']>
@@ -38,6 +90,7 @@ export type CustomTemplateConfig = {
   roles?: Partial<Record<CustomTemplateFrameKey, RoleTemplateDesign>>
   html?: string
   css?: string
+  layers?: TemplateLayer[]
   frames: Record<CustomTemplateFrameKey, string | null>
   colors: {
     accent: string

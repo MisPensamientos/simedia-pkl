@@ -48,7 +48,7 @@ Berlaku untuk semua pekerjaan, termasuk agen.
 | Batch | [x] | Alur 3 langkah, pilih referensi nasional/lokal/Instagram, format & jumlah slide pada `Recent batches`, sticky summary bar mobile/tablet |
 | Sentiment | [x] | Tempel URL (`SentimentUrlBar`) untuk scrape post/artikel, kisi riwayat, dialog dua stance `Contra`/`Pro` dengan pipeline AI Create; test `SentimentPageTest`, `SentimentContentTest` |
 | Logs | [x] | Konsol log job realtime dengan filter status/level, tombol `Clear` |
-| Templates | [x] | Katalog template kustom & default dari database, builder drag & snap guide (`cursor-grab`), `Restore defaults` |
+| Templates | [x] | Katalog template kustom & default dari database, full-workspace editor manual dinamis (`TemplateManualWorkspace`), upload logo per template (`POST /api/v1/templates/assets`), mode hibrida di atas template default/AI, drag & snap guide (`TemplateLayerCanvas`), starter preset; test `TemplateManualEditorTest` |
 | Adaptasi responsif mobile & tablet | [x] | `BottomNav` 5-slot (4 utama + sheet `More`), target sentuh minimal `44×44px` (`--touch-target-min`), adaptasi dialog & kisi di `390px`–`1024px` |
 | Terjemahan `ID / EN` | [x] | `LocaleProvider`, kamus `resources/js/lib/i18n/id.ts`, tombol header, shell, semua halaman, dialog, toast, tanggal dan angka; default `en`, persistensi `localStorage` |
 | Manajemen user CLI | [x] | Command `users:create`, `users:update`, `users:delete` + proteksi `DatabaseSeeder` nonaktif di `production`; test `CreateUserCommandTest`, `UserManagementCommandsTest` |

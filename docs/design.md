@@ -178,6 +178,7 @@ Satu daftar konfigurasi menjadi sumber label, ikon, dan status platform. Label R
 | Content | ContentFilters, ContentPreview, MediaTile, DraftStrip, ContentGrid, ContentTabs, ContentDetailDialog |
 | Schedule | ScheduleCalendar, ScheduleCard, ScheduleAddDialog |
 | Sentiment | SentimentSearchBar, SentimentReferenceCard, SentimentDetailDialog, GenerationDialog |
+| Templates | TemplateBuilderDialog, TemplateManualWorkspace, TemplateLayerPalette, TemplateLayerList, TemplateLayerInspector, TemplateLayerCanvas |
 | Login | BackgroundPaths |
 | Accounts | AccountDetailDialog, AccountSetupWizard, AccountLocationStep, AccountTemplateStep, AccountTemplateCarousel |
 | Analytics | AnalyticsKpiRow, AnalyticsChart |

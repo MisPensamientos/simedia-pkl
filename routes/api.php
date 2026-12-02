@@ -95,6 +95,7 @@ Route::middleware(['web', 'auth', 'throttle:60,1'])->prefix('v1')->name('api.v1.
     Route::post('/templates', [TemplateController::class, 'store'])->name('templates.store');
     Route::post('/templates/restore-defaults', [TemplateController::class, 'restoreDefaults'])->name('templates.restore-defaults');
     Route::post('/templates/frames', [TemplateController::class, 'uploadFrame'])->name('templates.frames');
+    Route::post('/templates/assets', [TemplateController::class, 'uploadAsset'])->name('templates.assets');
     Route::post('/templates/refine', [TemplateController::class, 'refine'])
         ->middleware('throttle:20,1')
         ->name('templates.refine');

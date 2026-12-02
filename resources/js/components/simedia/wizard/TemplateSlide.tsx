@@ -18,12 +18,13 @@ import {
   type SlotDragState
 } from '@/lib/template-snap'
 import { TemplateSlideEditorOverlay, type TargetBoxRect } from '@/components/simedia/wizard/TemplateSlideEditorOverlay'
+import { TemplateLayerCanvas } from '@/components/simedia/wizard/TemplateLayerCanvas'
 import { DEFAULT_COVER_CATEGORY, framingStyle } from '@/lib/wizard'
 import { creditLines as creditLinesFor, formatSourceBadge } from '@/lib/photo-credit'
 import { normalizeTextStyle, textStyleCqw, textStyleScale } from '@/lib/text-style'
 import { cn } from '@/lib/utils'
 import type { MediaFraming, TextStyle, WizardAspect } from '@/types/wizard'
-import type { CustomTemplateConfig, ElementColorStyle, StyleTargetKey } from '@/types/template-config'
+import type { CustomTemplateConfig, ElementColorStyle, StyleTargetKey, TemplateLayer } from '@/types/template-config'
 import type { TemplateBackdrop, TemplateLayout } from '@/types/narvia-types'
 
 const FOOTER_HEIGHT = '12%'
@@ -52,6 +53,15 @@ export type TemplateSlideProps = {
   selectedTargets?: StyleTargetKey[]
   onSelectTargets?: (targets: StyleTargetKey[]) => void
   onAvailableTargetsChange?: (targets: StyleTargetKey[]) => void
+  selectedLayerId?: string | null
+  selectedLayerIds?: string[]
+  onSelectLayer?: (id: string | null) => void
+  onSelectLayers?: (ids: string[]) => void
+  onUpdateLayer?: (id: string, patch: Partial<TemplateLayer>, coalesce?: boolean) => void
+  onUpdateLayers?: (updates: Record<string, Partial<TemplateLayer>>, coalesce?: boolean) => void
+  onDeleteLayers?: (ids: string[]) => void
+  showSafeGuides?: boolean
+  manualCanvas?: boolean
   slideIndex?: number
   slideCount?: number
   showCategory?: boolean
@@ -361,6 +371,15 @@ export const TemplateSlide = ({
   selectedTargets,
   onSelectTargets,
   onAvailableTargetsChange,
+  selectedLayerId = null,
+  selectedLayerIds,
+  onSelectLayer,
+  onSelectLayers,
+  onUpdateLayer,
+  onUpdateLayers,
+  onDeleteLayers,
+  showSafeGuides = false,
+  manualCanvas = false,
   showCategory = true,
   hiddenSlots = [],
   showSource = false,
@@ -815,6 +834,9 @@ export const TemplateSlide = ({
                     document.activeElement.blur()
                   }
 
+                  onSelectLayer?.(null)
+                  onSelectLayers?.([])
+
                   const element = (event.target as HTMLElement).closest('[data-slot], [data-part]') as HTMLElement | null
                   const key = (element?.dataset.slot ?? element?.dataset.part) as StyleTargetKey | undefined
 
@@ -937,6 +959,85 @@ export const TemplateSlide = ({
                 onStartResize={startResize}
                 onMoveResize={moveResize}
                 onFinishResize={finishResize}
+              />
+              {(activeConfig.layers.length > 0 || onUpdateLayer !== undefined || showSafeGuides) ? (
+                <TemplateLayerCanvas
+                  layers={activeConfig.layers}
+                  aspect={aspect}
+                  values={{
+                    category: activeConfig.slots.category === false || !showCategory ? '' : category,
+                    headline: activeConfig.slots.headline === false || hideHeadline ? '' : title,
+                    opening: activeConfig.slots.opening === false || hideOpening ? '' : (body ?? ''),
+                    handle: activeConfig.slots.handle === false || hideHandle ? '' : handle,
+                    source: activeConfig.slots.source === false || !showSource ? '' : formatSourceBadge(newsSource)
+                  }}
+                  hiddenSlots={hiddenSlots}
+                  showCategory={showCategory}
+                  showSource={showSource}
+                  headlineScale={textStyleScale(style, isContent ? 'slide_title' : 'cover_title')}
+                  bodyScale={textStyleScale(style, isContent ? 'slide_body' : 'cover_opening')}
+                  imageLoading={imageLoading}
+                  zClassName='z-20'
+                  showSafeGuides={showSafeGuides}
+                  selectedLayerId={selectedLayerId}
+                  selectedLayerIds={selectedLayerIds}
+                  onSelectLayer={(id) => {
+                    if (id !== null) {
+                      onSelectTarget?.(null)
+                      onSelectTargets?.([])
+                    }
+                    onSelectLayer?.(id)
+                  }}
+                  onSelectLayers={(ids) => {
+                    if (ids.length > 0) {
+                      onSelectTarget?.(null)
+                      onSelectTargets?.([])
+                    }
+                    onSelectLayers?.(ids)
+                  }}
+                  onUpdateLayer={onUpdateLayer}
+                  onUpdateLayers={onUpdateLayers}
+                  onDeleteLayers={onDeleteLayers}
+                />
+              ) : null}
+            </>
+          ) : (activeConfig !== null && (activeConfig.layers.length > 0 || manualCanvas)) ? (
+            <>
+              {onUpdateLayer !== undefined ? (
+                <div
+                  aria-hidden='true'
+                  className='absolute inset-0 z-10'
+                  onPointerDown={() => {
+                    onSelectLayer?.(null)
+                    onSelectLayers?.([])
+                  }}
+                />
+              ) : null}
+              <TemplateLayerCanvas
+                layers={activeConfig.layers}
+                aspect={aspect}
+                values={{
+                  category: !showCategory ? '' : category,
+                  headline: hideHeadline ? '' : title,
+                  opening: hideOpening ? '' : (body ?? ''),
+                  handle: hideHandle ? '' : handle,
+                  source: !showSource ? '' : formatSourceBadge(newsSource)
+                }}
+                hiddenSlots={hiddenSlots}
+                showCategory={showCategory}
+                showSource={showSource}
+                headlineScale={textStyleScale(style, isContent ? 'slide_title' : 'cover_title')}
+                bodyScale={textStyleScale(style, isContent ? 'slide_body' : 'cover_opening')}
+                imageLoading={imageLoading}
+                zClassName='z-10'
+                showSafeGuides={showSafeGuides}
+                selectedLayerId={selectedLayerId}
+                selectedLayerIds={selectedLayerIds}
+                onSelectLayer={onSelectLayer}
+                onSelectLayers={onSelectLayers}
+                onUpdateLayer={onUpdateLayer}
+                onUpdateLayers={onUpdateLayers}
+                onDeleteLayers={onDeleteLayers}
               />
             </>
           ) : (

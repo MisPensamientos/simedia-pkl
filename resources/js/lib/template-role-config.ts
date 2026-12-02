@@ -5,12 +5,14 @@ import type {
   ElementColorStyle,
   RoleTemplateDesign,
   SlotKey,
-  SlotOffset
+  SlotOffset,
+  TemplateLayer
 } from '@/types/template-config'
 
 export type ResolvedRoleTemplateConfig = {
   html: string
   css: string
+  layers: TemplateLayer[]
   slots: CustomTemplateConfig['slots']
   slotOffsets: Partial<Record<string, SlotOffset>>
   slotStyles: Partial<Record<string, ElementColorStyle>>
@@ -48,6 +50,7 @@ export const ROLE_SAMPLE_COPY: Record<CustomTemplateFrameKey, { headline: string
 
 const EMPTY_OFFSETS: Partial<Record<string, SlotOffset>> = {}
 const EMPTY_STYLES: Partial<Record<string, ElementColorStyle>> = {}
+const EMPTY_LAYERS: TemplateLayer[] = []
 
 const topLevelDesign = (config: CustomTemplateConfig, role?: CustomTemplateFrameKey): ResolvedRoleTemplateConfig => {
   const roleOverride = role !== undefined ? config.roles?.[role] : undefined
@@ -55,24 +58,29 @@ const topLevelDesign = (config: CustomTemplateConfig, role?: CustomTemplateFrame
   return {
     html: config.html ?? '',
     css: config.css ?? '',
+    layers: roleOverride?.layers ?? config.layers ?? EMPTY_LAYERS,
     slots: roleOverride?.slots !== undefined ? { ...config.slots, ...roleOverride.slots } : config.slots,
     slotOffsets: roleOverride?.slotOffsets ?? config.slotOffsets ?? EMPTY_OFFSETS,
     slotStyles: roleOverride?.slotStyles ?? config.slotStyles ?? EMPTY_STYLES
   }
 }
 
+const hasContent = (design?: RoleTemplateDesign | null): boolean =>
+  Boolean(design?.html?.trim()) || (design?.layers?.length ?? 0) > 0
+
 const roleDesign = (config: CustomTemplateConfig, role: CustomTemplateFrameKey): ResolvedRoleTemplateConfig => {
   const design = config.roles?.[role]
   const fallback = config.roles?.cover
-  const source = design?.html?.trim() ? design : (fallback?.html?.trim() ? fallback : null)
+  const source = hasContent(design) ? design : (hasContent(fallback) ? fallback : null)
 
-  if (source === null) {
+  if (source === null || source === undefined) {
     return topLevelDesign(config, role)
   }
 
   return {
     html: source.html ?? '',
     css: source.css ?? '',
+    layers: design?.layers ?? source.layers ?? config.layers ?? EMPTY_LAYERS,
     slots: { ...config.slots, ...source.slots, ...design?.slots },
     slotOffsets: design?.slotOffsets ?? source.slotOffsets ?? config.slotOffsets ?? EMPTY_OFFSETS,
     slotStyles: design?.slotStyles ?? source.slotStyles ?? config.slotStyles ?? EMPTY_STYLES
@@ -86,7 +94,7 @@ export const resolveRoleTemplateConfig = (config: CustomTemplateConfig, role: Te
 }
 
 export const hasRoleDesign = (config: CustomTemplateConfig, role: CustomTemplateFrameKey): boolean =>
-  Boolean(config.roles?.[role]?.html?.trim())
+  hasContent(config.roles?.[role])
 
 export const patchRoleTemplateConfig = (
   config: CustomTemplateConfig,
@@ -97,6 +105,7 @@ export const patchRoleTemplateConfig = (
   const next = updater({
     html: current.html,
     css: current.css,
+    layers: current.layers,
     slots: current.slots,
     slotOffsets: current.slotOffsets,
     slotStyles: current.slotStyles
@@ -106,12 +115,14 @@ export const patchRoleTemplateConfig = (
     const slotsChanged = next.slots !== undefined && next.slots !== current.slots
     const offsetsChanged = next.slotOffsets !== undefined && next.slotOffsets !== current.slotOffsets
     const stylesChanged = next.slotStyles !== undefined && next.slotStyles !== current.slotStyles
+    const layersChanged = next.layers !== undefined && next.layers !== current.layers
     const existingRole = config.roles?.[role]
 
     return {
       ...config,
       ...(next.html !== undefined && next.html !== current.html ? { html: next.html } : {}),
       ...(next.css !== undefined && next.css !== current.css ? { css: next.css } : {}),
+      ...(layersChanged ? { layers: next.layers } : {}),
       ...(slotsChanged || offsetsChanged || stylesChanged
         ? {
             roles: {
