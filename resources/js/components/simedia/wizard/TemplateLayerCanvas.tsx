@@ -557,7 +557,7 @@ export const TemplateLayerCanvas = ({
             transform: rotation !== 0 ? `rotate(${rotation}deg)` : undefined,
             transformOrigin: 'center',
             boxSizing: 'border-box',
-            backgroundColor: layer.background && layer.background !== 'transparent' ? layer.background : undefined,
+            backgroundColor: layer.background && layer.background !== 'transparent' ? layer.background : 'transparent',
             borderRadius:
               layer.type === 'shape' && layer.shapeKind === 'circle'
                 ? '9999px'

@@ -134,6 +134,7 @@ class TemplateController extends Controller
         return response()->json([
             'data' => [
                 'suggested_name' => $result['name'],
+                'logo_detected' => $result['logo_detected'],
                 'config' => $result['config'],
             ],
         ]);

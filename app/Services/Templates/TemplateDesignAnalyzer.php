@@ -37,7 +37,7 @@ class TemplateDesignAnalyzer
     ];
 
     /**
-     * @return array{name: string, config: array<string, mixed>}
+     * @return array{name: string, config: array<string, mixed>, logo_detected: bool}
      */
     public function analyze(UploadedFile $image, ?array $requestedSlots = null, ?string $role = null): array
     {
@@ -93,7 +93,9 @@ class TemplateDesignAnalyzer
             }
         }
 
-        return ['name' => $name, 'config' => $config];
+        $logoDetected = isset($config['layers']) && is_array($config['layers']) && $config['layers'] !== [];
+
+        return ['name' => $name, 'config' => $config, 'logo_detected' => $logoDetected];
     }
 
     /**
@@ -341,11 +343,82 @@ class TemplateDesignAnalyzer
             'slots' => $normalizedSlots,
         ];
 
+        $logoLayer = $this->normalizeLogoLayer($answer['logo'] ?? null);
+
+        if ($logoLayer !== null) {
+            $normalized['layers'] = [$logoLayer];
+        }
+
         if (is_string($answer['html'] ?? null) && is_string($answer['css'] ?? null)) {
             return array_merge($normalized, $this->htmlConfig($answer, $requestedSlots));
         }
 
         return $normalized;
+    }
+
+    /**
+     * @return array<string, mixed>|null
+     */
+    private function normalizeLogoLayer(mixed $raw): ?array
+    {
+        if (! is_array($raw) || ! ($raw['detected'] ?? false)) {
+            return null;
+        }
+
+        $x = $this->clampFloat($raw['x'] ?? 6, -20, 95);
+        $y = $this->clampFloat($raw['y'] ?? 5, -20, 180);
+        $width = $this->clampFloat($raw['width'] ?? 18, 6, 45);
+        $height = $this->clampFloat($raw['height'] ?? $width, 4, 45);
+        $shape = is_string($raw['shape'] ?? null) ? strtolower(trim($raw['shape'])) : 'original';
+
+        $borderRadius = match ($shape) {
+            'circle' => 999,
+            'rounded' => 24,
+            default => 0,
+        };
+
+        $objectFit = is_string($raw['objectFit'] ?? null) && in_array($raw['objectFit'], ['contain', 'cover'], true)
+            ? $raw['objectFit']
+            : ($shape === 'circle' ? 'cover' : 'contain');
+
+        $background = is_string($raw['background'] ?? null)
+            && preg_match('/^(?:#[0-9a-fA-F]{3}|#[0-9a-fA-F]{6}|#[0-9a-fA-F]{8}|transparent)$/', trim($raw['background'])) === 1
+            ? trim($raw['background'])
+            : 'transparent';
+
+        return [
+            'id' => 'layer-logo-ai',
+            'type' => 'logo',
+            'name' => 'Brand logo',
+            'visible' => true,
+            'locked' => false,
+            'x' => $x,
+            'y' => $y,
+            'width' => $width,
+            'height' => $shape === 'circle' ? $width : $height,
+            'rotation' => 0,
+            'opacity' => 100,
+            'src' => '',
+            'objectFit' => $objectFit,
+            'lockAspectRatio' => true,
+            'naturalWidth' => null,
+            'naturalHeight' => null,
+            'background' => $background,
+            'borderColor' => 'transparent',
+            'borderWidth' => 0,
+            'borderRadius' => $borderRadius,
+            'paddingX' => 0,
+            'paddingY' => 0,
+        ];
+    }
+
+    private function clampFloat(mixed $value, float $min, float $max): float
+    {
+        if (! is_numeric($value)) {
+            return $min;
+        }
+
+        return round(max($min, min($max, (float) $value)), 1);
     }
 
     /**
@@ -391,7 +464,7 @@ class TemplateDesignAnalyzer
 
         return <<<PROMPT
 Reconstruct this social-media template reference image as a clean, reusable HTML + CSS overlay.
-Return ONLY valid JSON with no markdown fences: {"name":"short template name","html":"...","css":"..."}
+Return ONLY valid JSON with no markdown fences: {"name":"short template name","html":"...","css":"...","logo":{"detected":false}}
 
 Strict layout rules:
 1. Transparent photo area: wrap all markup in <div class="tpl-root"> styled with width:100%; height:100%; display:flex; flex-direction:column; justify-content:flex-end; position:relative; background:transparent;. Never put a solid background or outer frame border on .simedia-tpl-overlay or .tpl-root; ignore any thin screenshot edge border on the reference image.
@@ -399,7 +472,8 @@ Strict layout rules:
 3. Anchored ornaments & badges: set position:relative on .card, and position decorative quote marks (data-part="ornament") and overlapping category badges absolutely relative to .card — never floating in the middle of the photo.
 4. Typography in cqw units: headline ~4.8cqw * var(--simedia-headline-scale, 1), opening ~2.6cqw * var(--simedia-body-scale, 1), category ~2.2cqw, handle ~1.9cqw, source ~1.8cqw. Match exact headline, body, badge, and badge-text contrast.
 5. Safe elements only: div, span, p, h1-h3, header, footer, section, svg/path/rect/circle/polygon. Wrap each placeholder in its own element, add data-hide-if-empty on optional elements, never put pointer-events:none on text, and never use script, external images, @import, or url(http...).
-6. {$placeholders}
+6. Brand logo detection: inspect the reference image for any publisher/media brand logo, emblem, corner badge, or mascot logo (for example a circular, rounded-square, square, or transparent logo placed at a corner, in a header bar, or overlapping a card edge). If a brand logo is present, DO NOT hardcode or fake that brand's logo text or artwork inside the HTML/CSS — leave clean space for it and set "logo":{"detected":true,"x":<0-95 cqw from left>,"y":<0-120 cqw from top>,"width":<8-35 cqw>,"height":<6-35 cqw>,"shape":"original"|"rounded"|"circle","objectFit":"contain"|"cover","background":"transparent"|"#hex"}. If no brand logo exists in the reference, return "logo":{"detected":false}.
+7. {$placeholders}
 {$roleGuidance}
 PROMPT;
     }

@@ -39,6 +39,13 @@ const SLOT_OPTIONS: { key: SlotKey; label: string }[] = [
 ]
 const HEX_COLOR = /^(?:#[0-9a-fA-F]{3}|#[0-9a-fA-F]{6}|#[0-9a-fA-F]{8}|transparent)$/
 
+const CHECKERBOARD_STYLE = {
+  backgroundImage:
+    'linear-gradient(45deg, rgba(128,128,128,0.28) 25%, transparent 25%), linear-gradient(-45deg, rgba(128,128,128,0.28) 25%, transparent 25%), linear-gradient(45deg, transparent 75%, rgba(128,128,128,0.28) 75%), linear-gradient(-45deg, transparent 75%, rgba(128,128,128,0.28) 75%)',
+  backgroundSize: '10px 10px',
+  backgroundPosition: '0 0, 0 5px, 5px -5px, -5px 0px'
+}
+
 const ColorRow = ({
   label,
   value,
@@ -53,23 +60,37 @@ const ColorRow = ({
   onChange: (next: string | null) => void
 }) => {
   const { t } = useLocale()
-  const pickerHex = value && /^#[0-9a-f]{6}$/i.test(value) ? value : fallback
+  const isTransparent = value === 'transparent' || value === null || value === undefined || value === ''
+  const pickerHex = !isTransparent && /^#[0-9a-f]{6}$/i.test(value) ? value : fallback
 
   return (
     <div className='flex flex-col gap-1.5'>
-      <label className='flex items-center justify-between gap-2 text-xs'>
+      <div className='flex items-center justify-between gap-2 text-xs'>
         <span>{label}</span>
-        <span className='flex items-center gap-1'>
-          <input
-            type='color'
-            value={pickerHex}
-            onChange={(event) => onChange(event.target.value)}
-            className='h-8 w-9 cursor-pointer rounded border-0 bg-transparent p-0'
-          />
+        <span className='flex items-center gap-1.5'>
+          <span
+            className='border-border relative flex h-8 w-9 shrink-0 items-center justify-center overflow-hidden rounded-md border'
+            style={isTransparent ? CHECKERBOARD_STYLE : { backgroundColor: pickerHex }}
+          >
+            {isTransparent ? (
+              <span
+                aria-hidden='true'
+                className='bg-destructive/80 pointer-events-none h-px w-10 -rotate-45'
+              />
+            ) : null}
+            <input
+              type='color'
+              aria-label={label}
+              value={pickerHex}
+              onChange={(event) => onChange(event.target.value)}
+              className='absolute inset-0 size-full cursor-pointer opacity-0'
+            />
+          </span>
           <Input
+            aria-label={`${label} hex`}
             className='h-8 w-24 font-mono text-xs'
             value={value ?? ''}
-            placeholder={fallback}
+            placeholder={allowTransparent ? 'transparent' : fallback}
             onChange={(event) => {
               const raw = event.target.value.trim()
               if (raw === '') {
@@ -82,7 +103,7 @@ const ColorRow = ({
             }}
           />
         </span>
-      </label>
+      </div>
       <div className='flex flex-wrap items-center gap-1.5'>
         {COLOR_SWATCHES.map((swatch) => (
           <button
@@ -95,7 +116,12 @@ const ColorRow = ({
           />
         ))}
         {allowTransparent ? (
-          <Button type='button' size='xs' variant='outline' onClick={() => onChange('transparent')}>
+          <Button
+            type='button'
+            size='xs'
+            variant={isTransparent ? 'secondary' : 'outline'}
+            onClick={() => onChange('transparent')}
+          >
             {t('Transparent')}
           </Button>
         ) : null}
@@ -180,9 +206,24 @@ export const TemplateLayerInspector = ({
         <div className='border-border flex flex-col gap-3 border-t pt-3'>
           <p className='text-xs font-semibold tracking-wide uppercase text-muted-foreground'>{t('Brand logo')}</p>
           {layer.src ? (
-            <div className='border-border bg-muted/40 flex h-20 items-center justify-center rounded-lg border p-2'>
-              <img src={layer.src} alt={layer.name} className='max-h-full max-w-full object-contain' />
+            <div
+              className='border-border flex h-20 items-center justify-center rounded-lg border p-2'
+              style={CHECKERBOARD_STYLE}
+            >
+              <img
+                src={layer.src}
+                alt={layer.name}
+                className='max-h-full max-w-full object-contain'
+                style={{
+                  borderRadius: layer.borderRadius ? (layer.borderRadius >= 900 ? '999px' : `${Math.min(16, Math.round(layer.borderRadius / 4))}px`) : undefined
+                }}
+              />
             </div>
+          ) : null}
+          {layer.src && /\.jpe?g$/i.test(layer.src) ? (
+            <p className='text-muted-foreground text-[11px] leading-4'>
+              {t('JPEG files do not support transparency. Use Circle mask below or upload a PNG/WebP logo.')}
+            </p>
           ) : null}
           <input
             ref={replaceInputRef}
@@ -196,6 +237,36 @@ export const TemplateLayerInspector = ({
             {replacing ? t('Uploading logo…') : t('Replace logo')}
           </Button>
           {replaceError !== null ? <p role='alert' className='text-destructive text-xs'>{replaceError}</p> : null}
+
+          <div className='flex flex-col gap-1'>
+            <span className='text-muted-foreground text-[11px]'>{t('Logo mask')}</span>
+            <div className='grid grid-cols-3 gap-1 rounded-lg bg-muted p-1'>
+              <Button
+                type='button'
+                size='xs'
+                variant={(layer.borderRadius ?? 0) === 0 ? 'secondary' : 'ghost'}
+                onClick={() => onUpdate({ borderRadius: 0, objectFit: 'contain' })}
+              >
+                {t('Original')}
+              </Button>
+              <Button
+                type='button'
+                size='xs'
+                variant={(layer.borderRadius ?? 0) > 0 && (layer.borderRadius ?? 0) < 900 ? 'secondary' : 'ghost'}
+                onClick={() => onUpdate({ borderRadius: 28, objectFit: 'cover' })}
+              >
+                {t('Rounded')}
+              </Button>
+              <Button
+                type='button'
+                size='xs'
+                variant={(layer.borderRadius ?? 0) >= 900 ? 'secondary' : 'ghost'}
+                onClick={() => onUpdate({ borderRadius: 999, objectFit: 'cover', height: layer.width })}
+              >
+                {t('Circle')}
+              </Button>
+            </div>
+          </div>
 
           <div className='grid grid-cols-2 gap-1 rounded-lg bg-muted p-1'>
             <Button

@@ -234,4 +234,24 @@ test('template layer validation rejects external logo urls and invalid layer typ
             ],
         ],
     ])->assertUnprocessable()->assertJsonValidationErrors('config.layers.0.type');
+
+    $this->actingAs($user)->postJson('/api/v1/templates', [
+        'name' => 'Missing Logo Src',
+        'config' => [
+            'layers' => [
+                [
+                    'id' => 'layer-logo-ai',
+                    'type' => 'logo',
+                    'name' => 'Brand logo',
+                    'visible' => true,
+                    'locked' => false,
+                    'x' => 76,
+                    'y' => 6,
+                    'width' => 18,
+                    'height' => 18,
+                    'src' => '',
+                ],
+            ],
+        ],
+    ])->assertUnprocessable()->assertJsonValidationErrors('config.layers.0.src');
 });

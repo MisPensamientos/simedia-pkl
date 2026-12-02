@@ -145,6 +145,12 @@ export const TemplateManualWorkspace = ({
     ? (['cover', 'content', 'cta'] as const).some((item) => hasRoleDesign(config, item))
     : Boolean(config.html?.trim()) || (config.layers?.length ?? 0) > 0
 
+  const hasPendingLogo = config.designMode === 'per-role'
+    ? (['cover', 'content', 'cta'] as const).some((key) =>
+        (config.roles?.[key]?.layers ?? []).some((layer) => layer.type === 'logo' && layer.visible && (!layer.src || layer.src.trim() === ''))
+      )
+    : (config.layers ?? []).some((layer) => layer.type === 'logo' && layer.visible && (!layer.src || layer.src.trim() === ''))
+
   const commitConfig = useCallback((updater: (current: CustomTemplateConfig) => CustomTemplateConfig, coalesce = false) => {
     const now = Date.now()
     const shouldPush = !coalesce || now - lastHistoryPush.current > 400
@@ -580,7 +586,7 @@ export const TemplateManualWorkspace = ({
           <Button
             type='button'
             size='sm'
-            disabled={busy || name.trim() === '' || !hasAnyDesign}
+            disabled={busy || name.trim() === '' || !hasAnyDesign || hasPendingLogo}
             onClick={() => void save()}
           >
             {busy ? <SpinnerGapIcon aria-hidden='true' className='animate-spin' /> : null}

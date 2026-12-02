@@ -156,7 +156,7 @@ class StoreTemplateRequest extends FormRequest
             "{$prefix}.*.borderRadius" => ['sometimes', 'nullable', 'numeric', 'between:0,999'],
             "{$prefix}.*.paddingX" => ['sometimes', 'nullable', 'numeric', 'between:0,20'],
             "{$prefix}.*.paddingY" => ['sometimes', 'nullable', 'numeric', 'between:0,20'],
-            "{$prefix}.*.src" => ['sometimes', 'nullable', 'string', 'starts_with:/storage/media/templates/', 'max:2048'],
+            "{$prefix}.*.src" => ["required_if:{$prefix}.*.type,logo", 'nullable', 'string', 'starts_with:/storage/media/templates/', 'max:2048'],
             "{$prefix}.*.objectFit" => ['sometimes', 'nullable', 'string', Rule::in(['contain', 'cover'])],
             "{$prefix}.*.lockAspectRatio" => ['sometimes', 'boolean'],
             "{$prefix}.*.naturalWidth" => ['sometimes', 'nullable', 'integer', 'min:1', 'max:10000'],

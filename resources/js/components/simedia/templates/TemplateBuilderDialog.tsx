@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 
-import { ArrowClockwiseIcon, ArrowCounterClockwiseIcon, MagicWandIcon, SpinnerGapIcon } from '@phosphor-icons/react'
+import { ArrowClockwiseIcon, ArrowCounterClockwiseIcon, MagicWandIcon, SpinnerGapIcon, TrashIcon, UploadSimpleIcon } from '@phosphor-icons/react'
 import { router } from '@inertiajs/react'
 
 import CarouselArrow from '@/components/simedia/CarouselArrow'
 import SlideDots from '@/components/simedia/SlideDots'
+import { uploadTemplateLogoAsset } from '@/components/simedia/templates/TemplateLayerPalette'
 import TemplateSlide, { type TemplateRole } from '@/components/simedia/wizard/TemplateSlide'
 import { Button } from '@/components/ui/button'
 import { useLocale } from '@/components/LocaleProvider'
@@ -18,12 +19,31 @@ import { TEMPLATE_SAMPLE_PHOTO_URL } from '@/configs/templates'
 import { contentRequest } from '@/lib/content-generation'
 import { cn } from '@/lib/utils'
 import { apiHeaders } from '@/lib/http'
+import { createLogoLayer } from '@/lib/template-layers'
 import { DEFAULT_TEXT_STYLE } from '@/lib/text-style'
 import { DEFAULT_FRAMING } from '@/lib/wizard'
 import { ROLE_SAMPLE_COPY, ROLE_SLOT_DEFINITIONS, hasRoleDesign, patchRoleTemplateConfig, resolveRoleTemplateConfig, toRoleKey } from '@/lib/template-role-config'
-import { DEFAULT_CUSTOM_TEMPLATE_CONFIG, type CustomTemplateConfig, type CustomTemplateFrameKey, type RoleTemplateDesign, type StyleTargetKey } from '@/types/template-config'
+import { DEFAULT_CUSTOM_TEMPLATE_CONFIG, type CustomTemplateConfig, type CustomTemplateFrameKey, type RoleTemplateDesign, type StyleTargetKey, type TemplateLayer } from '@/types/template-config'
 import type { NarviaTemplate } from '@/types/narvia-types'
 import type { WizardAspect } from '@/types/wizard'
+
+const CHECKERBOARD_STYLE = {
+  backgroundImage:
+    'linear-gradient(45deg, rgba(128,128,128,0.28) 25%, transparent 25%), linear-gradient(-45deg, rgba(128,128,128,0.28) 25%, transparent 25%), linear-gradient(45deg, transparent 75%, rgba(128,128,128,0.28) 75%), linear-gradient(-45deg, transparent 75%, rgba(128,128,128,0.28) 75%)',
+  backgroundSize: '10px 10px',
+  backgroundPosition: '0 0, 0 5px, 5px -5px, -5px 0px'
+}
+
+const hasUnfilledLogoLayer = (config: CustomTemplateConfig): boolean => {
+  const isMissing = (layers?: TemplateLayer[]) =>
+    (layers ?? []).some((layer) => layer.type === 'logo' && layer.visible && (!layer.src || layer.src.trim() === ''))
+
+  if (config.designMode === 'per-role') {
+    return (['cover', 'content', 'cta'] as const).some((key) => isMissing(config.roles?.[key]?.layers))
+  }
+
+  return isMissing(config.layers)
+}
 
 const RATIOS: WizardAspect[] = ['4/5', '1/1', '9/16']
 const ROLES: { id: TemplateRole; label: string }[] = [
@@ -86,6 +106,11 @@ export const TemplateBuilderDialog = ({
   const [samplePhoto, setSamplePhoto] = useState(true)
   const [selectedTarget, setSelectedTarget] = useState<StyleTargetKey | null>(null)
   const [selectedTargets, setSelectedTargets] = useState<StyleTargetKey[]>([])
+  const [selectedLayerId, setSelectedLayerId] = useState<string | null>(null)
+  const [selectedLayerIds, setSelectedLayerIds] = useState<string[]>([])
+  const [uploadingLogo, setUploadingLogo] = useState(false)
+  const [logoError, setLogoError] = useState<string | null>(null)
+  const logoInputRef = useRef<HTMLInputElement>(null)
   const [fontSizeDraft, setFontSizeDraft] = useState<{ target: StyleTargetKey; value: string } | null>(null)
   const [availableTargets, setAvailableTargets] = useState<StyleTargetKey[]>([])
   const referenceInput = useRef<HTMLInputElement>(null)
@@ -96,6 +121,8 @@ export const TemplateBuilderDialog = ({
   })
   const activeRoleKey = toRoleKey(role)
   const activeConfig = resolveRoleTemplateConfig(config, role)
+  const activeLogoLayer = activeConfig.layers.find((layer) => layer.type === 'logo') ?? null
+  const pendingLogo = hasUnfilledLogoLayer(config)
   const referenceRole = config.designMode === 'per-role' ? activeRoleKey : 'cover'
   const activeReference = references[referenceRole]
   const sample = ROLE_SAMPLE_COPY[activeRoleKey]
@@ -178,6 +205,85 @@ export const TemplateBuilderDialog = ({
     setRole(next)
     setSelectedTarget(null)
     setSelectedTargets([])
+    setSelectedLayerId(null)
+    setSelectedLayerIds([])
+  }
+
+  const updateLayer = (id: string, patch: Partial<TemplateLayer>, coalesce = false) => {
+    patchActive((current) => ({
+      ...current,
+      layers: (current.layers ?? []).map((item) => (item.id === id ? { ...item, ...patch } : item))
+    }), coalesce)
+  }
+
+  const updateLayersBatch = (updates: Record<string, Partial<TemplateLayer>>, coalesce = false) => {
+    patchActive((current) => ({
+      ...current,
+      layers: (current.layers ?? []).map((item) => (updates[item.id] !== undefined ? { ...item, ...updates[item.id] } : item))
+    }), coalesce)
+  }
+
+  const deleteLayers = (ids: string[]) => {
+    const idSet = new Set(ids)
+    patchActive((current) => ({
+      ...current,
+      layers: (current.layers ?? []).filter((item) => !idSet.has(item.id))
+    }))
+    setSelectedLayerId((current) => (current !== null && idSet.has(current) ? null : current))
+    setSelectedLayerIds((current) => current.filter((item) => !idSet.has(item)))
+  }
+
+  const handleLogoUpload = async (file: File | null) => {
+    if (file === null) return
+    setUploadingLogo(true)
+    setLogoError(null)
+
+    try {
+      const asset = await uploadTemplateLogoAsset(file)
+      const baseName = file.name.replace(/\.[^.]+$/, '').trim() || 'Brand logo'
+
+      if (activeLogoLayer !== null) {
+        const isCircle = (activeLogoLayer.borderRadius ?? 0) >= 900
+        const ratio = asset.width && asset.height && asset.width > 0 ? asset.height / asset.width : null
+        const nextHeight = isCircle
+          ? activeLogoLayer.width
+          : ratio !== null
+            ? Math.round(Math.max(4, Math.min(48, activeLogoLayer.width * ratio)) * 10) / 10
+            : activeLogoLayer.height
+
+        updateLayer(activeLogoLayer.id, {
+          src: asset.url,
+          name: baseName.slice(0, 48),
+          naturalWidth: asset.width,
+          naturalHeight: asset.height,
+          height: nextHeight
+        })
+        setSelectedLayerId(activeLogoLayer.id)
+        setSelectedLayerIds([activeLogoLayer.id])
+      } else {
+        const created = createLogoLayer({
+          src: asset.url,
+          naturalWidth: asset.width,
+          naturalHeight: asset.height,
+          name: baseName.slice(0, 48)
+        })
+        patchActive((current) => ({
+          ...current,
+          layers: [...(current.layers ?? []), created]
+        }))
+        setSelectedLayerId(created.id)
+        setSelectedLayerIds([created.id])
+      }
+      setSelectedTarget(null)
+      setSelectedTargets([])
+    } catch (caught) {
+      setLogoError(caught instanceof Error ? caught.message : t('Logo upload failed.'))
+    } finally {
+      setUploadingLogo(false)
+      if (logoInputRef.current !== null) {
+        logoInputRef.current.value = ''
+      }
+    }
   }
 
   const allSelected = availableTargets.length > 0 && availableTargets.every((item) => selectedTargets.includes(item))
@@ -211,11 +317,12 @@ export const TemplateBuilderDialog = ({
           ...current.roles,
           cover: current.roles?.cover?.html?.trim()
             ? current.roles.cover
-            : { html: current.html, css: current.css, slots: current.slots, slotOffsets: current.slotOffsets, slotStyles: current.slotStyles }
+            : { html: current.html, css: current.css, layers: current.layers, slots: current.slots, slotOffsets: current.slotOffsets, slotStyles: current.slotStyles }
         }
       }
     })
     setSelectedTarget(null)
+    setSelectedLayerId(null)
   }
 
   const copyFromCover = () => {
@@ -228,7 +335,14 @@ export const TemplateBuilderDialog = ({
       if (!allowed.has(key)) slots[key] = false
     }
 
-    patchActive(() => ({ html: cover.html, css: cover.css, slots, slotOffsets: cover.slotOffsets, slotStyles: cover.slotStyles }))
+    patchActive(() => ({
+      html: cover.html,
+      css: cover.css,
+      layers: cover.layers ? cover.layers.map((item) => ({ ...item })) : undefined,
+      slots,
+      slotOffsets: cover.slotOffsets,
+      slotStyles: cover.slotStyles
+    }))
   }
 
   const analyze = async () => {
@@ -263,16 +377,29 @@ export const TemplateBuilderDialog = ({
       }
 
       setName(suggested)
+      const detectedLogo = (next.layers ?? []).find((layer) => layer.type === 'logo') ?? null
+
       if (config.designMode === 'per-role') {
         patchActive(() => ({
           html: next.html ?? '',
           css: next.css ?? '',
+          layers: next.layers ?? [],
           slots: next.slots,
           slotOffsets: next.slotOffsets ?? {},
           slotStyles: next.slotStyles ?? {}
         }))
       } else {
-        commitConfig(() => ({ ...DEFAULT_CUSTOM_TEMPLATE_CONFIG, ...next }))
+        commitConfig(() => ({ ...DEFAULT_CUSTOM_TEMPLATE_CONFIG, ...next, layers: next.layers ?? [] }))
+      }
+
+      if (detectedLogo !== null) {
+        setSelectedTarget(null)
+        setSelectedTargets([])
+        setSelectedLayerId(detectedLogo.id)
+        setSelectedLayerIds([detectedLogo.id])
+      } else {
+        setSelectedLayerId(null)
+        setSelectedLayerIds([])
       }
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : t('The reference could not be analyzed.'))
@@ -349,7 +476,7 @@ export const TemplateBuilderDialog = ({
             <DialogDescription>{t('Upload a reference image, choose the input slots, then generate the overlay with AI Vision.')}</DialogDescription>
           </div>
           <div className='flex items-center gap-1.5'>
-            <Button type='button' size='sm' onClick={() => void save()} disabled={busy || name.trim() === '' || (template === null && !hasAnyDesign)}>
+            <Button type='button' size='sm' onClick={() => void save()} disabled={busy || name.trim() === '' || pendingLogo || (template === null && !hasAnyDesign)}>
               {busy ? <SpinnerGapIcon aria-hidden='true' className='animate-spin' /> : null}
               {t('Save template')}
             </Button>
@@ -426,6 +553,13 @@ export const TemplateBuilderDialog = ({
                 selectedTargets={selectedTargets}
                 onSelectTargets={setSelectedTargets}
                 onAvailableTargetsChange={setAvailableTargets}
+                selectedLayerId={selectedLayerId}
+                selectedLayerIds={selectedLayerIds}
+                onSelectLayer={setSelectedLayerId}
+                onSelectLayers={setSelectedLayerIds}
+                onUpdateLayer={updateLayer}
+                onUpdateLayers={updateLayersBatch}
+                onDeleteLayers={deleteLayers}
                 className='max-h-full w-auto shadow-lg'
               />
               <CarouselArrow
@@ -527,6 +661,95 @@ export const TemplateBuilderDialog = ({
                 {config.designMode === 'per-role' && activeRoleKey !== 'cover' && hasRoleDesign(config, 'cover') ? (
                   <Button type='button' size='sm' variant='outline' onClick={copyFromCover}>{t('Copy from Cover')}</Button>
                 ) : null}
+              </div>
+
+              <div className={cn('border-border flex flex-col gap-2.5 border-t pt-4', activeLogoLayer !== null && !activeLogoLayer.src && 'border-primary/50 bg-primary/5 -mx-1 rounded-lg border p-3')}>
+                <input
+                  ref={logoInputRef}
+                  type='file'
+                  accept='image/png,image/webp,image/jpeg'
+                  hidden
+                  onChange={(event) => void handleLogoUpload(event.target.files?.[0] ?? null)}
+                />
+                {activeLogoLayer !== null && !activeLogoLayer.src ? (
+                  <>
+                    <p className='text-sm font-medium'>{t('Logo detected — upload required')}</p>
+                    <p className='text-muted-foreground text-xs leading-4'>
+                      {t('AI Vision detected a brand logo slot in this reference. Upload your logo to place it on the canvas before saving.')}
+                    </p>
+                    <div className='flex flex-wrap gap-1.5'>
+                      <Button type='button' size='sm' disabled={uploadingLogo} onClick={() => logoInputRef.current?.click()}>
+                        {uploadingLogo ? <SpinnerGapIcon aria-hidden='true' className='animate-spin' /> : <UploadSimpleIcon aria-hidden='true' />}
+                        {uploadingLogo ? t('Uploading logo…') : t('Upload logo')}
+                      </Button>
+                      <Button type='button' size='sm' variant='ghost' onClick={() => deleteLayers([activeLogoLayer.id])}>
+                        {t('Remove logo slot')}
+                      </Button>
+                    </div>
+                  </>
+                ) : activeLogoLayer !== null && activeLogoLayer.src ? (
+                  <>
+                    <div className='flex items-center justify-between gap-2'>
+                      <p className='text-sm font-medium'>{t('Brand logo')}</p>
+                      <Button type='button' size='xs' variant='ghost' className='text-destructive' onClick={() => deleteLayers([activeLogoLayer.id])}>
+                        <TrashIcon aria-hidden='true' className='size-3.5' />
+                        {t('Remove')}
+                      </Button>
+                    </div>
+                    <div className='border-border flex h-16 items-center justify-center rounded-md border p-2' style={CHECKERBOARD_STYLE}>
+                      <img
+                        src={activeLogoLayer.src}
+                        alt={activeLogoLayer.name}
+                        className='max-h-full max-w-full object-contain'
+                        style={{
+                          borderRadius: activeLogoLayer.borderRadius ? (activeLogoLayer.borderRadius >= 900 ? '999px' : `${Math.min(16, Math.round(activeLogoLayer.borderRadius / 4))}px`) : undefined
+                        }}
+                      />
+                    </div>
+                    <div className='grid grid-cols-3 gap-1 rounded-lg bg-muted p-1'>
+                      <Button
+                        type='button'
+                        size='xs'
+                        variant={(activeLogoLayer.borderRadius ?? 0) === 0 ? 'secondary' : 'ghost'}
+                        onClick={() => updateLayer(activeLogoLayer.id, { borderRadius: 0, objectFit: 'contain' })}
+                      >
+                        {t('Original')}
+                      </Button>
+                      <Button
+                        type='button'
+                        size='xs'
+                        variant={(activeLogoLayer.borderRadius ?? 0) > 0 && (activeLogoLayer.borderRadius ?? 0) < 900 ? 'secondary' : 'ghost'}
+                        onClick={() => updateLayer(activeLogoLayer.id, { borderRadius: 24, objectFit: 'cover' })}
+                      >
+                        {t('Rounded')}
+                      </Button>
+                      <Button
+                        type='button'
+                        size='xs'
+                        variant={(activeLogoLayer.borderRadius ?? 0) >= 900 ? 'secondary' : 'ghost'}
+                        onClick={() => updateLayer(activeLogoLayer.id, { borderRadius: 999, objectFit: 'cover', height: activeLogoLayer.width })}
+                      >
+                        {t('Circle')}
+                      </Button>
+                    </div>
+                    <Button type='button' size='sm' variant='outline' disabled={uploadingLogo} onClick={() => logoInputRef.current?.click()}>
+                      {uploadingLogo ? <SpinnerGapIcon aria-hidden='true' className='animate-spin' /> : <UploadSimpleIcon aria-hidden='true' />}
+                      {uploadingLogo ? t('Uploading logo…') : t('Replace logo')}
+                    </Button>
+                  </>
+                ) : (
+                  <>
+                    <p className='text-sm font-medium'>{t('Brand logo')}</p>
+                    <p className='text-muted-foreground text-xs'>
+                      {t('Optional: place your own logo on top of the generated layout.')}
+                    </p>
+                    <Button type='button' size='sm' variant='outline' disabled={uploadingLogo} onClick={() => logoInputRef.current?.click()}>
+                      {uploadingLogo ? <SpinnerGapIcon aria-hidden='true' className='animate-spin' /> : <UploadSimpleIcon aria-hidden='true' />}
+                      {uploadingLogo ? t('Uploading logo…') : t('Upload logo')}
+                    </Button>
+                  </>
+                )}
+                {logoError !== null ? <p role='alert' className='text-destructive text-xs'>{logoError}</p> : null}
               </div>
 
               <div className='border-border flex flex-col gap-2 border-t pt-4'>

@@ -860,5 +860,16 @@ export const idDictionary = {
   'Discard unsaved template changes?': 'Buang perubahan templat yang belum disimpan?',
   'You have unsaved edits in this template workspace. Leaving now will discard them.':
     'Ada suntingan yang belum disimpan di ruang kerja templat ini. Keluar sekarang akan membuangnya.',
+  'JPEG files do not support transparency. Use Circle mask below or upload a PNG/WebP logo.':
+    'Berkas JPEG tidak mendukung transparansi. Gunakan mask Lingkaran di bawah atau unggah logo PNG/WebP.',
+  'Logo mask': 'Bentuk logo',
+  Original: 'Asli',
+  Rounded: 'Membulat',
+  'Logo detected — upload required': 'Logo terdeteksi — wajib unggah logo',
+  'AI Vision detected a brand logo slot in this reference. Upload your logo to place it on the canvas before saving.':
+    'AI Vision mendeteksi posisi logo merek di referensi ini. Unggah logo kamu untuk dipasang di kanvas sebelum menyimpan.',
+  'Remove logo slot': 'Hapus slot logo',
+  'Optional: place your own logo on top of the generated layout.':
+    'Opsional: pasang logo merek kamu di atas tata letak hasil AI.',
   Reset: 'Atur ulang'
 } as const

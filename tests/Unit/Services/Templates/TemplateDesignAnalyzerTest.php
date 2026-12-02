@@ -202,3 +202,48 @@ test('role-aware analysis and refine add role guidance to both prompts', functio
         return str_contains((string) data_get($request->data(), 'messages.0.content', ''), 'This is the CLOSING/CTA slide');
     });
 });
+
+test('vision detects a brand logo in the reference and emits a positioned logo placeholder layer', function () {
+    Http::fake(['vision.test/*' => Http::response(visionResponse([
+        'name' => 'Kabar Tanbu Style',
+        'html' => '<div class="tpl-root"><div data-part="card"><h1>{{headline}}</h1><p>{{opening}}</p></div></div>',
+        'css' => '.tpl-root { background: transparent; } .card { background: #ffffff; }',
+        'logo' => [
+            'detected' => true,
+            'x' => 76,
+            'y' => 6,
+            'width' => 18,
+            'height' => 18,
+            'shape' => 'circle',
+            'objectFit' => 'cover',
+            'background' => 'transparent',
+        ],
+    ]))]);
+
+    $result = (new TemplateDesignAnalyzer)->analyze(UploadedFile::fake()->image('reference.png', 1080, 1350));
+
+    expect($result['logo_detected'])->toBeTrue()
+        ->and($result['config']['layers'])->toHaveCount(1)
+        ->and($result['config']['layers'][0]['type'])->toBe('logo')
+        ->and($result['config']['layers'][0]['src'])->toBe('')
+        ->and($result['config']['layers'][0]['x'])->toBe(76.0)
+        ->and($result['config']['layers'][0]['y'])->toBe(6.0)
+        ->and($result['config']['layers'][0]['width'])->toBe(18.0)
+        ->and($result['config']['layers'][0]['height'])->toBe(18.0)
+        ->and($result['config']['layers'][0]['borderRadius'])->toBe(999)
+        ->and($result['config']['layers'][0]['objectFit'])->toBe('cover');
+});
+
+test('vision omits logo layer when no brand logo is detected', function () {
+    Http::fake(['vision.test/*' => Http::response(visionResponse([
+        'name' => 'No logo layout',
+        'html' => '<div class="tpl-root"><div data-part="card"><h1>{{headline}}</h1></div></div>',
+        'css' => '.tpl-root { background: transparent; }',
+        'logo' => ['detected' => false],
+    ]))]);
+
+    $result = (new TemplateDesignAnalyzer)->analyze(UploadedFile::fake()->image('reference.png', 1080, 1350));
+
+    expect($result['logo_detected'])->toBeFalse()
+        ->and($result['config'])->not->toHaveKey('layers');
+});
