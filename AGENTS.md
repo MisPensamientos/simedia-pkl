@@ -58,7 +58,7 @@ Status rinci ada di `docs/todo.md`. Dokumen itu adalah sumber kebenaran status.
 - Perbarui architecture, design, dan todo setelah putusan sesuai.
 - Tidak membuat dokumen baru tanpa perintah Product Owner.
 - Commit per fitur dengan test backend lulus, audit frontend sesuai, dan dokumen diperbarui.
-- Jangan pernah membaca, menyalin, atau meng-commit `.env`, `.env.local`, atau sesi API.
+- Agen diizinkan membaca dan memperbarui `.env` lokal milik Product Owner untuk kebutuhan konfigurasi pengembangan, namun dilarang keras meng-commit `.env`, `.env.local`, atau sesi API, serta dilarang menulis nilai rahasia ke dokumen, log, atau pesan commit.
 - Publikasi nyata hanya dengan persetujuan Product Owner.
 - Jangan menghapus test backend dan jangan mengklaim hasil tanpa menjalankan perintahnya.
 
