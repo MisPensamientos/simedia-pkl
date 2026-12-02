@@ -286,6 +286,54 @@ test('vision prompt supports split-3-band, framed-cutout, curved-wave, and prese
         return str_contains($text, 'split-3-band')
             && str_contains($text, 'framed-cutout')
             && str_contains($text, 'curved-wave-bottom')
-            && str_contains($text, 'repeating-linear-gradient');
+            && str_contains($text, 'stripes');
     });
+});
+
+test('vision decomposes every visual object into individual editable layers and refines layers', function () {
+    Http::fake(['vision.test/*' => Http::sequence()
+        ->push(visionResponse([
+            'name' => 'Kabar Tanbu Multi-Layer',
+            'layers' => [
+                ['id' => 'top-bg', 'type' => 'shape', 'name' => 'Top white header', 'x' => 0, 'y' => 0, 'width' => 100, 'height' => 37, 'shapeKind' => 'rectangle', 'background' => '#FFFFFF'],
+                ['id' => 'top-line', 'type' => 'shape', 'name' => 'Top hairline', 'x' => 0, 'y' => 6.5, 'width' => 76, 'height' => 0.4, 'shapeKind' => 'line', 'background' => '#111111'],
+                ['id' => 'orange-box', 'type' => 'shape', 'name' => 'Orange headline box', 'x' => 0, 'y' => 11, 'width' => 75, 'height' => 26, 'shapeKind' => 'rectangle', 'background' => '#F36F21'],
+                ['id' => 'stripes-left', 'type' => 'shape', 'name' => 'Left diagonal stripes', 'x' => 0, 'y' => 87, 'width' => 3.8, 'height' => 35, 'shapeKind' => 'stripes', 'background' => '#F36F21'],
+                ['id' => 'logo-1', 'type' => 'logo', 'name' => 'Brand logo', 'x' => 77.5, 'y' => 13, 'width' => 20, 'height' => 20, 'shape' => 'circle'],
+                ['id' => 'slot-headline', 'type' => 'slot', 'name' => 'Headline', 'slotKey' => 'headline', 'x' => 3, 'y' => 13.5, 'width' => 69, 'fontSize' => 34, 'fontWeight' => 800, 'color' => '#FFFFFF'],
+                ['id' => 'slot-opening', 'type' => 'slot', 'name' => 'Opening', 'slotKey' => 'opening', 'x' => 6, 'y' => 90, 'width' => 86, 'fontSize' => 22, 'fontWeight' => 600, 'color' => '#111111'],
+            ],
+        ]))
+        ->push(visionResponse([
+            'layers' => [
+                ['id' => 'wave-1', 'type' => 'shape', 'name' => 'Cyan wave', 'x' => 0, 'y' => 72, 'width' => 100, 'height' => 9, 'shapeKind' => 'wave', 'background' => '#62DDE3'],
+                ['id' => 'logo-1', 'type' => 'logo', 'name' => 'Brand logo', 'x' => 4, 'y' => 4, 'width' => 14, 'height' => 14, 'shape' => 'circle', 'src' => '/storage/media/templates/assets/keepme.png'],
+                ['id' => 'slot-headline', 'type' => 'slot', 'name' => 'Headline', 'slotKey' => 'headline', 'x' => 8, 'y' => 84, 'width' => 84, 'fontSize' => 40, 'color' => '#111111'],
+            ],
+        ])),
+    ]);
+
+    $result = (new TemplateDesignAnalyzer)->analyze(
+        UploadedFile::fake()->image('kabar-tanbu.jpg', 1080, 1350),
+        ['category' => false, 'headline' => true, 'opening' => true, 'handle' => false, 'source' => false],
+    );
+
+    expect($result['logo_detected'])->toBeTrue()
+        ->and($result['config'])->not->toHaveKey('html')
+        ->and($result['config']['layers'])->toHaveCount(7)
+        ->and($result['config']['layers'][3]['shapeKind'])->toBe('stripes')
+        ->and($result['config']['layers'][4]['type'])->toBe('logo')
+        ->and($result['config']['layers'][4]['src'])->toBe('')
+        ->and($result['config']['layers'][4]['borderRadius'])->toBe(999)
+        ->and($result['config']['slots'])->toBe(['category' => false, 'headline' => true, 'opening' => true, 'handle' => false, 'source' => false]);
+
+    $refined = (new TemplateDesignAnalyzer)->refineLayers(
+        $result['config']['layers'],
+        'Turn into cyan wave layout',
+        ['category' => false, 'headline' => true, 'opening' => false, 'handle' => false, 'source' => false],
+    );
+
+    expect($refined['layers'])->toHaveCount(3)
+        ->and($refined['layers'][0]['shapeKind'])->toBe('wave')
+        ->and($refined['layers'][1]['src'])->toBe('/storage/media/templates/assets/keepme.png');
 });

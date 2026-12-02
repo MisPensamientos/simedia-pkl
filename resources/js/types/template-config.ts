@@ -35,7 +35,7 @@ export type TemplateLayer = {
   uppercase?: boolean
   color?: string | null
 
-  shapeKind?: 'rectangle' | 'circle' | 'line'
+  shapeKind?: 'rectangle' | 'circle' | 'line' | 'stripes' | 'wave'
   background?: string | null
   borderColor?: string | null
   borderWidth?: number

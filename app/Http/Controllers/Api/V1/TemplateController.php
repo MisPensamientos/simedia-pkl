@@ -143,13 +143,26 @@ class TemplateController extends Controller
     public function refine(Request $request, TemplateDesignAnalyzer $analyzer, JobLogRecorder $recorder): JsonResponse
     {
         $validated = $request->validate([
-            'html' => ['required', 'string', 'max:24000'],
-            'css' => ['required', 'string', 'max:12000'],
+            'html' => ['sometimes', 'nullable', 'string', 'max:24000'],
+            'css' => ['sometimes', 'nullable', 'string', 'max:12000'],
+            'layers' => ['sometimes', 'nullable'],
             'instruction' => ['required', 'string', 'max:500'],
             'slots' => ['sometimes', 'nullable'],
             'role' => ['sometimes', 'nullable', 'string', Rule::in(['cover', 'content', 'cta'])],
             'file' => ['sometimes', 'nullable', 'file', 'image', 'mimes:png,jpg,jpeg,webp', 'max:10240'],
         ]);
+
+        $rawLayers = $request->input('layers');
+        if (is_string($rawLayers)) {
+            $rawLayers = json_decode($rawLayers, true);
+        }
+        $hasLayers = is_array($rawLayers) && $rawLayers !== [];
+
+        if (! $hasLayers && (! is_string($validated['html'] ?? null) || ! is_string($validated['css'] ?? null))) {
+            throw ValidationException::withMessages([
+                'layers' => 'Provide either layers or html/css to refine.',
+            ]);
+        }
 
         try {
             $role = $request->input('role');
@@ -158,14 +171,22 @@ class TemplateController extends Controller
                 $request->user()->id,
                 'Refine template AI',
                 Str::limit($validated['instruction'], 60),
-                fn () => $analyzer->refine(
-                    $validated['html'],
-                    $validated['css'],
-                    $validated['instruction'],
-                    $this->slots($request),
-                    is_string($role) ? $role : null,
-                    $referenceFile,
-                ),
+                fn () => $hasLayers
+                    ? $analyzer->refineLayers(
+                        array_values($rawLayers),
+                        $validated['instruction'],
+                        $this->slots($request),
+                        is_string($role) ? $role : null,
+                        $referenceFile,
+                    )
+                    : $analyzer->refine(
+                        (string) $validated['html'],
+                        (string) $validated['css'],
+                        $validated['instruction'],
+                        $this->slots($request),
+                        is_string($role) ? $role : null,
+                        $referenceFile,
+                    ),
             );
         } catch (\RuntimeException $exception) {
             return response()->json(['message' => $exception->getMessage()], 503);

@@ -7,13 +7,15 @@ import {
   EyeSlashIcon,
   GradientIcon,
   ImageIcon,
+  LineSegmentsIcon,
   LockSimpleIcon,
   LockSimpleOpenIcon,
   MinusIcon,
   SquareIcon,
   TextboxIcon,
   TextTIcon,
-  TrashIcon
+  TrashIcon,
+  WaveSineIcon
 } from '@phosphor-icons/react'
 
 import { useLocale } from '@/components/LocaleProvider'
@@ -34,6 +36,8 @@ const layerIcon = (layer: TemplateLayer) => {
     case 'shape':
       if (layer.shapeKind === 'circle') return <CircleIcon aria-hidden='true' className='size-3.5 shrink-0' />
       if (layer.shapeKind === 'line') return <MinusIcon aria-hidden='true' className='size-3.5 shrink-0' />
+      if (layer.shapeKind === 'stripes') return <LineSegmentsIcon aria-hidden='true' className='size-3.5 shrink-0' />
+      if (layer.shapeKind === 'wave') return <WaveSineIcon aria-hidden='true' className='size-3.5 shrink-0' />
       return <SquareIcon aria-hidden='true' className='size-3.5 shrink-0' />
   }
 }

@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 
-import { ArrowClockwiseIcon, ArrowCounterClockwiseIcon, MagicWandIcon, SpinnerGapIcon, TrashIcon, UploadSimpleIcon } from '@phosphor-icons/react'
+import { ArrowClockwiseIcon, ArrowCounterClockwiseIcon, ArrowsOutSimpleIcon, MagicWandIcon, SpinnerGapIcon, TrashIcon, UploadSimpleIcon } from '@phosphor-icons/react'
 import { router } from '@inertiajs/react'
 
 import CarouselArrow from '@/components/simedia/CarouselArrow'
 import SlideDots from '@/components/simedia/SlideDots'
+import { TemplateLayerInspector } from '@/components/simedia/templates/TemplateLayerInspector'
+import { TemplateLayerList } from '@/components/simedia/templates/TemplateLayerList'
 import { uploadTemplateLogoAsset } from '@/components/simedia/templates/TemplateLayerPalette'
 import TemplateSlide, { type TemplateRole } from '@/components/simedia/wizard/TemplateSlide'
 import { Button } from '@/components/ui/button'
@@ -19,7 +21,7 @@ import { TEMPLATE_SAMPLE_PHOTO_URL } from '@/configs/templates'
 import { contentRequest } from '@/lib/content-generation'
 import { cn } from '@/lib/utils'
 import { apiHeaders } from '@/lib/http'
-import { createLogoLayer } from '@/lib/template-layers'
+import { createLogoLayer, duplicateLayer } from '@/lib/template-layers'
 import { DEFAULT_TEXT_STYLE } from '@/lib/text-style'
 import { DEFAULT_FRAMING } from '@/lib/wizard'
 import { ROLE_SAMPLE_COPY, ROLE_SLOT_DEFINITIONS, hasRoleDesign, patchRoleTemplateConfig, resolveRoleTemplateConfig, toRoleKey } from '@/lib/template-role-config'
@@ -76,11 +78,13 @@ const upload = async (url: string, file: File, fields: Record<string, string> = 
 export const TemplateBuilderDialog = ({
   template,
   onClose,
-  onSaved
+  onSaved,
+  onOpenInWorkspace
 }: {
   template: NarviaTemplate | null
   onClose: () => void
   onSaved: () => void
+  onOpenInWorkspace?: (draft: { name: string; description: string; config: CustomTemplateConfig }) => void
 }) => {
   const { t, tText } = useLocale()
   const [name, setName] = useState(template?.name ?? t('Custom template'))
@@ -130,7 +134,10 @@ export const TemplateBuilderDialog = ({
   const activeSlotDefinitions = config.designMode === 'per-role' ? roleSlots : (Object.keys(config.slots) as (keyof CustomTemplateConfig['slots'])[]).map((key) => ({ key, label: key }))
   const hasAnyDesign = config.designMode === 'per-role'
     ? (['cover', 'content', 'cta'] as const).some((item) => hasRoleDesign(config, item))
-    : Boolean(config.html?.trim())
+    : Boolean(config.html?.trim()) || (config.layers?.length ?? 0) > 0
+  const selectedLayer = selectedLayerId !== null
+    ? (activeConfig.layers.find((item) => item.id === selectedLayerId) ?? null)
+    : null
 
   const commitConfig = useCallback((updater: (current: CustomTemplateConfig) => CustomTemplateConfig, coalesce = false) => {
     const now = Date.now()
@@ -231,6 +238,38 @@ export const TemplateBuilderDialog = ({
     }))
     setSelectedLayerId((current) => (current !== null && idSet.has(current) ? null : current))
     setSelectedLayerIds((current) => current.filter((item) => !idSet.has(item)))
+  }
+
+  const moveLayer = (id: string, direction: 'up' | 'down') => {
+    patchActive((current) => {
+      const list = current.layers ?? []
+      const index = list.findIndex((item) => item.id === id)
+      if (index === -1) return current
+      const targetIndex = direction === 'up' ? index + 1 : index - 1
+      if (targetIndex < 0 || targetIndex >= list.length) return current
+      const next = [...list]
+      const [moved] = next.splice(index, 1)
+      next.splice(targetIndex, 0, moved)
+
+      return { ...current, layers: next }
+    })
+  }
+
+  const duplicateLayerById = (id: string) => {
+    const source = activeConfig.layers.find((item) => item.id === id)
+    if (source === undefined) return
+    const copy = duplicateLayer(source)
+    patchActive((current) => {
+      const list = current.layers ?? []
+      const idx = list.findIndex((item) => item.id === id)
+
+      return {
+        ...current,
+        layers: idx === -1 ? [...list, copy] : [...list.slice(0, idx + 1), copy, ...list.slice(idx + 1)]
+      }
+    })
+    setSelectedLayerId(copy.id)
+    setSelectedLayerIds([copy.id])
   }
 
   const handleLogoUpload = async (file: File | null) => {
@@ -409,7 +448,8 @@ export const TemplateBuilderDialog = ({
   }
 
   const refine = async () => {
-    if (instruction.trim() === '' || !activeConfig.html || !activeConfig.css) {
+    const hasLayerMode = !activeConfig.html.trim() && activeConfig.layers.length > 0
+    if (instruction.trim() === '' || (!hasLayerMode && (!activeConfig.html || !activeConfig.css))) {
       setError(t('Enter an instruction and analyze a reference first.'))
 
       return
@@ -419,6 +459,41 @@ export const TemplateBuilderDialog = ({
     setError(null)
 
     try {
+      if (hasLayerMode) {
+        let nextLayers = activeConfig.layers
+        let nextSlots = activeConfig.slots
+
+        if (activeReference.file !== null) {
+          const fields: Record<string, string> = {
+            layers: JSON.stringify(activeConfig.layers),
+            instruction: instruction.trim(),
+            slots: JSON.stringify(activeConfig.slots)
+          }
+          if (config.designMode === 'per-role') fields.role = activeRoleKey
+          const data = await upload('/api/v1/templates/refine', activeReference.file, fields)
+          if (Array.isArray(data.layers)) nextLayers = data.layers as TemplateLayer[]
+          if (typeof data.slots === 'object' && data.slots !== null) nextSlots = data.slots as CustomTemplateConfig['slots']
+        } else {
+          const response = await contentRequest<{ data: { layers: TemplateLayer[]; slots: CustomTemplateConfig['slots'] } }>(
+            'POST',
+            '/api/v1/templates/refine',
+            {
+              layers: activeConfig.layers,
+              instruction: instruction.trim(),
+              slots: activeConfig.slots,
+              ...(config.designMode === 'per-role' ? { role: activeRoleKey } : {})
+            }
+          )
+          nextLayers = response.data.layers
+          nextSlots = response.data.slots
+        }
+
+        patchActive((current) => ({ ...current, layers: nextLayers, slots: nextSlots }))
+        setInstruction('')
+
+        return
+      }
+
       let html = activeConfig.html
       let css = activeConfig.css
       let slots = activeConfig.slots
@@ -500,6 +575,17 @@ export const TemplateBuilderDialog = ({
             <DialogDescription>{t('Upload a reference image, choose the input slots, then generate the overlay with AI Vision.')}</DialogDescription>
           </div>
           <div className='flex items-center gap-1.5'>
+            {onOpenInWorkspace !== undefined && hasAnyDesign ? (
+              <Button
+                type='button'
+                size='sm'
+                variant='outline'
+                onClick={() => onOpenInWorkspace({ name: name.trim() || t('Custom template'), description: description.trim(), config })}
+              >
+                <ArrowsOutSimpleIcon aria-hidden='true' />
+                {t('Full workspace')}
+              </Button>
+            ) : null}
             <Button type='button' size='sm' onClick={() => void save()} disabled={busy || name.trim() === '' || pendingLogo || (template === null && !hasAnyDesign)}>
               {busy ? <SpinnerGapIcon aria-hidden='true' className='animate-spin' /> : null}
               {t('Save template')}
@@ -566,7 +652,8 @@ export const TemplateBuilderDialog = ({
                 handle='@sample.newsroom'
                 textStyle={DEFAULT_TEXT_STYLE}
                 role={role}
-                templateEnabled={Boolean(activeConfig.html.trim()) || template !== null}
+                manualCanvas={!activeConfig.html.trim() && activeConfig.layers.length > 0}
+                templateEnabled={Boolean(activeConfig.html.trim()) || activeConfig.layers.length > 0 || template !== null}
                 showSource={activeConfig.slots.source !== false}
                 newsSource='Sumber: Kompas.com'
                 onSlotOffsetChange={(target, offset) => patchActive((current) => ({ ...current, slotOffsets: { ...current.slotOffsets, [target]: offset } }), true)}
@@ -616,7 +703,7 @@ export const TemplateBuilderDialog = ({
                 />
               </span>
             </div>
-            <p className='text-muted-foreground text-xs'>{activeConfig.html.trim() ? 'Click to edit, Shift+click / Select all to group, or use Arrow keys to nudge.' : 'Upload a reference image and click Generate template.'}</p>
+            <p className='text-muted-foreground text-xs'>{activeConfig.html.trim() || activeConfig.layers.length > 0 ? 'Click to edit, Shift+click / Select all to group, or use Arrow keys to nudge.' : 'Upload a reference image and click Generate template.'}</p>
             <div className='flex items-center gap-3 text-xs'>
               <Button type='button' size='sm' variant='ghost' onClick={() => setSamplePhoto((current) => !current)}>
                 {samplePhoto ? 'Synthetic backdrop' : 'Sample photo'}
@@ -775,6 +862,50 @@ export const TemplateBuilderDialog = ({
                 )}
                 {logoError !== null ? <p role='alert' className='text-destructive text-xs'>{logoError}</p> : null}
               </div>
+
+              {activeConfig.layers.length > 0 ? (
+                <TemplateLayerList
+                  layers={activeConfig.layers}
+                  selectedLayerIds={selectedLayerIds}
+                  onSelect={(id, shiftKey) => {
+                    setSelectedTarget(null)
+                    setSelectedTargets([])
+                    if (shiftKey) {
+                      const next = selectedLayerIds.includes(id)
+                        ? selectedLayerIds.filter((item) => item !== id)
+                        : [...selectedLayerIds, id]
+                      setSelectedLayerIds(next)
+                      setSelectedLayerId(next[next.length - 1] ?? null)
+                    } else {
+                      setSelectedLayerId(id)
+                      setSelectedLayerIds([id])
+                    }
+                  }}
+                  onMove={moveLayer}
+                  onToggleVisible={(id) => {
+                    const target = activeConfig.layers.find((item) => item.id === id)
+                    if (target !== undefined) updateLayer(id, { visible: !target.visible })
+                  }}
+                  onToggleLocked={(id) => {
+                    const target = activeConfig.layers.find((item) => item.id === id)
+                    if (target !== undefined) updateLayer(id, { locked: !target.locked })
+                  }}
+                  onDuplicate={duplicateLayerById}
+                  onDelete={(id) => deleteLayers([id])}
+                />
+              ) : null}
+
+              {selectedLayer !== null ? (
+                <div className='border-border bg-muted/30 flex flex-col gap-3 rounded-lg border p-3'>
+                  <TemplateLayerInspector
+                    layer={selectedLayer}
+                    aspect={aspect}
+                    onUpdate={(patch, coalesce) => updateLayer(selectedLayer.id, patch, coalesce)}
+                    onDuplicate={() => duplicateLayerById(selectedLayer.id)}
+                    onDelete={() => deleteLayers([selectedLayer.id])}
+                  />
+                </div>
+              ) : null}
 
               <div className='border-border flex flex-col gap-2 border-t pt-4'>
                 <div className='flex items-center justify-between gap-2'>

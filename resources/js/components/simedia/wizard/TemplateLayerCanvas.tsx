@@ -488,8 +488,8 @@ export const TemplateLayerCanvas = ({
     if (drag.handle.includes('s')) height = drag.originH + dy
     if (drag.handle.includes('n')) height = drag.originH - dy
 
-    width = clamp(width, 2, 120)
-    height = clamp(height, 0.4, 220)
+    width = clamp(width, 0.3, 120)
+    height = clamp(height, 0.3, 220)
 
     if (drag.handle.includes('w')) x = clamp(drag.originX + (drag.originW - width), -50, 150)
     if (drag.handle.includes('n')) y = clamp(drag.originY + (drag.originH - height), -50, 220)
@@ -589,6 +589,42 @@ export const TemplateLayerCanvas = ({
             : {}
 
           if (layer.type === 'shape') {
+            const fill = layer.background && layer.background !== 'transparent' ? layer.background : '#FFFFFF'
+
+            if (layer.shapeKind === 'stripes') {
+              return (
+                <div
+                  key={layer.id}
+                  data-layer-id={layer.id}
+                  data-layer-type='shape'
+                  className={interactiveClass}
+                  style={{
+                    ...boxStyle,
+                    backgroundColor: 'transparent',
+                    backgroundImage: `repeating-linear-gradient(-45deg, ${fill} 0 1.2cqw, transparent 1.2cqw 2.4cqw)`
+                  }}
+                  {...pointerHandlers}
+                />
+              )
+            }
+
+            if (layer.shapeKind === 'wave') {
+              return (
+                <div
+                  key={layer.id}
+                  data-layer-id={layer.id}
+                  data-layer-type='shape'
+                  className={interactiveClass}
+                  style={{ ...boxStyle, backgroundColor: 'transparent', overflow: 'hidden' }}
+                  {...pointerHandlers}
+                >
+                  <svg viewBox='0 0 1000 100' preserveAspectRatio='none' className='block size-full' aria-hidden='true'>
+                    <path d='M0,18 Q500,100 1000,18 L1000,100 L0,100 Z' fill={fill} />
+                  </svg>
+                </div>
+              )
+            }
+
             return (
               <div
                 key={layer.id}

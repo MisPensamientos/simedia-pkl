@@ -16,6 +16,7 @@ import { DEFAULT_TEXT_STYLE } from '@/lib/text-style'
 import { DEFAULT_FRAMING } from '@/lib/wizard'
 import AppLayout from '@/layouts/AppLayout'
 import type { NarviaTemplate } from '@/types/narvia-types'
+import type { CustomTemplateConfig } from '@/types/template-config'
 
 type TemplatesPageProps = {
   customTemplates: NarviaTemplate[]
@@ -82,6 +83,7 @@ const Templates = () => {
   const { customTemplates } = usePage<TemplatesPageProps>().props
   const [editing, setEditing] = useState<NarviaTemplate | null>(null)
   const [creatingManual, setCreatingManual] = useState(false)
+  const [manualDraft, setManualDraft] = useState<{ name: string; description: string; config: CustomTemplateConfig } | null>(null)
   const [creatingAi, setCreatingAi] = useState(false)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -102,6 +104,7 @@ const Templates = () => {
   const reload = () => {
     setEditing(null)
     setCreatingManual(false)
+    setManualDraft(null)
     setCreatingAi(false)
     router.reload({ only: ['customTemplates'] })
   }
@@ -162,9 +165,30 @@ const Templates = () => {
           )}
         </section>
 
-        {creatingManual ? <TemplateManualWorkspace template={null} onClose={() => setCreatingManual(false)} onSaved={reload} /> : null}
+        {creatingManual ? (
+          <TemplateManualWorkspace
+            template={null}
+            initialDraft={manualDraft}
+            onClose={() => {
+              setCreatingManual(false)
+              setManualDraft(null)
+            }}
+            onSaved={reload}
+          />
+        ) : null}
         {editing !== null ? <TemplateManualWorkspace template={editing} onClose={() => setEditing(null)} onSaved={reload} /> : null}
-        {creatingAi ? <TemplateBuilderDialog template={null} onClose={() => setCreatingAi(false)} onSaved={reload} /> : null}
+        {creatingAi ? (
+          <TemplateBuilderDialog
+            template={null}
+            onClose={() => setCreatingAi(false)}
+            onSaved={reload}
+            onOpenInWorkspace={(draft) => {
+              setCreatingAi(false)
+              setManualDraft(draft)
+              setCreatingManual(true)
+            }}
+          />
+        ) : null}
       </div>
     </AppLayout>
   )

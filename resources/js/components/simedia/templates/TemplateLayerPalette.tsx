@@ -5,12 +5,14 @@ import {
   GradientIcon,
   ImageIcon,
   LayoutIcon,
+  LineSegmentsIcon,
   MinusIcon,
   SpinnerGapIcon,
   SquareIcon,
   TextboxIcon,
   TextTIcon,
-  UploadSimpleIcon
+  UploadSimpleIcon,
+  WaveSineIcon
 } from '@phosphor-icons/react'
 
 import { useLocale } from '@/components/LocaleProvider'
@@ -214,6 +216,26 @@ export const TemplateLayerPalette = ({
           >
             <MinusIcon aria-hidden='true' className='size-3.5 shrink-0' />
             {t('Accent line')}
+          </Button>
+          <Button
+            type='button'
+            size='sm'
+            variant='outline'
+            onClick={() => onAddLayer(createShapeLayer('stripes'))}
+            className='h-8 justify-start gap-1.5 px-2.5 text-xs'
+          >
+            <LineSegmentsIcon aria-hidden='true' className='size-3.5 shrink-0' />
+            {t('Stripes')}
+          </Button>
+          <Button
+            type='button'
+            size='sm'
+            variant='outline'
+            onClick={() => onAddLayer(createShapeLayer('wave'))}
+            className='h-8 justify-start gap-1.5 px-2.5 text-xs'
+          >
+            <WaveSineIcon aria-hidden='true' className='size-3.5 shrink-0' />
+            {t('Curved wave')}
           </Button>
           <Button
             type='button'

@@ -83,27 +83,31 @@ const initialManualConfig = (): CustomTemplateConfig => {
 
 export const TemplateManualWorkspace = ({
   template,
+  initialDraft = null,
   onClose,
   onSaved
 }: {
   template: NarviaTemplate | null
+  initialDraft?: { name: string; description: string; config: CustomTemplateConfig } | null
   onClose: () => void
   onSaved: () => void
 }) => {
   const { t, tText } = useLocale()
-  const [name, setName] = useState(template?.name ?? t('Manual template'))
-  const [description, setDescription] = useState(template?.description ?? '')
+  const initialName = template?.name ?? initialDraft?.name ?? t('Manual template')
+  const initialDescription = template?.description ?? initialDraft?.description ?? ''
+  const [name, setName] = useState(initialName)
+  const [description, setDescription] = useState(initialDescription)
   const [history, setHistory] = useState<{
     present: CustomTemplateConfig
     past: CustomTemplateConfig[]
     future: CustomTemplateConfig[]
   }>(() => ({
-    present: template?.customConfig ?? initialManualConfig(),
+    present: template?.customConfig ?? initialDraft?.config ?? initialManualConfig(),
     past: [],
     future: []
   }))
   const config = history.present
-  const dirty = history.past.length > 0 || name !== (template?.name ?? t('Manual template')) || description !== (template?.description ?? '')
+  const dirty = history.past.length > 0 || name !== initialName || description !== initialDescription || initialDraft !== null
   const lastHistoryPush = useRef<number>(0)
 
   const [role, setRole] = useState<TemplateRole>('cover')
@@ -660,6 +664,36 @@ export const TemplateManualWorkspace = ({
                 onDuplicate={duplicateLayerById}
                 onDelete={(id) => deleteLayers([id])}
               />
+
+              {hasHtmlOverlay && availableTargets.length > 0 ? (
+                <div className='border-border flex flex-col gap-1.5 border-t pt-4'>
+                  <p className='text-xs font-semibold tracking-wide uppercase text-muted-foreground'>{t('Base template parts')}</p>
+                  <div className='flex flex-col gap-1'>
+                    {availableTargets.map((target) => {
+                      const active = selectedTargets.includes(target)
+
+                      return (
+                        <button
+                          key={target}
+                          type='button'
+                          onClick={() => {
+                            setSelectedLayerId(null)
+                            setSelectedLayerIds([])
+                            setSelectedTarget(target)
+                            setSelectedTargets([target])
+                          }}
+                          className={cn(
+                            'rounded-md border px-2.5 py-1.5 text-left text-xs capitalize transition-colors',
+                            active ? 'border-primary/50 bg-accent text-foreground font-medium' : 'border-transparent hover:bg-muted/60 text-muted-foreground'
+                          )}
+                        >
+                          {target.startsWith('ornament-') ? `Ornament ${target.replace('ornament-', '')}` : target}
+                        </button>
+                      )
+                    })}
+                  </div>
+                </div>
+              ) : null}
             </div>
           </ScrollArea>
         </aside>

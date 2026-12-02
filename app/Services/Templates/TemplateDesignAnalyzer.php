@@ -69,36 +69,58 @@ class TemplateDesignAnalyzer
             static fn (bool $on, string $key): bool => $on && ! ($config['slots'][$key] ?? false),
             ARRAY_FILTER_USE_BOTH,
         ));
-        $issues = $this->structuralIssues(
-            (string) ($config['html'] ?? ''),
-            (string) ($config['css'] ?? ''),
-            $missing,
-        );
+        $hasLayersOnly = isset($config['layers']) && is_array($config['layers']) && $config['layers'] !== [] && ! isset($config['html']);
 
-        if ($issues !== [] && isset($config['html'], $config['css'])) {
+        if ($hasLayersOnly && $missing !== []) {
             try {
-                $repaired = $this->repairWithImage($image, (string) $config['html'], (string) $config['css'], $issues, $requestedSlots, $role);
+                $repairedLayers = $this->repairLayersWithImage($image, $config['layers'], $missing, $requestedSlots, $role);
+                $repairedSlots = $this->slotsFromLayers($repairedLayers, $requestedSlots);
                 $stillMissing = array_keys(array_filter(
                     $requestedSlots ?? self::DEFAULTS['slots'],
-                    static fn (bool $on, string $key): bool => $on && ! ($repaired['slots'][$key] ?? false),
+                    static fn (bool $on, string $key): bool => $on && ! ($repairedSlots[$key] ?? false),
                     ARRAY_FILTER_USE_BOTH,
                 ));
-                $stillIssues = $this->structuralIssues($repaired['html'], $repaired['css'], $stillMissing);
 
-                if (count($stillIssues) < count($issues)) {
-                    $preservedLayers = $repaired['layers'] ?? $config['layers'] ?? null;
-                    $config = array_merge($config, $repaired);
-
-                    if (is_array($preservedLayers) && $preservedLayers !== []) {
-                        $config['layers'] = $preservedLayers;
-                    }
+                if (count($stillMissing) < count($missing)) {
+                    $config['layers'] = $repairedLayers;
+                    $config['slots'] = $repairedSlots;
                 }
             } catch (Throwable) {
                 // Keep the valid first pass when the optional repair fails.
             }
+        } elseif (! $hasLayersOnly) {
+            $issues = $this->structuralIssues(
+                (string) ($config['html'] ?? ''),
+                (string) ($config['css'] ?? ''),
+                $missing,
+            );
+
+            if ($issues !== [] && isset($config['html'], $config['css'])) {
+                try {
+                    $repaired = $this->repairWithImage($image, (string) $config['html'], (string) $config['css'], $issues, $requestedSlots, $role);
+                    $stillMissing = array_keys(array_filter(
+                        $requestedSlots ?? self::DEFAULTS['slots'],
+                        static fn (bool $on, string $key): bool => $on && ! ($repaired['slots'][$key] ?? false),
+                        ARRAY_FILTER_USE_BOTH,
+                    ));
+                    $stillIssues = $this->structuralIssues($repaired['html'], $repaired['css'], $stillMissing);
+
+                    if (count($stillIssues) < count($issues)) {
+                        $preservedLayers = $repaired['layers'] ?? $config['layers'] ?? null;
+                        $config = array_merge($config, $repaired);
+
+                        if (is_array($preservedLayers) && $preservedLayers !== []) {
+                            $config['layers'] = $preservedLayers;
+                        }
+                    }
+                } catch (Throwable) {
+                    // Keep the valid first pass when the optional repair fails.
+                }
+            }
         }
 
-        $logoDetected = isset($config['layers']) && is_array($config['layers']) && $config['layers'] !== [];
+        $logoDetected = isset($config['layers']) && is_array($config['layers'])
+            && array_any($config['layers'], static fn (mixed $layer): bool => is_array($layer) && ($layer['type'] ?? null) === 'logo');
 
         return ['name' => $name, 'config' => $config, 'logo_detected' => $logoDetected];
     }
@@ -140,6 +162,81 @@ class TemplateDesignAnalyzer
         }
 
         return false;
+    }
+
+    /**
+     * @param  list<array<string, mixed>>  $layers
+     * @param  list<string>  $missing
+     * @return list<array<string, mixed>>
+     */
+    private function repairLayersWithImage(UploadedFile $image, array $layers, array $missing, ?array $requestedSlots = null, ?string $role = null): array
+    {
+        $mime = @mime_content_type($image->getRealPath()) ?: '';
+        $missingText = implode(', ', $missing);
+        $placeholders = $this->placeholderInstruction($requestedSlots);
+        $roleGuidance = $this->roleGuidance($role);
+        $encodedLayers = json_encode($layers, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) ?: '[]';
+
+        $prompt = "Repair this multi-layer social-media template so it matches the reference image at 95%+ fidelity.\nMissing required dynamic slot layers: {$missingText}.\nAdd the missing slot layers cleanly (use hideIfEmpty: true and subtle styling if not visibly shown in the reference) while preserving every existing shape, band, line, stripe, wave, and logo layer.\n{$placeholders}\n{$roleGuidance}\nReturn ONLY JSON {\"layers\":[...]} with no markdown fences.\n\nCurrent layers:\n{$encodedLayers}";
+
+        $text = $this->requestVision(
+            prompt: $prompt,
+            mime: $mime,
+            base64Image: base64_encode((string) file_get_contents($image->getRealPath())),
+            temperature: 0.1,
+            errorContext: 'repair request',
+        );
+
+        $decoded = $this->decodeJson($text, 'The vision provider returned invalid repair JSON.');
+        $normalized = $this->normalizeLayers($decoded['layers'] ?? [], $requestedSlots);
+
+        return $normalized !== [] ? $normalized : $layers;
+    }
+
+    /**
+     * @param  list<array<string, mixed>>  $layers
+     * @param  array<string, bool>|null  $requestedSlots
+     * @return array{layers: list<array<string, mixed>>, slots: array<string, bool>}
+     */
+    public function refineLayers(array $layers, string $instruction, ?array $requestedSlots = null, ?string $role = null, ?UploadedFile $image = null): array
+    {
+        $this->assertVisionConfigured();
+
+        $mime = null;
+        $base64Image = null;
+
+        if ($image !== null) {
+            $detectedMime = @mime_content_type($image->getRealPath()) ?: '';
+            if (in_array($detectedMime, ['image/png', 'image/jpeg', 'image/webp'], true)) {
+                $mime = $detectedMime;
+                $base64Image = base64_encode((string) file_get_contents($image->getRealPath()));
+            }
+        }
+
+        $placeholders = $this->placeholderInstruction($requestedSlots);
+        $roleGuidance = $this->roleGuidance($role);
+        $encodedLayers = json_encode($layers, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) ?: '[]';
+        $prompt = "Refine this multi-layer social-media template (canvas is 100cqw wide x 125cqw tall for 4:5). Keep every visual object as an individual layer in exact z-order, keep uploaded logo src values intact, keep the photo area uncovered (transparent), and apply the operator's instruction precisely.\n{$placeholders}\n{$roleGuidance}\nReturn ONLY JSON {\"layers\":[...]} with no markdown fences.\nUser instruction: ".trim($instruction)."\n\nCurrent layers:\n{$encodedLayers}";
+
+        $text = $this->requestVision(
+            prompt: $prompt,
+            mime: $mime,
+            base64Image: $base64Image,
+            temperature: 0.15,
+            errorContext: 'request',
+        );
+
+        $decoded = $this->decodeJson($text, 'The vision provider returned invalid JSON.');
+        $nextLayers = $this->normalizeLayers($decoded['layers'] ?? [], $requestedSlots, preserveSrc: true);
+
+        if ($nextLayers === []) {
+            throw new RuntimeException('The vision provider returned no layers.');
+        }
+
+        return [
+            'layers' => $nextLayers,
+            'slots' => $this->slotsFromLayers($nextLayers, $requestedSlots),
+        ];
     }
 
     /**
@@ -365,17 +462,249 @@ class TemplateDesignAnalyzer
             'slots' => $normalizedSlots,
         ];
 
+        $layers = $this->normalizeLayers($answer['layers'] ?? null, $requestedSlots);
         $logoLayer = $this->normalizeLogoLayer($answer['logo'] ?? null);
 
-        if ($logoLayer !== null) {
-            $normalized['layers'] = [$logoLayer];
+        if ($logoLayer !== null && ! array_any($layers, static fn (array $item): bool => $item['type'] === 'logo')) {
+            $layers[] = $logoLayer;
         }
 
-        if (is_string($answer['html'] ?? null) && is_string($answer['css'] ?? null)) {
+        if ($layers !== []) {
+            $normalized['layers'] = $layers;
+        }
+
+        $hasHtml = is_string($answer['html'] ?? null) && trim($answer['html']) !== '';
+        $hasCss = is_string($answer['css'] ?? null) && trim($answer['css']) !== '';
+
+        if ($layers !== [] && ! $hasHtml) {
+            $normalized['slots'] = $this->slotsFromLayers($layers, $requestedSlots);
+
+            return $normalized;
+        }
+
+        if ($hasHtml && $hasCss) {
             return array_merge($normalized, $this->htmlConfig($answer, $requestedSlots));
         }
 
         return $normalized;
+    }
+
+    /**
+     * @param  array<string, bool>|null  $requestedSlots
+     * @return list<array<string, mixed>>
+     */
+    private function normalizeLayers(mixed $rawLayers, ?array $requestedSlots = null, bool $preserveSrc = false): array
+    {
+        if (! is_array($rawLayers)) {
+            return [];
+        }
+
+        $normalized = [];
+        $usedIds = [];
+
+        foreach (array_slice($rawLayers, 0, 40) as $index => $raw) {
+            if (! is_array($raw)) {
+                continue;
+            }
+
+            $type = is_string($raw['type'] ?? null) ? strtolower(trim($raw['type'])) : '';
+
+            if (! in_array($type, ['slot', 'logo', 'text', 'shape', 'scrim'], true)) {
+                continue;
+            }
+
+            $rawId = is_string($raw['id'] ?? null) ? preg_replace('/[^a-zA-Z0-9_-]/', '', $raw['id']) : '';
+            $baseId = is_string($rawId) && $rawId !== '' ? substr($rawId, 0, 34) : "layer-{$type}-".($index + 1);
+            $id = $baseId;
+            $suffix = 2;
+
+            while (isset($usedIds[$id])) {
+                $id = substr($baseId, 0, 34).'-'.$suffix++;
+            }
+
+            $usedIds[$id] = true;
+            $name = is_string($raw['name'] ?? null) && trim($raw['name']) !== ''
+                ? mb_substr(trim($raw['name']), 0, 60)
+                : ucfirst($type).' '.($index + 1);
+
+            $base = [
+                'id' => $id,
+                'type' => $type,
+                'name' => $name,
+                'visible' => array_key_exists('visible', $raw) ? (bool) $raw['visible'] : true,
+                'locked' => array_key_exists('locked', $raw) ? (bool) $raw['locked'] : ($type === 'scrim'),
+                'x' => $this->clampFloat($raw['x'] ?? 0, -50, 150),
+                'y' => $this->clampFloat($raw['y'] ?? 0, -50, 220),
+                'width' => $this->clampFloat($raw['width'] ?? ($type === 'scrim' ? 100 : 30), 0.3, 120),
+                'height' => array_key_exists('height', $raw) && $raw['height'] !== null
+                    ? $this->clampFloat($raw['height'], 0.3, 220)
+                    : null,
+                'rotation' => $this->clampFloat($raw['rotation'] ?? 0, -180, 180),
+                'opacity' => $this->clampFloat($raw['opacity'] ?? ($type === 'scrim' ? 90 : 100), 0, 100),
+            ];
+
+            if ($type === 'scrim') {
+                $dir = is_string($raw['scrimDirection'] ?? null) && in_array($raw['scrimDirection'], ['bottom', 'top', 'full'], true)
+                    ? $raw['scrimDirection']
+                    : 'bottom';
+
+                $normalized[] = array_merge($base, [
+                    'x' => 0.0,
+                    'y' => 0.0,
+                    'width' => 100.0,
+                    'height' => null,
+                    'scrimDirection' => $dir,
+                    'scrimColor' => $this->normalizeHexOrTransparent($raw['scrimColor'] ?? null, '#000000'),
+                    'scrimCoverage' => $this->clampFloat($raw['scrimCoverage'] ?? 75, 20, 100),
+                ]);
+
+                continue;
+            }
+
+            if ($type === 'shape') {
+                $kind = is_string($raw['shapeKind'] ?? null) && in_array(strtolower($raw['shapeKind']), ['rectangle', 'circle', 'line', 'stripes', 'wave'], true)
+                    ? strtolower($raw['shapeKind'])
+                    : 'rectangle';
+
+                $height = $base['height'] ?? match ($kind) {
+                    'line' => 0.5,
+                    'wave' => 8.0,
+                    'circle' => $base['width'],
+                    default => 20.0,
+                };
+
+                $normalized[] = array_merge($base, [
+                    'height' => $height,
+                    'shapeKind' => $kind,
+                    'background' => $this->normalizeHexOrTransparent($raw['background'] ?? null, '#FFFFFF'),
+                    'borderColor' => $this->normalizeHexOrTransparent($raw['borderColor'] ?? null, 'transparent'),
+                    'borderWidth' => $this->clampFloat($raw['borderWidth'] ?? 0, 0, 24),
+                    'borderRadius' => $kind === 'circle' ? 999 : $this->clampFloat($raw['borderRadius'] ?? 0, 0, 999),
+                ]);
+
+                continue;
+            }
+
+            if ($type === 'logo') {
+                $shape = is_string($raw['shape'] ?? null) ? strtolower(trim($raw['shape'])) : null;
+                $borderRadius = $shape === 'circle'
+                    ? 999
+                    : ($shape === 'rounded' ? 24 : $this->clampFloat($raw['borderRadius'] ?? 0, 0, 999));
+                $objectFit = is_string($raw['objectFit'] ?? null) && in_array($raw['objectFit'], ['contain', 'cover'], true)
+                    ? $raw['objectFit']
+                    : ($borderRadius >= 900 ? 'cover' : 'contain');
+                $src = $preserveSrc && is_string($raw['src'] ?? null) && str_starts_with($raw['src'], '/storage/media/templates/')
+                    ? $raw['src']
+                    : '';
+
+                $normalized[] = array_merge($base, [
+                    'height' => $borderRadius >= 900 ? $base['width'] : ($base['height'] ?? $base['width']),
+                    'src' => $src,
+                    'objectFit' => $objectFit,
+                    'lockAspectRatio' => array_key_exists('lockAspectRatio', $raw) ? (bool) $raw['lockAspectRatio'] : true,
+                    'naturalWidth' => is_int($raw['naturalWidth'] ?? null) ? $raw['naturalWidth'] : null,
+                    'naturalHeight' => is_int($raw['naturalHeight'] ?? null) ? $raw['naturalHeight'] : null,
+                    'background' => $this->normalizeHexOrTransparent($raw['background'] ?? null, 'transparent'),
+                    'borderColor' => $this->normalizeHexOrTransparent($raw['borderColor'] ?? null, 'transparent'),
+                    'borderWidth' => $this->clampFloat($raw['borderWidth'] ?? 0, 0, 24),
+                    'borderRadius' => $borderRadius,
+                    'paddingX' => $this->clampFloat($raw['paddingX'] ?? 0, 0, 20),
+                    'paddingY' => $this->clampFloat($raw['paddingY'] ?? 0, 0, 20),
+                ]);
+
+                continue;
+            }
+
+            // slot or text
+            $fontWeightRaw = is_numeric($raw['fontWeight'] ?? null) ? (int) $raw['fontWeight'] : 700;
+            $fontWeight = match (true) {
+                $fontWeightRaw >= 750 => 800,
+                $fontWeightRaw >= 650 => 700,
+                $fontWeightRaw >= 550 => 600,
+                $fontWeightRaw >= 450 => 500,
+                default => 400,
+            };
+            $textAlign = is_string($raw['textAlign'] ?? null) && in_array($raw['textAlign'], ['left', 'center', 'right', 'justify'], true)
+                ? $raw['textAlign']
+                : 'left';
+
+            $typography = [
+                'height' => null,
+                'fontSize' => $this->clampFloat($raw['fontSize'] ?? 32, 1, 500),
+                'fontWeight' => $fontWeight,
+                'textAlign' => $textAlign,
+                'lineHeight' => $this->clampFloat($raw['lineHeight'] ?? 1.2, 0.8, 2.4),
+                'letterSpacing' => $this->clampFloat($raw['letterSpacing'] ?? 0, -0.1, 0.4),
+                'uppercase' => (bool) ($raw['uppercase'] ?? false),
+                'color' => $this->normalizeHexOrTransparent($raw['color'] ?? null, '#FFFFFF'),
+                'background' => $this->normalizeHexOrTransparent($raw['background'] ?? null, 'transparent'),
+                'borderColor' => $this->normalizeHexOrTransparent($raw['borderColor'] ?? null, 'transparent'),
+                'borderWidth' => $this->clampFloat($raw['borderWidth'] ?? 0, 0, 24),
+                'borderRadius' => $this->clampFloat($raw['borderRadius'] ?? 0, 0, 999),
+                'paddingX' => $this->clampFloat($raw['paddingX'] ?? 0, 0, 20),
+                'paddingY' => $this->clampFloat($raw['paddingY'] ?? 0, 0, 20),
+            ];
+
+            if ($type === 'slot') {
+                $slotKey = is_string($raw['slotKey'] ?? null) ? strtolower(trim($raw['slotKey'])) : '';
+
+                if (! in_array($slotKey, ['category', 'headline', 'opening', 'handle', 'source'], true)) {
+                    continue;
+                }
+
+                if ($requestedSlots !== null && ($requestedSlots[$slotKey] ?? true) === false) {
+                    continue;
+                }
+
+                $normalized[] = array_merge($base, $typography, [
+                    'slotKey' => $slotKey,
+                    'hideIfEmpty' => array_key_exists('hideIfEmpty', $raw) ? (bool) $raw['hideIfEmpty'] : ($slotKey !== 'headline'),
+                ]);
+
+                continue;
+            }
+
+            $text = is_string($raw['text'] ?? null) ? mb_substr(trim($raw['text']), 0, 500) : '';
+            if ($text === '') {
+                continue;
+            }
+
+            $normalized[] = array_merge($base, $typography, [
+                'text' => $text,
+            ]);
+        }
+
+        return $normalized;
+    }
+
+    /**
+     * @param  list<array<string, mixed>>  $layers
+     * @param  array<string, bool>|null  $requestedSlots
+     * @return array{category: bool, headline: bool, opening: bool, handle: bool, source: bool}
+     */
+    private function slotsFromLayers(array $layers, ?array $requestedSlots = null): array
+    {
+        $found = ['category' => false, 'headline' => false, 'opening' => false, 'handle' => false, 'source' => false];
+
+        foreach ($layers as $layer) {
+            if (($layer['type'] ?? null) === 'slot' && ($layer['visible'] ?? true) === true) {
+                $key = $layer['slotKey'] ?? null;
+                if (is_string($key) && array_key_exists($key, $found)) {
+                    $found[$key] = ($requestedSlots[$key] ?? true);
+                }
+            }
+        }
+
+        return $found;
+    }
+
+    private function normalizeHexOrTransparent(mixed $value, string $fallback): string
+    {
+        if (is_string($value) && preg_match('/^(?:#[0-9a-fA-F]{3}|#[0-9a-fA-F]{6}|#[0-9a-fA-F]{8}|transparent)$/', trim($value)) === 1) {
+            return trim($value);
+        }
+
+        return $fallback;
     }
 
     /**
@@ -486,68 +815,70 @@ class TemplateDesignAnalyzer
 
         return <<<PROMPT
 You are a pixel-precision social-media newsroom template engineer.
-Your goal is to reconstruct the uploaded reference image as a reusable HTML + CSS overlay that matches the reference at 95%+ visual fidelity while keeping the photo area transparent so any operator photo can sit behind it.
+Your job is to decompose the uploaded reference image into a COMPLETE, EDITABLE MULTI-LAYER template where EVERY SINGLE VISUAL OBJECT is its own separate layer in the "layers" array — matching the reference at 95%+ visual fidelity while leaving the photo window uncovered (transparent) so any photo sits cleanly behind the layers.
+
+Do NOT emit monolithic HTML/CSS (`tpl-root` or `data-part=` blobs). Decompose EVERY visual object into individual objects in `"layers"` in bottom-to-top z-order!
+
+Canvas coordinate system (4:5 portrait reference):
+- Width = 100 cqw (x from 0 to 100), Height = 125 cqw (y from 0 to 125).
+- 1 cqw = 10.8px on a 1080×1350px export.
+- fontSize is in pt on a 1080px canvas: bold headlines are typically 28–56 pt, body/opening paragraphs 18–26 pt, handles/sources/badges 14–22 pt.
+- borderRadius is in px at 1080px (0 = sharp, 16–36 = rounded card, 999 = full pill/circle).
 
 Return ONLY valid JSON with no markdown fences:
 {
   "name": "short template name",
   "analysis": {
     "archetype": "split-3-band | top-card-bottom-photo | bottom-panel | curved-wave-bottom | floating-card | framed-cutout | notebook-frame",
-    "photoWindow": { "topPct": 0, "bottomPct": 60, "leftPct": 0, "rightPct": 100 },
-    "palette": ["#HEX1", "#HEX2", "#HEX3"],
-    "decorations": ["list every geometric stripe, hairline, accent square, curve, border, or shadow seen"]
+    "photoWindow": { "topCqw": 0, "bottomCqw": 75, "leftCqw": 0, "rightCqw": 100 },
+    "palette": ["#HEX1", "#HEX2", "#HEX3"]
   },
-  "html": "...",
-  "css": "...",
-  "logo": {
-    "detected": false
-  }
+  "layers": [
+    ...every visual object from back (lowest z-index) to front (highest z-index)...
+  ]
 }
 
-STEP 1 — MEASURE THE REFERENCE BEFORE CODING (put exact observations in "analysis"):
-- Identify the EXACT macro layout archetype. NEVER force a bottom-only card if the reference puts the headline at the top, splits into 3 bands, uses a 4-sided frame, or uses a curved wave!
-- Measure exact band proportions (% of canvas height/width) and exact photo window position:
-  A) "split-3-band" (e.g. colored top headline block + top-right white logo cell, middle full-width transparent photo, bottom white body panel with accent bars/stripes):
-     Use `.tpl-root { position:absolute; inset:0; width:100%; height:100%; display:grid; grid-template-rows: <top%> <photo%> <bottom%>; background:transparent; }`.
-     Keep the middle photo row `background: transparent` with ZERO fill!
-     Build the top band and bottom band with exact sub-grids/flex columns, exact hex colors, thin accent hairlines, overlapping corner accent squares, diagonal hatched stripe bars (`repeating-linear-gradient(-45deg, #COLOR 0 1.2cqw, transparent 1.2cqw 2.4cqw)`), and full-width bottom accent strips.
-  B) "framed-cutout" (e.g. solid/textured colored outer frame on all 4 sides around a rectangular or rounded inner photo window, with header above and headline/handle below):
-     NEVER paint a solid background over the photo cutout! Build it as a 3-row CSS Grid where the middle row is a 3-column grid (`<left-rail> 1fr <right-rail>`): left rail, right rail, top header, and bottom footer carry the solid frame color, while the center photo window cell is `background: transparent`! For a rounded white card with a photo cutout inside a colored outer frame, use top/bottom/left/right opaque panels around the transparent photo window.
-  C) "top-card-bottom-photo" (e.g. rounded white notification/header sheet at top with logo left + rounded headline box right, transparent photo filling lower ~70%):
-     Use `.tpl-root` flex-column `justify-content: flex-start`, solid top sheet with exact rounded corners/shadow/close badge, and transparent photo area below (`flex: 1; background: transparent`).
-  D) "curved-wave-bottom" (e.g. transparent upper photo + smooth curved/wavy divider flowing seamlessly into a solid colored bottom panel):
-     Use `.tpl-root` flex-column `justify-content: flex-end`. Put a transparent spacer (`flex: 1; background: transparent`), then an inline `<svg class="tpl-wave" viewBox="0 0 1000 90" preserveAspectRatio="none"><path d="M0,20 Q500,90 1000,20 L1000,90 L0,90 Z" fill="#EXACT_HEX"/></svg>` styled `display:block; width:100%; height:7cqw; margin-bottom:-1px;` sitting flush directly above the solid bottom panel with the exact same `#EXACT_HEX` fill.
-  E) "bottom-panel" or "floating-card" (e.g. upper photo + clean solid white bottom panel with accent underline, OR full photo + floating cream/colored card near bottom + optional thin outer frame border):
-     Keep the photo area transparent; match exact card fill, border-radius, drop shadow, thin edge borders, and accent lines.
-  F) "notebook-frame" (e.g. white page card with spiral rings along the left edge via inline SVG, inner transparent photo window, bottom headline inside the page):
-     Build the page frame with opaque borders/header/footer surrounding a transparent inner photo window, and draw clean repeating spiral rings in an inline `<svg>`.
+ALLOWED LAYER OBJECT SCHEMAS:
+1. Gradient overlay ("type": "scrim") — ONLY if the reference darkens/tints the photo:
+   {"id":"scrim-1","type":"scrim","name":"Bottom gradient","visible":true,"locked":true,"x":0,"y":0,"width":100,"height":null,"opacity":85,"scrimDirection":"bottom|top|full","scrimColor":"#000000","scrimCoverage":70}
 
-STEP 2 — PIXEL-FAITHFUL CSS & TYPOGRAPHY RULES:
-1. Root contract: wrap everything in `<div class="tpl-root">` with `position:absolute; inset:0; width:100%; height:100%; box-sizing:border-box; overflow:hidden; background:transparent;`. NEVER put a solid fill on `.simedia-tpl-overlay` or `.tpl-root`.
-2. Editable hooks: add `data-part="panel"` on major colored bands/headers/footers, `data-part="card"` on headline/body cards, and `data-part="ornament"` on decorative accent squares/bars/stripes so operators can fine-tune them in the editor.
-3. Exact colors: sample the true dominant hex colors from the reference (vivid oranges, teals, cyans, warm creams, crisp whites, deep blacks/charcoals). Do NOT mute or replace them with default green/blue.
-4. Exact typography in `cqw` (canvas is 1080px wide, so `1cqw = 10.8px`):
-   - Headline: match exact placement (top or bottom!), alignment (left/center), weight (`700`/`800`/`900`), uppercase vs sentence case, color, line-height (`1.08–1.22`), and size (`~4.2cqw–5.8cqw * var(--simedia-headline-scale, 1)`).
-   - Opening/body paragraph: match exact placement (e.g. bottom white band in 3-band splits!), weight (`500`/`600`), color, line-height (`1.38–1.5`), and size (`~2.4cqw–3.0cqw * var(--simedia-body-scale, 1)`).
-   - Handle / Source / Category: match exact visible position, casing, and color.
-   - NEVER use `px` or `rem` for layout/font sizes; use `cqw` and `%` so 4:5, 1:1, and 9:16 scale cleanly.
-5. Safe elements only: `div, span, p, h1-h3, header, footer, section, article, main, svg, g, path, rect, circle, polygon, line, polyline, ellipse, defs, linearGradient, stop`. Wrap each placeholder in its own element, add `data-hide-if-empty="true"` on optional slots, never put `pointer-events:none` on text slots, and never use `script`, `img`, `@import`, or `url(http...)`.
+2. Shape / Panel / Band / Card / Frame Rail / Hairline / Accent Square / Stripes / Curved Wave ("type": "shape"):
+   {"id":"panel-top","type":"shape","name":"Top white header","visible":true,"locked":false,"x":0,"y":0,"width":100,"height":37,"rotation":0,"opacity":100,"shapeKind":"rectangle|circle|line|stripes|wave","background":"#FFFFFF","borderColor":"transparent","borderWidth":0,"borderRadius":0}
+   - "rectangle": solid bands, colored headline blocks, floating cards, frame rails (top/bottom/left/right), bottom footer strips, corner accent squares.
+   - "circle": circular badges or dots.
+   - "line": thin horizontal (`height: 0.4`) or vertical (`width: 0.4`) hairline rules.
+   - "stripes": diagonal hatched stripe bars (e.g. vertical orange-and-white diagonal stripe bar along a panel edge).
+   - "wave": smooth curved wave transition sitting flush on top of a colored bottom panel (`height: 7–10`, exact same `background` hex as the bottom panel directly below it).
 
-STEP 3 — BRAND LOGO DETECTION (CRITICAL):
-- Inspect the entire reference image for ANY publisher/media logo, emblem, mascot, corner badge, or brand mark (circular, rounded-square, square, or transparent cutout — at a corner, inside a white header cell, or overlapping a panel edge).
-- If a brand logo exists:
-  1. DO NOT draw, write, or fake that reference's brand logo, mascot, or brand title inside the HTML/CSS! Leave its exact slot/cell clean and empty (e.g. keep the top-right white cell empty in a 3-band split).
-  2. Report its EXACT bounding box on a `100cqw` wide × `125cqw` tall (4:5) canvas:
-     `"logo": {"detected": true, "x": <0..95>, "y": <0..120>, "width": <8..35>, "height": <6..35>, "shape": "original"|"rounded"|"circle", "objectFit": "contain"|"cover", "background": "transparent"|"#hex"}`
-     - Use `"shape": "circle"` and `"objectFit": "cover"` when the reference shows a circular logo badge.
-     - Use `"shape": "rounded"` when the reference shows a rounded-square app-icon logo.
-     - Use `"shape": "original"` and `"objectFit": "contain"` for transparent/freeform or rectangular logos.
-- If NO brand logo exists, return `"logo": {"detected": false}`.
+3. Brand Logo ("type": "logo") — REQUIRED whenever ANY publisher/media logo, emblem, mascot, or corner badge appears in the reference:
+   {"id":"logo-1","type":"logo","name":"Brand logo","visible":true,"locked":false,"x":77.5,"y":13,"width":20,"height":20,"rotation":0,"opacity":100,"src":"","objectFit":"cover|contain","shape":"circle|rounded|original","background":"transparent","borderRadius":999}
+   - ALWAYS leave `"src": ""` (the operator will upload their own brand logo into this exact slot!).
+   - NEVER recreate the reference's brand logo or brand name as a "text" layer!
+   - Use `"shape": "circle"` + `"borderRadius": 999` + `"objectFit": "cover"` for circular logos; `"shape": "rounded"` + `"borderRadius": 24` for rounded-square logos; `"shape": "original"` + `"objectFit": "contain"` for transparent/freeform logos.
 
-STEP 4 — SLOT DISCIPLINE:
+4. Dynamic Content Slot ("type": "slot") — bound to live post copy (`slotKey`: "category" | "headline" | "opening" | "handle" | "source"):
+   {"id":"slot-headline","type":"slot","name":"Headline","visible":true,"locked":false,"x":4,"y":13,"width":68,"height":null,"rotation":0,"opacity":100,"slotKey":"headline","hideIfEmpty":false,"fontSize":34,"fontWeight":800,"textAlign":"left|center|right|justify","lineHeight":1.15,"letterSpacing":0,"uppercase":true,"color":"#FFFFFF","background":"transparent","borderColor":"transparent","borderWidth":0,"borderRadius":0,"paddingX":0,"paddingY":0}
+
+5. Static Text ("type": "text") — ONLY for fixed non-brand UI labels (e.g. "GESER →", "BREAKING", "Simpan & Bagikan"):
+   {"id":"text-1","type":"text","name":"Swipe label","visible":true,"locked":false,"x":70,"y":115,"width":24,"height":null,"rotation":0,"opacity":100,"text":"GESER →","fontSize":18,"fontWeight":700,"textAlign":"center","lineHeight":1.1,"letterSpacing":0.04,"uppercase":false,"color":"#FFFFFF","background":"#10B981","borderRadius":999,"paddingX":2,"paddingY":1}
+
+EXACT MULTI-LAYER RECIPES FOR REAL NEWSROOM ARCHETYPES:
+- "split-3-band" (e.g. top white header + horizontal black hairline + orange accent square + left orange headline panel + right white logo area, middle transparent photo window y:37..87, bottom white body panel + left diagonal orange "stripes" bar + right vertical black "line" + right orange accent square + bottom orange footer strip):
+  Emit EACH of those ~10–12 objects as its own layer! Leave the middle photo band (y:37..87) completely empty so the photo shines through!
+- "framed-cutout" (e.g. teal/paper 4-sided frame around a middle photo cutout):
+  NEVER put one giant opaque rectangle covering the center! Emit 4 separate frame rail layers (Top header band, Bottom footer band, Left rail, Right rail) leaving the center photo window 100% open!
+- "curved-wave-bottom" (e.g. upper photo + circular logo top-left + curved cyan wave + solid cyan bottom panel + centered headline + handle):
+  Emit: 1) Bottom solid panel rectangle (`y:80, height:45`), 2) Curved `"wave"` shape (`y:72, height:9`, overlapping 1cqw so there is zero gap), 3) Circular `"logo"` top-left, 4) `"headline"` slot, 5) `"handle"` slot!
+- "top-card-bottom-photo" (e.g. rounded white top card + rounded-square logo left + soft-gray rounded headline box right + photo below):
+  Emit: 1) White rounded top card rectangle (`y:0..34`), 2) Soft-gray rounded headline card rectangle (`x:25, y:10, width:71, height:20, borderRadius:22`), 3) Rounded `"logo"` (`x:3, y:10, width:19, height:19, shape:"rounded"`), 4) `"headline"` slot inside the gray box!
+- "bottom-panel" / "floating-card":
+  Emit exact background panel/card rectangle, any colored accent line/bar underneath, thin outer edge border strips if present, logo layer, and text slots!
+
+CRITICAL RULES:
+- Sample the EXACT hex colors from the reference (vivid oranges, cyans, teals, creams, blacks, whites).
+- Every separate visual element MUST be its own layer with a clear descriptive name (e.g., "Top white header", "Orange headline box", "Top hairline", "Top accent square", "Left diagonal stripes", "Bottom white panel", "Bottom orange bar", "Brand logo", "Headline", "Opening text").
 - {$placeholders}
-- Place every slot that is VISIBLY present in the reference in its exact reference position and style.
-- If an enabled placeholder is NOT visibly present in the reference image, still include it in the HTML with `data-hide-if-empty="true"` in a discreet, low-footprint corner/margin (small `1.6cqw` text, transparent background) — NEVER invent loud colored pills, extra footer bars, or boxes that are not in the reference image!
+- Place every slot visibly present in the reference at its exact position and style. For any enabled slot NOT visibly shown in the reference, either include it discreetly (`fontSize: 14`, `opacity: 80`, `hideIfEmpty: true`, transparent background) or place it cleanly in an unobtrusive margin — NEVER invent loud boxes or pills not present in the reference!
 {$roleGuidance}
 PROMPT;
     }

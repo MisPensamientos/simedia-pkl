@@ -225,7 +225,7 @@ export const createTextLayer = (text = 'GESER →'): TemplateLayer => ({
   paddingY: 1.1
 })
 
-export const createShapeLayer = (shapeKind: 'rectangle' | 'circle' | 'line' = 'rectangle'): TemplateLayer => {
+export const createShapeLayer = (shapeKind: 'rectangle' | 'circle' | 'line' | 'stripes' | 'wave' = 'rectangle'): TemplateLayer => {
   if (shapeKind === 'line') {
     return {
       id: createLayerId('line'),
@@ -236,7 +236,7 @@ export const createShapeLayer = (shapeKind: 'rectangle' | 'circle' | 'line' = 'r
       x: 7,
       y: 71,
       width: 18,
-      height: 0.9,
+      height: 0.6,
       rotation: 0,
       opacity: 100,
       shapeKind: 'line',
@@ -244,6 +244,48 @@ export const createShapeLayer = (shapeKind: 'rectangle' | 'circle' | 'line' = 'r
       borderColor: 'transparent',
       borderWidth: 0,
       borderRadius: 999
+    }
+  }
+
+  if (shapeKind === 'stripes') {
+    return {
+      id: createLayerId('stripes'),
+      type: 'shape',
+      name: 'Diagonal stripes',
+      visible: true,
+      locked: false,
+      x: 0,
+      y: 87,
+      width: 4,
+      height: 35,
+      rotation: 0,
+      opacity: 100,
+      shapeKind: 'stripes',
+      background: '#F36F21',
+      borderColor: 'transparent',
+      borderWidth: 0,
+      borderRadius: 0
+    }
+  }
+
+  if (shapeKind === 'wave') {
+    return {
+      id: createLayerId('wave'),
+      type: 'shape',
+      name: 'Curved wave',
+      visible: true,
+      locked: false,
+      x: 0,
+      y: 72,
+      width: 100,
+      height: 9,
+      rotation: 0,
+      opacity: 100,
+      shapeKind: 'wave',
+      background: '#62DDE3',
+      borderColor: 'transparent',
+      borderWidth: 0,
+      borderRadius: 0
     }
   }
 

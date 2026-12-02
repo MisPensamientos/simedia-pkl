@@ -448,13 +448,13 @@ export const TemplateLayerInspector = ({
               <Input
                 type='number'
                 step={0.5}
-                min={2}
+                min={0.3}
                 max={120}
                 value={layer.width}
                 onChange={(event) => {
                   const val = Number(event.target.value)
                   if (!Number.isFinite(val)) return
-                  const width = Math.max(2, Math.min(120, val))
+                  const width = Math.max(0.3, Math.min(120, val))
                   if (layer.type === 'logo' && layer.lockAspectRatio !== false && layer.naturalWidth && layer.naturalHeight) {
                     const height = Math.round(Math.max(2, Math.min(180, width * (layer.naturalHeight / layer.naturalWidth))) * 10) / 10
                     onUpdate({ width, height }, true)
@@ -470,7 +470,7 @@ export const TemplateLayerInspector = ({
               <Input
                 type='number'
                 step={0.5}
-                min={0.4}
+                min={0.3}
                 max={220}
                 placeholder='auto'
                 value={layer.height ?? ''}
@@ -480,7 +480,7 @@ export const TemplateLayerInspector = ({
                     return
                   }
                   const val = Number(event.target.value)
-                  if (Number.isFinite(val)) onUpdate({ height: Math.max(0.4, Math.min(220, val)) }, true)
+                  if (Number.isFinite(val)) onUpdate({ height: Math.max(0.3, Math.min(220, val)) }, true)
                 }}
                 className='h-8 font-mono text-xs tabular-nums'
               />
@@ -643,7 +643,7 @@ export const TemplateLayerInspector = ({
         <div className='border-border flex flex-col gap-2.5 border-t pt-3'>
           <p className='text-xs font-semibold tracking-wide uppercase text-muted-foreground'>{t('Shape')}</p>
           <div className='grid grid-cols-3 gap-1 rounded-lg bg-muted p-1'>
-            {(['rectangle', 'circle', 'line'] as const).map((kind) => (
+            {(['rectangle', 'circle', 'line', 'stripes', 'wave'] as const).map((kind) => (
               <Button
                 key={kind}
                 type='button'
@@ -652,12 +652,18 @@ export const TemplateLayerInspector = ({
                 onClick={() =>
                   onUpdate({
                     shapeKind: kind,
-                    ...(kind === 'line' ? { height: 0.9 } : kind === 'circle' ? { height: layer.width } : {})
+                    ...(kind === 'line'
+                      ? { height: 0.5 }
+                      : kind === 'circle'
+                        ? { height: layer.width }
+                        : kind === 'wave'
+                          ? { width: 100, height: 9 }
+                          : {})
                   })
                 }
                 className='capitalize'
               >
-                {tText(kind === 'rectangle' ? 'Box' : kind === 'circle' ? 'Circle' : 'Line')}
+                {tText(kind === 'rectangle' ? 'Box' : kind === 'circle' ? 'Circle' : kind === 'line' ? 'Line' : kind === 'stripes' ? 'Stripes' : 'Wave')}
               </Button>
             ))}
           </div>

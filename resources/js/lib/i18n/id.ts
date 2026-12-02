@@ -871,5 +871,10 @@ export const idDictionary = {
   'Remove logo slot': 'Hapus slot logo',
   'Optional: place your own logo on top of the generated layout.':
     'Opsional: pasang logo merek kamu di atas tata letak hasil AI.',
+  Stripes: 'Garis miring',
+  'Curved wave': 'Gelombang',
+  Wave: 'Gelombang',
+  'Full workspace': 'Ruang kerja penuh',
+  'Base template parts': 'Bagian templat dasar',
   Reset: 'Atur ulang'
 } as const
