@@ -247,3 +247,45 @@ test('vision omits logo layer when no brand logo is detected', function () {
     expect($result['logo_detected'])->toBeFalse()
         ->and($result['config'])->not->toHaveKey('layers');
 });
+
+test('vision prompt supports split-3-band, framed-cutout, curved-wave, and preserves logo layer during self-repair', function () {
+    Http::fake(['vision.test/*' => Http::sequence()
+        ->push(visionResponse([
+            'name' => 'Kabar Tanbu 3-Band',
+            'analysis' => [
+                'archetype' => 'split-3-band',
+                'photoWindow' => ['topPct' => 30, 'bottomPct' => 70, 'leftPct' => 0, 'rightPct' => 100],
+            ],
+            'html' => '<div class="tpl-root"><div data-part="panel"><p>{{opening}}</p></div></div>',
+            'css' => '.tpl-root { display: grid; grid-template-rows: 30% 40% 30%; background: transparent; }',
+            'logo' => [
+                'detected' => true,
+                'x' => 77,
+                'y' => 12,
+                'width' => 20,
+                'height' => 20,
+                'shape' => 'circle',
+            ],
+        ]))
+        ->push(visionResponse([
+            'html' => '<div class="tpl-root"><div data-part="panel"><h1>{{headline}}</h1></div><div class="photo-slot"></div><div data-part="card"><p>{{opening}}</p><span>{{category}}</span><span>{{handle}}</span><span>{{source}}</span></div></div>',
+            'css' => '.tpl-root { display: grid; grid-template-rows: 30% 40% 30%; background: transparent; } .photo-slot { background: transparent; }',
+        ])),
+    ]);
+
+    $result = (new TemplateDesignAnalyzer)->analyze(UploadedFile::fake()->image('kabar-tanbu.jpg', 1080, 1350));
+
+    expect($result['logo_detected'])->toBeTrue()
+        ->and($result['config']['layers'])->toHaveCount(1)
+        ->and($result['config']['layers'][0]['x'])->toBe(77.0)
+        ->and($result['config']['html'])->toContain('{{headline}}');
+
+    Http::assertSent(function ($request) {
+        $text = (string) data_get($request->data(), 'messages.0.content.0.text', '');
+
+        return str_contains($text, 'split-3-band')
+            && str_contains($text, 'framed-cutout')
+            && str_contains($text, 'curved-wave-bottom')
+            && str_contains($text, 'repeating-linear-gradient');
+    });
+});

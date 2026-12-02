@@ -148,11 +148,25 @@ class TemplateController extends Controller
             'instruction' => ['required', 'string', 'max:500'],
             'slots' => ['sometimes', 'nullable'],
             'role' => ['sometimes', 'nullable', 'string', Rule::in(['cover', 'content', 'cta'])],
+            'file' => ['sometimes', 'nullable', 'file', 'image', 'mimes:png,jpg,jpeg,webp', 'max:10240'],
         ]);
 
         try {
             $role = $request->input('role');
-            $result = $recorder->recordSync($request->user()->id, 'Refine template AI', Str::limit($validated['instruction'], 60), fn () => $analyzer->refine($validated['html'], $validated['css'], $validated['instruction'], $this->slots($request), is_string($role) ? $role : null));
+            $referenceFile = $request->file('file');
+            $result = $recorder->recordSync(
+                $request->user()->id,
+                'Refine template AI',
+                Str::limit($validated['instruction'], 60),
+                fn () => $analyzer->refine(
+                    $validated['html'],
+                    $validated['css'],
+                    $validated['instruction'],
+                    $this->slots($request),
+                    is_string($role) ? $role : null,
+                    $referenceFile,
+                ),
+            );
         } catch (\RuntimeException $exception) {
             return response()->json(['message' => $exception->getMessage()], 503);
         }

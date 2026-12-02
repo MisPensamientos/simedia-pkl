@@ -53,3 +53,12 @@ test('a duplicate overlay wrapper is unwrapped', function () {
     expect($html)->toContain('<h1>Title</h1>')
         ->and($html)->not->toContain('simedia-tpl-overlay');
 });
+
+test('svg wave preserveAspectRatio and gradient definitions survive sanitization', function () {
+    $html = '<svg viewBox="0 0 1000 90" preserveAspectRatio="none"><defs><linearGradient id="g1"><stop offset="0%" stop-color="#62DDE3" stop-opacity="1" /></linearGradient></defs><path d="M0,20 Q500,90 1000,20 L1000,90 L0,90 Z" fill="url(#g1)" /></svg>';
+    $clean = (new TemplateHtmlSanitizer)->sanitizeHtml($html);
+
+    expect($clean)->toContain('preserveaspectratio="none"')
+        ->and($clean)->toContain('<lineargradient id="g1">')
+        ->and($clean)->toContain('stop-color="#62DDE3"');
+});

@@ -419,18 +419,42 @@ export const TemplateBuilderDialog = ({
     setError(null)
 
     try {
-      const response = await contentRequest<{ data: { html: string; css: string; slots: CustomTemplateConfig['slots'] } }>(
-        'POST',
-        '/api/v1/templates/refine',
-        {
+      let html = activeConfig.html
+      let css = activeConfig.css
+      let slots = activeConfig.slots
+
+      if (activeReference.file !== null) {
+        const fields: Record<string, string> = {
           html: activeConfig.html,
           css: activeConfig.css,
           instruction: instruction.trim(),
-          slots: activeConfig.slots,
-          ...(config.designMode === 'per-role' ? { role: activeRoleKey } : {})
+          slots: JSON.stringify(activeConfig.slots)
         }
-      )
-      patchActive((current) => ({ ...current, html: response.data.html, css: response.data.css, slots: response.data.slots }))
+        if (config.designMode === 'per-role') fields.role = activeRoleKey
+        const data = await upload('/api/v1/templates/refine', activeReference.file, fields)
+        html = typeof data.html === 'string' ? data.html : html
+        css = typeof data.css === 'string' ? data.css : css
+        if (typeof data.slots === 'object' && data.slots !== null) {
+          slots = data.slots as CustomTemplateConfig['slots']
+        }
+      } else {
+        const response = await contentRequest<{ data: { html: string; css: string; slots: CustomTemplateConfig['slots'] } }>(
+          'POST',
+          '/api/v1/templates/refine',
+          {
+            html: activeConfig.html,
+            css: activeConfig.css,
+            instruction: instruction.trim(),
+            slots: activeConfig.slots,
+            ...(config.designMode === 'per-role' ? { role: activeRoleKey } : {})
+          }
+        )
+        html = response.data.html
+        css = response.data.css
+        slots = response.data.slots
+      }
+
+      patchActive((current) => ({ ...current, html, css, slots }))
       setInstruction('')
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : t('The template could not be refined.'))

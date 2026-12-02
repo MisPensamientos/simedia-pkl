@@ -54,7 +54,7 @@ class TemplateDesignAnalyzer
             prompt: $this->prompt($requestedSlots, $role),
             mime: $mime,
             base64Image: base64_encode((string) file_get_contents($image->getRealPath())),
-            temperature: 0.15,
+            temperature: 0.1,
             errorContext: 'request',
         );
 
@@ -86,7 +86,12 @@ class TemplateDesignAnalyzer
                 $stillIssues = $this->structuralIssues($repaired['html'], $repaired['css'], $stillMissing);
 
                 if (count($stillIssues) < count($issues)) {
+                    $preservedLayers = $repaired['layers'] ?? $config['layers'] ?? null;
                     $config = array_merge($config, $repaired);
+
+                    if (is_array($preservedLayers) && $preservedLayers !== []) {
+                        $config['layers'] = $preservedLayers;
+                    }
                 }
             } catch (Throwable) {
                 // Keep the valid first pass when the optional repair fails.
@@ -139,7 +144,7 @@ class TemplateDesignAnalyzer
 
     /**
      * @param  list<string>  $issues
-     * @return array{html: string, css: string, slots: array<string, bool>}
+     * @return array{html: string, css: string, slots: array<string, bool>, layers?: list<array<string, mixed>>}
      */
     private function repairWithImage(UploadedFile $image, string $html, string $css, array $issues, ?array $requestedSlots = null, ?string $role = null): array
     {
@@ -148,13 +153,19 @@ class TemplateDesignAnalyzer
             prompt: $this->repairPrompt($html, $css, $issues, $requestedSlots, $role),
             mime: $mime,
             base64Image: base64_encode((string) file_get_contents($image->getRealPath())),
-            temperature: 0.15,
+            temperature: 0.1,
             errorContext: 'repair request',
         );
 
         $decoded = $this->decodeJson($text, 'The vision provider returned invalid repair JSON.');
+        $repaired = $this->htmlConfig($decoded, $requestedSlots);
+        $logoLayer = $this->normalizeLogoLayer($decoded['logo'] ?? null);
 
-        return $this->htmlConfig($decoded, $requestedSlots);
+        if ($logoLayer !== null) {
+            $repaired['layers'] = [$logoLayer];
+        }
+
+        return $repaired;
     }
 
     /**
@@ -166,22 +177,33 @@ class TemplateDesignAnalyzer
         $issueList = implode('; ', $issues);
         $roleGuidance = $this->roleGuidance($role);
 
-        return "Repair this social-media template using the reference image.\nIssues to fix: {$issueList}.\nKeep the photo area transparent (never paint .simedia-tpl-overlay or .tpl-root with a solid fill or outer border), anchor ornaments and overlapping badges relative to .card (position: relative), and include every enabled placeholder.\n{$placeholders}\n{$roleGuidance}\nReturn ONLY JSON {\"html\":\"...\",\"css\":\"...\"} with no markdown fences.\n\nHTML:\n".$html."\n\nCSS:\n".$css;
+        return "Repair and visually refine this social-media template so it matches the reference image at 95%+ fidelity.\nIssues to fix: {$issueList}.\nRules:\n- Keep .simedia-tpl-overlay and .tpl-root transparent (background: transparent) and leave the reference's exact photo window region 100% transparent so the user's photo shows through.\n- Match the reference's exact macro layout (top-header + middle-photo + bottom-body, top-card + bottom-photo, 4-sided framed cutout, curved SVG wave bottom panel, or floating card), exact hex colors, exact typography alignment/weight/case, and every decorative motif (hatched diagonal stripes, hairline rules, accent squares, SVG curves, rounded frames).\n- Never hardcode the reference's brand logo or brand name; preserve or refine the \"logo\" object if a brand logo exists.\n- {$placeholders}\n{$roleGuidance}\nReturn ONLY JSON {\"html\":\"...\",\"css\":\"...\",\"logo\":{\"detected\":false}} with no markdown fences.\n\nHTML:\n".$html."\n\nCSS:\n".$css;
     }
 
     /**
-     * @param  array<string, mixed>  $answer
+     * @param  array<string, bool>|null  $requestedSlots
      * @return array<string, mixed>
      */
-    public function refine(string $html, string $css, string $instruction, ?array $requestedSlots = null, ?string $role = null): array
+    public function refine(string $html, string $css, string $instruction, ?array $requestedSlots = null, ?string $role = null, ?UploadedFile $image = null): array
     {
         $this->assertVisionConfigured();
 
+        $mime = null;
+        $base64Image = null;
+
+        if ($image !== null) {
+            $detectedMime = @mime_content_type($image->getRealPath()) ?: '';
+            if (in_array($detectedMime, ['image/png', 'image/jpeg', 'image/webp'], true)) {
+                $mime = $detectedMime;
+                $base64Image = base64_encode((string) file_get_contents($image->getRealPath()));
+            }
+        }
+
         $text = $this->requestVision(
             prompt: $this->refinePrompt($html, $css, $instruction, $requestedSlots, $role),
-            mime: null,
-            base64Image: null,
-            temperature: 0.2,
+            mime: $mime,
+            base64Image: $base64Image,
+            temperature: 0.15,
             errorContext: 'request',
         );
 
@@ -463,17 +485,69 @@ class TemplateDesignAnalyzer
         $roleGuidance = $this->roleGuidance($role);
 
         return <<<PROMPT
-Reconstruct this social-media template reference image as a clean, reusable HTML + CSS overlay.
-Return ONLY valid JSON with no markdown fences: {"name":"short template name","html":"...","css":"...","logo":{"detected":false}}
+You are a pixel-precision social-media newsroom template engineer.
+Your goal is to reconstruct the uploaded reference image as a reusable HTML + CSS overlay that matches the reference at 95%+ visual fidelity while keeping the photo area transparent so any operator photo can sit behind it.
 
-Strict layout rules:
-1. Transparent photo area: wrap all markup in <div class="tpl-root"> styled with width:100%; height:100%; display:flex; flex-direction:column; justify-content:flex-end; position:relative; background:transparent;. Never put a solid background or outer frame border on .simedia-tpl-overlay or .tpl-root; ignore any thin screenshot edge border on the reference image.
-2. Layered bottom region: keep at least the top 50% completely transparent so the photo stays visible. When the reference has a dark lower panel with a lighter/colored inner card inside it, build two nested elements (<div class="panel" data-part="panel"><div class="card" data-part="card">...</div></div>) matching the exact hex fills and rounded corners.
-3. Anchored ornaments & badges: set position:relative on .card, and position decorative quote marks (data-part="ornament") and overlapping category badges absolutely relative to .card — never floating in the middle of the photo.
-4. Typography in cqw units: headline ~4.8cqw * var(--simedia-headline-scale, 1), opening ~2.6cqw * var(--simedia-body-scale, 1), category ~2.2cqw, handle ~1.9cqw, source ~1.8cqw. Match exact headline, body, badge, and badge-text contrast.
-5. Safe elements only: div, span, p, h1-h3, header, footer, section, svg/path/rect/circle/polygon. Wrap each placeholder in its own element, add data-hide-if-empty on optional elements, never put pointer-events:none on text, and never use script, external images, @import, or url(http...).
-6. Brand logo detection: inspect the reference image for any publisher/media brand logo, emblem, corner badge, or mascot logo (for example a circular, rounded-square, square, or transparent logo placed at a corner, in a header bar, or overlapping a card edge). If a brand logo is present, DO NOT hardcode or fake that brand's logo text or artwork inside the HTML/CSS — leave clean space for it and set "logo":{"detected":true,"x":<0-95 cqw from left>,"y":<0-120 cqw from top>,"width":<8-35 cqw>,"height":<6-35 cqw>,"shape":"original"|"rounded"|"circle","objectFit":"contain"|"cover","background":"transparent"|"#hex"}. If no brand logo exists in the reference, return "logo":{"detected":false}.
-7. {$placeholders}
+Return ONLY valid JSON with no markdown fences:
+{
+  "name": "short template name",
+  "analysis": {
+    "archetype": "split-3-band | top-card-bottom-photo | bottom-panel | curved-wave-bottom | floating-card | framed-cutout | notebook-frame",
+    "photoWindow": { "topPct": 0, "bottomPct": 60, "leftPct": 0, "rightPct": 100 },
+    "palette": ["#HEX1", "#HEX2", "#HEX3"],
+    "decorations": ["list every geometric stripe, hairline, accent square, curve, border, or shadow seen"]
+  },
+  "html": "...",
+  "css": "...",
+  "logo": {
+    "detected": false
+  }
+}
+
+STEP 1 — MEASURE THE REFERENCE BEFORE CODING (put exact observations in "analysis"):
+- Identify the EXACT macro layout archetype. NEVER force a bottom-only card if the reference puts the headline at the top, splits into 3 bands, uses a 4-sided frame, or uses a curved wave!
+- Measure exact band proportions (% of canvas height/width) and exact photo window position:
+  A) "split-3-band" (e.g. colored top headline block + top-right white logo cell, middle full-width transparent photo, bottom white body panel with accent bars/stripes):
+     Use `.tpl-root { position:absolute; inset:0; width:100%; height:100%; display:grid; grid-template-rows: <top%> <photo%> <bottom%>; background:transparent; }`.
+     Keep the middle photo row `background: transparent` with ZERO fill!
+     Build the top band and bottom band with exact sub-grids/flex columns, exact hex colors, thin accent hairlines, overlapping corner accent squares, diagonal hatched stripe bars (`repeating-linear-gradient(-45deg, #COLOR 0 1.2cqw, transparent 1.2cqw 2.4cqw)`), and full-width bottom accent strips.
+  B) "framed-cutout" (e.g. solid/textured colored outer frame on all 4 sides around a rectangular or rounded inner photo window, with header above and headline/handle below):
+     NEVER paint a solid background over the photo cutout! Build it as a 3-row CSS Grid where the middle row is a 3-column grid (`<left-rail> 1fr <right-rail>`): left rail, right rail, top header, and bottom footer carry the solid frame color, while the center photo window cell is `background: transparent`! For a rounded white card with a photo cutout inside a colored outer frame, use top/bottom/left/right opaque panels around the transparent photo window.
+  C) "top-card-bottom-photo" (e.g. rounded white notification/header sheet at top with logo left + rounded headline box right, transparent photo filling lower ~70%):
+     Use `.tpl-root` flex-column `justify-content: flex-start`, solid top sheet with exact rounded corners/shadow/close badge, and transparent photo area below (`flex: 1; background: transparent`).
+  D) "curved-wave-bottom" (e.g. transparent upper photo + smooth curved/wavy divider flowing seamlessly into a solid colored bottom panel):
+     Use `.tpl-root` flex-column `justify-content: flex-end`. Put a transparent spacer (`flex: 1; background: transparent`), then an inline `<svg class="tpl-wave" viewBox="0 0 1000 90" preserveAspectRatio="none"><path d="M0,20 Q500,90 1000,20 L1000,90 L0,90 Z" fill="#EXACT_HEX"/></svg>` styled `display:block; width:100%; height:7cqw; margin-bottom:-1px;` sitting flush directly above the solid bottom panel with the exact same `#EXACT_HEX` fill.
+  E) "bottom-panel" or "floating-card" (e.g. upper photo + clean solid white bottom panel with accent underline, OR full photo + floating cream/colored card near bottom + optional thin outer frame border):
+     Keep the photo area transparent; match exact card fill, border-radius, drop shadow, thin edge borders, and accent lines.
+  F) "notebook-frame" (e.g. white page card with spiral rings along the left edge via inline SVG, inner transparent photo window, bottom headline inside the page):
+     Build the page frame with opaque borders/header/footer surrounding a transparent inner photo window, and draw clean repeating spiral rings in an inline `<svg>`.
+
+STEP 2 — PIXEL-FAITHFUL CSS & TYPOGRAPHY RULES:
+1. Root contract: wrap everything in `<div class="tpl-root">` with `position:absolute; inset:0; width:100%; height:100%; box-sizing:border-box; overflow:hidden; background:transparent;`. NEVER put a solid fill on `.simedia-tpl-overlay` or `.tpl-root`.
+2. Editable hooks: add `data-part="panel"` on major colored bands/headers/footers, `data-part="card"` on headline/body cards, and `data-part="ornament"` on decorative accent squares/bars/stripes so operators can fine-tune them in the editor.
+3. Exact colors: sample the true dominant hex colors from the reference (vivid oranges, teals, cyans, warm creams, crisp whites, deep blacks/charcoals). Do NOT mute or replace them with default green/blue.
+4. Exact typography in `cqw` (canvas is 1080px wide, so `1cqw = 10.8px`):
+   - Headline: match exact placement (top or bottom!), alignment (left/center), weight (`700`/`800`/`900`), uppercase vs sentence case, color, line-height (`1.08–1.22`), and size (`~4.2cqw–5.8cqw * var(--simedia-headline-scale, 1)`).
+   - Opening/body paragraph: match exact placement (e.g. bottom white band in 3-band splits!), weight (`500`/`600`), color, line-height (`1.38–1.5`), and size (`~2.4cqw–3.0cqw * var(--simedia-body-scale, 1)`).
+   - Handle / Source / Category: match exact visible position, casing, and color.
+   - NEVER use `px` or `rem` for layout/font sizes; use `cqw` and `%` so 4:5, 1:1, and 9:16 scale cleanly.
+5. Safe elements only: `div, span, p, h1-h3, header, footer, section, article, main, svg, g, path, rect, circle, polygon, line, polyline, ellipse, defs, linearGradient, stop`. Wrap each placeholder in its own element, add `data-hide-if-empty="true"` on optional slots, never put `pointer-events:none` on text slots, and never use `script`, `img`, `@import`, or `url(http...)`.
+
+STEP 3 — BRAND LOGO DETECTION (CRITICAL):
+- Inspect the entire reference image for ANY publisher/media logo, emblem, mascot, corner badge, or brand mark (circular, rounded-square, square, or transparent cutout — at a corner, inside a white header cell, or overlapping a panel edge).
+- If a brand logo exists:
+  1. DO NOT draw, write, or fake that reference's brand logo, mascot, or brand title inside the HTML/CSS! Leave its exact slot/cell clean and empty (e.g. keep the top-right white cell empty in a 3-band split).
+  2. Report its EXACT bounding box on a `100cqw` wide × `125cqw` tall (4:5) canvas:
+     `"logo": {"detected": true, "x": <0..95>, "y": <0..120>, "width": <8..35>, "height": <6..35>, "shape": "original"|"rounded"|"circle", "objectFit": "contain"|"cover", "background": "transparent"|"#hex"}`
+     - Use `"shape": "circle"` and `"objectFit": "cover"` when the reference shows a circular logo badge.
+     - Use `"shape": "rounded"` when the reference shows a rounded-square app-icon logo.
+     - Use `"shape": "original"` and `"objectFit": "contain"` for transparent/freeform or rectangular logos.
+- If NO brand logo exists, return `"logo": {"detected": false}`.
+
+STEP 4 — SLOT DISCIPLINE:
+- {$placeholders}
+- Place every slot that is VISIBLY present in the reference in its exact reference position and style.
+- If an enabled placeholder is NOT visibly present in the reference image, still include it in the HTML with `data-hide-if-empty="true"` in a discreet, low-footprint corner/margin (small `1.6cqw` text, transparent background) — NEVER invent loud colored pills, extra footer bars, or boxes that are not in the reference image!
 {$roleGuidance}
 PROMPT;
     }
@@ -483,7 +557,7 @@ PROMPT;
         $placeholders = $this->placeholderInstruction($requestedSlots);
         $roleGuidance = $this->roleGuidance($role);
 
-        return 'Refine this social-media template while preserving safe HTML/CSS, transparent photo area, cqw/% units, scale variables, and data-hide-if-empty. '.$placeholders.' '.$roleGuidance.' Return ONLY JSON {"html":"...","css":"..."}. User instruction: '.trim($instruction)."\n\nHTML:\n".$html."\n\nCSS:\n".$css;
+        return 'Refine this social-media template while preserving safe HTML/CSS, transparent photo window, exact visual decorations (stripes, hairlines, accent squares, SVG waves, frames), cqw/% units, scale variables, empty logo space, and data-hide-if-empty. '.$placeholders.' '.$roleGuidance.' Return ONLY JSON {"html":"...","css":"..."}. User instruction: '.trim($instruction)."\n\nHTML:\n".$html."\n\nCSS:\n".$css;
     }
 
     private function roleGuidance(?string $role): string
