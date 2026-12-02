@@ -2,7 +2,12 @@
 
 Pintu masuk dokumentasi dan panduan deployment **simedia** — aplikasi tunggal yang menggabungkan backend Laravel 12/13 dan antarmuka React (Inertia v3) untuk produksi, penjadwalan, dan publikasi konten Instagram.
 
-Status pekerjaan terperinci ada di [`docs/todo.md`](docs/todo.md).
+Status pekerjaan terperinci ada di [`docs/todo.md`](docs/todo.md), dan riwayat perubahan ada di [`CHANGELOG.md`](CHANGELOG.md).
+
+### Sorotan Modul Templates
+- **Full-Workspace Manual Editor** (`/simedia/templates` → **Create template**): editor visual 3 kolom (*Elements & Layers*, *Canvas 1080px*, *Properties Inspector*) dengan sistem layer dinamis (`slot`, `logo`, `text`, `shape` termasuk `stripes` & `wave`, dan `scrim`), drag & snap guide, resize, z-order, Undo/Redo, serta mode `Shared` / `Per-slide`.
+- **Upload Logo per Template & Mode Hibrida:** unggah logo PNG/WebP/JPEG (`POST /api/v1/templates/assets`) dengan preset mask (`Original`, `Rounded`, `Circle`) yang dapat dipasang di template manual baru maupun di atas template default/AI lama.
+- **Create from reference (AI Vision Multi-Layer):** memecah setiap objek visual referensi menjadi layer individual yang dapat diedit penuh, mendeteksi posisi logo secara otomatis (wajib unggah logo sebelum simpan), dan menyediakan handoff 1-klik ke **Full workspace**.
 
 ---
 
@@ -33,9 +38,9 @@ Salin `.env.example` menjadi `.env` di server (jangan pernah meng-commit `.env`)
   - `QUEUE_CONNECTION=database`
 - **Integrasi Eksternal:**
   - **Composio:** `COMPOSIO_API_KEY`, `COMPOSIO_BASE_URL`, `COMPOSIO_AUTH_CONFIG_ID`, `COMPOSIO_TOOL_VERSION`, `COMPOSIO_TIMEOUT` *(callback URL dikirim otomatis dari `APP_URL`/rute `/simedia/accounts`)*
-  - **Copy AI:** `GOOGLE_AI_API_KEY`, `GOOGLE_AI_BASE_URL`, `GOOGLE_AI_MODEL`, `GOOGLE_AI_FALLBACK_MODEL`, `GOOGLE_AI_THINKING_BUDGET=0`, `GOOGLE_AI_BATCH_PACE_MS=1500`
-  - **Gambar AI:** `IMAGE_GENERATION_ENABLED=true`, `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_AI_API_TOKEN`, `CLOUDFLARE_IMAGE_MODEL=@cf/black-forest-labs/flux-1-schnell`
-  - **Referensi Post:** `APIFY_TOKEN`, `APIFY_BASE_URL`, `APIFY_INSTAGRAM_ACTOR`
+  - **AI Gateway (9router — teks, AI Vision template, & gambar):** `AI_PROVIDER=9router`, `NINEROUTER_API_KEY`, `NINEROUTER_BASE_URL`, `NINEROUTER_MODEL`, `NINEROUTER_VISION_MODEL`, `NINEROUTER_IMAGE_MODEL`
+  - **Gambar AI (Cloudflare):** `IMAGE_GENERATION_ENABLED=true`, `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_AI_API_TOKEN`, `CLOUDFLARE_IMAGE_MODEL=@cf/black-forest-labs/flux-1-schnell`
+  - **Referensi Post & Pencarian:** `APIFY_TOKEN`, `APIFY_BASE_URL`, `APIFY_INSTAGRAM_ACTOR`, `SERPER_API_KEY`
 
 ### 3. Instalasi & Build Produksi
 ```bash
@@ -154,6 +159,7 @@ Estimasi berikut khusus biaya **API key pihak ketiga** di luar server dan domain
 | `docs/skill.md` | Peran agen, alat, standar frontend dan backend, larangan | Hanya dengan persetujuan Product Owner |
 | `docs/todo.md` | Status pekerjaan per modul dan per tahap | Setelah modul selesai dan setelah audit |
 | `docs/deployment-persistence.md` | Runbook dump/restore PostgreSQL untuk menjaga sesi & koneksi Composio | Saat alur deployment berubah |
+| `CHANGELOG.md` | Riwayat perubahan fitur, perbaikan, dan rilis | Setiap fitur selesai dan disetujui |
 | `AGENTS.md` | Pintu masuk agen di root repo | Hanya dengan persetujuan Product Owner |
 
 ### Struktur repo

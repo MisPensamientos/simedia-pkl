@@ -141,8 +141,8 @@ Endpoint JSON berada di bawah `/api/v1`. Halaman memakainya untuk mutasi; tiga e
 | POST /templates | Membuat template kustom milik pemanggil |
 | PATCH /templates/{slug} | Memperbarui template milik pemanggil, termasuk template default yang sudah di-seed |
 | DELETE /templates/{slug} | Menghapus template milik pemanggil; ditolak bila dipakai akun terhubung |
-| POST /templates/analyze | Membuat overlay dari gambar referensi lewat AI Vision |
-| POST /templates/refine | Memperbaiki overlay yang ada lewat AI Vision |
+| POST /templates/analyze | Memecah gambar referensi menjadi layer dinamis individual (`layers[]`) lewat AI Vision dan mendeteksi slot logo wajib unggah (`logo_detected`) |
+| POST /templates/refine | Memperbaiki array `layers[]` atau overlay `html`/`css` lewat AI Vision (mendukung gambar referensi opsional) |
 | POST /templates/assets | Mengunggah logo/aset gambar template (PNG/WebP/JPEG, maks 5 MB) ke `/storage/media/templates/assets/` dan mengembalikan `path`, `url`, `width`, `height` |
 | POST /templates/restore-defaults | Mengembalikan template default yang hilang tanpa menimpa yang sudah diedit |
 | POST /contents | Membuat draf baru |
