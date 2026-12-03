@@ -63,6 +63,14 @@ import {
 import type { WizardAspect } from '@/types/wizard'
 
 const RATIOS: WizardAspect[] = ['4/5', '1/1', '9/16']
+const SHARED_SLOT_LABELS: Record<keyof CustomTemplateConfig['slots'], string> = {
+  category: 'Category',
+  headline: 'Headline',
+  opening: 'Opening',
+  handle: 'Handle',
+  source: 'Source'
+}
+
 const ROLES: { id: TemplateRole; label: string }[] = [
   { id: 'cover', label: 'Cover' },
   { id: 'content', label: 'Content' },
@@ -481,7 +489,10 @@ export const TemplateManualWorkspace = ({
   const roleIndex = Math.max(0, ROLES.findIndex((item) => item.id === role))
   const activeSlotDefinitions = config.designMode === 'per-role'
     ? roleSlots
-    : (Object.keys(config.slots) as (keyof CustomTemplateConfig['slots'])[]).map((key) => ({ key, label: key }))
+    : (Object.keys(config.slots) as (keyof CustomTemplateConfig['slots'])[]).map((key) => ({
+        key,
+        label: SHARED_SLOT_LABELS[key]
+      }))
 
   const allHtmlSelected = availableTargets.length > 0 && availableTargets.every((item) => selectedTargets.includes(item))
 
@@ -623,11 +634,11 @@ export const TemplateManualWorkspace = ({
       </div>
 
       {/* Main 3-Column Studio */}
-      <div className='grid min-h-0 flex-1 overflow-hidden md:grid-cols-[17.5rem_minmax(0,1fr)_19rem] xl:grid-cols-[19rem_minmax(0,1fr)_22rem]'>
+      <div className='grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)] overflow-hidden md:grid-cols-[17.5rem_minmax(0,1fr)_19rem] xl:grid-cols-[19rem_minmax(0,1fr)_22rem]'>
         {/* Left Panel: Elements & Layers */}
-        <aside className={cn('border-border bg-card min-h-0 border-r md:block', mobilePane !== 'elements' && 'hidden')}>
-          <ScrollArea className='h-full'>
-            <div className='flex flex-col gap-4 p-3.5'>
+        <aside className={cn('border-border bg-card min-h-0 w-full min-w-0 max-w-full overflow-hidden md:block md:border-r', mobilePane !== 'elements' && 'hidden')}>
+          <ScrollArea className='h-full w-full max-w-full'>
+            <div className='flex w-full min-w-0 max-w-full flex-col gap-4 p-3.5'>
               <TemplateLayerPalette
                 layers={activeConfig.layers}
                 hasHtmlOverlay={hasHtmlOverlay}
@@ -699,7 +710,7 @@ export const TemplateManualWorkspace = ({
         </aside>
 
         {/* Center Stage: Live 1080px Scaled Canvas */}
-        <main className={cn('bg-muted/40 flex min-h-0 flex-col items-center justify-between gap-3 overflow-hidden p-3 md:flex md:p-5', mobilePane !== 'canvas' && 'hidden')}>
+        <main className={cn('bg-muted/40 flex min-h-0 w-full min-w-0 max-w-full flex-col items-center justify-between gap-3 overflow-hidden p-3 md:flex md:p-5', mobilePane !== 'canvas' && 'hidden')}>
           {/* Canvas Toolbar */}
           <div className='flex w-full flex-wrap items-center justify-between gap-2'>
             <div role='group' aria-label={t('Canvas ratio')} className='bg-muted inline-flex items-center gap-1 rounded-full p-1'>
@@ -766,7 +777,7 @@ export const TemplateManualWorkspace = ({
           </div>
 
           {/* Canvas Frame */}
-          <div className='relative flex min-h-0 w-full flex-1 items-center justify-center'>
+          <div className='relative flex min-h-0 w-full flex-1 items-center justify-center px-11 sm:px-12'>
             <TemplateSlide
               aspect={aspect}
               imageUrl={samplePhoto ? TEMPLATE_SAMPLE_PHOTO_URL : null}
@@ -845,7 +856,7 @@ export const TemplateManualWorkspace = ({
               className='bg-foreground/60 text-background absolute bottom-2 left-1/2 z-30 flex -translate-x-1/2 items-center rounded-full px-2 py-1.5'
             >
               <span className='sr-only'>
-                Slide {roleIndex + 1} of {ROLES.length}
+                {t('Slide {current} of {total}', { current: roleIndex + 1, total: ROLES.length })}
               </span>
               <SlideDots count={ROLES.length} index={roleIndex} onSelect={(next) => selectRole(ROLES[next].id)} className='px-0.5' />
             </span>
@@ -857,9 +868,9 @@ export const TemplateManualWorkspace = ({
         </main>
 
         {/* Right Panel: Contextual Properties Inspector */}
-        <aside className={cn('border-border bg-card min-h-0 border-l md:block', mobilePane !== 'properties' && 'hidden')}>
-          <ScrollArea className='h-full'>
-            <div className='flex flex-col gap-4 p-3.5'>
+        <aside className={cn('border-border bg-card min-h-0 w-full min-w-0 max-w-full overflow-hidden md:block md:border-l', mobilePane !== 'properties' && 'hidden')}>
+          <ScrollArea className='h-full w-full max-w-full'>
+            <div className='flex w-full min-w-0 max-w-full flex-col gap-4 p-3.5'>
               {selectedLayer !== null ? (
                 <TemplateLayerInspector
                   layer={selectedLayer}
@@ -912,7 +923,7 @@ export const TemplateManualWorkspace = ({
                           <span className='flex items-center gap-1'>
                             <input type='color' value={color} onChange={(event) => updateStyle({ color: event.target.value })} className='h-8 w-9 cursor-pointer rounded border-0 bg-transparent p-0' />
                             <Input
-                              className='h-8 w-24 font-mono text-xs'
+                              className='h-8 w-30 font-mono text-xs'
                               value={style.color ?? ''}
                               placeholder='#FFFFFF'
                               onChange={(event) => {
@@ -926,7 +937,7 @@ export const TemplateManualWorkspace = ({
                           <span className='flex items-center gap-1'>
                             <input type='color' value={background} onChange={(event) => updateStyle({ background: event.target.value })} className='h-8 w-9 cursor-pointer rounded border-0 bg-transparent p-0' />
                             <Input
-                              className='h-8 w-24 font-mono text-xs'
+                              className='h-8 w-30 font-mono text-xs'
                               value={style.background ?? ''}
                               placeholder='#000000'
                               onChange={(event) => {
@@ -1088,7 +1099,7 @@ export const TemplateManualWorkspace = ({
 
       {/* Unsaved Changes Confirmation */}
       <Dialog open={confirmExit} onOpenChange={setConfirmExit}>
-        <DialogContent>
+        <DialogContent closeLabel={t('Close')}>
           <DialogHeader>
             <DialogTitle>{t('Discard unsaved template changes?')}</DialogTitle>
             <DialogDescription>

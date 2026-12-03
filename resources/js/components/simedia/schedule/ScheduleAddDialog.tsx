@@ -257,11 +257,11 @@ const ScheduleAddDialog = ({
           <div className='p-4'>
             {contents.length === 0 ? (
               <p className='text-muted-foreground rounded-md border border-dashed p-4 text-sm'>
-                No drafts waiting. Everything is either placed or published.
+                {t('No drafts waiting. Everything is either placed or published.')}
               </p>
             ) : filteredContents.length === 0 ? (
               <p className='text-muted-foreground rounded-md border border-dashed p-4 text-sm'>
-                No drafts match your filter.
+                {t('No drafts match your filter.')}
               </p>
             ) : (
               <ul className='flex flex-col gap-1'>
@@ -393,7 +393,7 @@ const ScheduleAddDialog = ({
 
           <DialogFooter className='gap-2 sm:justify-end'>
             <Button type='button' variant='outline' onClick={() => onOpenChange(false)}>
-              Cancel
+              {t('Cancel')}
             </Button>
             <Button
               type='button'

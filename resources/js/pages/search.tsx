@@ -369,12 +369,12 @@ const SearchPage = ({ configured }: { configured: boolean }) => {
               onChange={(event) => setKeyword(event.target.value)}
               placeholder={tText('Search a keyword, or paste http(s):// link to create content...')}
               aria-label={tText('Search keyword')}
-              className='h-10 pl-9'
+              className='h-11 pl-9 lg:h-10'
             />
           </div>
           <Button
             type='submit'
-            className='h-10 shrink-0 gap-1.5 px-5'
+            className='h-11 shrink-0 gap-1.5 px-5 lg:h-10'
             disabled={status === 'loading' || scrapingDirectUrl || (!isDirectUrl && !configured)}
           >
             {status === 'loading' || scrapingDirectUrl ? (

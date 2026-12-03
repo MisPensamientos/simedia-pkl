@@ -742,7 +742,7 @@ export const idDictionary = {
   Other: 'Lainnya',
   'Show category label': 'Tampilkan label kategori',
   'Show account handle': 'Tampilkan handle akun',
-  Handle: 'Handle',
+  Handle: 'Nama akun',
 
   // Manual Template Editor & Logo
   'Create from reference (AI)': 'Buat dari referensi (AI)',
@@ -876,5 +876,66 @@ export const idDictionary = {
   Wave: 'Gelombang',
   'Full workspace': 'Ruang kerja penuh',
   'Base template parts': 'Bagian templat dasar',
-  Reset: 'Atur ulang'
+  Reset: 'Atur ulang',
+
+  // QA fixes — Templates, Manual Editor, Search, Schedule, Accounts, Create
+  Category: 'Kategori',
+  Headline: 'Judul utama',
+  Opening: 'Pembuka',
+  'Category badge': 'Lencana kategori',
+  'Account handle': 'Nama akun',
+  'Custom text': 'Teks kustom',
+  'Bottom gradient': 'Gradien bawah',
+  'Top gradient': 'Gradien atas',
+  'Full tint': 'Lapisan penuh',
+  'White card': 'Kartu putih',
+  'Card panel': 'Panel kartu',
+  'Diagonal stripes': 'Garis miring',
+  'Slide {current} of {total}': 'Slide {current} dari {total}',
+  'Preview · {role} · {aspect}': 'Pratinjau · {role} · {aspect}',
+  'Upload a reference image and click Generate template.': 'Unggah gambar referensi lalu klik Buat templat.',
+  'Click to edit, Shift+click / Select all to group, or use Arrow keys to nudge.':
+    'Klik untuk mengedit, Shift+klik / Pilih semua untuk mengelompokkan, atau gunakan tombol Panah untuk menggeser.',
+  'Reset size': 'Atur ulang ukuran',
+  'Icon / accent color': 'Warna ikon / aksen',
+  'Background color': 'Warna latar belakang',
+  '{label} color': 'Warna {label}',
+  'Search across news and social platforms': 'Cari di berita dan platform sosial',
+  'Enter a keyword to search across news articles, Instagram, TikTok, X, Facebook, and Threads at once.':
+    'Masukkan kata kunci untuk mencari artikel berita, Instagram, TikTok, X, Facebook, dan Threads sekaligus.',
+  'Enter at least 2 characters to search.': 'Masukkan minimal 2 karakter untuk mencari.',
+  'Search could not be completed.': 'Pencarian tidak dapat diselesaikan.',
+  'Reference link copied.': 'Tautan referensi disalin.',
+  'Could not copy link.': 'Tautan tidak dapat disalin.',
+  'SERPER_API_KEY is not configured yet. Add it to your environment file to enable keyword search.':
+    'SERPER_API_KEY belum dikonfigurasi. Tambahkan ke berkas lingkungan untuk mengaktifkan pencarian kata kunci.',
+  'Search keyword': 'Kata kunci pencarian',
+  'Searching…': 'Mencari…',
+  'Loading search results': 'Memuat hasil pencarian',
+  'Search failed': 'Pencarian gagal',
+  'No results found': 'Hasil tidak ditemukan',
+  'Try a broader or different keyword.': 'Coba kata kunci yang lebih luas atau berbeda.',
+  'results for': 'hasil untuk',
+  Cached: 'Tersimpan',
+  Article: 'Artikel',
+  Web: 'Web',
+  'Open source in a new tab': 'Buka sumber di tab baru',
+  'Preparing…': 'Menyiapkan…',
+  'Copy link': 'Salin tautan',
+  'Your templates': 'Templat Anda',
+  'Delete template?': 'Hapus templat?',
+  'Delete template': 'Hapus templat',
+  'Template deleted.': 'Templat berhasil dihapus.',
+  'Deleting "{name}" removes it from your templates. It cannot be undone.':
+    'Menghapus "{name}" akan menghilangkannya dari daftar templat Anda. Tindakan ini tidak dapat dibatalkan.',
+  'Save a draft first before scheduling.': 'Simpan draf terlebih dahulu sebelum menjadwalkan.',
+  'Create draft': 'Buat draf',
+  'No drafts waiting. Everything is either placed or published.':
+    'Belum ada draf yang menunggu. Semua konten sudah dijadwalkan atau diterbitkan.',
+  'No drafts match your filter.': 'Tidak ada draf yang cocok dengan filter Anda.',
+  'Go to Accounts': 'Buka Akun',
+  'Supported platforms': 'Platform yang didukung',
+  'Instagram can be connected and published to now. Other platforms are shown as read-only labels.':
+    'Instagram dapat dihubungkan dan diterbitkan sekarang. Platform lain ditampilkan sebagai label hanya baca.',
+  Connectable: 'Dapat dihubungkan'
 } as const

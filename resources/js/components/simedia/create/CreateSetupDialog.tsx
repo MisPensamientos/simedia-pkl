@@ -1,5 +1,6 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 
+import { router } from '@inertiajs/react'
 import { ArrowLeftIcon, ArrowRightIcon, XIcon } from '@phosphor-icons/react'
 
 import CreateAccountDialog from '@/components/simedia/create/CreateAccountDialog'
@@ -137,6 +138,25 @@ export const CreateSetupDialog = ({
 }) => {
   const { t, tText } = useLocale()
   const [step, setStep] = useState<SetupStep>(initialStep ?? 'account')
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || event.defaultPrevented) {
+        return
+      }
+
+      if (document.querySelector('[data-slot="popover-content"], [data-slot="dropdown-menu-content"]') !== null) {
+        return
+      }
+
+      event.preventDefault()
+      onClose()
+    }
+
+    window.addEventListener('keydown', onKeyDown)
+
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [onClose])
 
   // Until a mode is chosen the indicator shows the longest path, so the operator sees every
   // question the flow can ask; picking Manual visibly removes the two it will not.
@@ -339,6 +359,10 @@ export const CreateSetupDialog = ({
               onToggle={onToggleAccount}
               onSelectAll={onSelectAllAccounts}
               onClear={onClearAccounts}
+              onGoToAccounts={() => {
+                onClose()
+                router.visit('/simedia/accounts')
+              }}
             />
           )}
 

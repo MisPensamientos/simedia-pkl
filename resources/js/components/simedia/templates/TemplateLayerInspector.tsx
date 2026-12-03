@@ -66,8 +66,8 @@ const ColorRow = ({
   return (
     <div className='flex flex-col gap-1.5'>
       <div className='flex items-center justify-between gap-2 text-xs'>
-        <span>{label}</span>
-        <span className='flex items-center gap-1.5'>
+        <span className='min-w-0 truncate'>{label}</span>
+        <span className='flex shrink-0 items-center gap-1.5'>
           <span
             className='border-border relative flex h-8 w-9 shrink-0 items-center justify-center overflow-hidden rounded-md border'
             style={isTransparent ? CHECKERBOARD_STYLE : { backgroundColor: pickerHex }}
@@ -88,7 +88,7 @@ const ColorRow = ({
           </span>
           <Input
             aria-label={`${label} hex`}
-            className='h-8 w-24 font-mono text-xs'
+            className='h-8 w-30 font-mono text-xs'
             value={value ?? ''}
             placeholder={allowTransparent ? 'transparent' : fallback}
             onChange={(event) => {

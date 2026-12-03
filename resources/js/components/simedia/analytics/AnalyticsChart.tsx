@@ -100,8 +100,8 @@ export const AnalyticsChart = ({
           <Skeleton className='h-full w-full' />
         ) : !peaked ? (
           <SimediaEmptyState
-            title='No metrics in this period'
-            description='No post in this window has views, likes, or comments yet. Try a longer period.'
+            title={t('No metrics in this period')}
+            description={t('No post in this window has views, likes, or comments yet. Try a longer period.')}
           />
         ) : (
           <ResponsiveContainer

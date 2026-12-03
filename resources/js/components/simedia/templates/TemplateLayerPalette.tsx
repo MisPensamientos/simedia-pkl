@@ -114,7 +114,7 @@ export const TemplateLayerPalette = ({
   }
 
   return (
-    <div className='flex flex-col gap-4'>
+    <div className='flex w-full min-w-0 flex-col gap-4'>
       <div className='flex flex-col gap-2'>
         <p className='text-xs font-semibold tracking-wide uppercase text-muted-foreground'>{t('Brand logo')}</p>
         <input
@@ -161,7 +161,7 @@ export const TemplateLayerPalette = ({
                 size='sm'
                 variant='outline'
                 onClick={() => onAddLayer(createSlotLayer(key))}
-                className='h-8 justify-between px-2.5 text-xs'
+                className='h-8 min-w-0 justify-between overflow-hidden px-2.5 text-xs'
               >
                 <span className='flex min-w-0 items-center gap-1.5 truncate'>
                   <TextboxIcon aria-hidden='true' className='size-3.5 shrink-0' />
@@ -182,70 +182,70 @@ export const TemplateLayerPalette = ({
             size='sm'
             variant='outline'
             onClick={() => onAddLayer(createTextLayer())}
-            className='h-8 justify-start gap-1.5 px-2.5 text-xs'
+            className='h-8 min-w-0 justify-start gap-1.5 overflow-hidden px-2.5 text-xs'
           >
             <TextTIcon aria-hidden='true' className='size-3.5 shrink-0' />
-            {t('Static text')}
+            <span className='truncate'>{t('Static text')}</span>
           </Button>
           <Button
             type='button'
             size='sm'
             variant='outline'
             onClick={() => onAddLayer(createShapeLayer('rectangle'))}
-            className='h-8 justify-start gap-1.5 px-2.5 text-xs'
+            className='h-8 min-w-0 justify-start gap-1.5 overflow-hidden px-2.5 text-xs'
           >
             <SquareIcon aria-hidden='true' className='size-3.5 shrink-0' />
-            {t('Card / Box')}
+            <span className='truncate'>{t('Card / Box')}</span>
           </Button>
           <Button
             type='button'
             size='sm'
             variant='outline'
             onClick={() => onAddLayer(createShapeLayer('circle'))}
-            className='h-8 justify-start gap-1.5 px-2.5 text-xs'
+            className='h-8 min-w-0 justify-start gap-1.5 overflow-hidden px-2.5 text-xs'
           >
             <CircleIcon aria-hidden='true' className='size-3.5 shrink-0' />
-            {t('Circle')}
+            <span className='truncate'>{t('Circle')}</span>
           </Button>
           <Button
             type='button'
             size='sm'
             variant='outline'
             onClick={() => onAddLayer(createShapeLayer('line'))}
-            className='h-8 justify-start gap-1.5 px-2.5 text-xs'
+            className='h-8 min-w-0 justify-start gap-1.5 overflow-hidden px-2.5 text-xs'
           >
             <MinusIcon aria-hidden='true' className='size-3.5 shrink-0' />
-            {t('Accent line')}
+            <span className='truncate'>{t('Accent line')}</span>
           </Button>
           <Button
             type='button'
             size='sm'
             variant='outline'
             onClick={() => onAddLayer(createShapeLayer('stripes'))}
-            className='h-8 justify-start gap-1.5 px-2.5 text-xs'
+            className='h-8 min-w-0 justify-start gap-1.5 overflow-hidden px-2.5 text-xs'
           >
             <LineSegmentsIcon aria-hidden='true' className='size-3.5 shrink-0' />
-            {t('Stripes')}
+            <span className='truncate'>{t('Stripes')}</span>
           </Button>
           <Button
             type='button'
             size='sm'
             variant='outline'
             onClick={() => onAddLayer(createShapeLayer('wave'))}
-            className='h-8 justify-start gap-1.5 px-2.5 text-xs'
+            className='h-8 min-w-0 justify-start gap-1.5 overflow-hidden px-2.5 text-xs'
           >
             <WaveSineIcon aria-hidden='true' className='size-3.5 shrink-0' />
-            {t('Curved wave')}
+            <span className='truncate'>{t('Curved wave')}</span>
           </Button>
           <Button
             type='button'
             size='sm'
             variant='outline'
             onClick={() => onAddLayer(createScrimLayer('bottom'))}
-            className='col-span-2 h-8 justify-start gap-1.5 px-2.5 text-xs'
+            className='col-span-2 h-8 min-w-0 justify-start gap-1.5 overflow-hidden px-2.5 text-xs'
           >
             <GradientIcon aria-hidden='true' className='size-3.5 shrink-0' />
-            {t('Gradient overlay')}
+            <span className='truncate'>{t('Gradient overlay')}</span>
           </Button>
         </div>
       </div>

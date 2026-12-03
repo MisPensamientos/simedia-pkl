@@ -20,13 +20,15 @@ export const CreateAccountDialog = ({
   selectedIds,
   onToggle,
   onSelectAll,
-  onClear
+  onClear,
+  onGoToAccounts
 }: {
   accounts: InstagramAccount[]
   selectedIds: string[]
   onToggle: (account: InstagramAccount) => void
   onSelectAll: (accounts: InstagramAccount[]) => void
   onClear: () => void
+  onGoToAccounts?: () => void
 }) => {
   const { t } = useLocale()
   const usableAccounts = accounts.filter(usable)
@@ -35,9 +37,16 @@ export const CreateAccountDialog = ({
 
   if (accounts.length === 0) {
     return (
-      <p className='text-muted-foreground px-5 py-8 text-center text-sm'>
-        {t('No accounts yet. Connect an Instagram account first.')}
-      </p>
+      <div className='my-auto flex flex-col items-center justify-center gap-3 px-5 py-8 text-center'>
+        <p className='text-muted-foreground text-sm'>
+          {t('No accounts yet. Connect an Instagram account first.')}
+        </p>
+        {onGoToAccounts !== undefined ? (
+          <Button type='button' variant='outline' size='sm' className='h-11 lg:h-9' onClick={onGoToAccounts}>
+            {t('Go to Accounts')}
+          </Button>
+        ) : null}
+      </div>
     )
   }
 

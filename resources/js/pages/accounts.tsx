@@ -7,6 +7,7 @@ import { toast } from 'sonner'
 import { useLocale } from '@/components/LocaleProvider'
 import { AccountAvatar } from '@/components/simedia/accounts/AccountAvatar'
 import { AccountDetailDialog } from '@/components/simedia/accounts/AccountDetailDialog'
+import { AccountPlatformsStrip } from '@/components/simedia/accounts/AccountPlatformsStrip'
 import { AccountSetupWizard } from '@/components/simedia/accounts/AccountSetupWizard'
 import { SimediaEmptyState, SimediaPageHeader } from '@/components/simedia/SimediaUi'
 import { Button } from '@/components/ui/button'
@@ -319,10 +320,10 @@ const Accounts = () => {
           title={t('Accounts')}
           description={t('Connect the social accounts you publish from and check their status.')}
           actions={
-          <Button disabled={busy} onClick={() => void connect()}>
-            {t('Connect account')}
-          </Button>
-        }
+            <Button disabled={busy} className='h-11 lg:h-9' onClick={() => void connect()}>
+              {t('Connect account')}
+            </Button>
+          }
         />
 
         <div className='grid grid-cols-1 gap-3 sm:grid-cols-3'>
@@ -337,12 +338,15 @@ const Accounts = () => {
         </div>
 
         {rows.length === 0 ? (
-          <div className='border-border rounded-lg border border-dashed'>
-            <SimediaEmptyState
-              icon={<UsersThreeIcon aria-hidden='true' className='size-5' />}
-              title={t('No accounts connected')}
-              description={t('Connect an Instagram account to publish from it. Each account you connect appears here with its status.')}
-            />
+          <div className='flex flex-col gap-4'>
+            <div className='border-border rounded-lg border border-dashed'>
+              <SimediaEmptyState
+                icon={<UsersThreeIcon aria-hidden='true' className='size-5' />}
+                title={t('No accounts connected')}
+                description={t('Connect an Instagram account to publish from it. Each account you connect appears here with its status.')}
+              />
+            </div>
+            <AccountPlatformsStrip />
           </div>
         ) : (
           <>

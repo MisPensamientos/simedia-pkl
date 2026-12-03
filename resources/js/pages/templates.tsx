@@ -2,6 +2,7 @@ import { useState } from 'react'
 
 import { MagicWandIcon, PencilSimpleIcon, SwatchesIcon, TrashIcon } from '@phosphor-icons/react'
 import { router, usePage } from '@inertiajs/react'
+import { toast } from 'sonner'
 
 import { useLocale } from '@/components/LocaleProvider'
 import { TemplateBuilderDialog } from '@/components/simedia/templates/TemplateBuilderDialog'
@@ -9,6 +10,14 @@ import { TemplateManualWorkspace } from '@/components/simedia/templates/Template
 import TemplateSlide from '@/components/simedia/wizard/TemplateSlide'
 import { SimediaEmptyState, SimediaPageHeader } from '@/components/simedia/SimediaUi'
 import { Button } from '@/components/ui/button'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle
+} from '@/components/ui/dialog'
 import { Skeleton } from '@/components/ui/skeleton'
 import { TEMPLATE_SAMPLE_PHOTO_URL } from '@/configs/templates'
 import { contentRequest } from '@/lib/content-generation'
@@ -85,19 +94,38 @@ const Templates = () => {
   const [creatingManual, setCreatingManual] = useState(false)
   const [manualDraft, setManualDraft] = useState<{ name: string; description: string; config: CustomTemplateConfig } | null>(null)
   const [creatingAi, setCreatingAi] = useState(false)
+  const [pendingDelete, setPendingDelete] = useState<NarviaTemplate | null>(null)
+  const [deleting, setDeleting] = useState(false)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
-  const remove = async (template: NarviaTemplate) => {
-    setLoading(true)
+  const confirmRemove = async () => {
+    if (pendingDelete === null || deleting) {
+      return
+    }
+
+    const target = pendingDelete
+    setDeleting(true)
     setError(null)
 
     try {
-      await contentRequest<{ data: { deleted: boolean } }>('DELETE', `/api/v1/templates/${template.id}`)
-      router.reload({ only: ['customTemplates'], onFinish: () => setLoading(false) })
+      await contentRequest<{ data: { deleted: boolean } }>('DELETE', `/api/v1/templates/${target.id}`)
+      setPendingDelete(null)
+      toast.success(t('Template deleted.'))
+      setLoading(true)
+      router.reload({
+        only: ['customTemplates'],
+        onFinish: () => {
+          setLoading(false)
+          setDeleting(false)
+        }
+      })
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : t('The template could not be deleted.'))
-      setLoading(false)
+      const message = caught instanceof Error ? caught.message : t('The template could not be deleted.')
+      setError(message)
+      toast.error(message)
+      setPendingDelete(null)
+      setDeleting(false)
     }
   }
 
@@ -132,7 +160,7 @@ const Templates = () => {
 
         <section className='flex flex-col gap-4'>
           <div>
-            <h2 className='font-heading text-lg font-medium'>{t('Templates')}</h2>
+            <h2 className='font-heading text-lg font-medium'>{t('Your templates')}</h2>
             <p className='text-muted-foreground text-xs'>{t('Default and custom designs owned by your account. Every template can be edited.')}</p>
           </div>
 
@@ -158,7 +186,7 @@ const Templates = () => {
                   key={template.id}
                   template={template}
                   onEdit={() => setEditing(template)}
-                  onDelete={() => void remove(template)}
+                  onDelete={() => setPendingDelete(template)}
                 />
               ))}
             </div>
@@ -189,6 +217,33 @@ const Templates = () => {
             }}
           />
         ) : null}
+        <Dialog
+          open={pendingDelete !== null}
+          onOpenChange={(open) => {
+            if (!open && !deleting) {
+              setPendingDelete(null)
+            }
+          }}
+        >
+          <DialogContent closeLabel={t('Close')}>
+            <DialogHeader>
+              <DialogTitle>{t('Delete template?')}</DialogTitle>
+              <DialogDescription>
+                {pendingDelete !== null
+                  ? t('Deleting "{name}" removes it from your templates. It cannot be undone.', { name: pendingDelete.name })
+                  : ''}
+              </DialogDescription>
+            </DialogHeader>
+            <DialogFooter>
+              <Button type='button' variant='outline' disabled={deleting} onClick={() => setPendingDelete(null)}>
+                {t('Cancel')}
+              </Button>
+              <Button type='button' variant='destructive' disabled={deleting} onClick={() => void confirmRemove()}>
+                {deleting ? t('Deleting…') : t('Delete template')}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
       </div>
     </AppLayout>
   )
