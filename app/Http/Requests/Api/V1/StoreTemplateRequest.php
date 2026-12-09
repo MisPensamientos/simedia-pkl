@@ -7,6 +7,21 @@ use Illuminate\Validation\Rule;
 
 class StoreTemplateRequest extends FormRequest
 {
+    public const FONT_FAMILIES = [
+        'archivo',
+        'plus-jakarta-sans',
+        'inter',
+        'montserrat',
+        'poppins',
+        'oswald',
+        'space-grotesk',
+        'fredoka',
+        'newsreader',
+        'playfair-display',
+        'merriweather',
+        'jetbrains-mono',
+    ];
+
     public function authorize(): bool
     {
         return $this->user() !== null;
@@ -23,6 +38,7 @@ class StoreTemplateRequest extends FormRequest
             'content_type' => ['sometimes', 'string', Rule::in(['Single Image', 'Carousel'])],
             'config' => ['required', 'array'],
             'config.designMode' => ['sometimes', 'string', Rule::in(['shared', 'per-role'])],
+            'config.fontFamily' => ['sometimes', 'nullable', 'string', Rule::in(self::FONT_FAMILIES)],
             'config.roles' => ['sometimes', 'nullable', 'array'],
             'config.frames' => ['sometimes', 'array'],
             'config.frames.cover' => ['sometimes', 'nullable', 'string', 'starts_with:/storage/media/templates/', 'max:2048'],
@@ -46,6 +62,7 @@ class StoreTemplateRequest extends FormRequest
             'config.slotStyles.*' => ['sometimes', 'array'],
             'config.slotStyles.*.color' => ['sometimes', 'nullable', 'string', 'regex:/^(?:#[0-9a-fA-F]{3}|#[0-9a-fA-F]{6}|#[0-9a-fA-F]{8}|transparent)$/'],
             'config.slotStyles.*.background' => ['sometimes', 'nullable', 'string', 'regex:/^(?:#[0-9a-fA-F]{3}|#[0-9a-fA-F]{6}|#[0-9a-fA-F]{8}|transparent)$/'],
+            'config.slotStyles.*.fontFamily' => ['sometimes', 'nullable', 'string', Rule::in(self::FONT_FAMILIES)],
             'config.slotStyles.*.fontSize' => ['sometimes', 'nullable', 'numeric', 'between:1,500'],
             'config.slotStyles.*.width' => ['sometimes', 'nullable', 'numeric', 'between:5,100'],
             'config.slotStyles.*.height' => ['sometimes', 'nullable', 'numeric', 'between:3,180'],
@@ -64,6 +81,7 @@ class StoreTemplateRequest extends FormRequest
             'config.roles.cover.slotStyles.*' => ['sometimes', 'array'],
             'config.roles.cover.slotStyles.*.color' => ['sometimes', 'nullable', 'string', 'regex:/^(?:#[0-9a-fA-F]{3}|#[0-9a-fA-F]{6}|#[0-9a-fA-F]{8}|transparent)$/'],
             'config.roles.cover.slotStyles.*.background' => ['sometimes', 'nullable', 'string', 'regex:/^(?:#[0-9a-fA-F]{3}|#[0-9a-fA-F]{6}|#[0-9a-fA-F]{8}|transparent)$/'],
+            'config.roles.cover.slotStyles.*.fontFamily' => ['sometimes', 'nullable', 'string', Rule::in(self::FONT_FAMILIES)],
             'config.roles.cover.slotStyles.*.fontSize' => ['sometimes', 'nullable', 'numeric', 'between:1,500'],
             'config.roles.cover.slotStyles.*.width' => ['sometimes', 'nullable', 'numeric', 'between:5,100'],
             'config.roles.cover.slotStyles.*.height' => ['sometimes', 'nullable', 'numeric', 'between:3,180'],
@@ -82,6 +100,7 @@ class StoreTemplateRequest extends FormRequest
             'config.roles.content.slotStyles.*' => ['sometimes', 'array'],
             'config.roles.content.slotStyles.*.color' => ['sometimes', 'nullable', 'string', 'regex:/^(?:#[0-9a-fA-F]{3}|#[0-9a-fA-F]{6}|#[0-9a-fA-F]{8}|transparent)$/'],
             'config.roles.content.slotStyles.*.background' => ['sometimes', 'nullable', 'string', 'regex:/^(?:#[0-9a-fA-F]{3}|#[0-9a-fA-F]{6}|#[0-9a-fA-F]{8}|transparent)$/'],
+            'config.roles.content.slotStyles.*.fontFamily' => ['sometimes', 'nullable', 'string', Rule::in(self::FONT_FAMILIES)],
             'config.roles.content.slotStyles.*.fontSize' => ['sometimes', 'nullable', 'numeric', 'between:1,500'],
             'config.roles.content.slotStyles.*.width' => ['sometimes', 'nullable', 'numeric', 'between:5,100'],
             'config.roles.content.slotStyles.*.height' => ['sometimes', 'nullable', 'numeric', 'between:3,180'],
@@ -100,6 +119,7 @@ class StoreTemplateRequest extends FormRequest
             'config.roles.cta.slotStyles.*' => ['sometimes', 'array'],
             'config.roles.cta.slotStyles.*.color' => ['sometimes', 'nullable', 'string', 'regex:/^(?:#[0-9a-fA-F]{3}|#[0-9a-fA-F]{6}|#[0-9a-fA-F]{8}|transparent)$/'],
             'config.roles.cta.slotStyles.*.background' => ['sometimes', 'nullable', 'string', 'regex:/^(?:#[0-9a-fA-F]{3}|#[0-9a-fA-F]{6}|#[0-9a-fA-F]{8}|transparent)$/'],
+            'config.roles.cta.slotStyles.*.fontFamily' => ['sometimes', 'nullable', 'string', Rule::in(self::FONT_FAMILIES)],
             'config.roles.cta.slotStyles.*.fontSize' => ['sometimes', 'nullable', 'numeric', 'between:1,500'],
             'config.roles.cta.slotStyles.*.width' => ['sometimes', 'nullable', 'numeric', 'between:5,100'],
             'config.roles.cta.slotStyles.*.height' => ['sometimes', 'nullable', 'numeric', 'between:3,180'],
@@ -142,6 +162,7 @@ class StoreTemplateRequest extends FormRequest
             "{$prefix}.*.slotKey" => ['sometimes', 'nullable', 'string', Rule::in(['category', 'headline', 'opening', 'handle', 'source'])],
             "{$prefix}.*.hideIfEmpty" => ['sometimes', 'boolean'],
             "{$prefix}.*.text" => ['sometimes', 'nullable', 'string', 'max:500'],
+            "{$prefix}.*.fontFamily" => ['sometimes', 'nullable', 'string', Rule::in(self::FONT_FAMILIES)],
             "{$prefix}.*.fontSize" => ['sometimes', 'nullable', 'numeric', 'between:1,500'],
             "{$prefix}.*.fontWeight" => ['sometimes', 'nullable', 'integer', Rule::in([400, 500, 600, 700, 800])],
             "{$prefix}.*.textAlign" => ['sometimes', 'nullable', 'string', Rule::in(['left', 'center', 'right', 'justify'])],

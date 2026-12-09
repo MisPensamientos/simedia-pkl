@@ -22,9 +22,11 @@ import { uploadTemplateLogoAsset } from '@/components/simedia/templates/Template
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Switch } from '@/components/ui/switch'
 import { Textarea } from '@/components/ui/textarea'
 import { alignLayerToCanvas, type LayerCanvasAlign } from '@/lib/template-layers'
+import { TEMPLATE_FONTS, getTemplateFont } from '@/lib/template-fonts'
 import type { SlotKey, TemplateLayer } from '@/types/template-config'
 import type { WizardAspect } from '@/types/wizard'
 
@@ -523,6 +525,36 @@ export const TemplateLayerInspector = ({
       {isTextLike ? (
         <div className='border-border flex flex-col gap-3 border-t pt-3'>
           <p className='text-xs font-semibold tracking-wide uppercase text-muted-foreground'>{t('Typography')}</p>
+
+          <div className='flex flex-col gap-1 text-xs'>
+            <span className='text-muted-foreground text-[11px]'>{t('Font family')}</span>
+            <Select
+              value={layer.fontFamily ?? 'inherit'}
+              onValueChange={(value) => onUpdate({ fontFamily: !value || value === 'inherit' ? null : value })}
+            >
+              <SelectTrigger size='sm' className='w-full text-xs' aria-label={t('Font family')}>
+                <SelectValue>
+                  {(() => {
+                    const selectedFont = getTemplateFont(layer.fontFamily)
+
+                    return selectedFont !== null ? (
+                      <span style={{ fontFamily: selectedFont.css }}>{selectedFont.label}</span>
+                    ) : (
+                      t('Inherit template')
+                    )
+                  })()}
+                </SelectValue>
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value='inherit'>{t('Inherit template')}</SelectItem>
+                {TEMPLATE_FONTS.map((font) => (
+                  <SelectItem key={font.id} value={font.id}>
+                    <span style={{ fontFamily: font.css }}>{font.label}</span>
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
 
           <label className='flex flex-col gap-1 text-xs'>
             <span className='flex items-center justify-between gap-2'>

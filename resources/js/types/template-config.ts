@@ -27,6 +27,7 @@ export type TemplateLayer = {
 
   text?: string
 
+  fontFamily?: string | null
   fontSize?: number
   fontWeight?: 400 | 500 | 600 | 700 | 800
   textAlign?: 'left' | 'center' | 'right' | 'justify'
@@ -68,6 +69,7 @@ export type StyleTargetKey =
 export type ElementColorStyle = {
   color?: string | null
   background?: string | null
+  fontFamily?: string | null
   fontSize?: number | null
   width?: number | null
   height?: number | null
@@ -87,6 +89,7 @@ export type RoleTemplateDesign = {
 
 export type CustomTemplateConfig = {
   designMode?: TemplateDesignMode
+  fontFamily?: string | null
   roles?: Partial<Record<CustomTemplateFrameKey, RoleTemplateDesign>>
   html?: string
   css?: string

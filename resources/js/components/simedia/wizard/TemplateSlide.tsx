@@ -4,6 +4,7 @@ import type { CSSProperties, RefObject } from 'react'
 import { renderCustomTemplateHtml, type SlotKey, type SlotOffset } from '@/lib/custom-template-render'
 import { ClosingPanel, CreditLines, Footer, InstaDeckCard, SIDE_INSET, Tag } from '@/components/simedia/wizard/TemplateSlideLayouts'
 import { resolveRoleTemplateConfig } from '@/lib/template-role-config'
+import { resolveTemplateFontCss } from '@/lib/template-fonts'
 import {
   TEXT_LABEL_TARGETS,
   buildCustomElementCss,
@@ -486,19 +487,21 @@ export const TemplateSlide = ({
     }
   }, [copyFitKey, fitFloor, isCta])
 
+  const resolvedTemplateFont = resolveTemplateFontCss(customConfig?.fontFamily)
   const shellStyle: CSSProperties = {
     // Height drives the frame: the column supplies 100%, the ratio derives the width, and the photo
     // is cropped inside it. A width-driven frame collapsed to zero inside a flex row, because the
     // canvas has no intrinsic content to give it a width.
     aspectRatio: aspect,
     containerType: 'inline-size',
-    fontFamily: FONT_FAMILY,
+    fontFamily: resolvedTemplateFont ?? FONT_FAMILY,
     // Height follows the ratio when the caller gives the canvas a width (`className="w-full!"`).
     // Inside the wizard the caller supplies the height instead and the ratio derives the width.
     height: '100%',
     width: 'auto',
     // The template's palette, written on the canvas itself so the tag, footer and CTA read from
     // the same three variables. Without a template the `app.css` values apply.
+    ...(resolvedTemplateFont ? { '--font-template': resolvedTemplateFont } : {}),
     ...(accent ? { '--template-accent': accent } : {}),
     ...(tagBackground ? { '--template-tag-bg': tagBackground } : {}),
     ...(footerBackground ? { '--template-footer-bg': footerBackground } : {})

@@ -4,6 +4,7 @@ import type { CSSProperties, PointerEvent as ReactPointerEvent } from 'react'
 import { TemplateSlideEditorOverlay, type TargetBoxRect } from '@/components/simedia/wizard/TemplateSlideEditorOverlay'
 import { ALL_RESIZE_HANDLES, SNAP_THRESHOLD_CQW, type ActiveSnapGuides, type ResizeHandleSpec, type SnapCandidate } from '@/lib/template-snap'
 import { canvasHeightCqw, ptToCqw, px1080ToCqw, scrimBackgroundCss } from '@/lib/template-layers'
+import { resolveTemplateFontCss } from '@/lib/template-fonts'
 import { cn } from '@/lib/utils'
 import type { CustomTemplateValues, SlotKey } from '@/lib/custom-template-render'
 import type { TemplateLayer } from '@/types/template-config'
@@ -682,9 +683,11 @@ export const TemplateLayerCanvas = ({
                 ? `calc(${baseCqw}cqw * var(--simedia-body-scale, 1))`
                 : `${baseCqw}cqw`
 
+          const layerFontCss = resolveTemplateFontCss(layer.fontFamily)
           const textStyleCss: CSSProperties = {
             ...boxStyle,
             color: layer.color && layer.color !== 'transparent' ? layer.color : '#FFFFFF',
+            fontFamily: layerFontCss,
             fontSize: fontSizeCss,
             fontWeight: layer.fontWeight ?? 700,
             textAlign: layer.textAlign ?? 'left',

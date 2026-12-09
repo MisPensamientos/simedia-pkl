@@ -2,6 +2,7 @@
 
 namespace App\Services\Templates;
 
+use App\Http\Requests\Api\V1\StoreTemplateRequest;
 use Illuminate\Http\Client\Response;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Http;
@@ -698,8 +699,14 @@ class TemplateDesignAnalyzer
                 ? $raw['textAlign']
                 : 'left';
 
+            $fontFamily = is_string($raw['fontFamily'] ?? null)
+                && in_array(strtolower(trim($raw['fontFamily'])), StoreTemplateRequest::FONT_FAMILIES, true)
+                ? strtolower(trim($raw['fontFamily']))
+                : null;
+
             $typography = [
                 'height' => null,
+                'fontFamily' => $fontFamily,
                 'fontSize' => $this->clampFloat($raw['fontSize'] ?? 32, 1, 500),
                 'fontWeight' => $fontWeight,
                 'textAlign' => $textAlign,

@@ -1,20 +1,75 @@
 <?php
 
+use App\Http\Requests\Api\V1\StoreTemplateRequest;
 use App\Models\Template;
 use App\Models\User;
 use App\Services\Templates\DefaultTemplateCatalog;
 use App\Services\Templates\DefaultTemplateSeeder;
+use App\Services\Templates\RegionalTemplateCatalog;
+use Database\Seeders\BaseTemplateSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Validator;
 
 uses(RefreshDatabase::class);
 
-test('the default catalogue has nine sanitized overlay templates', function () {
+test('the default catalogue has seventeen sanitized overlay and layer templates', function () {
     $templates = app(DefaultTemplateCatalog::class)->all();
+    $hasHeadline = static function (array $template): bool {
+        $html = (string) ($template['config']['html'] ?? '');
 
-    expect($templates)->toHaveCount(9)
-        ->and(array_unique(array_column($templates, 'slug')))->toHaveCount(9)
-        ->and(collect($templates)->every(fn (array $template): bool => str_contains($template['config']['html'], 'data-slot="headline"')))->toBeTrue()
-        ->and(collect($templates)->every(fn (array $template): bool => str_contains($template['config']['css'], '.simedia-tpl-overlay')))->toBeTrue();
+        if (str_contains($html, 'data-slot="headline"')) {
+            return true;
+        }
+
+        $layers = $template['config']['layers'] ?? [];
+
+        return is_array($layers) && collect($layers)->contains(
+            static fn (array $layer): bool => ($layer['type'] ?? null) === 'slot' && ($layer['slotKey'] ?? null) === 'headline'
+        );
+    };
+
+    $hasValidStyle = static function (array $template): bool {
+        $css = (string) ($template['config']['css'] ?? '');
+        $layers = $template['config']['layers'] ?? [];
+
+        if ($css !== '') {
+            return str_contains($css, '.simedia-tpl-overlay');
+        }
+
+        return is_array($layers) && $layers !== [];
+    };
+
+    expect($templates)->toHaveCount(17)
+        ->and(array_unique(array_column($templates, 'slug')))->toHaveCount(17)
+        ->and(collect($templates)->every($hasHeadline))->toBeTrue()
+        ->and(collect($templates)->every($hasValidStyle))->toBeTrue();
+});
+
+test('all eight regional base templates pass template validation rules and can be edited immediately', function () {
+    $regional = app(RegionalTemplateCatalog::class)->all();
+    $rules = (new StoreTemplateRequest)->rules();
+
+    expect($regional)->toHaveCount(8);
+
+    foreach ($regional as $entry) {
+        $validator = Validator::make([
+            'name' => $entry['name'],
+            'description' => $entry['description'],
+            'content_type' => $entry['content_type'],
+            'config' => $entry['config'],
+        ], $rules);
+
+        expect($validator->fails())
+            ->toBeFalse("Validation failed for {$entry['slug']}: ".json_encode($validator->errors()->toArray()))
+            ->and($entry['config']['layers'] ?? [])->not->toBeEmpty();
+    }
+
+    $notebook = collect($regional)->firstWhere('slug', 'simedia-regional-sumut-notebook');
+
+    expect($notebook)->not->toBeNull()
+        ->and((string) ($notebook['config']['html'] ?? ''))->toContain('tpl-notebook-svg')
+        ->and((string) ($notebook['config']['css'] ?? ''))->toContain('.simedia-tpl-overlay')
+        ->and($notebook['config']['layers'] ?? [])->not->toBeEmpty();
 });
 
 test('first use seeds all defaults once and marks the user', function () {
@@ -23,13 +78,35 @@ test('first use seeds all defaults once and marks the user', function () {
 
     $seeder->ensureSeededFor($user);
 
-    expect(Template::query()->where('user_id', $user->id)->count())->toBe(9)
+    expect(Template::query()->where('user_id', $user->id)->count())->toBe(17)
         ->and($user->refresh()->default_templates_seeded_at)->not->toBeNull();
 
     Template::query()->where('user_id', $user->id)->where('slug', 'simedia-portal-pine')->delete();
     $seeder->ensureSeededFor($user->refresh());
 
-    expect(Template::query()->where('user_id', $user->id)->count())->toBe(8);
+    expect(Template::query()->where('user_id', $user->id)->count())->toBe(16);
+});
+
+test('base template seeder adds missing regional templates for already-seeded users without overwriting edits', function () {
+    $user = User::factory()->create(['default_templates_seeded_at' => now()]);
+    $seeder = app(DefaultTemplateSeeder::class);
+    $seeder->restoreMissingFor($user);
+
+    Template::query()
+        ->where('user_id', $user->id)
+        ->where('slug', 'like', 'simedia-regional-%')
+        ->delete();
+
+    Template::query()
+        ->where('user_id', $user->id)
+        ->where('slug', 'simedia-portal-pine')
+        ->update(['name' => 'Custom Pine']);
+
+    (new BaseTemplateSeeder)->run();
+
+    expect(Template::query()->where('user_id', $user->id)->count())->toBe(17)
+        ->and(Template::query()->where('user_id', $user->id)->where('slug', 'simedia-regional-kabar-editorial')->exists())->toBeTrue()
+        ->and(Template::query()->where('user_id', $user->id)->where('slug', 'simedia-portal-pine')->value('name'))->toBe('Custom Pine');
 });
 
 test('restoring adds deleted defaults without overwriting edits', function () {
@@ -71,4 +148,53 @@ test('the restore endpoint brings deleted defaults back for the owner', function
         ->assertJsonPath('data.restored', 1);
 
     expect(Template::query()->where('user_id', $user->id)->where('slug', 'simedia-single-mono')->exists())->toBeTrue();
+});
+
+test('templates accept curated font families at template, layer, and slot levels and reject unknown fonts', function () {
+    $user = User::factory()->create();
+
+    $response = $this->actingAs($user)->postJson('/api/v1/templates', [
+        'name' => 'Custom Font Template',
+        'content_type' => 'Single Image',
+        'config' => [
+            'designMode' => 'shared',
+            'fontFamily' => 'plus-jakarta-sans',
+            'slotStyles' => [
+                'headline' => ['fontFamily' => 'playfair-display', 'color' => '#FFFFFF'],
+            ],
+            'layers' => [
+                [
+                    'id' => 'headline-1',
+                    'type' => 'slot',
+                    'name' => 'Headline',
+                    'visible' => true,
+                    'locked' => false,
+                    'x' => 8,
+                    'y' => 70,
+                    'width' => 84,
+                    'height' => null,
+                    'slotKey' => 'headline',
+                    'fontFamily' => 'oswald',
+                    'fontSize' => 42,
+                    'fontWeight' => 700,
+                    'color' => '#FFFFFF',
+                ],
+            ],
+        ],
+    ])->assertCreated();
+
+    $response
+        ->assertJsonPath('data.customConfig.fontFamily', 'plus-jakarta-sans')
+        ->assertJsonPath('data.customConfig.layers.0.fontFamily', 'oswald')
+        ->assertJsonPath('data.customConfig.slotStyles.headline.fontFamily', 'playfair-display');
+
+    $this->actingAs($user)->postJson('/api/v1/templates', [
+        'name' => 'Invalid Font Template',
+        'content_type' => 'Single Image',
+        'config' => [
+            'designMode' => 'shared',
+            'fontFamily' => 'malicious-font; background:url(https://evil.test)',
+            'layers' => [],
+        ],
+    ])->assertUnprocessable()->assertJsonValidationErrors(['config.fontFamily']);
 });
