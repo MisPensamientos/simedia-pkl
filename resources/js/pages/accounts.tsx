@@ -1,21 +1,24 @@
-import { Fragment, useEffect, useMemo, useState } from 'react'
+import { Fragment, useCallback, useEffect, useMemo, useState } from 'react'
 
-import { UsersThreeIcon } from '@phosphor-icons/react'
+import { ChartBarIcon, FunnelIcon, MagnifyingGlassIcon, MapPinIcon, UsersThreeIcon, XIcon } from '@phosphor-icons/react'
 import { router, usePage } from '@inertiajs/react'
 import { toast } from 'sonner'
 
 import { useLocale } from '@/components/LocaleProvider'
 import { AccountAvatar } from '@/components/simedia/accounts/AccountAvatar'
 import { AccountDetailDialog } from '@/components/simedia/accounts/AccountDetailDialog'
+import { AccountPlatformsStrip } from '@/components/simedia/accounts/AccountPlatformsStrip'
 import { AccountSetupWizard } from '@/components/simedia/accounts/AccountSetupWizard'
 import { SimediaEmptyState, SimediaPageHeader } from '@/components/simedia/SimediaUi'
 import { Button } from '@/components/ui/button'
 import { Card, CardDescription, CardHeader } from '@/components/ui/card'
+import { Input } from '@/components/ui/input'
+import { ScrollArea } from '@/components/ui/scroll-area'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { useAccountsWatch } from '@/hooks/use-accounts-watch'
 import AppLayout from '@/layouts/AppLayout'
 import type { AccountRow } from '@/lib/accounts'
 import type { NarviaTemplate, Province } from '@/types/narvia-types'
-import { ScrollArea } from '@/components/ui/scroll-area'
 import { apiHeaders } from '@/lib/http'
 import { cn } from '@/lib/utils'
 
@@ -82,26 +85,117 @@ const Accounts = () => {
   const [deletingId, setDeletingId] = useState<number | null>(null)
   const [setupAccountId, setSetupAccountId] = useState<number | null>(null)
   const [editingTemplateAccountId, setEditingTemplateAccountId] = useState<number | null>(null)
+  const [search, setSearch] = useState('')
+  const [regionFilter, setRegionFilter] = useState<string>('all')
+  const [locationFilter, setLocationFilter] = useState<string>('all')
 
   const rows = accounts
   const selected = rows.find((row) => row.id === selectedId) ?? null
   const editingTemplateAccount = rows.find((row) => row.id === editingTemplateAccountId) ?? null
 
-  const groupedRows = useMemo(() => {
-    const islandByProvince = new Map<string, string>()
-    const islandOrder: string[] = []
+  const { islandByProvince, islandOrder } = useMemo(() => {
+    const map = new Map<string, string>()
+    const order: string[] = []
 
     for (const province of provinces) {
-      islandByProvince.set(province.name.toLowerCase(), province.island)
-      if (!islandOrder.includes(province.island)) {
-        islandOrder.push(province.island)
+      map.set(province.name.toLowerCase(), province.island)
+      if (!order.includes(province.island)) {
+        order.push(province.island)
       }
     }
 
-    const buckets = new Map<string, AccountRow[]>()
-    for (const row of rows) {
+    return { islandByProvince: map, islandOrder: order }
+  }, [provinces])
+
+  const regionOf = useCallback(
+    (row: AccountRow): string => {
       const loc = row.location?.trim() ?? ''
-      const island = loc !== '' ? (islandByProvince.get(loc.toLowerCase()) ?? t('Other')) : t('Unassigned')
+
+      return loc !== '' ? (islandByProvince.get(loc.toLowerCase()) ?? t('Other')) : t('Unassigned')
+    },
+    [islandByProvince, t]
+  )
+
+  const availableRegions = useMemo(() => {
+    const present = new Set<string>()
+    for (const row of rows) {
+      present.add(regionOf(row))
+    }
+
+    return [
+      ...islandOrder.filter((island) => present.has(island)),
+      ...[...present].filter((key) => !islandOrder.includes(key))
+    ]
+  }, [islandOrder, regionOf, rows])
+
+  const availableLocations = useMemo(() => {
+    const locations = new Set<string>()
+    let hasUnassigned = false
+
+    for (const row of rows) {
+      if (regionFilter !== 'all' && regionOf(row) !== regionFilter) {
+        continue
+      }
+
+      const loc = row.location?.trim() ?? ''
+      if (loc === '') {
+        hasUnassigned = true
+      } else {
+        locations.add(loc)
+      }
+    }
+
+    const sorted = [...locations].sort((a, b) => a.localeCompare(b))
+
+    return { sorted, hasUnassigned }
+  }, [regionFilter, regionOf, rows])
+
+  const filteredRows = useMemo(() => {
+    const query = search.trim().toLowerCase()
+
+    return rows.filter((row) => {
+      if (regionFilter !== 'all' && regionOf(row) !== regionFilter) {
+        return false
+      }
+
+      const loc = row.location?.trim() ?? ''
+
+      if (locationFilter === '__unassigned__' && loc !== '') {
+        return false
+      }
+
+      if (locationFilter !== 'all' && locationFilter !== '__unassigned__' && loc.toLowerCase() !== locationFilter.toLowerCase()) {
+        return false
+      }
+
+      if (query !== '') {
+        const hay = `${row.handle} ${loc}`.toLowerCase()
+        if (!hay.includes(query)) {
+          return false
+        }
+      }
+
+      return true
+    })
+  }, [locationFilter, regionFilter, regionOf, rows, search])
+
+  const hasActiveFilter = search.trim() !== '' || regionFilter !== 'all' || locationFilter !== 'all'
+
+  const clearFilters = () => {
+    setSearch('')
+    setRegionFilter('all')
+    setLocationFilter('all')
+  }
+
+  const openAccountAnalytics = (id: number) => {
+    setSelectedId(null)
+    router.visit(`/simedia/accounts/${id}`)
+  }
+
+  const groupedRows = useMemo(() => {
+    const buckets = new Map<string, AccountRow[]>()
+    for (const row of filteredRows) {
+      const island = regionOf(row)
       const list = buckets.get(island) ?? []
       list.push(row)
       buckets.set(island, list)
@@ -118,7 +212,7 @@ const Accounts = () => {
         (a.location ?? '').localeCompare(b.location ?? '') || a.handle.localeCompare(b.handle)
       )
     }))
-  }, [provinces, rows, t])
+  }, [filteredRows, islandOrder, regionOf])
 
   // An account the wizard ran for, or one that came back from the provider incomplete. `location`
   // is the raw column: empty until step one is saved, so it separates "not set up yet" from
@@ -319,10 +413,10 @@ const Accounts = () => {
           title={t('Accounts')}
           description={t('Connect the social accounts you publish from and check their status.')}
           actions={
-          <Button disabled={busy} onClick={() => void connect()}>
-            {t('Connect account')}
-          </Button>
-        }
+            <Button disabled={busy} className='h-11 lg:h-9' onClick={() => void connect()}>
+              {t('Connect account')}
+            </Button>
+          }
         />
 
         <div className='grid grid-cols-1 gap-3 sm:grid-cols-3'>
@@ -337,15 +431,122 @@ const Accounts = () => {
         </div>
 
         {rows.length === 0 ? (
-          <div className='border-border rounded-lg border border-dashed'>
-            <SimediaEmptyState
-              icon={<UsersThreeIcon aria-hidden='true' className='size-5' />}
-              title={t('No accounts connected')}
-              description={t('Connect an Instagram account to publish from it. Each account you connect appears here with its status.')}
-            />
+          <div className='flex flex-col gap-4'>
+            <div className='border-border rounded-lg border border-dashed'>
+              <SimediaEmptyState
+                icon={<UsersThreeIcon aria-hidden='true' className='size-5' />}
+                title={t('No accounts connected')}
+                description={t('Connect an Instagram account to publish from it. Each account you connect appears here with its status.')}
+              />
+            </div>
+            <AccountPlatformsStrip />
           </div>
         ) : (
           <>
+            <div className='flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center'>
+              <div className='relative min-w-0 flex-1 sm:max-w-xs'>
+                <MagnifyingGlassIcon
+                  aria-hidden='true'
+                  className='text-muted-foreground pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2'
+                />
+                <Input
+                  type='search'
+                  value={search}
+                  onChange={(event) => setSearch(event.target.value)}
+                  placeholder={t('Search handle or location…')}
+                  aria-label={t('Search accounts')}
+                  className='h-10 pl-9 text-sm sm:h-9'
+                />
+              </div>
+
+              <div className='flex flex-wrap items-center gap-2'>
+                <Select
+                  value={regionFilter}
+                  onValueChange={(value) => {
+                    const next = value ?? 'all'
+                    setRegionFilter(next)
+                    setLocationFilter('all')
+                  }}
+                >
+                  <SelectTrigger size='sm' className='h-10 min-w-[10.5rem] sm:h-9' aria-label={t('Filter by region')}>
+                    <FunnelIcon aria-hidden='true' className='text-muted-foreground size-3.5 shrink-0' />
+                    <SelectValue>
+                      {regionFilter === 'all' ? t('All regions') : regionFilter}
+                    </SelectValue>
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value='all'>{t('All regions')}</SelectItem>
+                    {availableRegions.map((region) => (
+                      <SelectItem key={region} value={region}>
+                        {region}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+
+                <Select
+                  value={locationFilter}
+                  onValueChange={(value) => setLocationFilter(value ?? 'all')}
+                >
+                  <SelectTrigger size='sm' className='h-10 min-w-[11.5rem] sm:h-9' aria-label={t('Filter by location')}>
+                    <MapPinIcon aria-hidden='true' className='text-muted-foreground size-3.5 shrink-0' />
+                    <SelectValue>
+                      {locationFilter === 'all'
+                        ? t('All locations')
+                        : locationFilter === '__unassigned__'
+                          ? t('No location set')
+                          : locationFilter}
+                    </SelectValue>
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value='all'>{t('All locations')}</SelectItem>
+                    {availableLocations.sorted.map((loc) => (
+                      <SelectItem key={loc} value={loc}>
+                        {loc}
+                      </SelectItem>
+                    ))}
+                    {availableLocations.hasUnassigned ? (
+                      <SelectItem value='__unassigned__'>{t('No location set')}</SelectItem>
+                    ) : null}
+                  </SelectContent>
+                </Select>
+
+                {hasActiveFilter ? (
+                  <Button
+                    type='button'
+                    variant='ghost'
+                    size='sm'
+                    className='text-muted-foreground h-10 gap-1 px-2.5 text-xs sm:h-9'
+                    onClick={clearFilters}
+                  >
+                    <XIcon aria-hidden='true' className='size-3.5' />
+                    {t('Clear filters')}
+                  </Button>
+                ) : null}
+              </div>
+
+              {hasActiveFilter ? (
+                <span className='text-muted-foreground text-xs tabular-nums sm:ml-auto'>
+                  {t('{shown} of {total} accounts', { shown: filteredRows.length, total: rows.length })}
+                </span>
+              ) : null}
+            </div>
+
+            {filteredRows.length === 0 ? (
+              <div className='border-border rounded-lg border border-dashed'>
+                <SimediaEmptyState
+                  icon={<MapPinIcon aria-hidden='true' className='size-5' />}
+                  title={t('No accounts match your filter')}
+                  description={t('Try another region, province, or search keyword to see your accounts.')}
+                  action={
+                    <Button type='button' variant='outline' size='sm' onClick={clearFilters}>
+                      {t('Clear filters')}
+                    </Button>
+                  }
+                />
+              </div>
+            ) : (
+              <>
             <div className='flex flex-col gap-4 sm:hidden'>
               {groupedRows.map((group) => (
                 <section key={group.region} className='flex flex-col gap-2'>
@@ -360,23 +561,40 @@ const Accounts = () => {
                     </span>
                   </div>
                   {group.items.map((row) => (
-                    <button
+                    <div
                       key={row.id}
-                      type='button'
-                      onClick={() => setSelectedId(row.id)}
-                      aria-label={`View ${row.handle} details`}
-                      className='border-border hover:bg-muted/40 focus-visible:bg-muted/40 flex min-h-16 w-full items-center gap-3 rounded-xl border p-3 text-left outline-none'
+                      className='border-border flex min-h-16 w-full items-center gap-2 rounded-xl border p-2'
                     >
-                      <AccountAvatar src={row.profilePictureUrl} className='size-9' />
-                      <span className='flex min-w-0 flex-1 flex-col gap-0.5'>
-                        <span className='truncate text-sm font-medium'>{row.handle}</span>
-                        <span className='text-muted-foreground truncate text-xs'>{row.location}</span>
-                      </span>
-                      <span className='flex shrink-0 items-center gap-1.5 text-xs'>
-                        <span aria-hidden='true' className={cn('size-1.5 rounded-full', row.connected ? 'bg-brand' : 'bg-destructive')} />
-                        {row.connected ? t('Connected') : t('Disconnected')}
-                      </span>
-                    </button>
+                      <button
+                        type='button'
+                        onClick={() => setSelectedId(row.id)}
+                        aria-label={`View ${row.handle} details`}
+                        className='hover:bg-muted/40 focus-visible:bg-muted/40 flex min-w-0 flex-1 items-center gap-3 rounded-lg p-1 text-left outline-none'
+                      >
+                        <AccountAvatar src={row.profilePictureUrl} className='size-9' />
+                        <span className='flex min-w-0 flex-1 flex-col gap-0.5'>
+                          <span className='truncate text-sm font-medium'>{row.handle}</span>
+                          <span className='text-muted-foreground truncate text-xs'>
+                            {row.location || t('No location set')}
+                          </span>
+                        </span>
+                        <span className='flex shrink-0 items-center gap-1.5 text-xs'>
+                          <span aria-hidden='true' className={cn('size-1.5 rounded-full', row.connected ? 'bg-brand' : 'bg-destructive')} />
+                          {row.connected ? t('Connected') : t('Disconnected')}
+                        </span>
+                      </button>
+
+                      <Button
+                        type='button'
+                        variant='ghost'
+                        size='icon'
+                        aria-label={t('View {handle} analytics', { handle: row.handle })}
+                        className='text-muted-foreground hover:text-foreground size-10 shrink-0 rounded-lg'
+                        onClick={() => openAccountAnalytics(row.id)}
+                      >
+                        <ChartBarIcon aria-hidden='true' className='size-4' />
+                      </Button>
+                    </div>
                   ))}
                 </section>
               ))}
@@ -384,16 +602,18 @@ const Accounts = () => {
 
             <ScrollArea orientation='horizontal' className='border-border hidden rounded-lg border sm:block'>
             {/* Fixed layout: the handle is `truncate`, so auto layout would size the column to the
-                longest name. On `sm` the columns split 48/32/20, so Location has room for
-                `Kepulauan Bangka Belitung` and Account stops taking half the table; the phone
-                keeps the narrower fixed columns and lets the handle take the rest. */}
+                longest name. Columns split 42/26/16/16 so Location has room for
+                `Kepulauan Bangka Belitung` and each row keeps a dedicated analytics shortcut. */}
             <table className='w-full table-fixed text-sm'>
               <caption className='sr-only'>{t('Accounts')}</caption>
               <thead className='bg-muted/50 text-muted-foreground text-left text-xs'>
                 <tr>
-                  <th scope='col' className='w-full px-3 py-2 font-medium sm:w-[48%] sm:px-4'>{t('Account')}</th>
-                  <th scope='col' className='w-32 px-3 py-2 font-medium sm:w-[32%] sm:px-4'>{t('Location')}</th>
-                  <th scope='col' className='w-32 px-3 py-2 font-medium sm:w-[20%] sm:px-4'>{t('Status')}</th>
+                  <th scope='col' className='w-full px-3 py-2 font-medium sm:w-[42%] sm:px-4'>{t('Account')}</th>
+                  <th scope='col' className='w-32 px-3 py-2 font-medium sm:w-[26%] sm:px-4'>{t('Location')}</th>
+                  <th scope='col' className='w-32 px-3 py-2 font-medium sm:w-[16%] sm:px-4'>{t('Status')}</th>
+                  <th scope='col' className='w-28 px-3 py-2 text-right font-medium sm:w-[16%] sm:px-4'>
+                    <span className='sr-only'>{t('Analytics')}</span>
+                  </th>
                 </tr>
               </thead>
               <tbody>
@@ -401,7 +621,7 @@ const Accounts = () => {
                   <Fragment key={group.region}>
                     <tr className='border-border bg-muted/30 border-t'>
                       <th
-                        colSpan={3}
+                        colSpan={4}
                         scope='colgroup'
                         className='px-3 py-2 text-left sm:px-4'
                       >
@@ -439,7 +659,9 @@ const Accounts = () => {
                           </div>
                         </td>
 
-                        <td className='truncate px-3 py-2 sm:px-4' title={row.location}>{row.location}</td>
+                        <td className='truncate px-3 py-2 sm:px-4' title={row.location}>
+                          {row.location || <span className='text-muted-foreground'>{t('No location set')}</span>}
+                        </td>
 
                         <td className='px-3 py-2 sm:px-4'>
                           <span className='flex items-center gap-1.5'>
@@ -453,6 +675,23 @@ const Accounts = () => {
                             {row.connected ? t('Connected') : t('Disconnected')}
                           </span>
                         </td>
+
+                        <td className='px-3 py-2 text-right sm:px-4'>
+                          <Button
+                            type='button'
+                            variant='ghost'
+                            size='sm'
+                            aria-label={t('View {handle} analytics', { handle: row.handle })}
+                            className='text-muted-foreground hover:text-foreground h-8 gap-1.5 px-2.5 text-xs'
+                            onClick={(event) => {
+                              event.stopPropagation()
+                              openAccountAnalytics(row.id)
+                            }}
+                          >
+                            <ChartBarIcon aria-hidden='true' className='size-3.5' />
+                            <span>{t('Analytics')}</span>
+                          </Button>
+                        </td>
                       </tr>
                     ))}
                   </Fragment>
@@ -460,6 +699,8 @@ const Accounts = () => {
               </tbody>
             </table>
             </ScrollArea>
+              </>
+            )}
           </>
         )}
 
@@ -476,6 +717,7 @@ const Accounts = () => {
             setSelectedId(null)
             setEditingTemplateAccountId(account.id)
           }}
+          onViewAnalytics={(account) => openAccountAnalytics(account.id)}
         />
 
         {setupAccount ? (

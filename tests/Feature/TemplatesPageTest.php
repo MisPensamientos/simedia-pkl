@@ -27,7 +27,7 @@ test('the templates page lists only the caller custom templates', function () {
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
             ->component('templates')
-            ->has('customTemplates', 10)
+            ->has('customTemplates', 18)
             ->where('customTemplates', fn ($templates): bool => collect($templates)->contains(
                 fn (array $template): bool => $template['name'] === 'Template '.$user->id
             ))

@@ -156,4 +156,4 @@ export const PICKABLE_TEMPLATES = TEMPLATES.filter(
 )
 
 /** Shared sample photo for template previews across the Templates page, editor, and Account pickers. */
-export const TEMPLATE_SAMPLE_PHOTO_URL = 'https://images.unsplash.com/photo-1500530855697-b586d89ba3ee?w=1080&q=80'
+export const TEMPLATE_SAMPLE_PHOTO_URL = '/images/styles/editorial.webp'

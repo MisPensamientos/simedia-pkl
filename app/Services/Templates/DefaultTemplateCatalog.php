@@ -4,7 +4,10 @@ namespace App\Services\Templates;
 
 class DefaultTemplateCatalog
 {
-    public function __construct(private TemplateHtmlSanitizer $sanitizer) {}
+    public function __construct(
+        private TemplateHtmlSanitizer $sanitizer,
+        private RegionalTemplateCatalog $regional,
+    ) {}
 
     /**
      * @return list<array{slug: string, name: string, description: string, content_type: string, config: array<string, mixed>}>
@@ -25,7 +28,7 @@ class DefaultTemplateCatalog
         $templates = array_map(fn (array $preset): array => $this->portal(...$preset), $presets);
         $templates[] = $this->instaDeck();
 
-        return $templates;
+        return [...$templates, ...$this->regional->all()];
     }
 
     /**

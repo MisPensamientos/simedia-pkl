@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 
-import { FlipHorizontalIcon, SpinnerGapIcon, TrashIcon, XIcon } from '@phosphor-icons/react'
+import { ChartBarIcon, FlipHorizontalIcon, SpinnerGapIcon, TrashIcon, XIcon } from '@phosphor-icons/react'
 
 import CardFlip from '@/components/kokonutui/card-flip'
 import { useLocale } from '@/components/LocaleProvider'
@@ -40,7 +40,8 @@ export const AccountDetailDialog = ({
   onToggleConnection,
   onVerifyConnection,
   onDeleteAccount,
-  onChangeTemplate
+  onChangeTemplate,
+  onViewAnalytics
 }: {
   account: AccountRow | null
   templates?: NarviaTemplate[]
@@ -52,6 +53,7 @@ export const AccountDetailDialog = ({
   onVerifyConnection?: (id: number) => void
   onDeleteAccount?: (id: number) => void
   onChangeTemplate?: (account: AccountRow) => void
+  onViewAnalytics?: (account: AccountRow) => void
 }) => {
   const { t } = useLocale()
   const [flipped, setFlipped] = useState(false)
@@ -155,8 +157,19 @@ export const AccountDetailDialog = ({
       </ScrollArea>
 
       {/* The status sits in the header, so the action that changes it sits at the foot of the card. */}
-      {onToggleConnection || onVerifyConnection || onDeleteAccount ? (
+      {onViewAnalytics || onToggleConnection || onVerifyConnection || onDeleteAccount ? (
         <div className='bg-muted/60 flex shrink-0 flex-col gap-2 border-t px-5 py-4'>
+          {onViewAnalytics ? (
+            <Button
+              type='button'
+              variant='default'
+              onClick={() => onViewAnalytics(account)}
+              className='w-full gap-1.5'
+            >
+              <ChartBarIcon aria-hidden='true' className='size-4' />
+              {t('View account analytics')}
+            </Button>
+          ) : null}
           {account.connected && onVerifyConnection ? (
             <Button
               type='button'

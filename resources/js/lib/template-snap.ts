@@ -1,4 +1,5 @@
 import type { SlotOffset } from '@/lib/custom-template-render'
+import { resolveTemplateFontCss } from '@/lib/template-fonts'
 import type { ElementColorStyle, StyleTargetKey } from '@/types/template-config'
 
 export const TEXT_LABEL_TARGETS = new Set<string>(['headline', 'opening', 'handle', 'source'])
@@ -251,6 +252,11 @@ export const buildCustomElementCss = (slotStyles?: Record<string, ElementColorSt
               ? `calc(${cqw}cqw * var(--simedia-body-scale, 1))`
               : `${cqw}cqw`
         textDeclarations.push(`font-size: ${scaled} !important;`)
+      }
+
+      const fontCss = resolveTemplateFontCss(style?.fontFamily)
+      if (fontCss !== undefined) {
+        textDeclarations.push(`font-family: ${fontCss} !important;`)
       }
 
       if (typeof style?.color === 'string' && style.color !== '') {

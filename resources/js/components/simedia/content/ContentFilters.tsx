@@ -9,6 +9,8 @@ import { platforms, type Platform } from '@/configs/platforms'
 import { cn } from '@/lib/utils'
 
 /** `all` means "do not narrow on this axis"; every other value is a real id or label. */
+export const UNASSIGNED_ACCOUNT_FILTER = '__unassigned__'
+
 export type ContentFiltersState = {
   accountId: string
   platform: string
@@ -48,6 +50,7 @@ export const ContentFilters = ({
   value,
   accounts,
   active,
+  includeUnassigned = false,
   onChange,
   onClear,
   trailing
@@ -56,6 +59,8 @@ export const ContentFilters = ({
   accounts: FilterAccount[]
   /** True when any axis is narrowed; only then does `Clear all` appear. */
   active: boolean
+  /** Shows a Content Bank (No account) option inside the Account filter tab. */
+  includeUnassigned?: boolean
   onChange: (next: ContentFiltersState) => void
   onClear: () => void
   /** The page's own actions ride at the end of the same row. */
@@ -69,7 +74,9 @@ export const ContentFilters = ({
   const accountLabel = (handle: string): string =>
     handle === 'all'
       ? t('All accounts')
-      : (accounts.find((account) => account.handle === handle)?.handle ?? t('All accounts'))
+      : handle === UNASSIGNED_ACCOUNT_FILTER
+        ? t('Content Bank')
+        : (accounts.find((account) => account.handle === handle)?.handle ?? t('All accounts'))
 
   const rangeLabel = (days: string): string =>
     tText(TIME_RANGES.find((range) => range.value === days)?.label ?? 'All time')
@@ -138,6 +145,15 @@ export const ContentFilters = ({
                 >
                   {t('All accounts')}
                 </FilterOption>
+
+                {includeUnassigned ? (
+                  <FilterOption
+                    selected={value.accountId === UNASSIGNED_ACCOUNT_FILTER}
+                    onClick={() => onChange({ ...value, accountId: UNASSIGNED_ACCOUNT_FILTER })}
+                  >
+                    {t('Content Bank (No account)')}
+                  </FilterOption>
+                ) : null}
 
                 {accounts.map((account) => (
                   <FilterOption

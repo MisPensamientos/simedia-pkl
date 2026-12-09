@@ -6,6 +6,7 @@ import { router } from '@inertiajs/react'
 import { MagnifyingGlassIcon } from '@phosphor-icons/react'
 
 import { useLocale } from '@/components/LocaleProvider'
+import { useCreate } from '@/components/simedia/create/CreateProvider'
 import { Button } from '@/components/ui/button'
 import {
   Command,
@@ -23,6 +24,7 @@ import { navItems } from '@/configs/navConfig'
  */
 const CommandPalette = () => {
   const { t, tText } = useLocale()
+  const { openCreate } = useCreate()
   const [open, setOpen] = useState(false)
 
   useEffect(() => {
@@ -71,6 +73,11 @@ const CommandPalette = () => {
                     value={`${label} ${item.label} ${item.href}`}
                     onSelect={() => {
                       setOpen(false)
+                      if (item.href === '/simedia/content/create') {
+                        openCreate()
+
+                        return
+                      }
                       router.visit(item.href)
                     }}
                   >

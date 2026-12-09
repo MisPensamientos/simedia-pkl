@@ -49,7 +49,7 @@ return [
     // Primary OpenAI-compatible 9router gateway for all AI text jobs, template vision, and image generation.
     'ninerouter' => [
         'api_key' => env('NINEROUTER_API_KEY'),
-        'base_url' => env('NINEROUTER_BASE_URL', 'http://127.0.0.1:20128/v1'),
+        'base_url' => env('NINEROUTER_BASE_URL') ?: env('NINEROUTER_API_URL') ?: 'http://127.0.0.1:20128/v1',
         'model' => env('NINEROUTER_MODEL', 'rvr/deepseek-ai/DeepSeek-V4.1-Flash-1017'),
         'vision_model' => env('NINEROUTER_VISION_MODEL'),
         'image_model' => env('NINEROUTER_IMAGE_MODEL', 'cf/@cf/black-forest-labs/flux-1-schnell'),

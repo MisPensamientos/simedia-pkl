@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
-import { ArrowLeftIcon, CheckIcon, XIcon } from '@phosphor-icons/react'
+import { ArrowLeftIcon, CheckIcon, TrayIcon, XIcon } from '@phosphor-icons/react'
 import { toast } from 'sonner'
 
 import { AccountAvatar } from '@/components/simedia/accounts/AccountAvatar'
@@ -94,14 +94,14 @@ const emptyDraft = (accountName: string, templateId: string | null): WizardDraft
 
 export type MultiDraftEntry = {
   contentId: number
-  account: InstagramAccount
+  account: InstagramAccount | null
   label: string
   draft: Partial<WizardDraft>
 }
 
 export type MultiDraftSaveItem = {
   contentId: number
-  account: InstagramAccount
+  account: InstagramAccount | null
   draft: WizardDraft
 }
 
@@ -187,9 +187,9 @@ export const CreateWizard = ({ accounts, account, initialDraft, multiDrafts, isE
   }>(() => {
     const list = multiDrafts && multiDrafts.length > 0
       ? multiDrafts.map((entry) =>
-          mergeDraft(entry.account.handle, entry.account.template_id ?? null, entry.draft)
+          mergeDraft(entry.account?.handle ?? '', entry.account?.template_id ?? null, entry.draft)
         )
-      : [mergeDraft(account?.handle ?? accounts[0]?.handle ?? '', account?.template_id ?? null, initialDraft)]
+      : [mergeDraft(account?.handle ?? '', account?.template_id ?? null, initialDraft)]
 
     return { list, history: {} }
   })
@@ -889,7 +889,9 @@ export const CreateWizard = ({ accounts, account, initialDraft, multiDrafts, isE
         ? t('Schedule')
         : t('Save draft')
 
-  const distinctMultiAccounts = multiDrafts ? new Set(multiDrafts.map((entry) => entry.account.id)).size : 0
+  const distinctMultiAccounts = multiDrafts
+    ? new Set(multiDrafts.map((entry) => entry.account?.id ?? '__content_bank__')).size
+    : 0
 
   const content = (
     <div className='flex min-h-0 flex-1 flex-col'>
@@ -983,8 +985,9 @@ export const CreateWizard = ({ accounts, account, initialDraft, multiDrafts, isE
                 const selected = idx === activeDraftIndex
                 const reviewed = reviewedIndices.has(idx)
                 const shortLabel = entry.label.length > 26 ? `${entry.label.slice(0, 26)}…` : entry.label
+                const entryHandle = entry.account?.handle ?? t('Content Bank')
                 const pillText = distinctMultiAccounts > 1
-                  ? (multiDrafts.length > distinctMultiAccounts ? `${entry.account.handle} · ${shortLabel}` : entry.account.handle)
+                  ? (multiDrafts.length > distinctMultiAccounts ? `${entryHandle} · ${shortLabel}` : entryHandle)
                   : `${idx + 1}. ${shortLabel}`
 
                 return (
@@ -1001,7 +1004,11 @@ export const CreateWizard = ({ accounts, account, initialDraft, multiDrafts, isE
                         : 'border-border bg-background text-muted-foreground hover:text-foreground'
                     )}
                   >
-                    <AccountAvatar src={entry.account.profile_picture_url} className='size-4' />
+                    {entry.account ? (
+                      <AccountAvatar src={entry.account.profile_picture_url} className='size-4' />
+                    ) : (
+                      <TrayIcon aria-hidden='true' className='size-3.5 shrink-0' />
+                    )}
                     <span className='max-w-44 truncate'>{pillText}</span>
                     {reviewed && !selected ? (
                       <CheckIcon aria-hidden='true' className='text-primary size-3 shrink-0' weight='bold' />
@@ -1085,6 +1092,17 @@ export const CreateWizard = ({ accounts, account, initialDraft, multiDrafts, isE
             accounts={accounts}
             schedule={draft.schedule}
             onScheduleChange={(schedule) => patch({ schedule })}
+            onAccountChange={(nextAccount) =>
+              patch({
+                accountName: nextAccount ? nextAccount.handle : '',
+                ...(nextAccount !== null && draft.templateId === null && nextAccount.template_id
+                  ? { templateId: nextAccount.template_id }
+                  : {}),
+                ...(!nextAccount?.capabilities.publication && draft.schedule.enabled
+                  ? { schedule: { ...draft.schedule, enabled: false } }
+                  : {})
+              })
+            }
             publishDisabled={saving}
             onPublishNow={() => void submit('publish')}
           />

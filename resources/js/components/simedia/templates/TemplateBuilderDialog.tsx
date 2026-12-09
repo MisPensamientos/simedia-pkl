@@ -47,6 +47,14 @@ const hasUnfilledLogoLayer = (config: CustomTemplateConfig): boolean => {
   return isMissing(config.layers)
 }
 
+const SHARED_SLOT_LABELS: Record<keyof CustomTemplateConfig['slots'], string> = {
+  category: 'Category',
+  headline: 'Headline',
+  opening: 'Opening',
+  handle: 'Handle',
+  source: 'Source'
+}
+
 const RATIOS: WizardAspect[] = ['4/5', '1/1', '9/16']
 const ROLES: { id: TemplateRole; label: string }[] = [
   { id: 'cover', label: 'Cover' },
@@ -131,7 +139,12 @@ export const TemplateBuilderDialog = ({
   const activeReference = references[referenceRole]
   const sample = ROLE_SAMPLE_COPY[activeRoleKey]
   const roleSlots = ROLE_SLOT_DEFINITIONS[activeRoleKey]
-  const activeSlotDefinitions = config.designMode === 'per-role' ? roleSlots : (Object.keys(config.slots) as (keyof CustomTemplateConfig['slots'])[]).map((key) => ({ key, label: key }))
+  const activeSlotDefinitions = config.designMode === 'per-role'
+    ? roleSlots
+    : (Object.keys(config.slots) as (keyof CustomTemplateConfig['slots'])[]).map((key) => ({
+        key,
+        label: SHARED_SLOT_LABELS[key]
+      }))
   const hasAnyDesign = config.designMode === 'per-role'
     ? (['cover', 'content', 'cta'] as const).some((item) => hasRoleDesign(config, item))
     : Boolean(config.html?.trim()) || (config.layers?.length ?? 0) > 0
@@ -568,7 +581,7 @@ export const TemplateBuilderDialog = ({
 
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className='flex h-[min(56rem,calc(100dvh-2rem))] flex-col overflow-hidden p-0 max-md:h-dvh max-md:max-h-dvh max-md:w-full max-md:max-w-none max-md:rounded-none sm:max-w-5xl'>
+      <DialogContent closeLabel={t('Close')} className='flex h-[min(56rem,calc(100dvh-2rem))] flex-col overflow-hidden p-0 max-md:h-dvh max-md:max-h-dvh max-md:w-full max-md:max-w-none max-md:rounded-none sm:max-w-5xl'>
         <div className='border-border flex shrink-0 items-start justify-between gap-4 border-b p-4 pr-14 md:p-5 md:pr-14'>
           <div className='flex flex-col gap-1'>
             <DialogTitle className='text-xl'>{template !== null ? t('Edit template') : t('Create template')}</DialogTitle>
@@ -637,7 +650,7 @@ export const TemplateBuilderDialog = ({
                 </Button>
               </div>
             </div>
-            <div className='relative flex min-h-0 w-full flex-1 items-center justify-center'>
+            <div className='relative flex min-h-0 w-full flex-1 items-center justify-center px-11 sm:px-12'>
               <TemplateSlide
                 aspect={aspect}
                 imageUrl={samplePhoto ? TEMPLATE_SAMPLE_PHOTO_URL : null}
@@ -693,7 +706,7 @@ export const TemplateBuilderDialog = ({
                 className='bg-foreground/60 text-background absolute bottom-2 left-1/2 z-20 flex -translate-x-1/2 items-center rounded-full px-2 py-1.5'
               >
                 <span className='sr-only'>
-                  Slide {roleIndex + 1} of {ROLES.length}
+                  {t('Slide {current} of {total}', { current: roleIndex + 1, total: ROLES.length })}
                 </span>
                 <SlideDots
                   count={ROLES.length}
@@ -703,12 +716,21 @@ export const TemplateBuilderDialog = ({
                 />
               </span>
             </div>
-            <p className='text-muted-foreground text-xs'>{activeConfig.html.trim() || activeConfig.layers.length > 0 ? 'Click to edit, Shift+click / Select all to group, or use Arrow keys to nudge.' : 'Upload a reference image and click Generate template.'}</p>
+            <p className='text-muted-foreground text-xs'>
+              {activeConfig.html.trim() || activeConfig.layers.length > 0
+                ? t('Click to edit, Shift+click / Select all to group, or use Arrow keys to nudge.')
+                : t('Upload a reference image and click Generate template.')}
+            </p>
             <div className='flex items-center gap-3 text-xs'>
               <Button type='button' size='sm' variant='ghost' onClick={() => setSamplePhoto((current) => !current)}>
-                {samplePhoto ? 'Synthetic backdrop' : 'Sample photo'}
+                {samplePhoto ? t('Synthetic backdrop') : t('Sample photo')}
               </Button>
-              <span className='text-muted-foreground'>Preview · {role} · {aspect}</span>
+              <span className='text-muted-foreground'>
+                {t('Preview · {role} · {aspect}', {
+                  role: tText(ROLES.find((item) => item.id === role)?.label ?? role),
+                  aspect
+                })}
+              </span>
             </div>
           </div>
 
@@ -748,7 +770,7 @@ export const TemplateBuilderDialog = ({
               </div>
 
               <div className='border-border flex flex-col gap-2 border-t pt-4'>
-                <p className='text-sm font-medium'>{config.designMode === 'per-role' ? t('Reference for {role} slide', { role: ROLES.find((item) => item.id === role)?.label ?? '' }) : t('Auto-fill from reference')}</p>
+                <p className='text-sm font-medium'>{config.designMode === 'per-role' ? t('Reference for {role} slide', { role: tText(ROLES.find((item) => item.id === role)?.label ?? '') }) : t('Auto-fill from reference')}</p>
                 <p className='text-muted-foreground text-xs'>{t('PNG, JPG, or WebP screenshot of a design.')}</p>
                 <input
                   ref={referenceInput}
@@ -762,12 +784,12 @@ export const TemplateBuilderDialog = ({
                 />
                 <Button type='button' size='sm' variant='outline' disabled={busy} onClick={() => referenceInput.current?.click()}>
                   <MagicWandIcon aria-hidden='true' />
-                  Choose reference image
+                  {t('Choose reference image')}
                 </Button>
                 {activeReference.preview !== null ? <img src={activeReference.preview} alt={t('Reference design')} className='border-border mt-1 max-h-32 w-full rounded-md border object-contain' /> : null}
                 <Button type='button' size='sm' disabled={busy || activeReference.file === null} onClick={() => void analyze()}>
                   {busy ? <SpinnerGapIcon aria-hidden='true' className='animate-spin' /> : <MagicWandIcon aria-hidden='true' />}
-                  Generate template
+                  {t('Generate template')}
                 </Button>
                 {config.designMode === 'per-role' && activeRoleKey !== 'cover' && hasRoleDesign(config, 'cover') ? (
                   <Button type='button' size='sm' variant='outline' onClick={copyFromCover}>{t('Copy from Cover')}</Button>
@@ -911,11 +933,11 @@ export const TemplateBuilderDialog = ({
                 <div className='flex items-center justify-between gap-2'>
                   <p className='text-sm font-medium'>{t('Active slots')}</p>
                   <Button type='button' size='sm' variant='ghost' disabled={Object.keys(activeConfig.slotOffsets).length === 0} onClick={() => patchActive((current) => ({ ...current, slotOffsets: {} }))}>
-                    Reset positions
+                    {t('Reset positions')}
                   </Button>
                 </div>
                 {activeSlotDefinitions.map(({ key, label }) => (
-                  <label key={key} className='flex items-center justify-between gap-2 text-xs capitalize'>
+                  <label key={key} className='flex items-center justify-between gap-2 text-xs'>
                     {tText(label)}
                     <Switch checked={activeConfig.slots[key] !== false} onCheckedChange={(checked) => patchActive((current) => ({ ...current, slots: { ...current.slots, [key]: checked } }))} />
                   </label>
@@ -924,7 +946,17 @@ export const TemplateBuilderDialog = ({
               {selectedTarget !== null ? (
                 <div className='border-border bg-muted/30 flex flex-col gap-3 rounded-lg border p-3'>
                   <div className='flex items-center justify-between gap-2'>
-                    <p className='text-sm font-medium capitalize'>{selectedTarget.startsWith('ornament-') ? `Ornament ${selectedTarget.replace('ornament-', '')}` : (roleSlots.find((slot) => slot.key === selectedTarget)?.label ?? selectedTarget)} color</p>
+                    <p className='text-sm font-medium'>
+                      {t('{label} color', {
+                        label: selectedTarget.startsWith('ornament-')
+                          ? `Ornament ${selectedTarget.replace('ornament-', '')}`
+                          : tText(
+                              roleSlots.find((slot) => slot.key === selectedTarget)?.label ??
+                                SHARED_SLOT_LABELS[selectedTarget as keyof CustomTemplateConfig['slots']] ??
+                                selectedTarget
+                            )
+                      })}
+                    </p>
                     <Button
                       type='button'
                       size='sm'
@@ -936,7 +968,7 @@ export const TemplateBuilderDialog = ({
                         return { ...current, slotStyles }
                       })}
                     >
-                      Reset
+                      {t('Reset')}
                     </Button>
                   </div>
                   {(() => {
@@ -955,7 +987,7 @@ export const TemplateBuilderDialog = ({
                               : `Width ${style.width ?? 'auto'} · Height ${style.height ?? 'auto'} cqw`}
                         </span>
                         <Button type='button' size='sm' variant='outline' disabled={!hasSize} onClick={() => patchActive((current) => ({ ...current, slotStyles: { ...current.slotStyles, [selectedTarget]: { ...current.slotStyles?.[selectedTarget], width: null, height: null, scale: null } } }))}>
-                          Reset size
+                          {t('Reset size')}
                         </Button>
                       </div>
                     )
@@ -974,10 +1006,10 @@ export const TemplateBuilderDialog = ({
                     return (
                       <>
                         <label className='flex items-center justify-between gap-2 text-xs'>
-                          {selectedTarget === 'ornament' || selectedTarget.startsWith('ornament-') ? 'Icon / accent color' : 'Text color'}
+                          {selectedTarget === 'ornament' || selectedTarget.startsWith('ornament-') ? t('Icon / accent color') : t('Text color')}
                           <span className='flex items-center gap-1'>
                             <input type='color' value={color} onChange={(event) => update({ color: event.target.value })} className='h-8 w-10 cursor-pointer rounded border-0 bg-transparent p-0' />
-                            <Input className='h-8 w-24 font-mono text-xs' value={style.color ?? ''} placeholder='#FFFFFF' onChange={(event) => { if (/^(?:#[0-9a-fA-F]{3}|#[0-9a-fA-F]{6}|#[0-9a-fA-F]{8}|transparent)$/.test(event.target.value)) update({ color: event.target.value }) }} />
+                            <Input className='h-8 w-30 font-mono text-xs' value={style.color ?? ''} placeholder='#FFFFFF' onChange={(event) => { if (/^(?:#[0-9a-fA-F]{3}|#[0-9a-fA-F]{6}|#[0-9a-fA-F]{8}|transparent)$/.test(event.target.value)) update({ color: event.target.value }) }} />
                           </span>
                         </label>
                         <div className='flex flex-wrap gap-1.5'>
@@ -986,10 +1018,10 @@ export const TemplateBuilderDialog = ({
                           ))}
                         </div>
                         <label className='flex items-center justify-between gap-2 text-xs'>
-                          Background color
+                          {t('Background color')}
                           <span className='flex items-center gap-1'>
                             <input type='color' value={background} onChange={(event) => update({ background: event.target.value })} className='h-8 w-10 cursor-pointer rounded border-0 bg-transparent p-0' />
-                            <Input className='h-8 w-24 font-mono text-xs' value={style.background ?? ''} placeholder='#000000' onChange={(event) => { if (/^(?:#[0-9a-fA-F]{3}|#[0-9a-fA-F]{6}|#[0-9a-fA-F]{8}|transparent)$/.test(event.target.value)) update({ background: event.target.value }) }} />
+                            <Input className='h-8 w-30 font-mono text-xs' value={style.background ?? ''} placeholder='#000000' onChange={(event) => { if (/^(?:#[0-9a-fA-F]{3}|#[0-9a-fA-F]{6}|#[0-9a-fA-F]{8}|transparent)$/.test(event.target.value)) update({ background: event.target.value }) }} />
                           </span>
                         </label>
                         <div className='flex gap-1'>
@@ -999,7 +1031,7 @@ export const TemplateBuilderDialog = ({
                         {['category', 'headline', 'opening', 'handle', 'source'].includes(selectedTarget) ? (
                           <label className='flex flex-col gap-1 text-xs'>
                             <span className='flex items-center justify-between gap-2'>
-                              Font size (pt)
+                              {t('Font size (pt)')}
                               <Input
                                 type='number'
                                 min={1}
@@ -1042,7 +1074,7 @@ export const TemplateBuilderDialog = ({
                   })()}
                 </div>
               ) : activeConfig.html.trim() ? (
-                <p className='text-muted-foreground text-xs'>Click any text, badge, or card on the preview to customize its colors.</p>
+                <p className='text-muted-foreground text-xs'>{t('Click any text, badge, or card on the preview to customize its colors.')}</p>
               ) : null}
 
               <div className='border-border flex flex-col gap-2 border-t pt-4'>
@@ -1050,7 +1082,7 @@ export const TemplateBuilderDialog = ({
                 <Textarea value={instruction} onChange={(event) => setInstruction(event.target.value)} rows={2} placeholder={t('e.g. Make the blue card taller and move the badge up')} maxLength={500} />
                 <Button type='button' size='sm' variant='outline' disabled={refining || busy} onClick={() => void refine()}>
                   {refining ? <SpinnerGapIcon aria-hidden='true' className='animate-spin' /> : <MagicWandIcon aria-hidden='true' />}
-                  Refine
+                  {t('Refine')}
                 </Button>
               </div>
 

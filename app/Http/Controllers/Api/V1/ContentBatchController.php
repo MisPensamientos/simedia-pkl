@@ -26,7 +26,7 @@ class ContentBatchController extends Controller
             'custom_instructions' => ['nullable', 'string', 'max:1000'],
             'stance' => ['nullable', 'string', Rule::in(['pro', 'contra'])],
             'assignments' => ['required', 'array', 'min:1', 'max:20'],
-            'assignments.*.account_id' => ['required', 'integer'],
+            'assignments.*.account_id' => ['nullable', 'integer'],
             'assignments.*.reference_id' => ['nullable', 'integer'],
             'assignments.*.reference_label' => ['required', 'string', 'max:255'],
             'assignments.*.reference_source' => ['nullable', 'string', 'max:120'],
@@ -35,15 +35,23 @@ class ContentBatchController extends Controller
             'assignments.*.reference_summary' => ['nullable', 'string', 'max:10000'],
         ]);
 
-        $accountIds = collect($validated['assignments'])->pluck('account_id')->unique()->values()->all();
-        $accounts = InstagramAccount::query()
-            ->where('user_id', $request->user()->id)
-            ->where('status', InstagramAccount::STATUS_CONNECTED)
-            ->whereIn('id', $accountIds)
-            ->get();
+        $accountIds = collect($validated['assignments'])
+            ->pluck('account_id')
+            ->filter(fn (mixed $id): bool => $id !== null)
+            ->unique()
+            ->values()
+            ->all();
 
-        if ($accounts->count() !== count($accountIds)) {
-            return response()->json(['message' => 'Choose connected accounts only.'], 422);
+        if ($accountIds !== []) {
+            $accounts = InstagramAccount::query()
+                ->where('user_id', $request->user()->id)
+                ->where('status', InstagramAccount::STATUS_CONNECTED)
+                ->whereIn('id', $accountIds)
+                ->get();
+
+            if ($accounts->count() !== count($accountIds)) {
+                return response()->json(['message' => 'Choose connected accounts only.'], 422);
+            }
         }
 
         $first = $validated['assignments'][0];
@@ -70,7 +78,7 @@ class ContentBatchController extends Controller
 
         foreach ($validated['assignments'] as $assignment) {
             $batch->items()->create([
-                'instagram_account_id' => $assignment['account_id'],
+                'instagram_account_id' => $assignment['account_id'] ?? null,
                 'reference_id' => $assignment['reference_id'] ?? null,
                 'reference_label' => $assignment['reference_label'],
                 'reference_source' => $assignment['reference_source'] ?? null,

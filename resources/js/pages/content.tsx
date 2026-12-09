@@ -5,7 +5,12 @@ import { FileTextIcon, TrashIcon, XIcon } from '@phosphor-icons/react'
 import { toast } from 'sonner'
 
 import ContentDetailDialog from '@/components/simedia/content/ContentDetailDialog'
-import ContentFilters, { DEFAULT_FILTERS, TIME_RANGES, type ContentFiltersState } from '@/components/simedia/content/ContentFilters'
+import ContentFilters, {
+  DEFAULT_FILTERS,
+  TIME_RANGES,
+  UNASSIGNED_ACCOUNT_FILTER,
+  type ContentFiltersState
+} from '@/components/simedia/content/ContentFilters'
 import ContentGrid from '@/components/simedia/content/ContentGrid'
 import ContentTabs, { type ContentTab } from '@/components/simedia/content/ContentTabs'
 import DraftStrip from '@/components/simedia/content/DraftStrip'
@@ -151,9 +156,7 @@ const Content = () => {
       JSON.stringify(
         draftFromContent(
           draft,
-          accounts.find((entry) => entry.id === draft.targets?.[0]?.account_id)?.handle ??
-            accounts[0]?.handle ??
-            ''
+          accounts.find((entry) => entry.id === draft.targets?.[0]?.account_id)?.handle ?? ''
         )
       )
     )
@@ -184,7 +187,11 @@ const Content = () => {
   const inWindow = windowDates === null ? null : new Set(activityWindow(lastDay, windowDates))
 
   const matches = (accountHandle: string | null, updatedAt: string | null): boolean => {
-    if (filters.accountId !== 'all' && accountHandle !== filters.accountId) {
+    if (filters.accountId === UNASSIGNED_ACCOUNT_FILTER) {
+      if (accountHandle !== null) {
+        return false
+      }
+    } else if (filters.accountId !== 'all' && accountHandle !== filters.accountId) {
       return false
     }
 
@@ -364,6 +371,98 @@ const Content = () => {
           description={t('Every draft you are working on and every post already live.')}
         />
 
+        <ContentFilters
+          value={filters}
+          accounts={accounts.map((account) => ({
+            id: account.id,
+            handle: account.handle,
+            platform: account.platform as Platform['value']
+          }))}
+          active={filterActive}
+          includeUnassigned
+          onChange={changeFilters}
+          onClear={() => changeFilters(DEFAULT_FILTERS)}
+          trailing={
+            selecting ? (
+              <Button type='button' variant='secondary' size='sm' onClick={leaveSelecting}>
+                {t('Done')}
+              </Button>
+            ) : (
+              <Button
+                type='button'
+                variant='outline'
+                size='sm'
+                disabled={isEmpty}
+                onClick={() => setSelecting(true)}
+              >
+                {t('Select')}
+              </Button>
+            )
+          }
+        />
+
+        {selecting ? (
+          <div
+            role='region'
+            aria-label={t('Bulk content actions')}
+            className='bg-popover/95 border-border/80 sticky top-16 z-30 flex flex-wrap items-center gap-2 rounded-xl border px-3 py-2 shadow-md backdrop-blur-md'
+          >
+            <span className='bg-primary/12 text-foreground inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium tabular-nums'>
+              <span className='bg-primary size-1.5 rounded-full' aria-hidden='true' />
+              {selectedItems.length === 0
+                ? t('Select posts')
+                : t('{selected} of {total} selected', { selected: selectedItems.length, total: selectableIds.length })}
+            </span>
+
+            <Button
+              type='button'
+              variant='ghost'
+              size='sm'
+              disabled={selectableIds.length === 0}
+              onClick={toggleSelectAll}
+              className='h-8 rounded-full px-3 text-xs'
+            >
+              {allSelected ? t('Clear selection') : t('Select all ({count})', { count: selectableIds.length })}
+            </Button>
+
+            <div className='ml-auto flex items-center gap-1.5'>
+              <Button
+                type='button'
+                variant='destructive'
+                size='sm'
+                aria-label={t('Delete selected posts')}
+                disabled={selectedItems.length === 0}
+                onClick={() => setBulkDelete(true)}
+                className='h-8 rounded-full px-3.5 text-xs'
+              >
+                <TrashIcon aria-hidden='true' className='size-3.5' />
+                Delete{selectedItems.length > 0 ? ` (${selectedItems.length})` : ''}
+              </Button>
+
+              <Button
+                type='button'
+                variant='ghost'
+                size='icon-sm'
+                aria-label={t('Exit selection mode')}
+                onClick={leaveSelecting}
+                className='text-muted-foreground hover:text-foreground size-8 rounded-full'
+              >
+                <XIcon aria-hidden='true' className='size-4' />
+              </Button>
+            </div>
+          </div>
+        ) : null}
+
+        <ContentTabs
+          value={activeTab}
+          counts={{
+            all: grid.published.length + grid.drafts.length,
+            published: publishedTotalCount,
+            drafts: grid.drafts.length
+          }}
+          onChange={changeTab}
+        />
+
         {isEmpty ? (
           <div className='border-border rounded-lg border border-dashed'>
             <SimediaEmptyState
@@ -374,96 +473,6 @@ const Content = () => {
           </div>
         ) : (
           <>
-            <ContentFilters
-              value={filters}
-              accounts={accounts.map((account) => ({
-                id: account.id,
-                handle: account.handle,
-                platform: account.platform as Platform['value']
-              }))}
-              active={filterActive}
-              onChange={changeFilters}
-              onClear={() => changeFilters(DEFAULT_FILTERS)}
-              trailing={
-                selecting ? (
-                  <Button type='button' variant='secondary' size='sm' onClick={leaveSelecting}>
-                    {t('Done')}
-                  </Button>
-                ) : (
-                  <Button
-                    type='button'
-                    variant='outline'
-                    size='sm'
-                    onClick={() => setSelecting(true)}
-                  >
-                    {t('Select')}
-                  </Button>
-                )
-              }
-            />
-
-            {selecting ? (
-              <div
-                role='region'
-                aria-label={t('Bulk content actions')}
-                className='bg-popover/95 border-border/80 sticky top-16 z-30 flex flex-wrap items-center gap-2 rounded-xl border px-3 py-2 shadow-md backdrop-blur-md'
-              >
-                <span className='bg-primary/12 text-foreground inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium tabular-nums'>
-                  <span className='bg-primary size-1.5 rounded-full' aria-hidden='true' />
-                  {selectedItems.length === 0
-                    ? t('Select posts')
-                    : t('{selected} of {total} selected', { selected: selectedItems.length, total: selectableIds.length })}
-                </span>
-
-                <Button
-                  type='button'
-                  variant='ghost'
-                  size='sm'
-                  disabled={selectableIds.length === 0}
-                  onClick={toggleSelectAll}
-                  className='h-8 rounded-full px-3 text-xs'
-                >
-                  {allSelected ? t('Clear selection') : t('Select all ({count})', { count: selectableIds.length })}
-                </Button>
-
-                <div className='ml-auto flex items-center gap-1.5'>
-                  <Button
-                    type='button'
-                    variant='destructive'
-                    size='sm'
-                    aria-label={t('Delete selected posts')}
-                    disabled={selectedItems.length === 0}
-                    onClick={() => setBulkDelete(true)}
-                    className='h-8 rounded-full px-3.5 text-xs'
-                  >
-                    <TrashIcon aria-hidden='true' className='size-3.5' />
-                    Delete{selectedItems.length > 0 ? ` (${selectedItems.length})` : ''}
-                  </Button>
-
-                  <Button
-                    type='button'
-                    variant='ghost'
-                    size='icon-sm'
-                    aria-label={t('Exit selection mode')}
-                    onClick={leaveSelecting}
-                    className='text-muted-foreground hover:text-foreground size-8 rounded-full'
-                  >
-                    <XIcon aria-hidden='true' className='size-4' />
-                  </Button>
-                </div>
-              </div>
-            ) : null}
-
-            <ContentTabs
-              value={activeTab}
-              counts={{
-                all: grid.published.length + grid.drafts.length,
-                published: publishedTotalCount,
-                drafts: grid.drafts.length
-              }}
-              onChange={changeTab}
-            />
-
             {activeTab === 'all' ? (
               <>
                 <DraftStrip

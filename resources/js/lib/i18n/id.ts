@@ -742,7 +742,7 @@ export const idDictionary = {
   Other: 'Lainnya',
   'Show category label': 'Tampilkan label kategori',
   'Show account handle': 'Tampilkan handle akun',
-  Handle: 'Handle',
+  Handle: 'Nama akun',
 
   // Manual Template Editor & Logo
   'Create from reference (AI)': 'Buat dari referensi (AI)',
@@ -876,5 +876,109 @@ export const idDictionary = {
   Wave: 'Gelombang',
   'Full workspace': 'Ruang kerja penuh',
   'Base template parts': 'Bagian templat dasar',
-  Reset: 'Atur ulang'
+  Reset: 'Atur ulang',
+
+  // QA fixes — Templates, Manual Editor, Search, Schedule, Accounts, Create
+  Category: 'Kategori',
+  Headline: 'Judul utama',
+  Opening: 'Pembuka',
+  'Category badge': 'Lencana kategori',
+  'Account handle': 'Nama akun',
+  'Custom text': 'Teks kustom',
+  'Bottom gradient': 'Gradien bawah',
+  'Top gradient': 'Gradien atas',
+  'Full tint': 'Lapisan penuh',
+  'White card': 'Kartu putih',
+  'Card panel': 'Panel kartu',
+  'Diagonal stripes': 'Garis miring',
+  'Slide {current} of {total}': 'Slide {current} dari {total}',
+  'Preview · {role} · {aspect}': 'Pratinjau · {role} · {aspect}',
+  'Upload a reference image and click Generate template.': 'Unggah gambar referensi lalu klik Buat templat.',
+  'Click to edit, Shift+click / Select all to group, or use Arrow keys to nudge.':
+    'Klik untuk mengedit, Shift+klik / Pilih semua untuk mengelompokkan, atau gunakan tombol Panah untuk menggeser.',
+  'Reset size': 'Atur ulang ukuran',
+  'Icon / accent color': 'Warna ikon / aksen',
+  'Background color': 'Warna latar belakang',
+  '{label} color': 'Warna {label}',
+  'Search across news and social platforms': 'Cari di berita dan platform sosial',
+  'Enter a keyword to search across news articles, Instagram, TikTok, X, Facebook, and Threads at once.':
+    'Masukkan kata kunci untuk mencari artikel berita, Instagram, TikTok, X, Facebook, dan Threads sekaligus.',
+  'Enter at least 2 characters to search.': 'Masukkan minimal 2 karakter untuk mencari.',
+  'Search could not be completed.': 'Pencarian tidak dapat diselesaikan.',
+  'Reference link copied.': 'Tautan referensi disalin.',
+  'Could not copy link.': 'Tautan tidak dapat disalin.',
+  'SERPER_API_KEY is not configured yet. Add it to your environment file to enable keyword search.':
+    'SERPER_API_KEY belum dikonfigurasi. Tambahkan ke berkas lingkungan untuk mengaktifkan pencarian kata kunci.',
+  'Search keyword': 'Kata kunci pencarian',
+  'Searching…': 'Mencari…',
+  'Loading search results': 'Memuat hasil pencarian',
+  'Search failed': 'Pencarian gagal',
+  'No results found': 'Hasil tidak ditemukan',
+  'Try a broader or different keyword.': 'Coba kata kunci yang lebih luas atau berbeda.',
+  'results for': 'hasil untuk',
+  Cached: 'Tersimpan',
+  Article: 'Artikel',
+  Web: 'Web',
+  'Open source in a new tab': 'Buka sumber di tab baru',
+  'Preparing…': 'Menyiapkan…',
+  'Copy link': 'Salin tautan',
+  'Your templates': 'Templat Anda',
+  'Delete template?': 'Hapus templat?',
+  'Delete template': 'Hapus templat',
+  'Template deleted.': 'Templat berhasil dihapus.',
+  'Deleting "{name}" removes it from your templates. It cannot be undone.':
+    'Menghapus "{name}" akan menghilangkannya dari daftar templat Anda. Tindakan ini tidak dapat dibatalkan.',
+  'Save a draft first before scheduling.': 'Simpan draf terlebih dahulu sebelum menjadwalkan.',
+  'Create draft': 'Buat draf',
+  'No drafts waiting. Everything is either placed or published.':
+    'Belum ada draf yang menunggu. Semua konten sudah dijadwalkan atau diterbitkan.',
+  'No drafts match your filter.': 'Tidak ada draf yang cocok dengan filter Anda.',
+  'Go to Accounts': 'Buka Akun',
+  'Supported platforms': 'Platform yang didukung',
+  'Instagram can be connected and published to now. Other platforms are shown as read-only labels.':
+    'Instagram dapat dihubungkan dan diterbitkan sekarang. Platform lain ditampilkan sebagai label hanya baca.',
+  Connectable: 'Dapat dihubungkan',
+  'Font family': 'Jenis font',
+  'Template font': 'Font templat',
+  'Inherit template': 'Ikuti font templat',
+  'Default (Archivo)': 'Bawaan (Archivo)',
+
+  // Account filters, Per-account analytics, Content Bank (no account)
+  'Search handle or location…': 'Cari handle atau lokasi…',
+  'Search accounts': 'Cari akun',
+  'Filter by region': 'Filter berdasarkan wilayah',
+  'All regions': 'Semua wilayah',
+  'Filter by location': 'Filter berdasarkan lokasi',
+  'All locations': 'Semua lokasi',
+  'Clear filters': 'Hapus filter',
+  '{shown} of {total} accounts': '{shown} dari {total} akun',
+  'No accounts match your filter': 'Tidak ada akun yang cocok dengan filter Anda',
+  'Try another region, province, or search keyword to see your accounts.':
+    'Coba wilayah, provinsi, atau kata kunci pencarian lain untuk melihat akun Anda.',
+  'View {handle} analytics': 'Lihat analitik {handle}',
+  'View account analytics': 'Lihat analitik akun',
+  'Back to accounts': 'Kembali ke akun',
+  Scheduled: 'Terjadwal',
+  '{count} scheduled': '{count} terjadwal',
+  '{count} drafts': '{count} draf',
+  'No scheduled posts': 'Belum ada pos terjadwal',
+  'Upcoming posts queued for this account will appear here.':
+    'Pos mendatang yang dijadwalkan untuk akun ini akan muncul di sini.',
+  'Drafts assigned to this account appear here until scheduled or published.':
+    'Draf yang ditugaskan ke akun ini akan muncul di sini sampai dijadwalkan atau diterbitkan.',
+  'Nothing was published for this account in this range. Pick a longer period or publish a draft.':
+    'Belum ada pos yang diterbitkan untuk akun ini pada rentang ini. Pilih periode lebih panjang atau terbitkan draf.',
+  'Content Bank': 'Bank Konten',
+  'Content Bank (No account)': 'Bank Konten (Tanpa akun)',
+  'Content Bank selected': 'Bank Konten dipilih',
+  'Save generated drafts without an account and assign one later.':
+    'Simpan draf tanpa akun terlebih dahulu lalu pilih akunnya nanti.',
+  'Content Bank · All provinces': 'Bank Konten · Semua provinsi',
+  'Content Bank · No account': 'Bank Konten · Tanpa akun',
+  'No Instagram posts yet': 'Belum ada pos Instagram',
+  'Switch to Articles or paste a Link / URL to generate Content Bank drafts.':
+    'Beralih ke Artikel atau tempel Tautan / URL untuk membuat draf Bank Konten.',
+  'Target account': 'Akun tujuan',
+  'No target account assigned. Save to Content Bank as a draft, or choose a connected account above to schedule or publish.':
+    'Belum ada akun tujuan. Simpan ke Bank Konten sebagai draf, atau pilih akun terhubung di atas untuk menjadwalkan atau menerbitkan.'
 } as const

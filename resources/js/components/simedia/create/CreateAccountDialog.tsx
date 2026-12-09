@@ -1,4 +1,4 @@
-import { CheckIcon } from '@phosphor-icons/react'
+import { CheckIcon, TrayIcon } from '@phosphor-icons/react'
 
 import { AccountAvatar } from '@/components/simedia/accounts/AccountAvatar'
 import { useLocale } from '@/components/LocaleProvider'
@@ -13,40 +13,101 @@ const usable = (account: InstagramAccount) => account.connected && account.statu
  * Account step of the setup.
  *
  * Supports choosing one or many connected accounts so the operator can create a single post or a
- * multi-account batch in the same flow.
+ * multi-account batch in the same flow, or choosing Content Bank to generate account-free drafts.
  */
 export const CreateAccountDialog = ({
   accounts,
   selectedIds,
+  contentBank = false,
   onToggle,
+  onToggleContentBank,
   onSelectAll,
-  onClear
+  onClear,
+  onGoToAccounts
 }: {
   accounts: InstagramAccount[]
   selectedIds: string[]
+  contentBank?: boolean
   onToggle: (account: InstagramAccount) => void
+  onToggleContentBank?: () => void
   onSelectAll: (accounts: InstagramAccount[]) => void
   onClear: () => void
+  onGoToAccounts?: () => void
 }) => {
   const { t } = useLocale()
   const usableAccounts = accounts.filter(usable)
   const selectedSet = new Set(selectedIds)
   const allSelected = usableAccounts.length > 0 && usableAccounts.every((account) => selectedSet.has(account.id))
 
+  const contentBankOption = onToggleContentBank ? (
+    <div className='border-border shrink-0 border-b'>
+      <button
+        type='button'
+        role='option'
+        aria-selected={contentBank}
+        onClick={onToggleContentBank}
+        className={cn(
+          'focus-visible:ring-ring flex w-full items-center gap-3 px-5 py-3 text-left transition-colors focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset',
+          contentBank ? 'bg-primary/8 hover:bg-primary/10' : 'hover:bg-muted/60'
+        )}
+      >
+        <span
+          aria-hidden='true'
+          className={cn(
+            'flex size-4 shrink-0 items-center justify-center rounded-sm border transition-colors',
+            contentBank
+              ? 'border-primary bg-primary text-primary-foreground'
+              : 'border-border bg-background'
+          )}
+        >
+          {contentBank ? <CheckIcon className='size-3' weight='bold' /> : null}
+        </span>
+
+        <span
+          aria-hidden='true'
+          className='bg-muted text-foreground flex size-8 shrink-0 items-center justify-center rounded-full'
+        >
+          <TrayIcon className='size-4' />
+        </span>
+
+        <span className='flex min-w-0 flex-1 flex-col'>
+          <span className='text-foreground truncate text-sm font-medium'>{t('Content Bank (No account)')}</span>
+          <span className='text-muted-foreground truncate text-xs'>
+            {t('Save generated drafts without an account and assign one later.')}
+          </span>
+        </span>
+      </button>
+    </div>
+  ) : null
+
   if (accounts.length === 0) {
     return (
-      <p className='text-muted-foreground px-5 py-8 text-center text-sm'>
-        {t('No accounts yet. Connect an Instagram account first.')}
-      </p>
+      <div className='flex min-h-0 flex-1 flex-col'>
+        {contentBankOption}
+        <div className='my-auto flex flex-col items-center justify-center gap-3 px-5 py-8 text-center'>
+          <p className='text-muted-foreground text-sm'>
+            {t('No accounts yet. Connect an Instagram account first.')}
+          </p>
+          {onGoToAccounts !== undefined ? (
+            <Button type='button' variant='outline' size='sm' className='h-11 lg:h-9' onClick={onGoToAccounts}>
+              {t('Go to Accounts')}
+            </Button>
+          ) : null}
+        </div>
+      </div>
     )
   }
 
   return (
     <div className='flex min-h-0 flex-1 flex-col'>
+      {contentBankOption}
+
       {usableAccounts.length > 1 ? (
         <div className='border-border flex shrink-0 items-center justify-between gap-2 border-b px-5 py-2'>
           <span className='text-muted-foreground text-xs tabular-nums'>
-            {t('{selected} of {total} selected', { selected: selectedIds.length, total: usableAccounts.length })}
+            {contentBank
+              ? t('Content Bank selected')
+              : t('{selected} of {total} selected', { selected: selectedIds.length, total: usableAccounts.length })}
           </span>
 
           <div className='flex items-center gap-1'>
@@ -61,7 +122,7 @@ export const CreateAccountDialog = ({
                 {t('Select all')}
               </Button>
             ) : null}
-            {selectedIds.length > 0 ? (
+            {selectedIds.length > 0 || contentBank ? (
               <Button
                 type='button'
                 variant='ghost'

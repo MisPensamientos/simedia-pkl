@@ -2,8 +2,11 @@
 
 namespace App\Services\Templates;
 
+use App\Http\Requests\Api\V1\StoreTemplateRequest;
+use Illuminate\Http\Client\Response;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 use RuntimeException;
 use Throwable;
 
@@ -330,9 +333,14 @@ class TemplateDesignAnalyzer
         string $errorContext,
     ): string {
         $apiKey = trim((string) config('services.ninerouter.api_key'));
-        $baseUrl = rtrim(trim((string) config('services.ninerouter.base_url')), '/');
-        $model = trim((string) (config('services.ninerouter.vision_model') ?: config('services.ninerouter.model')));
-        $url = str_ends_with($baseUrl, '/chat/completions') ? $baseUrl : $baseUrl.'/chat/completions';
+        $baseUrl = trim((string) config('services.ninerouter.base_url'));
+        $visionModel = trim((string) (config('services.ninerouter.vision_model') ?? ''));
+        $defaultModel = trim((string) (config('services.ninerouter.model') ?? ''));
+        $primaryModel = $visionModel !== '' ? $visionModel : $defaultModel;
+        $models = $visionModel !== '' && $defaultModel !== '' && $visionModel !== $defaultModel
+            ? [$visionModel, $defaultModel]
+            : [$primaryModel];
+        $url = $this->chatCompletionsUrl($baseUrl);
 
         $content = $base64Image !== null && $mime !== null
             ? [
@@ -341,41 +349,104 @@ class TemplateDesignAnalyzer
             ]
             : $prompt;
 
-        $payload = [
-            'model' => $model,
-            'temperature' => $temperature,
-            'max_tokens' => 8192,
-            'response_format' => ['type' => 'json_object'],
-            'messages' => [
-                ['role' => 'user', 'content' => $content],
-            ],
-        ];
+        $lastResponse = null;
 
-        try {
-            $response = Http::withToken($apiKey)
-                ->acceptJson()
-                ->asJson()
-                ->connectTimeout((int) config('services.ninerouter.connect_timeout', 15))
-                ->timeout((int) config('services.ninerouter.timeout', 120))
-                ->post($url, $payload);
-        } catch (Throwable) {
-            throw new RuntimeException('The vision provider could not be reached.');
+        foreach ($models as $index => $model) {
+            $payload = [
+                'model' => $model,
+                'temperature' => $temperature,
+                'max_tokens' => 8192,
+                'response_format' => ['type' => 'json_object'],
+                'messages' => [
+                    ['role' => 'user', 'content' => $content],
+                ],
+            ];
+
+            try {
+                $response = Http::withToken($apiKey)
+                    ->acceptJson()
+                    ->asJson()
+                    ->connectTimeout((int) config('services.ninerouter.connect_timeout', 15))
+                    ->timeout((int) config('services.ninerouter.timeout', 120))
+                    ->post($url, $payload);
+            } catch (Throwable) {
+                throw new RuntimeException('The vision provider could not be reached.');
+            }
+
+            if ($response->successful()) {
+                $raw = data_get($response->json(), 'choices.0.message.content');
+
+                if (is_array($raw)) {
+                    $raw = implode('', array_map(
+                        static fn (mixed $part): string => is_array($part) && is_string($part['text'] ?? null) ? $part['text'] : '',
+                        $raw,
+                    ));
+                }
+
+                return is_string($raw) ? trim($raw) : '';
+            }
+
+            $lastResponse = $response;
+
+            Log::warning('9router Vision rejected request', [
+                'model' => $model,
+                'endpoint' => $this->safeEndpointForLog($url),
+                'status' => $response->status(),
+                'reason' => $this->extractErrorMessage($response),
+            ]);
+
+            if ($response->status() === 404 && $index < count($models) - 1) {
+                continue;
+            }
+
+            break;
         }
 
-        if (! $response->successful()) {
-            throw new RuntimeException("The vision provider rejected the {$errorContext} (HTTP ".$response->status().').');
+        $status = $lastResponse instanceof Response ? $lastResponse->status() : 503;
+
+        throw new RuntimeException("The vision provider rejected the {$errorContext} (HTTP {$status}).");
+    }
+
+    private function chatCompletionsUrl(string $baseUrl): string
+    {
+        $trimmed = rtrim(trim($baseUrl), '/');
+
+        if (str_ends_with($trimmed, '/chat/completions')) {
+            return $trimmed;
         }
 
-        $raw = data_get($response->json(), 'choices.0.message.content');
+        $path = trim((string) parse_url($trimmed, PHP_URL_PATH), '/');
 
-        if (is_array($raw)) {
-            $raw = implode('', array_map(
-                static fn (mixed $part): string => is_array($part) && is_string($part['text'] ?? null) ? $part['text'] : '',
-                $raw,
-            ));
+        if ($path === '') {
+            return $trimmed.'/v1/chat/completions';
         }
 
-        return is_string($raw) ? trim($raw) : '';
+        return $trimmed.'/chat/completions';
+    }
+
+    private function safeEndpointForLog(string $url): string
+    {
+        $parts = parse_url($url);
+
+        if (! is_array($parts)) {
+            return '';
+        }
+
+        $scheme = isset($parts['scheme']) ? $parts['scheme'].'://' : '';
+        $host = $parts['host'] ?? '';
+        $port = isset($parts['port']) ? ':'.$parts['port'] : '';
+        $path = $parts['path'] ?? '';
+
+        return $scheme.$host.$port.$path;
+    }
+
+    private function extractErrorMessage(Response $response): string
+    {
+        $message = data_get($response->json(), 'error.message');
+
+        return is_string($message) && trim($message) !== ''
+            ? mb_substr(trim($message), 0, 300)
+            : mb_substr(trim($response->body()), 0, 300);
     }
 
     /**
@@ -628,8 +699,14 @@ class TemplateDesignAnalyzer
                 ? $raw['textAlign']
                 : 'left';
 
+            $fontFamily = is_string($raw['fontFamily'] ?? null)
+                && in_array(strtolower(trim($raw['fontFamily'])), StoreTemplateRequest::FONT_FAMILIES, true)
+                ? strtolower(trim($raw['fontFamily']))
+                : null;
+
             $typography = [
                 'height' => null,
+                'fontFamily' => $fontFamily,
                 'fontSize' => $this->clampFloat($raw['fontSize'] ?? 32, 1, 500),
                 'fontWeight' => $fontWeight,
                 'textAlign' => $textAlign,

@@ -9,6 +9,7 @@ import ScheduleAddDialog from '@/components/simedia/schedule/ScheduleAddDialog'
 import ScheduleCalendar from '@/components/simedia/schedule/ScheduleCalendar'
 import ScheduleDaySheet from '@/components/simedia/schedule/ScheduleDaySheet'
 import { useLocale } from '@/components/LocaleProvider'
+import { useCreate } from '@/components/simedia/create/CreateProvider'
 import { SimediaEmptyState, SimediaPageHeader } from '@/components/simedia/SimediaUi'
 import { Button } from '@/components/ui/button'
 import AppLayout from '@/layouts/AppLayout'
@@ -61,6 +62,7 @@ const dateKey = (iso: string): string => {
  */
 const Schedule = () => {
   const { t } = useLocale()
+  const { openCreate } = useCreate()
   const { contents, publications: propPublications, accounts, lastDay } = usePage<SchedulePageProps>().props
 
   useDayRollover(lastDay)
@@ -393,6 +395,7 @@ const Schedule = () => {
   }
 
   const nothingYet = contents.length === 0 && publications.length === 0
+  const hasWaitingDrafts = waiting.length > 0
 
   return (
     <AppLayout>
@@ -401,7 +404,14 @@ const Schedule = () => {
           title={t('Schedule')}
           description={t('Add drafts to a day, then set the hour they go out.')}
           actions={
-            <Button type='button' size='sm' onClick={() => setAddingDate(shownSelected)}>
+            <Button
+              type='button'
+              size='sm'
+              disabled={!hasWaitingDrafts}
+              title={!hasWaitingDrafts ? t('Save a draft first before scheduling.') : undefined}
+              className='h-11 lg:h-8'
+              onClick={() => setAddingDate(shownSelected)}
+            >
               {t('Add drafts')}
             </Button>
           }
@@ -413,6 +423,11 @@ const Schedule = () => {
               icon={<CalendarDotsIcon aria-hidden='true' className='size-5' />}
               title={t('Nothing to schedule yet')}
               description={t('Save a draft on the Create page and it waits here.')}
+              action={
+                <Button type='button' className='h-11 lg:h-9' onClick={() => openCreate()}>
+                  {t('Create draft')}
+                </Button>
+              }
             />
           </div>
         ) : (
@@ -480,24 +495,6 @@ const Schedule = () => {
               }}
             />
 
-            <ScheduleAddDialog
-              open={addingDate !== null}
-              date={addingDate ?? shownSelected}
-              today={lastDay}
-              contents={waiting}
-              accounts={accounts}
-              taken={taken}
-              defaultStart={startOn(addingDate ?? shownSelected)}
-              onOpenChange={(open) => {
-                if (!open) {
-                  setAddingDate(null)
-                }
-              }}
-              onSubmit={(targetDate, contentIds, moments) => {
-                void placeMany(targetDate, contentIds, moments)
-              }}
-            />
-
             <ContentDetailDialog
               content={selected?.content ?? null}
               publication={selected?.publication ?? null}
@@ -510,6 +507,24 @@ const Schedule = () => {
             />
           </div>
         )}
+
+        <ScheduleAddDialog
+          open={addingDate !== null}
+          date={addingDate ?? shownSelected}
+          today={lastDay}
+          contents={waiting}
+          accounts={accounts}
+          taken={taken}
+          defaultStart={startOn(addingDate ?? shownSelected)}
+          onOpenChange={(open) => {
+            if (!open) {
+              setAddingDate(null)
+            }
+          }}
+          onSubmit={(targetDate, contentIds, moments) => {
+            void placeMany(targetDate, contentIds, moments)
+          }}
+        />
       </div>
     </AppLayout>
   )
