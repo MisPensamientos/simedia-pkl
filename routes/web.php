@@ -24,6 +24,7 @@ Route::middleware('auth')->prefix('simedia')->name('simedia.')->group(function (
     Route::get('/home', [DashboardController::class, 'index'])->name('home');
     Route::get('/content', [ContentController::class, 'index'])->name('content');
     Route::get('/accounts', [AccountsController::class, 'index'])->name('accounts');
+    Route::get('/accounts/{instagramAccount}', [AccountsController::class, 'show'])->name('accounts.show');
     Route::get('/schedule', [ScheduleController::class, 'index'])->name('schedule');
     Route::get('/analytics', [AnalyticsController::class, 'index'])->name('analytics');
     Route::redirect('/batch', '/simedia/content?create=1')->name('batch');

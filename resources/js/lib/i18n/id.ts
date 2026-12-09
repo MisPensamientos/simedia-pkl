@@ -937,5 +937,48 @@ export const idDictionary = {
   'Supported platforms': 'Platform yang didukung',
   'Instagram can be connected and published to now. Other platforms are shown as read-only labels.':
     'Instagram dapat dihubungkan dan diterbitkan sekarang. Platform lain ditampilkan sebagai label hanya baca.',
-  Connectable: 'Dapat dihubungkan'
+  Connectable: 'Dapat dihubungkan',
+  'Font family': 'Jenis font',
+  'Template font': 'Font templat',
+  'Inherit template': 'Ikuti font templat',
+  'Default (Archivo)': 'Bawaan (Archivo)',
+
+  // Account filters, Per-account analytics, Content Bank (no account)
+  'Search handle or location…': 'Cari handle atau lokasi…',
+  'Search accounts': 'Cari akun',
+  'Filter by region': 'Filter berdasarkan wilayah',
+  'All regions': 'Semua wilayah',
+  'Filter by location': 'Filter berdasarkan lokasi',
+  'All locations': 'Semua lokasi',
+  'Clear filters': 'Hapus filter',
+  '{shown} of {total} accounts': '{shown} dari {total} akun',
+  'No accounts match your filter': 'Tidak ada akun yang cocok dengan filter Anda',
+  'Try another region, province, or search keyword to see your accounts.':
+    'Coba wilayah, provinsi, atau kata kunci pencarian lain untuk melihat akun Anda.',
+  'View {handle} analytics': 'Lihat analitik {handle}',
+  'View account analytics': 'Lihat analitik akun',
+  'Back to accounts': 'Kembali ke akun',
+  Scheduled: 'Terjadwal',
+  '{count} scheduled': '{count} terjadwal',
+  '{count} drafts': '{count} draf',
+  'No scheduled posts': 'Belum ada pos terjadwal',
+  'Upcoming posts queued for this account will appear here.':
+    'Pos mendatang yang dijadwalkan untuk akun ini akan muncul di sini.',
+  'Drafts assigned to this account appear here until scheduled or published.':
+    'Draf yang ditugaskan ke akun ini akan muncul di sini sampai dijadwalkan atau diterbitkan.',
+  'Nothing was published for this account in this range. Pick a longer period or publish a draft.':
+    'Belum ada pos yang diterbitkan untuk akun ini pada rentang ini. Pilih periode lebih panjang atau terbitkan draf.',
+  'Content Bank': 'Bank Konten',
+  'Content Bank (No account)': 'Bank Konten (Tanpa akun)',
+  'Content Bank selected': 'Bank Konten dipilih',
+  'Save generated drafts without an account and assign one later.':
+    'Simpan draf tanpa akun terlebih dahulu lalu pilih akunnya nanti.',
+  'Content Bank · All provinces': 'Bank Konten · Semua provinsi',
+  'Content Bank · No account': 'Bank Konten · Tanpa akun',
+  'No Instagram posts yet': 'Belum ada pos Instagram',
+  'Switch to Articles or paste a Link / URL to generate Content Bank drafts.':
+    'Beralih ke Artikel atau tempel Tautan / URL untuk membuat draf Bank Konten.',
+  'Target account': 'Akun tujuan',
+  'No target account assigned. Save to Content Bank as a draft, or choose a connected account above to schedule or publish.':
+    'Belum ada akun tujuan. Simpan ke Bank Konten sebagai draf, atau pilih akun terhubung di atas untuk menjadwalkan atau menerbitkan.'
 } as const

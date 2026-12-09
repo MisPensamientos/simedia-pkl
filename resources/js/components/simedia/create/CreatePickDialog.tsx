@@ -9,6 +9,7 @@ import {
   MapPinIcon,
   NewspaperIcon,
   SpinnerGapIcon,
+  TrayIcon,
   XIcon
 } from '@phosphor-icons/react'
 import { toast } from 'sonner'
@@ -31,6 +32,8 @@ import { relativeTime } from '@/lib/relative-time'
 import { cn } from '@/lib/utils'
 import type { InstagramAccount, InstagramPost, NewsItem } from '@/types/narvia-types'
 import type { ReferenceKind, ScrapedReference, WizardReference } from '@/types/wizard'
+
+export const CONTENT_BANK_ACCOUNT_ID = '__content_bank__'
 
 export type DraftAssignment = {
   accountId: string
@@ -67,13 +70,13 @@ const newsItems = (news: NewsItem[]): PickItem[] =>
     isVideo: false
   }))
 
-const postItems = (posts: InstagramPost[], location: string | null): PickItem[] => {
-  if (!location) {
+const postItems = (posts: InstagramPost[], location: string | null, allowAll = false): PickItem[] => {
+  if (!allowAll && !location) {
     return []
   }
 
   return posts
-    .filter((post) => post.location === location)
+    .filter((post) => allowAll || post.location === location)
     // A Reels row without a video URL can only seed a cover image; do not offer it as a Reel.
     .filter((post) => post.type !== 'Reels' || Boolean(post.video_url))
     .map((post) => ({
@@ -104,6 +107,7 @@ export const CreatePickDialog = ({
   kind,
   scope,
   selectedAccounts,
+  contentBank = false,
   news,
   posts,
   assignments,
@@ -122,6 +126,7 @@ export const CreatePickDialog = ({
   kind: ReferenceKind | null
   scope: ArticleScopeFilter
   selectedAccounts: InstagramAccount[]
+  contentBank?: boolean
   news: NewsItem[]
   posts: InstagramPost[]
   assignments: DraftAssignment[]
@@ -162,10 +167,14 @@ export const CreatePickDialog = ({
   )
 
   const activeKind = kind ?? 'news'
-  const isLocationScoped = activeKind === 'instagram' || (activeKind === 'news' && scope === 'local')
-  const allowAllTarget = selectedAccounts.length > 1 && !isLocationScoped
+  const isLocationScoped = !contentBank && (activeKind === 'instagram' || (activeKind === 'news' && scope === 'local'))
+  const allowAllTarget = !contentBank && selectedAccounts.length > 1 && !isLocationScoped
 
   const effectiveTargetId: string | 'all' = (() => {
+    if (contentBank) {
+      return CONTENT_BANK_ACCOUNT_ID
+    }
+
     if (selectedAccounts.length === 0) {
       return 'all'
     }
@@ -186,13 +195,17 @@ export const CreatePickDialog = ({
   })()
 
   const focusedAccount =
-    effectiveTargetId === 'all'
-      ? (selectedAccounts[0] ?? null)
-      : (selectedAccounts.find((account) => account.id === effectiveTargetId) ?? selectedAccounts[0] ?? null)
+    contentBank
+      ? null
+      : effectiveTargetId === 'all'
+        ? (selectedAccounts[0] ?? null)
+        : (selectedAccounts.find((account) => account.id === effectiveTargetId) ?? selectedAccounts[0] ?? null)
   const targetAccountIds =
-    effectiveTargetId === 'all'
-      ? selectedAccounts.map((account) => account.id)
-      : [effectiveTargetId]
+    contentBank
+      ? [CONTENT_BANK_ACCOUNT_ID]
+      : effectiveTargetId === 'all'
+        ? selectedAccounts.map((account) => account.id)
+        : [effectiveTargetId]
 
   const allLocations = [
     ...new Set(
@@ -203,7 +216,7 @@ export const CreatePickDialog = ({
   ]
   const focusedLocation = focusedAccount?.location?.trim() || null
   const locationSet = new Set(effectiveTargetId === 'all' ? allLocations : focusedLocation ? [focusedLocation] : [])
-  const localMissing = activeKind === 'news' && scope === 'local' && !focusedLocation
+  const localMissing = !contentBank && activeKind === 'news' && scope === 'local' && !focusedLocation
 
   const assignmentSet = new Set(assignments.map((entry) => assignmentKey(entry.accountId, entry.reference)))
 
@@ -228,6 +241,10 @@ export const CreatePickDialog = ({
 
   const newsForScope = (() => {
     const matched = news.filter((item) => {
+      if (contentBank) {
+        return scope === 'all' || item.scope === scope
+      }
+
       if (scope === 'all') {
         return item.scope === 'national' || (item.scope === 'local' && item.category !== null && locationSet.has(item.category))
       }
@@ -255,19 +272,23 @@ export const CreatePickDialog = ({
   })()
 
   const articles = newsItems(newsForScope)
-  const instagram = postItems(posts, focusedLocation)
+  const instagram = postItems(posts, focusedLocation, contentBank)
   const items = activeKind === 'news' ? articles : instagram
 
   const emptyTitle = activeKind === 'news'
     ? (scope === 'all' ? t('No articles yet') : t('No {scope} articles yet', { scope: tText(scope) }))
-    : focusedLocation
-      ? t('No posts from {location} yet', { location: focusedLocation })
-      : t('No province set for this account')
+    : contentBank
+      ? t('No Instagram posts yet')
+      : focusedLocation
+        ? t('No posts from {location} yet', { location: focusedLocation })
+        : t('No province set for this account')
   const emptyDescription = activeKind === 'news'
     ? t('Press Refresh or switch the filter.')
-    : focusedLocation
-      ? t('Press Refresh to search Instagram for posts about {location}.', { location: focusedLocation })
-      : t('Finish the account setup first: reference posts follow its province.')
+    : contentBank
+      ? t('Switch to Articles or paste a Link / URL to generate Content Bank drafts.')
+      : focusedLocation
+        ? t('Press Refresh to search Instagram for posts about {location}.', { location: focusedLocation })
+        : t('Finish the account setup first: reference posts follow its province.')
 
   const describeReference = (ref: NonNullable<WizardReference>): { title: string; badge: string } => {
     if (ref.kind === 'url') {
@@ -423,6 +444,59 @@ export const CreatePickDialog = ({
           </div>
           <ScrollArea className='[&_[data-slot=scroll-area-viewport]]:max-h-72'>
             <div className='flex flex-col divide-y divide-border pr-2.5'>
+              {(() => {
+                const bankItems = assignments.filter((entry) => entry.accountId === CONTENT_BANK_ACCOUNT_ID)
+
+                if (bankItems.length === 0) {
+                  return null
+                }
+
+                return (
+                  <div className='flex flex-col gap-1.5 p-3'>
+                    <div className='flex items-center gap-2'>
+                      <span
+                        aria-hidden='true'
+                        className='bg-muted text-foreground flex size-5 shrink-0 items-center justify-center rounded-full'
+                      >
+                        <TrayIcon className='size-3' />
+                      </span>
+                      <span className='text-foreground min-w-0 flex-1 truncate text-xs font-semibold'>
+                        {t('Content Bank (No account)')}
+                      </span>
+                    </div>
+                    <ul className='flex flex-col gap-1'>
+                      {bankItems.map((entry) => {
+                        const info = describeReference(entry.reference)
+
+                        return (
+                          <li
+                            key={assignmentKey(entry.accountId, entry.reference)}
+                            className='bg-muted/50 flex items-start gap-2 rounded-md px-2 py-1.5'
+                          >
+                            <div className='flex min-w-0 flex-1 flex-col gap-0.5'>
+                              <span className='text-muted-foreground text-[10px] font-medium uppercase tracking-wide'>
+                                {info.badge}
+                              </span>
+                              <span className='text-foreground line-clamp-2 text-xs leading-snug'>
+                                {info.title}
+                              </span>
+                            </div>
+                            <button
+                              type='button'
+                              aria-label={t('Remove')}
+                              className='text-muted-foreground hover:text-destructive shrink-0 rounded p-0.5 transition-colors'
+                              onClick={() => onRemoveAssignment(entry.accountId, entry.reference)}
+                            >
+                              <XIcon aria-hidden='true' className='size-3.5' />
+                            </button>
+                          </li>
+                        )
+                      })}
+                    </ul>
+                  </div>
+                )
+              })()}
+
               {selectedAccounts.map((account) => {
                 const accountItems = assignments.filter((entry) => entry.accountId === account.id)
 
@@ -484,7 +558,7 @@ export const CreatePickDialog = ({
     </div>
   ) : null
 
-  const showAccountStrip = selectedAccounts.length > 1 || isLocationScoped
+  const showAccountStrip = !contentBank && (selectedAccounts.length > 1 || isLocationScoped)
 
   return (
     <Tabs
@@ -561,15 +635,29 @@ export const CreatePickDialog = ({
             </div>
           ) : (
             <span className='text-muted-foreground flex min-w-0 items-center gap-1 text-xs'>
-              <MapPinIcon aria-hidden='true' className='size-3.5 shrink-0' />
-              <span className='truncate'>
-                {t('Follows account province · {location}', { location: focusedLocation ?? t('No province set') })}
-              </span>
+              {contentBank ? (
+                <>
+                  <TrayIcon aria-hidden='true' className='size-3.5 shrink-0' />
+                  <span className='truncate'>{t('Content Bank · All provinces')}</span>
+                </>
+              ) : (
+                <>
+                  <MapPinIcon aria-hidden='true' className='size-3.5 shrink-0' />
+                  <span className='truncate'>
+                    {t('Follows account province · {location}', { location: focusedLocation ?? t('No province set') })}
+                  </span>
+                </>
+              )}
             </span>
           )}
 
           <div className='ml-auto flex items-center gap-2'>
-            {activeKind === 'news' && (scope === 'local' || (scope === 'all' && Boolean(focusedLocation))) ? (
+            {activeKind === 'news' && contentBank ? (
+              <span className='text-muted-foreground hidden min-w-0 items-center gap-1 text-xs sm:flex'>
+                <TrayIcon aria-hidden='true' className='size-3.5 shrink-0' />
+                <span className='max-w-52 truncate'>{t('Content Bank · No account')}</span>
+              </span>
+            ) : activeKind === 'news' && (scope === 'local' || (scope === 'all' && Boolean(focusedLocation))) ? (
               <span className='text-muted-foreground hidden min-w-0 items-center gap-1 text-xs sm:flex'>
                 <MapPinIcon aria-hidden='true' className='size-3.5 shrink-0' />
                 <span className='max-w-52 truncate'>

@@ -33,7 +33,7 @@ class PublicationInsightRefresher
     /**
      * @return array{refreshed: int, skipped: int, cooldown: int, warnings: list<string>}
      */
-    public function refresh(User $user): array
+    public function refresh(User $user, ?int $accountId = null): array
     {
         $refreshed = 0;
         $skipped = 0;
@@ -43,6 +43,7 @@ class PublicationInsightRefresher
         $schedules = Schedule::query()
             ->where('user_id', $user->id)
             ->where('state', PublicationState::Published->value)
+            ->when($accountId !== null, fn ($query) => $query->where('instagram_account_id', $accountId))
             ->with(['content', 'instagramAccount', 'latestAttempt'])
             ->get();
 

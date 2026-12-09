@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 
 import { ArrowsClockwiseIcon, ChartBarIcon } from '@phosphor-icons/react'
 import { router, usePage } from '@inertiajs/react'
@@ -57,6 +57,21 @@ const Analytics = () => {
   const [filters, setFilters] = useState<ContentFiltersState>(DEFAULT_FILTERS)
   const [selectedId, setSelectedId] = useState<number | null>(null)
   const [refreshingMetrics, setRefreshingMetrics] = useState(false)
+
+  useEffect(() => {
+    const param = new URLSearchParams(window.location.search).get('account')?.trim()
+    if (!param) {
+      return
+    }
+
+    const matched = serverAccounts.find(
+      (entry) => entry.handle.toLowerCase() === param.replace(/^@/, '').toLowerCase()
+    )
+
+    if (matched) {
+      setFilters((current) => (current.accountId === matched.handle ? current : { ...current, accountId: matched.handle }))
+    }
+  }, [serverAccounts])
 
   const grid = buildPublicationGrid(contents, publications, serverAccounts)
   const metricsById = new Map(metrics.map((row) => [row.content_id, row]))

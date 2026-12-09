@@ -20,7 +20,7 @@ export const navItems: NavItem[] = [
   { icon: PlusIcon, label: 'Create', href: '/simedia/content/create' },
   { icon: CalendarDotsIcon, label: 'Schedule', href: '/simedia/schedule', activePath: '/simedia/schedule' },
   { icon: MagnifyingGlassIcon, label: 'Search', href: '/simedia/search' },
-  { icon: UsersThreeIcon, label: 'Accounts', href: '/simedia/accounts' },
+  { icon: UsersThreeIcon, label: 'Accounts', href: '/simedia/accounts', activePath: '/simedia/accounts' },
   { icon: ChartBarIcon, label: 'Analytics', href: '/simedia/analytics' },
   { icon: TerminalWindowIcon, label: 'Logs', href: '/simedia/logs' },
   { icon: SwatchesIcon, label: 'Templates', href: '/simedia/templates' }

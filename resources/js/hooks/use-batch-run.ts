@@ -4,13 +4,14 @@ import { toast } from 'sonner'
 
 import { apiRequest } from '@/lib/http'
 import type { BatchRun } from '@/components/simedia/batch/types'
+import { CONTENT_BANK_ACCOUNT_ID } from '@/components/simedia/create/CreatePickDialog'
 import type { SetupResult } from '@/components/simedia/create/CreateSetupDialog'
 import type { InstagramPost, NewsItem } from '@/types/narvia-types'
 
 const BATCH_POLL_INTERVAL_MS = 2_500
 
 type BatchAssignmentPayload = {
-  account_id: number
+  account_id: number | null
   reference_id?: number
   reference_label: string
   reference_source: string | null
@@ -25,11 +26,14 @@ const buildBatchAssignments = (
   instagramPosts: InstagramPost[]
 ): BatchAssignmentPayload[] =>
   result.assignments.flatMap<BatchAssignmentPayload>(({ accountId, reference: ref }) => {
-    const acct = result.accounts.find((entry) => entry.id === accountId)
+    const isContentBank = accountId === CONTENT_BANK_ACCOUNT_ID
+    const acct = isContentBank ? null : result.accounts.find((entry) => entry.id === accountId) ?? null
 
-    if (!acct) {
+    if (!isContentBank && !acct) {
       return []
     }
+
+    const resolvedAccountId = acct ? Number(acct.id) : null
 
     if (ref.kind === 'news') {
       const item = news.find((entry) => String(entry.id) === ref.id)
@@ -40,7 +44,7 @@ const buildBatchAssignments = (
 
       return [
         {
-          account_id: Number(acct.id),
+          account_id: resolvedAccountId,
           reference_id: item.id,
           reference_label: item.title,
           reference_source: item.source,
@@ -60,7 +64,7 @@ const buildBatchAssignments = (
 
       return [
         {
-          account_id: Number(acct.id),
+          account_id: resolvedAccountId,
           reference_id: post.id,
           reference_label: post.headline,
           reference_source: post.handle ?? 'Instagram',
@@ -77,7 +81,7 @@ const buildBatchAssignments = (
 
     return [
       {
-        account_id: Number(acct.id),
+        account_id: resolvedAccountId,
         reference_label: ref.scraped.title,
         reference_source: ref.scraped.source,
         reference_url: ref.scraped.url,

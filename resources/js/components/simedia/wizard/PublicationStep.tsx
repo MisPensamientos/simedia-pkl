@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 
-import { CheckCircleIcon, CircleDashedIcon } from '@phosphor-icons/react'
+import { CheckCircleIcon, TrayIcon } from '@phosphor-icons/react'
 
 import CarouselArrow from '@/components/simedia/CarouselArrow'
 import TemplateSlide from '@/components/simedia/wizard/TemplateSlide'
@@ -12,6 +12,7 @@ import type { TranslationKey, TranslationParams } from '@/lib/i18n'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Separator } from '@/components/ui/separator'
 import { Switch } from '@/components/ui/switch'
 import { useSlideSwipe } from '@/hooks/use-slide-swipe'
@@ -59,6 +60,7 @@ export const PublicationStep = ({
   accounts,
   schedule,
   onScheduleChange,
+  onAccountChange,
   publishDisabled = false,
   onPublishNow
 }: {
@@ -68,6 +70,8 @@ export const PublicationStep = ({
   accounts: InstagramAccount[]
   schedule: WizardSchedule
   onScheduleChange: (schedule: WizardSchedule) => void
+  /** Assigns a target account, or clears it back to Content Bank (`null`). */
+  onAccountChange?: (account: InstagramAccount | null) => void
   /** A schedule needs both a date and a time, which the top bar cannot see. */
   publishDisabled?: boolean
   onPublishNow: () => void
@@ -78,16 +82,13 @@ export const PublicationStep = ({
   const viewportEl = useRef<HTMLDivElement>(null)
   const [videoPlaying, setVideoPlaying] = useState(false)
 
-  const accountLabel = draft.accountName
-    ? displayAccountHandle(draft.accountName)
-    : (accounts.find((account) => account.connected)?.handle ?? '')
+  const accountLabel = draft.accountName ? displayAccountHandle(draft.accountName) : ''
   const total = carouselSlideCount(draft)
   // Publication can open a draft whose slide copy is shorter than its media array. Pad the rows so
   // every tab has a mounted child; otherwise the track translates onto an empty slot.
   const slides = slidesFor(total, draft.slides)
   const safeIndex = Math.min(activeSlide, slides.length - 1)
   const swipe = useSlideSwipe({ count: total, index: safeIndex, onChange: setActiveSlide, keyboard: true })
-  const connected = accounts.some((account) => account.connected)
   const activeMedia = draft.media[safeIndex] ?? null
 
   useEffect(() => {
@@ -102,23 +103,12 @@ export const PublicationStep = ({
   // bare. Comparing them as written never matched, which disabled the button for every account.
   const bareHandle = (value: string): string => value.replace(/^@/, '').toLowerCase()
 
-  const chosen = accounts.find((account) => bareHandle(account.handle) === bareHandle(accountLabel))
+  const chosen = accountLabel !== ''
+    ? accounts.find((account) => bareHandle(account.handle) === bareHandle(accountLabel))
+    : undefined
 
+  const connected = chosen?.connected ?? false
   const canPublish = chosen?.capabilities.publication ?? false
-
-  if (!accountLabel) {
-    return (
-      <div className='flex flex-col items-center justify-center gap-3 px-6 py-12 text-center'>
-        <span className='bg-muted text-muted-foreground flex size-10 items-center justify-center rounded-full'>
-          <CircleDashedIcon aria-hidden='true' className='size-5' />
-        </span>
-        <div className='flex flex-col gap-1'>
-          <p className='text-sm font-medium'>{t('No target account yet')}</p>
-          <p className='text-muted-foreground text-sm'>{t('Choose an account before publishing.')}</p>
-        </div>
-      </div>
-    )
-  }
 
   return (
     <div className='flex h-full min-h-0 flex-col gap-3 md:flex-row md:gap-4'>
@@ -246,13 +236,73 @@ export const PublicationStep = ({
       </div>
 
       <div className='no-scrollbar flex min-h-0 w-full min-w-0 flex-1 flex-col gap-3 overflow-y-auto md:flex-none md:w-[19.5rem] lg:w-[24rem]'>
-        <div className='flex items-center gap-2'>
-          {connected ? (
-            <CheckCircleIcon aria-hidden='true' className='text-primary size-4 shrink-0' weight='fill' />
-          ) : null}
-          <span className='truncate text-sm font-medium'>{accountLabel}</span>
-          <span className='text-muted-foreground shrink-0 text-xs'>{connected ? t('Connected') : t('Not connected')}</span>
-        </div>
+        {onAccountChange ? (
+          <div className='flex flex-col gap-1.5'>
+            <Label htmlFor='publication-target-account' className='text-muted-foreground text-xs font-normal'>
+              {t('Target account')}
+            </Label>
+            <Select
+              value={chosen ? String(chosen.id) : '__content_bank__'}
+              onValueChange={(value) => {
+                if (!value || value === '__content_bank__') {
+                  onAccountChange(null)
+
+                  return
+                }
+
+                const picked = accounts.find((entry) => String(entry.id) === value) ?? null
+                onAccountChange(picked)
+              }}
+            >
+              <SelectTrigger id='publication-target-account' size='sm' className='w-full text-xs'>
+                <SelectValue>
+                  {chosen ? (
+                    <span className='flex items-center gap-1.5 truncate'>
+                      {chosen.connected ? (
+                        <CheckCircleIcon aria-hidden='true' className='text-primary size-3.5 shrink-0' weight='fill' />
+                      ) : null}
+                      <span className='truncate'>{displayAccountHandle(chosen.handle)}</span>
+                    </span>
+                  ) : (
+                    <span className='flex items-center gap-1.5 truncate'>
+                      <TrayIcon aria-hidden='true' className='text-muted-foreground size-3.5 shrink-0' />
+                      <span className='truncate'>{t('Content Bank (No account)')}</span>
+                    </span>
+                  )}
+                </SelectValue>
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value='__content_bank__'>{t('Content Bank (No account)')}</SelectItem>
+                {accounts.map((entry) => (
+                  <SelectItem key={entry.id} value={String(entry.id)}>
+                    {displayAccountHandle(entry.handle)}
+                    {entry.location ? ` · ${entry.location}` : ''}
+                    {!entry.connected ? ` (${t('Disconnected')})` : ''}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+        ) : (
+          <div className='flex items-center gap-2'>
+            {chosen ? (
+              <>
+                {connected ? (
+                  <CheckCircleIcon aria-hidden='true' className='text-primary size-4 shrink-0' weight='fill' />
+                ) : null}
+                <span className='truncate text-sm font-medium'>{accountLabel}</span>
+                <span className='text-muted-foreground shrink-0 text-xs'>
+                  {connected ? t('Connected') : t('Not connected')}
+                </span>
+              </>
+            ) : (
+              <>
+                <TrayIcon aria-hidden='true' className='text-muted-foreground size-4 shrink-0' />
+                <span className='truncate text-sm font-medium'>{t('Content Bank (No account)')}</span>
+              </>
+            )}
+          </div>
+        )}
 
         <Separator />
 
@@ -353,11 +403,13 @@ export const PublicationStep = ({
 
         {/* The reason sits where the action would be, so a disabled control is never a dead end. */}
         <p className='text-muted-foreground mt-auto text-xs'>
-          {!canPublish
-            ? t('This account cannot publish yet. Connect it through Instagram first; you can still save the post as a draft.')
-            : schedule.enabled
-              ? t('This post is published at the date and time above. Save it as a draft first if the copy is not final.')
-              : t('Save this post as a draft, or publish it to Instagram now.')}
+          {!chosen
+            ? t('No target account assigned. Save to Content Bank as a draft, or choose a connected account above to schedule or publish.')
+            : !canPublish
+              ? t('This account cannot publish yet. Connect it through Instagram first; you can still save the post as a draft.')
+              : schedule.enabled
+                ? t('This post is published at the date and time above. Save it as a draft first if the copy is not final.')
+                : t('Save this post as a draft, or publish it to Instagram now.')}
         </p>
       </div>
     </div>

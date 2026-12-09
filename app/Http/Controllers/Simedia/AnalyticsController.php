@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Resources\Api\V1\ContentResource;
 use App\Http\Resources\Api\V1\InstagramAccountResource;
 use App\Http\Resources\Api\V1\PublicationResource;
+use App\Models\InstagramAccount;
 use App\Models\PostMetric;
 use App\Services\Analytics\PublicationInsightRefresher;
 use App\Services\Cache\SimediaCache;
@@ -32,15 +33,38 @@ class AnalyticsController extends Controller
         // Manual only: the page's button calls this, and no schedule or page load spends a provider call.
         @set_time_limit(120);
 
+        $validated = $request->validate([
+            'account_id' => ['nullable', 'integer'],
+        ]);
+
         $userId = $request->user()->id;
-        $lock = Cache::lock("simedia:refresh-insights:{$userId}", 120);
+        $accountId = isset($validated['account_id']) ? (int) $validated['account_id'] : null;
+
+        if ($accountId !== null) {
+            $owned = InstagramAccount::query()
+                ->where('user_id', $userId)
+                ->where('id', $accountId)
+                ->exists();
+
+            abort_unless($owned, 404);
+        }
+
+        $lockKey = $accountId !== null
+            ? "simedia:refresh-insights:{$userId}:{$accountId}"
+            : "simedia:refresh-insights:{$userId}";
+        $lock = Cache::lock($lockKey, 120);
 
         if (! $lock->get()) {
             return response()->json(['message' => 'An insights refresh is already running.'], 429);
         }
 
         try {
-            $data = $recorder->recordSync($userId, 'Refresh analytics insights', 'Insights', fn () => $refresher->refresh($request->user()));
+            $data = $recorder->recordSync(
+                $userId,
+                'Refresh analytics insights',
+                'Insights',
+                fn () => $refresher->refresh($request->user(), $accountId),
+            );
             $cache->forgetAnalytics($userId);
 
             return response()->json(['data' => $data]);

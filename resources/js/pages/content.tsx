@@ -5,7 +5,12 @@ import { FileTextIcon, TrashIcon, XIcon } from '@phosphor-icons/react'
 import { toast } from 'sonner'
 
 import ContentDetailDialog from '@/components/simedia/content/ContentDetailDialog'
-import ContentFilters, { DEFAULT_FILTERS, TIME_RANGES, type ContentFiltersState } from '@/components/simedia/content/ContentFilters'
+import ContentFilters, {
+  DEFAULT_FILTERS,
+  TIME_RANGES,
+  UNASSIGNED_ACCOUNT_FILTER,
+  type ContentFiltersState
+} from '@/components/simedia/content/ContentFilters'
 import ContentGrid from '@/components/simedia/content/ContentGrid'
 import ContentTabs, { type ContentTab } from '@/components/simedia/content/ContentTabs'
 import DraftStrip from '@/components/simedia/content/DraftStrip'
@@ -151,9 +156,7 @@ const Content = () => {
       JSON.stringify(
         draftFromContent(
           draft,
-          accounts.find((entry) => entry.id === draft.targets?.[0]?.account_id)?.handle ??
-            accounts[0]?.handle ??
-            ''
+          accounts.find((entry) => entry.id === draft.targets?.[0]?.account_id)?.handle ?? ''
         )
       )
     )
@@ -184,7 +187,11 @@ const Content = () => {
   const inWindow = windowDates === null ? null : new Set(activityWindow(lastDay, windowDates))
 
   const matches = (accountHandle: string | null, updatedAt: string | null): boolean => {
-    if (filters.accountId !== 'all' && accountHandle !== filters.accountId) {
+    if (filters.accountId === UNASSIGNED_ACCOUNT_FILTER) {
+      if (accountHandle !== null) {
+        return false
+      }
+    } else if (filters.accountId !== 'all' && accountHandle !== filters.accountId) {
       return false
     }
 
@@ -372,6 +379,7 @@ const Content = () => {
             platform: account.platform as Platform['value']
           }))}
           active={filterActive}
+          includeUnassigned
           onChange={changeFilters}
           onClear={() => changeFilters(DEFAULT_FILTERS)}
           trailing={

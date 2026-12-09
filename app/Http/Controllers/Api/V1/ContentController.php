@@ -162,6 +162,20 @@ class ContentController extends Controller
             $version = $content->versions()->create($payload);
             $savedVersion = $version;
 
+            if (array_key_exists('targets', $validated)) {
+                $submittedAccountIds = collect($validated['targets'] ?? [])
+                    ->pluck('account_id')
+                    ->all();
+
+                if ($submittedAccountIds === []) {
+                    $content->targets()->delete();
+                } else {
+                    $content->targets()
+                        ->whereNotIn('instagram_account_id', $submittedAccountIds)
+                        ->delete();
+                }
+            }
+
             foreach ($validated['targets'] ?? [] as $target) {
                 $updates = [
                     'template_id' => $target['template_id'] ?? null,

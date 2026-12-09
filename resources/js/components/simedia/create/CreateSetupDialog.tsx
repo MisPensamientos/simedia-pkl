@@ -5,7 +5,12 @@ import { ArrowLeftIcon, ArrowRightIcon, XIcon } from '@phosphor-icons/react'
 
 import CreateAccountDialog from '@/components/simedia/create/CreateAccountDialog'
 import CreateModeDialog, { type CreateMode } from '@/components/simedia/create/CreateModeDialog'
-import CreatePickDialog, { MAX_BATCH_POSTS, type ArticleScopeFilter, type DraftAssignment } from '@/components/simedia/create/CreatePickDialog'
+import CreatePickDialog, {
+  CONTENT_BANK_ACCOUNT_ID,
+  MAX_BATCH_POSTS,
+  type ArticleScopeFilter,
+  type DraftAssignment
+} from '@/components/simedia/create/CreatePickDialog'
 import { ImageStylePopover } from '@/components/simedia/create/ImageStylePicker'
 import { useLocale } from '@/components/LocaleProvider'
 import { Button } from '@/components/ui/button'
@@ -23,6 +28,7 @@ export type CreateStance = 'neutral' | 'pro' | 'contra'
 
 export type SetupResult = {
   accounts: InstagramAccount[]
+  contentBank: boolean
   mode: CreateMode
   stance: CreateStance
   kind: ReferenceKind | null
@@ -74,6 +80,7 @@ export const CreateSetupDialog = ({
   news,
   posts,
   selectedAccounts,
+  contentBank,
   mode,
   stance,
   assignments,
@@ -86,6 +93,7 @@ export const CreateSetupDialog = ({
   hasPresetReference = false,
   initialStep,
   onToggleAccount,
+  onToggleContentBank,
   onSelectAllAccounts,
   onClearAccounts,
   onModeChange,
@@ -106,6 +114,7 @@ export const CreateSetupDialog = ({
   news: NewsItem[]
   posts: InstagramPost[]
   selectedAccounts: InstagramAccount[]
+  contentBank: boolean
   mode: CreateMode | null
   stance: CreateStance
   assignments: DraftAssignment[]
@@ -120,6 +129,7 @@ export const CreateSetupDialog = ({
   /** The setup question to reopen when the wizard steps back; defaults to the first. */
   initialStep?: SetupStep
   onToggleAccount: (account: InstagramAccount) => void
+  onToggleContentBank: () => void
   onSelectAllAccounts: (accounts: InstagramAccount[]) => void
   onClearAccounts: () => void
   onModeChange: (mode: CreateMode) => void
@@ -167,7 +177,9 @@ export const CreateSetupDialog = ({
   const isLast = index === steps.length - 1
   const effectiveAssignments: DraftAssignment[] =
     hasPresetReference && presetReference
-      ? selectedAccounts.map((account) => ({ accountId: account.id, reference: presetReference }))
+      ? contentBank
+        ? [{ accountId: CONTENT_BANK_ACCOUNT_ID, reference: presetReference }]
+        : selectedAccounts.map((account) => ({ accountId: account.id, reference: presetReference }))
       : assignments
   const totalPosts = effectiveAssignments.length
   const overLimit = totalPosts > MAX_BATCH_POSTS
@@ -183,7 +195,7 @@ export const CreateSetupDialog = ({
     const entry = steps[position]
 
     if (entry === 'account') {
-      return selectedAccounts.length > 0 && selectedAccounts.length <= MAX_BATCH_POSTS
+      return contentBank || (selectedAccounts.length > 0 && selectedAccounts.length <= MAX_BATCH_POSTS)
     }
 
     if (entry === 'how') {
@@ -220,12 +232,13 @@ export const CreateSetupDialog = ({
   }
 
   const finish = (overrideAssignments?: DraftAssignment[]) => {
-    if (selectedAccounts.length === 0 || mode === null) {
+    if ((!contentBank && selectedAccounts.length === 0) || mode === null) {
       return
     }
 
     onStart({
       accounts: selectedAccounts,
+      contentBank,
       mode,
       stance: hasPresetReference ? stance : 'neutral',
       kind,
@@ -356,7 +369,9 @@ export const CreateSetupDialog = ({
             <CreateAccountDialog
               accounts={accounts}
               selectedIds={selectedAccounts.map((entry) => entry.id)}
+              contentBank={contentBank}
               onToggle={onToggleAccount}
+              onToggleContentBank={onToggleContentBank}
               onSelectAll={onSelectAllAccounts}
               onClear={onClearAccounts}
               onGoToAccounts={() => {
@@ -458,6 +473,7 @@ export const CreateSetupDialog = ({
                 kind={kind}
                 scope={scope}
                 selectedAccounts={selectedAccounts}
+                contentBank={contentBank}
                 news={news}
                 posts={posts}
                 assignments={assignments}
@@ -474,7 +490,7 @@ export const CreateSetupDialog = ({
                 onRefreshed={onRefreshed}
               />
 
-              {selectedAccounts.length === 1 ? (
+              {selectedAccounts.length === 1 || contentBank ? (
                 <div className='border-border shrink-0 border-t px-4 py-2 md:hidden'>
                   <Button
                     type='button'
@@ -500,7 +516,7 @@ export const CreateSetupDialog = ({
           </Button>
 
           <div className='flex items-center gap-2'>
-            {current === 'reference' && selectedAccounts.length === 1 && (
+            {current === 'reference' && (selectedAccounts.length === 1 || contentBank) && (
               <Button
                 type='button'
                 variant='ghost'

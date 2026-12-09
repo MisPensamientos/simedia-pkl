@@ -1,12 +1,17 @@
 import { useEffect, useState } from 'react'
 
-import { CheckCircleIcon, ClockIcon, SpinnerGapIcon, XCircleIcon, XIcon } from '@phosphor-icons/react'
+import { CheckCircleIcon, ClockIcon, SpinnerGapIcon, TrayIcon, XCircleIcon, XIcon } from '@phosphor-icons/react'
 import { toast } from 'sonner'
 
 import { useLocale } from '@/components/LocaleProvider'
 import { AccountAvatar } from '@/components/simedia/accounts/AccountAvatar'
 import AiProcessView from '@/components/simedia/create/AiProcessView'
-import { assignmentKey, type ArticleScopeFilter, type DraftAssignment } from '@/components/simedia/create/CreatePickDialog'
+import {
+  CONTENT_BANK_ACCOUNT_ID,
+  assignmentKey,
+  type ArticleScopeFilter,
+  type DraftAssignment
+} from '@/components/simedia/create/CreatePickDialog'
 import CreateSetupDialog, { type CreateStance, type SetupResult, type SetupStep } from '@/components/simedia/create/CreateSetupDialog'
 import CreateWizard, { type MultiDraftEntry, type MultiDraftSaveItem } from '@/components/simedia/wizard/CreateWizard'
 import { Badge } from '@/components/ui/badge'
@@ -147,9 +152,21 @@ export const CreateFlow = ({
       return []
     }
 
-    const matched = accounts.find((entry) => entry.handle === initialDraft.accountName) ?? accounts[0] ?? null
+    const handle = initialDraft.accountName?.trim() ?? ''
+    if (handle === '') {
+      return []
+    }
+
+    const matched = accounts.find((entry) => entry.handle === handle) ?? null
 
     return matched ? [matched] : []
+  })
+  const [contentBank, setContentBank] = useState<boolean>(() => {
+    if (!initialDraft) {
+      return false
+    }
+
+    return (initialDraft.accountName?.trim() ?? '') === ''
   })
   const [mode, setMode] = useState<CreateMode | null>(initialReference ? 'ai' : null)
   const [stance, setStance] = useState<CreateStance>('neutral')
@@ -171,10 +188,11 @@ export const CreateFlow = ({
     return Number.isInteger(id) && id > 0 ? id : null
   })
 
-  const primaryAccount =
-    (assignments[0] ? selectedAccounts.find((entry) => entry.id === assignments[0].accountId) : null) ??
-    selectedAccounts[0] ??
-    null
+  const primaryAccount = contentBank
+    ? null
+    : ((assignments[0] ? selectedAccounts.find((entry) => entry.id === assignments[0].accountId) : null) ??
+        selectedAccounts[0] ??
+        null)
   const primaryReference: WizardReference = assignments[0]?.reference ?? presetReference
   const isAiMode = mode === 'ai' || mode === 'google_image'
 
@@ -271,25 +289,27 @@ export const CreateFlow = ({
         return []
       }
 
-      const matchedAccount =
-        accounts.find((entry) => Number(entry.id) === item.account.id) ??
-        selectedAccounts.find((entry) => entry.handle === item.account.handle) ??
-        primaryAccount
+      const isContentBankItem = item.account.id === null
+      const matchedAccount = isContentBankItem
+        ? null
+        : (accounts.find((entry) => Number(entry.id) === item.account.id) ??
+            selectedAccounts.find((entry) => entry.handle === item.account.handle) ??
+            primaryAccount)
 
-      if (!matchedAccount) {
+      if (!isContentBankItem && !matchedAccount) {
         return []
       }
 
-      const seedDraft = draftFromContent(item.content, matchedAccount.handle)
+      const seedDraft = draftFromContent(item.content, matchedAccount?.handle ?? '')
 
       return [
         {
           contentId: item.content.id,
           account: matchedAccount,
-          label: item.reference_label ?? item.content.title ?? matchedAccount.handle,
+          label: item.reference_label ?? item.content.title ?? matchedAccount?.handle ?? t('Content Bank'),
           draft: {
             ...seedDraft,
-            templateId: seedDraft.templateId ?? matchedAccount.template_id ?? null,
+            templateId: seedDraft.templateId ?? matchedAccount?.template_id ?? null,
             imageStyle: imageStyle ?? seedDraft.imageStyle ?? 'photo'
           }
         }
@@ -521,6 +541,7 @@ export const CreateFlow = ({
           news={news}
           posts={instagramPosts}
           selectedAccounts={selectedAccounts}
+          contentBank={contentBank}
           mode={mode}
           stance={stance}
           assignments={assignments}
@@ -535,7 +556,22 @@ export const CreateFlow = ({
           onCustomInstructionsChange={setCustomInstructions}
           onStanceChange={setStance}
           initialStep={setupResume}
+          onToggleContentBank={() => {
+            setContentBank((current) => {
+              const next = !current
+              if (next) {
+                setSelectedAccounts([])
+                setAssignments((prev) => prev.filter((item) => item.accountId === CONTENT_BANK_ACCOUNT_ID))
+              } else {
+                setAssignments((prev) => prev.filter((item) => item.accountId !== CONTENT_BANK_ACCOUNT_ID))
+              }
+
+              return next
+            })
+          }}
           onToggleAccount={(toggled) => {
+            setContentBank(false)
+            setAssignments((prev) => prev.filter((item) => item.accountId !== CONTENT_BANK_ACCOUNT_ID))
             setSelectedAccounts((current) => {
               const exists = current.some((entry) => entry.id === toggled.id)
               const next = exists
@@ -554,12 +590,15 @@ export const CreateFlow = ({
             })
           }}
           onSelectAllAccounts={(all) => {
+            setContentBank(false)
+            setAssignments((prev) => prev.filter((item) => item.accountId !== CONTENT_BANK_ACCOUNT_ID))
             setSelectedAccounts(all)
             if (all.length > 1 && mode === 'manual') {
               setMode(null)
             }
           }}
           onClearAccounts={() => {
+            setContentBank(false)
             setSelectedAccounts([])
             setAssignments([])
           }}
@@ -769,17 +808,28 @@ export const CreateFlow = ({
               <ScrollArea className='max-h-72 min-h-0 flex-1'>
                 <ul className='flex flex-col gap-2 pr-3'>
                   {(batchRun?.items ?? []).map((item) => {
-                    const acct = accounts.find((entry) => Number(entry.id) === item.account.id)
+                    const acct = item.account.id === null
+                      ? null
+                      : accounts.find((entry) => Number(entry.id) === item.account.id) ?? null
 
                     return (
                       <li
                         key={item.id}
                         className='border-border bg-card flex items-center gap-3 rounded-lg border px-3 py-2'
                       >
-                        <AccountAvatar src={acct?.profile_picture_url} className='size-7 shrink-0' />
+                        {item.account.id === null ? (
+                          <span
+                            aria-hidden='true'
+                            className='bg-muted text-foreground flex size-7 shrink-0 items-center justify-center rounded-full'
+                          >
+                            <TrayIcon className='size-3.5' />
+                          </span>
+                        ) : (
+                          <AccountAvatar src={acct?.profile_picture_url} className='size-7 shrink-0' />
+                        )}
                         <div className='flex min-w-0 flex-1 flex-col'>
                           <span className='text-foreground truncate text-xs font-medium'>
-                            {item.account.handle ?? 'account'}
+                            {item.account.id === null ? t('Content Bank') : (item.account.handle ?? 'account')}
                             {item.reference_label ? ` · ${item.reference_label}` : ''}
                           </span>
                           {item.error ? (
@@ -872,7 +922,11 @@ export const CreateFlow = ({
             onBack={resumeSetup}
             onSave={async (draft, submission: WizardSubmission) => {
               try {
-                const contentId = await persistDraft(draft, primaryAccount, draftContentId)
+                const bareHandle = draft.accountName.trim().replace(/^@/, '').toLowerCase()
+                const resolvedAccount = bareHandle === ''
+                  ? null
+                  : (accounts.find((entry) => entry.handle.replace(/^@/, '').toLowerCase() === bareHandle) ?? primaryAccount)
+                const contentId = await persistDraft(draft, resolvedAccount, draftContentId)
 
                 if (submission.action === 'publish') {
                   await apiRequest('POST', '/api/v1/contents/publish', { ids: [contentId] })
@@ -896,7 +950,11 @@ export const CreateFlow = ({
                 const savedIds: number[] = []
 
                 for (const item of items) {
-                  const id = await persistDraft(item.draft, item.account, item.contentId)
+                  const bareHandle = item.draft.accountName.trim().replace(/^@/, '').toLowerCase()
+                  const resolvedAccount = bareHandle === ''
+                    ? null
+                    : (accounts.find((entry) => entry.handle.replace(/^@/, '').toLowerCase() === bareHandle) ?? item.account)
+                  const id = await persistDraft(item.draft, resolvedAccount, item.contentId)
                   savedIds.push(id)
 
                   if (submission.action === 'schedule') {
