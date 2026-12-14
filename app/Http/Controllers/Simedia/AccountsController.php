@@ -9,6 +9,7 @@ use App\Http\Resources\Api\V1\InstagramAccountResource;
 use App\Http\Resources\Api\V1\PublicationResource;
 use App\Models\Content;
 use App\Models\InstagramAccount;
+use App\Models\InstagramAccountMedia;
 use App\Models\PostMetric;
 use App\Models\Schedule;
 use App\Services\Cache\SimediaCache;
@@ -47,7 +48,8 @@ class AccountsController extends Controller
     }
 
     /**
-     * Detail and analytics for a single connected or disconnected account.
+     * Detail and analytics for a single connected or disconnected account, including both
+     * simedia-published posts and organic posts synced directly from Instagram.
      */
     public function show(
         Request $request,
@@ -93,6 +95,8 @@ class AccountsController extends Controller
             $days[] = $today->copy()->subDays($offset)->toDateString();
         }
 
+        $daySet = array_flip($days);
+
         $metrics = PostMetric::query()
             ->where('user_id', $userId)
             ->where('instagram_account_id', $accountId)
@@ -129,6 +133,50 @@ class AccountsController extends Controller
             ];
         }
 
+        $externalRows = InstagramAccountMedia::query()
+            ->where('user_id', $userId)
+            ->where('instagram_account_id', $accountId)
+            ->whereNull('content_id')
+            ->orderByDesc('published_at')
+            ->orderByDesc('id')
+            ->get();
+
+        $externalMedia = [];
+
+        foreach ($externalRows as $item) {
+            $externalMedia[] = [
+                'id' => $item->id,
+                'account_id' => (string) $item->instagram_account_id,
+                'external_media_id' => $item->external_media_id,
+                'media_type' => $item->media_type,
+                'media_product_type' => $item->media_product_type,
+                'caption' => $item->caption,
+                'media_url' => $item->media_url,
+                'thumbnail_url' => $item->thumbnail_url,
+                'permalink' => $item->permalink,
+                'published_at' => $item->published_at?->toIso8601String(),
+                'views' => (int) $item->views,
+                'reach' => (int) $item->reach,
+                'likes' => (int) $item->likes,
+                'comments' => (int) $item->comments,
+                'shares' => (int) $item->shares,
+                'saved' => (int) $item->saved,
+            ];
+
+            if ($item->published_at !== null) {
+                $day = $item->published_at->copy()->timezone(AppTimezone::name())->toDateString();
+
+                if (isset($daySet[$day])) {
+                    $current = $byDay[$day] ?? ['likes' => 0, 'comments' => 0, 'views' => 0];
+                    $byDay[$day] = [
+                        'likes' => $current['likes'] + (int) $item->likes,
+                        'comments' => $current['comments'] + (int) $item->comments,
+                        'views' => $current['views'] + (int) $item->views,
+                    ];
+                }
+            }
+        }
+
         $series = [];
         foreach ($days as $day) {
             $reading = $byDay[$day] ?? ['likes' => 0, 'comments' => 0, 'views' => 0];
@@ -138,12 +186,20 @@ class AccountsController extends Controller
         return Inertia::render('account-detail', [
             'account' => AccountRowResource::make($instagramAccount)->resolve(),
             'instagramAccount' => InstagramAccountResource::make($instagramAccount)->resolve(),
+            'accountStats' => [
+                'followers_count' => $instagramAccount->followers_count,
+                'follows_count' => $instagramAccount->follows_count,
+                'media_count' => $instagramAccount->media_count,
+                'insights_synced_at' => $instagramAccount->insights_synced_at?->toIso8601String(),
+                'insights_summary' => $instagramAccount->insights_summary,
+            ],
             'provinces' => Provinces::all(),
             'customTemplates' => $cache->templates($userId),
             'contents' => ContentResource::collection($contents)->resolve(),
             'publications' => PublicationResource::collection($publications)->resolve(),
             'metrics' => $metrics,
             'series' => $series,
+            'externalMedia' => $externalMedia,
             'lastDay' => $lastDay,
         ]);
     }

@@ -6,6 +6,7 @@ import {
   CalendarDotsIcon,
   ChartBarIcon,
   FileTextIcon,
+  InstagramLogoIcon,
   MapPinIcon,
   SlidersHorizontalIcon
 } from '@phosphor-icons/react'
@@ -18,6 +19,7 @@ import { AccountDetailDialog } from '@/components/simedia/accounts/AccountDetail
 import { AccountSetupWizard } from '@/components/simedia/accounts/AccountSetupWizard'
 import AnalyticsChart from '@/components/simedia/analytics/AnalyticsChart'
 import AnalyticsKpiRow from '@/components/simedia/analytics/AnalyticsKpiRow'
+import ExternalMediaGrid from '@/components/simedia/analytics/ExternalMediaSection'
 import ContentDetailDialog from '@/components/simedia/content/ContentDetailDialog'
 import { TIME_RANGES } from '@/components/simedia/content/ContentFilters'
 import ContentGrid from '@/components/simedia/content/ContentGrid'
@@ -25,13 +27,14 @@ import { useCreate } from '@/components/simedia/create/CreateProvider'
 import { SimediaEmptyState } from '@/components/simedia/SimediaUi'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { Card, CardDescription, CardHeader } from '@/components/ui/card'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { TEMPLATES } from '@/configs/templates'
 import { useDayRollover } from '@/hooks/use-day-rollover'
 import { usePublicationWatch } from '@/hooks/use-publication-watch'
 import AppLayout from '@/layouts/AppLayout'
 import { templateFor, type AccountRow } from '@/lib/accounts'
-import { analyticsSummary, seriesForDays } from '@/lib/analytics'
+import { analyticsSummary, formatCount, seriesForDays } from '@/lib/analytics'
 import {
   STATE_LABEL,
   buildPublicationGrid,
@@ -46,7 +49,9 @@ import { relativeTime } from '@/lib/relative-time'
 import { cn } from '@/lib/utils'
 import { draftFromContent } from '@/lib/wizard'
 import type {
+  AccountInsightsStats,
   Content,
+  ExternalInstagramMedia,
   InstagramAccount,
   MetricPoint,
   NarviaTemplate,
@@ -58,12 +63,14 @@ import type {
 type AccountDetailPageProps = {
   account: AccountRow
   instagramAccount: InstagramAccount
+  accountStats?: AccountInsightsStats
   provinces: Province[]
   customTemplates: NarviaTemplate[]
   contents: Content[]
   publications: Publication[]
   metrics: PostMetric[]
   series: MetricPoint[]
+  externalMedia?: ExternalInstagramMedia[]
   lastDay: string
 }
 
@@ -96,19 +103,22 @@ const AccountDetail = () => {
   const {
     account,
     instagramAccount,
+    accountStats,
     provinces,
     customTemplates,
     contents,
     publications,
     metrics,
     series,
+    externalMedia = [],
     lastDay
   } = usePage<AccountDetailPageProps>().props
 
   useDayRollover(lastDay)
-  usePublicationWatch(publications, ['contents', 'publications', 'metrics', 'series'])
+  usePublicationWatch(publications, ['contents', 'publications', 'metrics', 'series', 'externalMedia', 'accountStats'])
 
   const [daysFilter, setDaysFilter] = useState<string>('all')
+  const [sourceFilter, setSourceFilter] = useState<'all' | 'instagram' | 'simedia'>('all')
   const [contentTab, setContentTab] = useState<'published' | 'scheduled' | 'drafts'>('published')
   const [selectedContentId, setSelectedContentId] = useState<number | null>(null)
   const [detailOpen, setDetailOpen] = useState(false)
@@ -118,6 +128,10 @@ const AccountDetail = () => {
   const [deleting, setDeleting] = useState(false)
 
   const accountList = useMemo(() => [instagramAccount], [instagramAccount])
+  const handleByAccountId = useMemo(
+    () => new Map([[String(account.id), account.handle]]),
+    [account.id, account.handle]
+  )
   const grid = useMemo(
     () => buildPublicationGrid(contents, publications, accountList),
     [contents, publications, accountList]
@@ -150,6 +164,18 @@ const AccountDetail = () => {
     [days, grid.published, inRange]
   )
 
+  const filteredExternalMedia = useMemo(
+    () =>
+      externalMedia.filter((item) => {
+        if (days === null) {
+          return true
+        }
+
+        return item.published_at !== null && inRange.has(witaDate(item.published_at))
+      }),
+    [days, externalMedia, inRange]
+  )
+
   const scheduledRows = useMemo(
     () =>
       grid.published.filter(
@@ -158,9 +184,14 @@ const AccountDetail = () => {
     [grid.published]
   )
 
-  const summary = analyticsSummary(
-    publishedRows.map((row) => metricsById.get(row.content.id) ?? { likes: 0, comments: 0, views: 0 })
-  )
+  const summary = analyticsSummary([
+    ...publishedRows.map((row) => metricsById.get(row.content.id) ?? { likes: 0, comments: 0, views: 0 }),
+    ...filteredExternalMedia.map((item) => ({
+      likes: item.likes,
+      comments: item.comments,
+      views: item.views
+    }))
+  ])
 
   const points = seriesForDays(series, chartDays)
   const rangeLabel = `the last ${chartDays} days`
@@ -250,11 +281,21 @@ const AccountDetail = () => {
       const response = await fetch('/api/v1/analytics/refresh', {
         method: 'POST',
         headers: apiHeaders(),
-        body: JSON.stringify({ account_id: account.id })
+        body: JSON.stringify({ account_id: account.id, include_instagram: true })
       })
 
       const payload = (await response.json().catch(() => null)) as
-        | { data?: { refreshed?: number; skipped?: number; cooldown?: number; warnings?: string[] }; message?: string }
+        | {
+            data?: {
+              refreshed?: number
+              skipped?: number
+              cooldown?: number
+              accounts_synced?: number
+              media_synced?: number
+              warnings?: string[]
+            }
+            message?: string
+          }
         | null
 
       if (!response.ok) {
@@ -263,20 +304,27 @@ const AccountDetail = () => {
 
       const data = payload?.data
       const warnings = data?.warnings ?? []
+      const mediaSynced = data?.media_synced ?? 0
+      const refreshed = data?.refreshed ?? 0
 
-      if (warnings.length > 0) {
+      if (warnings.length > 0 && mediaSynced === 0 && refreshed === 0) {
         toast.warning(warnings[0])
-      } else if ((data?.refreshed ?? 0) === 0) {
-        if ((data?.cooldown ?? 0) > 0) {
-          toast.info(t('Metrics were refreshed recently. Try again in a minute.'))
-        } else {
-          toast.info(t('No provider metrics to refresh yet.'))
-        }
+      } else if (mediaSynced > 0 || refreshed > 0) {
+        toast.success(
+          t('Synced {media} Instagram posts and refreshed {refreshed} metrics.', {
+            media: mediaSynced,
+            refreshed
+          })
+        )
+      } else if ((data?.cooldown ?? 0) > 0) {
+        toast.info(t('Metrics were refreshed recently. Try again in a minute.'))
       } else {
-        toast.success(`Refreshed metrics for ${data?.refreshed} post${data?.refreshed === 1 ? '' : 's'}.`)
+        toast.info(t('Account insights synced from Instagram.'))
       }
 
-      router.reload({ only: ['metrics', 'series', 'contents', 'publications'] })
+      router.reload({
+        only: ['account', 'accountStats', 'externalMedia', 'metrics', 'series', 'contents', 'publications']
+      })
     } catch (error) {
       toast.error(error instanceof Error ? error.message : t('Metrics could not be refreshed.'))
     } finally {
@@ -352,6 +400,19 @@ const AccountDetail = () => {
     }
   }
 
+  const hasProfileStats =
+    accountStats !== undefined &&
+    (accountStats.followers_count !== null ||
+      accountStats.media_count !== null ||
+      accountStats.insights_summary !== null)
+
+  const totalPublishedCount = publishedGridRows.length + filteredExternalMedia.length
+  const showSimediaPublished = sourceFilter === 'all' || sourceFilter === 'simedia'
+  const showExternalPublished = sourceFilter === 'all' || sourceFilter === 'instagram'
+  const visiblePublishedTotal =
+    (showSimediaPublished ? publishedGridRows.length : 0) +
+    (showExternalPublished ? filteredExternalMedia.length : 0)
+
   return (
     <AppLayout>
       <div className='flex flex-col gap-6'>
@@ -396,6 +457,14 @@ const AccountDetail = () => {
                   </span>
                   <span>·</span>
                   <span>{template.name}</span>
+                  {accountStats?.insights_synced_at ? (
+                    <>
+                      <span>·</span>
+                      <span>
+                        {t('Synced {time}', { time: relativeTime(accountStats.insights_synced_at) })}
+                      </span>
+                    </>
+                  ) : null}
                 </div>
               </div>
             </div>
@@ -414,21 +483,68 @@ const AccountDetail = () => {
 
               <Button
                 type='button'
-                variant='outline'
+                variant='default'
                 size='sm'
                 className='h-9 gap-1.5'
-                disabled={refreshingMetrics}
+                disabled={refreshingMetrics || !account.connected}
                 onClick={() => void refreshMetrics()}
               >
                 <ArrowsClockwiseIcon
                   aria-hidden='true'
                   className={cn('size-4', refreshingMetrics && 'animate-spin motion-reduce:animate-none')}
                 />
-                {refreshingMetrics ? t('Refreshing…') : t('Refresh metrics')}
+                {refreshingMetrics ? t('Syncing Instagram…') : t('Sync Instagram insights')}
               </Button>
             </div>
           </div>
         </div>
+
+        {hasProfileStats ? (
+          <div className='grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6'>
+            {[
+              {
+                label: t('Followers'),
+                value: accountStats.followers_count !== null ? formatCount(accountStats.followers_count) : '—'
+              },
+              {
+                label: t('Following'),
+                value: accountStats.follows_count !== null ? formatCount(accountStats.follows_count) : '—'
+              },
+              {
+                label: t('Instagram posts'),
+                value: accountStats.media_count !== null ? formatCount(accountStats.media_count) : '—'
+              },
+              {
+                label: t('30d Reach'),
+                value:
+                  typeof accountStats.insights_summary?.reach === 'number'
+                    ? formatCount(accountStats.insights_summary.reach)
+                    : '—'
+              },
+              {
+                label: t('30d Views'),
+                value:
+                  typeof accountStats.insights_summary?.views === 'number'
+                    ? formatCount(accountStats.insights_summary.views)
+                    : '—'
+              },
+              {
+                label: t('30d Interactions'),
+                value:
+                  typeof accountStats.insights_summary?.total_interactions === 'number'
+                    ? formatCount(accountStats.insights_summary.total_interactions)
+                    : '—'
+              }
+            ].map((item) => (
+              <Card key={item.label} size='sm'>
+                <CardHeader>
+                  <CardDescription>{item.label}</CardDescription>
+                  <p className='font-mono text-lg font-medium tabular-nums sm:text-xl'>{item.value}</p>
+                </CardHeader>
+              </Card>
+            ))}
+          </div>
+        ) : null}
 
         <div className='flex flex-wrap items-center justify-between gap-2'>
           <div role='group' aria-label={t('Time range')} className='flex flex-wrap items-center gap-1.5'>
@@ -470,40 +586,98 @@ const AccountDetail = () => {
           onValueChange={(value) => setContentTab(value as 'published' | 'scheduled' | 'drafts')}
           className='flex flex-col gap-4'
         >
-          <TabsList variant='line'>
-            <TabsTrigger value='published' className='gap-1.5'>
-              <ChartBarIcon aria-hidden='true' className='size-4' />
-              {t('Published')}
-              <span className='text-muted-foreground text-xs tabular-nums'>({publishedGridRows.length})</span>
-            </TabsTrigger>
-            <TabsTrigger value='scheduled' className='gap-1.5'>
-              <CalendarDotsIcon aria-hidden='true' className='size-4' />
-              {t('Scheduled')}
-              <span className='text-muted-foreground text-xs tabular-nums'>({scheduledGridRows.length})</span>
-            </TabsTrigger>
-            <TabsTrigger value='drafts' className='gap-1.5'>
-              <FileTextIcon aria-hidden='true' className='size-4' />
-              {t('Drafts')}
-              <span className='text-muted-foreground text-xs tabular-nums'>({draftGridRows.length})</span>
-            </TabsTrigger>
-          </TabsList>
+          <div className='flex flex-wrap items-center justify-between gap-2'>
+            <TabsList variant='line'>
+              <TabsTrigger value='published' className='gap-1.5'>
+                <ChartBarIcon aria-hidden='true' className='size-4' />
+                {t('Published')}
+                <span className='text-muted-foreground text-xs tabular-nums'>({totalPublishedCount})</span>
+              </TabsTrigger>
+              <TabsTrigger value='scheduled' className='gap-1.5'>
+                <CalendarDotsIcon aria-hidden='true' className='size-4' />
+                {t('Scheduled')}
+                <span className='text-muted-foreground text-xs tabular-nums'>({scheduledGridRows.length})</span>
+              </TabsTrigger>
+              <TabsTrigger value='drafts' className='gap-1.5'>
+                <FileTextIcon aria-hidden='true' className='size-4' />
+                {t('Drafts')}
+                <span className='text-muted-foreground text-xs tabular-nums'>({draftGridRows.length})</span>
+              </TabsTrigger>
+            </TabsList>
 
-          <TabsContent value='published'>
-            {publishedGridRows.length === 0 ? (
+            {contentTab === 'published' && (publishedGridRows.length > 0 || filteredExternalMedia.length > 0) ? (
+              <div role='group' aria-label={t('Post source')} className='flex items-center gap-1'>
+                {(
+                  [
+                    { value: 'all', label: t('All sources') },
+                    { value: 'instagram', label: t('From Instagram ({count})', { count: filteredExternalMedia.length }) },
+                    { value: 'simedia', label: t('From Simedia ({count})', { count: publishedGridRows.length }) }
+                  ] as const
+                ).map((option) => (
+                  <button
+                    key={option.value}
+                    type='button'
+                    aria-pressed={sourceFilter === option.value}
+                    onClick={() => setSourceFilter(option.value)}
+                    className={cn(
+                      'cursor-pointer rounded-full px-2.5 py-1 text-xs font-medium transition-colors',
+                      sourceFilter === option.value
+                        ? 'bg-foreground text-background'
+                        : 'bg-muted text-muted-foreground hover:text-foreground'
+                    )}
+                  >
+                    {option.label}
+                  </button>
+                ))}
+              </div>
+            ) : null}
+          </div>
+
+          <TabsContent value='published' className='flex flex-col gap-6'>
+            {visiblePublishedTotal === 0 ? (
               <div className='border-border rounded-lg border border-dashed'>
                 <SimediaEmptyState
-                  icon={<ChartBarIcon aria-hidden='true' className='size-5' />}
+                  icon={<InstagramLogoIcon aria-hidden='true' className='size-5' />}
                   title={t('No posts in this period')}
-                  description={t('Nothing was published for this account in this range. Pick a longer period or publish a draft.')}
+                  description={t('Sync directly from Instagram to pull organic posts & insights, or pick a longer time range.')}
+                  action={
+                    account.connected ? (
+                      <Button
+                        type='button'
+                        variant='outline'
+                        size='sm'
+                        disabled={refreshingMetrics}
+                        onClick={() => void refreshMetrics()}
+                      >
+                        <ArrowsClockwiseIcon
+                          aria-hidden='true'
+                          className={cn('size-4', refreshingMetrics && 'animate-spin motion-reduce:animate-none')}
+                        />
+                        {refreshingMetrics ? t('Syncing Instagram…') : t('Sync Instagram insights')}
+                      </Button>
+                    ) : undefined
+                  }
                 />
               </div>
             ) : (
-              <ContentGrid
-                rows={publishedGridRows}
-                visibleCount={publishedGridRows.length}
-                heading={t('Published posts')}
-                onOpen={setSelectedContentId}
-              />
+              <>
+                {showSimediaPublished && publishedGridRows.length > 0 ? (
+                  <ContentGrid
+                    rows={publishedGridRows}
+                    visibleCount={publishedGridRows.length}
+                    heading={t('Published via Simedia')}
+                    onOpen={setSelectedContentId}
+                  />
+                ) : null}
+
+                {showExternalPublished && filteredExternalMedia.length > 0 ? (
+                  <ExternalMediaGrid
+                    items={filteredExternalMedia}
+                    handleByAccountId={handleByAccountId}
+                    heading={t('Synced from Instagram')}
+                  />
+                ) : null}
+              </>
             )}
           </TabsContent>
 

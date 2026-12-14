@@ -107,6 +107,87 @@ class ComposioClient
     }
 
     /**
+     * @param  list<string>  $metrics
+     * @return array<string, mixed>
+     */
+    public function getUserInsights(
+        string $igUserId,
+        array $metrics,
+        string $connectedAccountId,
+        string $userId,
+        string $period = 'day',
+        ?string $metricType = null,
+        ?int $since = null,
+        ?int $until = null,
+    ): array {
+        $arguments = [
+            'ig_user_id' => $igUserId,
+            'metric' => $metrics,
+            'period' => $period,
+        ];
+
+        if ($metricType !== null && $metricType !== '') {
+            $arguments['metric_type'] = $metricType;
+        }
+
+        if ($since !== null) {
+            $arguments['since'] = $since;
+        }
+
+        if ($until !== null) {
+            $arguments['until'] = $until;
+        }
+
+        return $this->executeTool(
+            'INSTAGRAM_GET_USER_INSIGHTS',
+            $arguments,
+            $connectedAccountId,
+            $userId,
+        );
+    }
+
+    /**
+     * @param  list<string>  $fields
+     * @return array<string, mixed>
+     */
+    public function getIgUserMedia(
+        string $igUserId,
+        string $connectedAccountId,
+        string $userId,
+        int $limit = 25,
+        ?string $after = null,
+        array $fields = [
+            'id',
+            'caption',
+            'media_type',
+            'media_product_type',
+            'media_url',
+            'thumbnail_url',
+            'permalink',
+            'timestamp',
+            'like_count',
+            'comments_count',
+        ],
+    ): array {
+        $arguments = [
+            'ig_user_id' => $igUserId,
+            'fields' => implode(',', $fields),
+            'limit' => max(1, min(100, $limit)),
+        ];
+
+        if ($after !== null && $after !== '') {
+            $arguments['after'] = $after;
+        }
+
+        return $this->executeTool(
+            'INSTAGRAM_GET_IG_USER_MEDIA',
+            $arguments,
+            $connectedAccountId,
+            $userId,
+        );
+    }
+
+    /**
      * @param  list<string>  $fields
      * @return array<string, mixed>
      */

@@ -7,6 +7,7 @@ import { toast } from 'sonner'
 import AnalyticsChart from '@/components/simedia/analytics/AnalyticsChart'
 import { useLocale } from '@/components/LocaleProvider'
 import AnalyticsKpiRow from '@/components/simedia/analytics/AnalyticsKpiRow'
+import ExternalMediaGrid from '@/components/simedia/analytics/ExternalMediaSection'
 import ContentDetailDialog from '@/components/simedia/content/ContentDetailDialog'
 import ContentFilters, {
   DEFAULT_FILTERS,
@@ -26,7 +27,7 @@ import { cn } from '@/lib/utils'
 import AppLayout from '@/layouts/AppLayout'
 import { apiHeaders } from '@/lib/http'
 import type { Platform } from '@/configs/platforms'
-import type { Content, InstagramAccount, MetricPoint, PostMetric, Publication } from '@/types/narvia-types'
+import type { Content, ExternalInstagramMedia, InstagramAccount, MetricPoint, PostMetric, Publication } from '@/types/narvia-types'
 
 /** Everything the page plots, sent with the page. */
 type AnalyticsPageProps = {
@@ -35,6 +36,7 @@ type AnalyticsPageProps = {
   accounts: InstagramAccount[]
   metrics: PostMetric[]
   series: Record<string, MetricPoint[]>
+  externalMedia?: ExternalInstagramMedia[]
   lastDay: string
 }
 
@@ -50,7 +52,7 @@ type AnalyticsPageProps = {
  */
 const Analytics = () => {
   const { t } = useLocale()
-  const { contents, publications, accounts: serverAccounts, metrics, series, lastDay } =
+  const { contents, publications, accounts: serverAccounts, metrics, series, externalMedia = [], lastDay } =
     usePage<AnalyticsPageProps>().props
 
   useDayRollover(lastDay)
@@ -149,11 +151,36 @@ const Analytics = () => {
     }
   })
 
+  const filteredExternalMedia = externalMedia.filter((item) => {
+    const handle = accountHandle(item.account_id)
+
+    if (selectedHandle !== null && handle !== selectedHandle) {
+      return false
+    }
+
+    if (selectedPlatform !== null && handlePlatform(handle) !== selectedPlatform) {
+      return false
+    }
+
+    if (days === null) {
+      return true
+    }
+
+    return item.published_at !== null && inRange.has(witaDate(item.published_at))
+  })
+
+  const handleByAccountId = new Map(serverAccounts.map((entry) => [String(entry.id), entry.handle]))
+
   // Under All time `rows` holds every published post, and the KPI row reads that same set rather than
   // re-filtering by a window the grid never applied.
-  const summary = analyticsSummary(
-    rows.map((row) => metricsById.get(row.content.id) ?? { likes: 0, comments: 0, views: 0 })
-  )
+  const summary = analyticsSummary([
+    ...rows.map((row) => metricsById.get(row.content.id) ?? { likes: 0, comments: 0, views: 0 }),
+    ...filteredExternalMedia.map((item) => ({
+      likes: item.likes,
+      comments: item.comments,
+      views: item.views
+    }))
+  ])
 
   // The series is the whole account history, sliced to the window's length. A platform filter does
   // not change the line: the sample accounts only publish on Instagram, so the platform narrows the
@@ -188,14 +215,30 @@ const Analytics = () => {
     setRefreshingMetrics(true)
 
     try {
+      const selectedAccount = selectedHandle !== null
+        ? serverAccounts.find((account) => account.handle === selectedHandle) ?? null
+        : null
+
       const response = await fetch('/api/v1/analytics/refresh', {
         method: 'POST',
         headers: apiHeaders(),
-        body: JSON.stringify({})
+        body: JSON.stringify({
+          include_instagram: true,
+          ...(selectedAccount ? { account_id: Number(selectedAccount.id) } : {})
+        })
       })
 
       const payload = (await response.json().catch(() => null)) as
-        | { data?: { refreshed?: number; skipped?: number; cooldown?: number; warnings?: string[] }; message?: string }
+        | {
+            data?: {
+              refreshed?: number
+              skipped?: number
+              cooldown?: number
+              media_synced?: number
+              warnings?: string[]
+            }
+            message?: string
+          }
         | null
 
       if (!response.ok) {
@@ -204,20 +247,34 @@ const Analytics = () => {
 
       const data = payload?.data
       const warnings = data?.warnings ?? []
+      const mediaSynced = data?.media_synced ?? 0
+      const refreshed = data?.refreshed ?? 0
 
-      if (warnings.length > 0) {
+      if (warnings.length > 0 && mediaSynced === 0 && refreshed === 0) {
         toast.warning(warnings[0])
-      } else if ((data?.refreshed ?? 0) === 0) {
+      } else if (mediaSynced > 0) {
+        toast.success(
+          t('Synced {media} Instagram posts and refreshed {refreshed} metrics.', {
+            media: mediaSynced,
+            refreshed
+          })
+        )
+      } else if (refreshed === 0) {
         if ((data?.cooldown ?? 0) > 0) {
           toast.info(t('Metrics were refreshed recently. Try again in a minute.'))
         } else {
           toast.info(t('No provider metrics to refresh yet.'))
         }
       } else {
-        toast.success(`Refreshed metrics for ${data?.refreshed} post${data?.refreshed === 1 ? '' : 's'}.`)
+        toast.success(`Refreshed metrics for ${refreshed} post${refreshed === 1 ? '' : 's'}.`)
       }
 
-      router.reload({ only: ['metrics', 'series'] })
+      router.reload({
+        only: ['metrics', 'series'],
+        onSuccess: () => {
+          router.reload({ only: ['externalMedia'] })
+        }
+      })
     } catch (error) {
       toast.error(error instanceof Error ? error.message : t('Metrics could not be refreshed.'))
     } finally {
@@ -260,19 +317,31 @@ const Analytics = () => {
 
         <AnalyticsChart points={points} rangeLabel={rangeLabel} />
 
-        {rows.length === 0 ? (
+        {rows.length === 0 && filteredExternalMedia.length === 0 ? (
           <SimediaEmptyState
             icon={<ChartBarIcon aria-hidden='true' className='size-5' />}
             title={t('No posts in this period')}
             description={t('Nothing was published in this range. Pick a longer period or another account.')}
           />
         ) : (
-          <ContentGrid
-            rows={postRows}
-            visibleCount={postRows.length}
-            heading={t('Published posts')}
-            onOpen={setSelectedId}
-          />
+          <div className='flex flex-col gap-6'>
+            {rows.length > 0 ? (
+              <ContentGrid
+                rows={postRows}
+                visibleCount={postRows.length}
+                heading={t('Published posts')}
+                onOpen={setSelectedId}
+              />
+            ) : null}
+
+            {filteredExternalMedia.length > 0 ? (
+              <ExternalMediaGrid
+                items={filteredExternalMedia}
+                handleByAccountId={handleByAccountId}
+                heading={t('Synced from Instagram')}
+              />
+            ) : null}
+          </div>
         )}
 
         <ContentDetailDialog

@@ -7,7 +7,9 @@ use App\Http\Resources\Api\V1\ContentResource;
 use App\Http\Resources\Api\V1\InstagramAccountResource;
 use App\Http\Resources\Api\V1\PublicationResource;
 use App\Models\InstagramAccount;
+use App\Models\InstagramAccountMedia;
 use App\Models\PostMetric;
+use App\Services\Analytics\AccountInstagramSyncService;
 use App\Services\Analytics\PublicationInsightRefresher;
 use App\Services\Cache\SimediaCache;
 use App\Services\Content\UserWorkspaceQuery;
@@ -23,22 +25,29 @@ use Inertia\Response;
  * The Analytics page.
  *
  * The page already composes its grid and series in the browser, so it receives the same four
- * collections the other pages do, plus metrics as one row per published post. `lastDay` is the
- * server's idea of "today" in WITA; the charts anchor their windows to it instead of a constant.
+ * collections the other pages do, plus metrics as one row per published post and synced organic
+ * Instagram posts (`externalMedia`) published outside simedia.
  */
 class AnalyticsController extends Controller
 {
-    public function refresh(Request $request, PublicationInsightRefresher $refresher, JobLogRecorder $recorder, SimediaCache $cache): JsonResponse
-    {
+    public function refresh(
+        Request $request,
+        PublicationInsightRefresher $refresher,
+        AccountInstagramSyncService $instagramSync,
+        JobLogRecorder $recorder,
+        SimediaCache $cache,
+    ): JsonResponse {
         // Manual only: the page's button calls this, and no schedule or page load spends a provider call.
-        @set_time_limit(120);
+        @set_time_limit(180);
 
         $validated = $request->validate([
             'account_id' => ['nullable', 'integer'],
+            'include_instagram' => ['sometimes', 'boolean'],
         ]);
 
         $userId = $request->user()->id;
         $accountId = isset($validated['account_id']) ? (int) $validated['account_id'] : null;
+        $includeInstagram = (bool) ($validated['include_instagram'] ?? false);
 
         if ($accountId !== null) {
             $owned = InstagramAccount::query()
@@ -52,7 +61,7 @@ class AnalyticsController extends Controller
         $lockKey = $accountId !== null
             ? "simedia:refresh-insights:{$userId}:{$accountId}"
             : "simedia:refresh-insights:{$userId}";
-        $lock = Cache::lock($lockKey, 120);
+        $lock = Cache::lock($lockKey, 180);
 
         if (! $lock->get()) {
             return response()->json(['message' => 'An insights refresh is already running.'], 429);
@@ -61,9 +70,26 @@ class AnalyticsController extends Controller
         try {
             $data = $recorder->recordSync(
                 $userId,
-                'Refresh analytics insights',
+                $includeInstagram ? 'Sync Instagram account & post insights' : 'Refresh analytics insights',
                 'Insights',
-                fn () => $refresher->refresh($request->user(), $accountId),
+                function () use ($request, $refresher, $instagramSync, $accountId, $includeInstagram): array {
+                    $result = $refresher->refresh($request->user(), $accountId);
+
+                    if (! $includeInstagram) {
+                        return $result;
+                    }
+
+                    $synced = $instagramSync->sync($request->user(), $accountId);
+
+                    return [
+                        'refreshed' => $result['refreshed'],
+                        'skipped' => $result['skipped'] + $synced['skipped'],
+                        'cooldown' => $result['cooldown'] + $synced['cooldown'],
+                        'warnings' => [...$result['warnings'], ...$synced['warnings']],
+                        'accounts_synced' => $synced['accounts_synced'],
+                        'media_synced' => $synced['media_synced'],
+                    ];
+                },
             );
             $cache->forgetAnalytics($userId);
 
@@ -89,6 +115,8 @@ class AnalyticsController extends Controller
             for ($offset = 89; $offset >= 0; $offset--) {
                 $days[] = $today->copy()->subDays($offset)->toDateString();
             }
+
+            $daySet = array_flip($days);
 
             $metrics = PostMetric::query()
                 ->where('user_id', $userId)
@@ -126,6 +154,50 @@ class AnalyticsController extends Controller
                 ];
             }
 
+            $externalRows = InstagramAccountMedia::query()
+                ->where('user_id', $userId)
+                ->whereNull('content_id')
+                ->orderByDesc('published_at')
+                ->orderByDesc('id')
+                ->get();
+
+            $externalMedia = [];
+
+            foreach ($externalRows as $item) {
+                $externalMedia[] = [
+                    'id' => $item->id,
+                    'account_id' => (string) $item->instagram_account_id,
+                    'external_media_id' => $item->external_media_id,
+                    'media_type' => $item->media_type,
+                    'media_product_type' => $item->media_product_type,
+                    'caption' => $item->caption,
+                    'media_url' => $item->media_url,
+                    'thumbnail_url' => $item->thumbnail_url,
+                    'permalink' => $item->permalink,
+                    'published_at' => $item->published_at?->toIso8601String(),
+                    'views' => (int) $item->views,
+                    'reach' => (int) $item->reach,
+                    'likes' => (int) $item->likes,
+                    'comments' => (int) $item->comments,
+                    'shares' => (int) $item->shares,
+                    'saved' => (int) $item->saved,
+                ];
+
+                if ($item->published_at !== null) {
+                    $day = $item->published_at->copy()->timezone(AppTimezone::name())->toDateString();
+
+                    if (isset($daySet[$day])) {
+                        $key = (string) $item->instagram_account_id;
+                        $current = $byAccount[$key][$day] ?? ['likes' => 0, 'comments' => 0, 'views' => 0];
+                        $byAccount[$key][$day] = [
+                            'likes' => $current['likes'] + (int) $item->likes,
+                            'comments' => $current['comments'] + (int) $item->comments,
+                            'views' => $current['views'] + (int) $item->views,
+                        ];
+                    }
+                }
+            }
+
             $series = [];
 
             foreach ($byAccount as $key => $readings) {
@@ -150,7 +222,7 @@ class AnalyticsController extends Controller
                 $series['all'][$index] = ['date' => $day, ...$total];
             }
 
-            return ['metrics' => $metrics, 'series' => $series];
+            return ['metrics' => $metrics, 'series' => $series, 'externalMedia' => $externalMedia];
         });
 
         return Inertia::render('analytics', [
@@ -159,6 +231,7 @@ class AnalyticsController extends Controller
             'accounts' => InstagramAccountResource::collection($accounts)->resolve(),
             'metrics' => $analytics['metrics'],
             'series' => $analytics['series'],
+            'externalMedia' => $analytics['externalMedia'] ?? [],
             'lastDay' => $lastDay,
         ]);
     }

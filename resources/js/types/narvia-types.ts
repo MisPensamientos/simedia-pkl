@@ -325,3 +325,44 @@ export type PostMetric = {
   comments: number
   views: number
 }
+
+/** Account-level profile snapshot & 30-day insights synced from Instagram Graph API. */
+export type AccountInsightsSummary = {
+  period_days?: number
+  views?: number
+  reach?: number
+  likes?: number
+  comments?: number
+  shares?: number
+  saves?: number
+  total_interactions?: number
+  accounts_engaged?: number
+}
+
+export type AccountInsightsStats = {
+  followers_count: number | null
+  follows_count: number | null
+  media_count: number | null
+  insights_synced_at: string | null
+  insights_summary: AccountInsightsSummary | null
+}
+
+/** An organic Instagram post published outside simedia, synced via INSTAGRAM_GET_IG_USER_MEDIA. */
+export type ExternalInstagramMedia = {
+  id: number
+  account_id: string
+  external_media_id: string
+  media_type: string
+  media_product_type: string | null
+  caption: string | null
+  media_url: string | null
+  thumbnail_url: string | null
+  permalink: string | null
+  published_at: string | null
+  views: number
+  reach: number
+  likes: number
+  comments: number
+  shares: number
+  saved: number
+}

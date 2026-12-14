@@ -980,5 +980,33 @@ export const idDictionary = {
     'Beralih ke Artikel atau tempel Tautan / URL untuk membuat draf Bank Konten.',
   'Target account': 'Akun tujuan',
   'No target account assigned. Save to Content Bank as a draft, or choose a connected account above to schedule or publish.':
-    'Belum ada akun tujuan. Simpan ke Bank Konten sebagai draf, atau pilih akun terhubung di atas untuk menjadwalkan atau menerbitkan.'
+    'Belum ada akun tujuan. Simpan ke Bank Konten sebagai draf, atau pilih akun terhubung di atas untuk menjadwalkan atau menerbitkan.',
+
+  // Full Instagram organic analytics sync
+  Followers: 'Pengikut',
+  Following: 'Mengikuti',
+  'Instagram posts': 'Pos Instagram',
+  '30d Reach': 'Jangkauan 30h',
+  '30d Views': 'Tayangan 30h',
+  '30d Interactions': 'Interaksi 30h',
+  Reach: 'Jangkauan',
+  Saved: 'Disimpan',
+  Shares: 'Dibagikan',
+  'Sync Instagram insights': 'Sinkronkan insight Instagram',
+  'Syncing Instagram…': 'Menyinkronkan Instagram…',
+  'Synced {time}': 'Disinkronkan {time}',
+  'Synced {media} Instagram posts and refreshed {refreshed} metrics.':
+    '{media} pos Instagram disinkronkan dan {refreshed} metrik diperbarui.',
+  'Account insights synced from Instagram.': 'Insight akun berhasil disinkronkan dari Instagram.',
+  'All sources': 'Semua sumber',
+  'Post source': 'Sumber pos',
+  'From Instagram ({count})': 'Dari Instagram ({count})',
+  'From Simedia ({count})': 'Dari Simedia ({count})',
+  'Published via Simedia': 'Diterbitkan lewat Simedia',
+  'Synced from Instagram': 'Disinkronkan dari Instagram',
+  'Published on Instagram': 'Diterbitkan di Instagram',
+  'No caption': 'Tanpa takarir',
+  'Open in Instagram': 'Buka di Instagram',
+  'Sync directly from Instagram to pull organic posts & insights, or pick a longer time range.':
+    'Sinkronkan langsung dari Instagram untuk menarik pos organik & insight, atau pilih rentang waktu lebih panjang.'
 } as const

@@ -55,6 +55,11 @@ class InstagramAccount extends Model
             'connected_at' => 'datetime',
             'last_verified_at' => 'datetime',
             'superseded_at' => 'datetime',
+            'followers_count' => 'integer',
+            'follows_count' => 'integer',
+            'media_count' => 'integer',
+            'insights_summary' => 'array',
+            'insights_synced_at' => 'datetime',
         ];
     }
 
@@ -68,6 +73,18 @@ class InstagramAccount extends Model
     public function contentTargets(): HasMany
     {
         return $this->hasMany(ContentTarget::class);
+    }
+
+    /** @return HasMany<InstagramAccountMedia, $this> */
+    public function accountMedia(): HasMany
+    {
+        return $this->hasMany(InstagramAccountMedia::class);
+    }
+
+    /** @return HasMany<InstagramAccountDailyInsight, $this> */
+    public function dailyInsights(): HasMany
+    {
+        return $this->hasMany(InstagramAccountDailyInsight::class);
     }
 
     /**
