@@ -34,7 +34,7 @@ import { useDayRollover } from '@/hooks/use-day-rollover'
 import { usePublicationWatch } from '@/hooks/use-publication-watch'
 import AppLayout from '@/layouts/AppLayout'
 import { templateFor, type AccountRow } from '@/lib/accounts'
-import { analyticsSummary, formatCount, seriesForDays } from '@/lib/analytics'
+import { allTimeSeries, analyticsSummary, formatCount, seriesForDays, type DatedMetricEntry } from '@/lib/analytics'
 import {
   STATE_LABEL,
   buildPublicationGrid,
@@ -193,8 +193,40 @@ const AccountDetail = () => {
     }))
   ])
 
-  const points = seriesForDays(series, chartDays)
-  const rangeLabel = `the last ${chartDays} days`
+  const windowPoints = seriesForDays(series, chartDays)
+  const datedPosts = useMemo<DatedMetricEntry[]>(() => {
+    const entries: DatedMetricEntry[] = []
+
+    for (const row of publishedRows) {
+      const at = publishedAt(row.publication)
+      const stat = metricsById.get(row.content.id)
+      if (at !== null && stat) {
+        entries.push({
+          date: witaDate(at),
+          views: stat.views,
+          likes: stat.likes,
+          comments: stat.comments
+        })
+      }
+    }
+
+    for (const item of filteredExternalMedia) {
+      if (item.published_at !== null) {
+        entries.push({
+          date: witaDate(item.published_at),
+          views: item.views,
+          likes: item.likes,
+          comments: item.comments
+        })
+      }
+    }
+
+    return entries
+  }, [filteredExternalMedia, metricsById, publishedRows])
+
+  const resolvedChart = days === null ? allTimeSeries(windowPoints, datedPosts) : { points: windowPoints, isAllTime: false }
+  const points = resolvedChart.points
+  const rangeLabel = resolvedChart.isAllTime ? 'all time' : `the last ${chartDays} days`
   const template = templateFor(account, customTemplates.length > 0 ? customTemplates : TEMPLATES)
 
   const publishedGridRows: GridRow[] = publishedRows.map((row) => {

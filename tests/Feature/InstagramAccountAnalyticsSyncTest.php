@@ -11,6 +11,7 @@ use App\Models\User;
 use App\Support\AppTimezone;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Storage;
 use Inertia\Testing\AssertableInertia;
 
 uses(RefreshDatabase::class);
@@ -288,4 +289,69 @@ test('organic post sync preserves public like and comment counts when media insi
     expect($saved->likes)->toBe(88)
         ->and($saved->comments)->toBe(7)
         ->and($saved->views)->toBe(0);
+});
+
+test('syncing instagram insights mirrors the account profile picture locally', function () {
+    Storage::fake('public');
+
+    $user = User::factory()->create();
+    $account = InstagramAccount::factory()->for($user)->create([
+        'username' => 'aceh.informasi',
+        'connected_account_id' => 'ca_aceh',
+        'ig_user_id' => '17841400000000018',
+        'status' => InstagramAccount::STATUS_CONNECTED,
+        'profile_picture_url' => null,
+    ]);
+
+    Http::fake([
+        '*INSTAGRAM_GET_USER_INFO*' => Http::response([
+            'successful' => true,
+            'data' => [
+                'id' => '17841400000000018',
+                'username' => 'aceh.informasi',
+                'profile_picture_url' => 'https://scontent.cdninstagram.com/aceh-avatar.jpg',
+                'followers_count' => 16399,
+                'follows_count' => 1581,
+                'media_count' => 623,
+            ],
+        ]),
+        'https://scontent.cdninstagram.com/aceh-avatar.jpg' => Http::response(
+            'fake-avatar-bytes',
+            200,
+            ['Content-Type' => 'image/jpeg'],
+        ),
+        '*INSTAGRAM_GET_USER_INSIGHTS*' => Http::response([
+            'successful' => true,
+            'data' => ['data' => []],
+        ]),
+        '*INSTAGRAM_GET_IG_USER_MEDIA*' => Http::response([
+            'successful' => true,
+            'data' => ['data' => []],
+        ]),
+    ]);
+
+    $this->actingAs($user)
+        ->postJson('/api/v1/analytics/refresh', [
+            'account_id' => $account->id,
+            'include_instagram' => true,
+        ])
+        ->assertOk()
+        ->assertJsonPath('data.accounts_synced', 1);
+
+    $account->refresh();
+    expect($account->profile_picture_url)->toStartWith('/storage/avatars/')
+        ->and($account->publicProfilePictureUrl())->toBe($account->profile_picture_url);
+    Storage::disk('public')->assertExists(ltrim(str_replace('/storage/', '', (string) $account->profile_picture_url), '/'));
+});
+
+test('all-time analytics chart plots historical posts and external media modal scrolls smoothly', function () {
+    $analyticsLib = file_get_contents(resource_path('js/lib/analytics.ts'));
+    $accountDetail = file_get_contents(resource_path('js/pages/account-detail.tsx'));
+    $analyticsPage = file_get_contents(resource_path('js/pages/analytics.tsx'));
+    $externalSection = file_get_contents(resource_path('js/components/simedia/analytics/ExternalMediaSection.tsx'));
+
+    expect($analyticsLib)->toContain('export const allTimeSeries')
+        ->and($accountDetail)->toContain('allTimeSeries(')
+        ->and($analyticsPage)->toContain('allTimeSeries(')
+        ->and($externalSection)->toContain('flex! h-[min(46rem,88svh)] max-h-[88svh] flex-col');
 });

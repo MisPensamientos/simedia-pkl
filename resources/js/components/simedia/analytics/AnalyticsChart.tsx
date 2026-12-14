@@ -13,7 +13,7 @@ import { useLocale } from '@/components/LocaleProvider'
 import { Card, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
 import { SimediaEmptyState } from '@/components/simedia/SimediaUi'
-import { axisDate, formatCount, tooltipDate } from '@/lib/analytics'
+import { axisDate, axisDateWithYear, formatCount, tooltipDate, tooltipDateWithYear } from '@/lib/analytics'
 import type { MetricPoint } from '@/types/narvia-types'
 
 const seriesLabel = (value: string): string =>
@@ -35,7 +35,12 @@ const seriesColor = (value: string): string =>
  * `TooltipContentProps` marks its payload props required because recharts injects them at render
  * time; the element is created without them, so the props are read as partial here.
  */
-const ChartTooltip = ({ active, payload, label }: Partial<TooltipContentProps<number, string>>) => {
+const ChartTooltip = ({
+  active,
+  payload,
+  label,
+  includeYear = false
+}: Partial<TooltipContentProps<number, string>> & { includeYear?: boolean }) => {
   const { tText } = useLocale()
   if (!active || !payload?.length || typeof label !== 'string') {
     return null
@@ -43,7 +48,7 @@ const ChartTooltip = ({ active, payload, label }: Partial<TooltipContentProps<nu
 
   return (
     <div className='bg-popover text-popover-foreground border-border min-w-[20rem] rounded-lg border p-2 text-xs shadow-md'>
-      <p className='mb-1 font-medium'>{tooltipDate(label)}</p>
+      <p className='mb-1 font-medium'>{includeYear ? tooltipDateWithYear(label) : tooltipDate(label)}</p>
 
       <ul className='flex flex-col gap-0.5'>
         {payload.map((entry) => (
@@ -87,6 +92,8 @@ export const AnalyticsChart = ({
   const { t, tText } = useLocale()
   // Recharts draws an empty axis for an empty window; a sentence is the honest thing to show.
   const peaked = points.some((point) => point.views > 0 || point.likes > 0 || point.comments > 0)
+  const spansMultipleYears =
+    points.length > 1 && points[0].date.slice(0, 4) !== points[points.length - 1].date.slice(0, 4)
 
   return (
     <Card className='gap-4'>
@@ -129,7 +136,7 @@ export const AnalyticsChart = ({
 
               <XAxis
                 dataKey='date'
-                tickFormatter={axisDate}
+                tickFormatter={spansMultipleYears ? axisDateWithYear : axisDate}
                 tickLine={false}
                 axisLine={false}
                 minTickGap={24}
@@ -155,7 +162,7 @@ export const AnalyticsChart = ({
                 tick={{ fill: 'var(--color-muted-foreground)', fontSize: 11 }}
               />
 
-              <Tooltip content={<ChartTooltip />} cursor={{ stroke: 'var(--color-border)' }} />
+              <Tooltip content={<ChartTooltip includeYear={spansMultipleYears} />} cursor={{ stroke: 'var(--color-border)' }} />
 
               <Area
                 yAxisId='views'

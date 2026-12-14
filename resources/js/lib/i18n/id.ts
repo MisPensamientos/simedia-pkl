@@ -319,6 +319,7 @@ export const idDictionary = {
   'the last 90 days': '90 hari terakhir',
   'the last 30 days': '30 hari terakhir',
   'the last 7 days': '7 hari terakhir',
+  'all time': 'semua waktu',
 
   'Connect account': 'Hubungkan akun',
   'Generate {count} drafts': 'Buat {count} draf',
@@ -1007,6 +1008,21 @@ export const idDictionary = {
   'Published on Instagram': 'Diterbitkan di Instagram',
   'No caption': 'Tanpa takarir',
   'Open in Instagram': 'Buka di Instagram',
+  Actions: 'Aksi',
+  'Preview template': 'Pratinjau templat',
+  'Create custom template': 'Buat templat kustom',
+  'Press N to create custom template': 'Tekan N untuk buat templat kustom',
+  'AI from reference': 'AI dari referensi',
+  'Upload a design reference image and let AI Vision build editable layers.':
+    'Unggah gambar desain patokan dan biarkan AI Vision menyusun layer yang bisa diedit.',
+  'Upload reference image': 'Unggah gambar patokan',
+  'PNG, JPG, or WebP (max 10 MB).': 'PNG, JPG, atau WebP (maks 10 MB).',
+  'Generating template…': 'Membuat templat…',
+  'Template generated from reference.': 'Templat berhasil dibuat dari referensi.',
+  'Select logo layer': 'Pilih layer logo',
+  'For {role} slide': 'Untuk slide {role}',
+  Change: 'Ganti',
+  Reference: 'Referensi',
   'Sync directly from Instagram to pull organic posts & insights, or pick a longer time range.':
     'Sinkronkan langsung dari Instagram untuk menarik pos organik & insight, atau pilih rentang waktu lebih panjang.'
 } as const

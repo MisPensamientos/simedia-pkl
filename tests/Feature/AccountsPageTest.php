@@ -57,7 +57,7 @@ test('accounts page renders with three kpi cards in a flex row', function () {
     expect($page)->toContain("t('Total accounts')")
         ->and($page)->toContain("t('Connected')")
         ->and($page)->toContain("t('Disconnected')")
-        ->and($page)->toContain("className='grid grid-cols-2 gap-3 lg:grid-cols-4'")
+        ->and($page)->toContain("className='grid grid-cols-1 gap-3 sm:grid-cols-3'")
         ->and($page)->toContain("className='flex-1'")
         // Rows arrive with the page now; the sample module no longer supplies them.
         ->and($page)->toContain('usePage<AccountsPageProps>');
@@ -76,6 +76,8 @@ test('the accounts table keeps account, location and status and opens the detail
         ->and($page)->not->toContain('Read only')
         ->and($page)->not->toContain('templateFor')
         ->and($page)->toContain('tabIndex={0}')
+        ->and($page)->toContain('onClick={() => openAccountAnalytics(row.id)}')
+        ->and($page)->toContain("{t('Preview template')}")
         ->and($page)->toContain('aria-label={`View ${row.handle} details`}')
         ->and($page)->toContain("event.key === 'Enter'")
         ->and($page)->not->toContain('ArrowRightIcon')
@@ -233,10 +235,16 @@ test('the location step searches the whole province catalogue', function () {
 
 test('the template step previews each template on its own backdrop', function () {
     $step = file_get_contents(resource_path('js/components/simedia/accounts/AccountTemplateStep.tsx'));
+    $wizard = file_get_contents(resource_path('js/components/simedia/accounts/AccountSetupWizard.tsx'));
+    $templatesPage = file_get_contents(resource_path('js/pages/templates.tsx'));
 
     expect($step)->toContain('TemplateSlide')
         ->and($step)->toContain('ScrollArea')
         ->and($step)->toContain('template.backdrop')
         ->and($step)->toContain('template.accent')
-        ->and($step)->toContain('imageUrl={TEMPLATE_SAMPLE_PHOTO_URL}');
+        ->and($step)->toContain('imageUrl={TEMPLATE_SAMPLE_PHOTO_URL}')
+        ->and($step)->toContain('Create custom template')
+        ->and($step)->toContain("event.key.toLowerCase() === 'n'")
+        ->and($wizard)->toContain('/simedia/templates?create=manual')
+        ->and($templatesPage)->toContain("mode === 'manual'");
 });

@@ -210,7 +210,7 @@ export const ContentDetailDialog = ({
   const back = (
     <div className='flex h-full w-full flex-col'>
       {/* `pr-14` keeps the header text clear of the dialog's close button, which floats over this corner. */}
-      <div className='flex items-center gap-3 border-b py-3 pr-14 pl-4'>
+      <div className='flex shrink-0 items-center gap-3 border-b py-3 pr-14 pl-4'>
         <div className='flex min-w-0 flex-1 flex-col'>
           <p className='truncate text-sm font-semibold'>{handle}</p>
           {account?.location ? <p className='text-muted-foreground truncate text-xs'>{account.location}</p> : null}
@@ -233,7 +233,7 @@ export const ContentDetailDialog = ({
 
       {/* The message area, like the left half of a postcard: it scrolls on its own, so a long
           caption never grows the card. */}
-      <ScrollArea className='min-h-0 flex-1'>
+      <ScrollArea className='min-h-0 flex-1 overflow-hidden'>
         <div className='flex flex-col gap-4 px-5 py-5'>
         <p className='font-heading text-xl leading-snug font-medium break-words'>{content.title}</p>
 

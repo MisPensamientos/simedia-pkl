@@ -1,9 +1,10 @@
+import { useEffect, useState } from 'react'
+
+import { CheckIcon, PencilSimpleIcon } from '@phosphor-icons/react'
+
 import { useLocale } from '@/components/LocaleProvider'
-import { useState } from 'react'
-
-import { CheckIcon } from '@phosphor-icons/react'
-
 import TemplateSlide from '@/components/simedia/wizard/TemplateSlide'
+import { Button } from '@/components/ui/button'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { TEMPLATE_SAMPLE_PHOTO_URL } from '@/configs/templates'
 import { DEFAULT_TEXT_STYLE } from '@/lib/text-style'
@@ -26,19 +27,53 @@ export const AccountTemplateStep = ({
   templates,
   handle,
   value,
-  onChange
+  onChange,
+  onCreateCustomTemplate
 }: {
   templates: NarviaTemplate[]
   handle: string
   value: string | null
   onChange: (id: string) => void
+  onCreateCustomTemplate?: () => void
 }) => {
   const { t } = useLocale()
   const [active, setActive] = useState(0)
 
+  useEffect(() => {
+    if (!onCreateCustomTemplate) {
+      return
+    }
+
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.metaKey || event.ctrlKey || event.altKey || event.repeat) {
+        return
+      }
+
+      const target = event.target as HTMLElement | null
+      if (
+        target !== null &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.tagName === 'SELECT' ||
+          target.isContentEditable)
+      ) {
+        return
+      }
+
+      if (event.key.toLowerCase() === 'n') {
+        event.preventDefault()
+        onCreateCustomTemplate()
+      }
+    }
+
+    window.addEventListener('keydown', onKeyDown)
+
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [onCreateCustomTemplate])
+
   return (
     <div className='flex min-h-0 flex-1 flex-col'>
-      <ScrollArea className='min-h-0 flex-1'>
+      <ScrollArea className='min-h-0 flex-1 overflow-hidden'>
         <div className='px-5 py-4'>
         <ul className='grid grid-cols-2 gap-3 sm:grid-cols-3' role='listbox' aria-label={t('Templates')}>
           {templates.map((template, index) => {
@@ -99,11 +134,33 @@ export const AccountTemplateStep = ({
         </div>
       </ScrollArea>
 
-      <p className='text-muted-foreground border-border border-t px-5 py-3 text-xs'>
-        {value
-          ? `Template: ${templates.find((template) => template.id === value)?.name ?? value}`
-          : `Showing ${active + 1} of ${templates.length} — choose the design this account publishes with.`}
-      </p>
+      <div className='border-border flex shrink-0 flex-wrap items-center justify-between gap-2 border-t px-5 py-3'>
+        <p className='text-muted-foreground min-w-0 flex-1 truncate text-xs'>
+          {value
+            ? `Template: ${templates.find((template) => template.id === value)?.name ?? value}`
+            : `Showing ${active + 1} of ${templates.length} — choose the design this account publishes with.`}
+        </p>
+
+        {onCreateCustomTemplate ? (
+          <Button
+            type='button'
+            variant='outline'
+            size='sm'
+            className='h-8 shrink-0 gap-1.5 px-2.5 text-xs'
+            title={t('Press N to create custom template')}
+            onClick={onCreateCustomTemplate}
+          >
+            <PencilSimpleIcon aria-hidden='true' className='size-3.5' />
+            <span>{t('Create custom template')}</span>
+            <kbd
+              aria-hidden='true'
+              className='border-border bg-muted text-muted-foreground ml-0.5 rounded border px-1.5 py-0.5 font-mono text-[10px] leading-none font-medium'
+            >
+              N
+            </kbd>
+          </Button>
+        ) : null}
+      </div>
     </div>
   )
 }

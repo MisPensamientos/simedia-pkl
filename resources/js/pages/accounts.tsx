@@ -1,6 +1,6 @@
 import { Fragment, useCallback, useEffect, useMemo, useState } from 'react'
 
-import { ChartBarIcon, FunnelIcon, MagnifyingGlassIcon, MapPinIcon, UsersThreeIcon, XIcon } from '@phosphor-icons/react'
+import { FunnelIcon, LayoutIcon, MagnifyingGlassIcon, MapPinIcon, UsersThreeIcon, XIcon } from '@phosphor-icons/react'
 import { router, usePage } from '@inertiajs/react'
 import { toast } from 'sonner'
 
@@ -567,9 +567,9 @@ const Accounts = () => {
                     >
                       <button
                         type='button'
-                        onClick={() => setSelectedId(row.id)}
-                        aria-label={`View ${row.handle} details`}
-                        className='hover:bg-muted/40 focus-visible:bg-muted/40 flex min-w-0 flex-1 items-center gap-3 rounded-lg p-1 text-left outline-none'
+                        onClick={() => openAccountAnalytics(row.id)}
+                        aria-label={t('View {handle} analytics', { handle: row.handle })}
+                        className='hover:bg-muted/40 focus-visible:bg-muted/40 flex min-w-0 flex-1 items-center gap-3 rounded-lg p-1 text-left transition-colors outline-none'
                       >
                         <AccountAvatar src={row.profilePictureUrl} className='size-9' />
                         <span className='flex min-w-0 flex-1 flex-col gap-0.5'>
@@ -586,13 +586,14 @@ const Accounts = () => {
 
                       <Button
                         type='button'
-                        variant='ghost'
+                        variant='outline'
                         size='icon'
-                        aria-label={t('View {handle} analytics', { handle: row.handle })}
+                        title={t('Preview template')}
+                        aria-label={`View ${row.handle} details`}
                         className='text-muted-foreground hover:text-foreground size-10 shrink-0 rounded-lg'
-                        onClick={() => openAccountAnalytics(row.id)}
+                        onClick={() => setSelectedId(row.id)}
                       >
-                        <ChartBarIcon aria-hidden='true' className='size-4' />
+                        <LayoutIcon aria-hidden='true' className='size-4' />
                       </Button>
                     </div>
                   ))}
@@ -602,17 +603,18 @@ const Accounts = () => {
 
             <ScrollArea orientation='horizontal' className='border-border hidden rounded-lg border sm:block'>
             {/* Fixed layout: the handle is `truncate`, so auto layout would size the column to the
-                longest name. Columns split 42/26/16/16 so Location has room for
-                `Kepulauan Bangka Belitung` and each row keeps a dedicated analytics shortcut. */}
+                longest name. Columns split 40/24/16/20 so Location has room for
+                `Kepulauan Bangka Belitung`, clicking any row opens Analytics, and the action cell
+                opens the template preview dialog. */}
             <table className='w-full table-fixed text-sm'>
               <caption className='sr-only'>{t('Accounts')}</caption>
               <thead className='bg-muted/50 text-muted-foreground text-left text-xs'>
                 <tr>
-                  <th scope='col' className='w-full px-3 py-2 font-medium sm:w-[42%] sm:px-4'>{t('Account')}</th>
-                  <th scope='col' className='w-32 px-3 py-2 font-medium sm:w-[26%] sm:px-4'>{t('Location')}</th>
-                  <th scope='col' className='w-32 px-3 py-2 font-medium sm:w-[16%] sm:px-4'>{t('Status')}</th>
-                  <th scope='col' className='w-28 px-3 py-2 text-right font-medium sm:w-[16%] sm:px-4'>
-                    <span className='sr-only'>{t('Analytics')}</span>
+                  <th scope='col' className='w-full px-3 py-2.5 font-medium sm:w-[40%] sm:px-4'>{t('Account')}</th>
+                  <th scope='col' className='w-32 px-3 py-2.5 font-medium sm:w-[24%] sm:px-4'>{t('Location')}</th>
+                  <th scope='col' className='w-32 px-3 py-2.5 font-medium sm:w-[16%] sm:px-4'>{t('Status')}</th>
+                  <th scope='col' className='w-40 px-3 py-2.5 text-right font-medium sm:w-[20%] sm:px-4'>
+                    {t('Actions')}
                   </th>
                 </tr>
               </thead>
@@ -642,28 +644,31 @@ const Accounts = () => {
                         key={row.id}
                         role='button'
                         tabIndex={0}
-                        aria-label={`View ${row.handle} details`}
-                        onClick={() => setSelectedId(row.id)}
+                        aria-label={t('View {handle} analytics', { handle: row.handle })}
+                        onClick={() => openAccountAnalytics(row.id)}
                         onKeyDown={(event) => {
+                          if (event.target !== event.currentTarget) {
+                            return
+                          }
                           if (event.key === 'Enter' || event.key === ' ') {
                             event.preventDefault()
-                            setSelectedId(row.id)
+                            openAccountAnalytics(row.id)
                           }
                         }}
-                        className='border-border hover:bg-muted/40 focus-visible:bg-muted/40 cursor-pointer border-t outline-none'
+                        className='group border-border hover:bg-muted/50 focus-visible:bg-muted/50 cursor-pointer border-t transition-colors outline-none'
                       >
-                        <td className='min-w-0 px-3 py-2 sm:px-4'>
-                          <div className='flex min-w-0 items-center gap-2'>
+                        <td className='min-w-0 px-3 py-2.5 sm:px-4'>
+                          <div className='flex min-w-0 items-center gap-2.5'>
                             <AccountAvatar src={row.profilePictureUrl} className='size-8' />
                             <span className='truncate font-medium'>{row.handle}</span>
                           </div>
                         </td>
 
-                        <td className='truncate px-3 py-2 sm:px-4' title={row.location}>
+                        <td className='truncate px-3 py-2.5 sm:px-4' title={row.location}>
                           {row.location || <span className='text-muted-foreground'>{t('No location set')}</span>}
                         </td>
 
-                        <td className='px-3 py-2 sm:px-4'>
+                        <td className='px-3 py-2.5 sm:px-4'>
                           <span className='flex items-center gap-1.5'>
                             <span
                               aria-hidden='true'
@@ -676,20 +681,20 @@ const Accounts = () => {
                           </span>
                         </td>
 
-                        <td className='px-3 py-2 text-right sm:px-4'>
+                        <td className='px-3 py-2.5 text-right sm:px-4'>
                           <Button
                             type='button'
-                            variant='ghost'
+                            variant='outline'
                             size='sm'
-                            aria-label={t('View {handle} analytics', { handle: row.handle })}
-                            className='text-muted-foreground hover:text-foreground h-8 gap-1.5 px-2.5 text-xs'
+                            aria-label={`View ${row.handle} details`}
+                            className='h-8 gap-1.5 px-2.5 text-xs'
                             onClick={(event) => {
                               event.stopPropagation()
-                              openAccountAnalytics(row.id)
+                              setSelectedId(row.id)
                             }}
                           >
-                            <ChartBarIcon aria-hidden='true' className='size-3.5' />
-                            <span>{t('Analytics')}</span>
+                            <LayoutIcon aria-hidden='true' className='size-3.5' />
+                            <span>{t('Preview template')}</span>
                           </Button>
                         </td>
                       </tr>

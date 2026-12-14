@@ -169,11 +169,11 @@ export const ExternalMediaGrid = ({
       </div>
 
       <Dialog open={selected !== null} onOpenChange={(open) => !open && setSelected(null)}>
-        <DialogContent className='flex max-h-[88svh] flex-col gap-4 overflow-hidden sm:max-w-lg'>
+        <DialogContent className='flex! h-[min(46rem,88svh)] max-h-[88svh] flex-col gap-0 overflow-hidden p-0 sm:max-w-lg'>
           {selected ? (
             <>
-              <DialogHeader>
-                <div className='flex flex-wrap items-center gap-2 pr-6'>
+              <DialogHeader className='border-border shrink-0 border-b px-5 py-4 pr-12'>
+                <div className='flex flex-wrap items-center gap-2'>
                   <DialogTitle className='text-base font-semibold'>@{selectedHandle}</DialogTitle>
                   <Badge variant='outline' className='gap-1 text-xs font-normal'>
                     <InstagramLogoIcon aria-hidden='true' className='size-3' />
@@ -188,8 +188,8 @@ export const ExternalMediaGrid = ({
                 </DialogDescription>
               </DialogHeader>
 
-              <ScrollArea className='min-h-0 flex-1 pr-2'>
-                <div className='flex flex-col gap-4'>
+              <ScrollArea className='min-h-0 flex-1 overflow-hidden'>
+                <div className='flex flex-col gap-4 p-5'>
                   {selectedSrc && !modalImgFailed ? (
                     <div className='bg-muted mx-auto aspect-[4/5] w-full max-w-xs overflow-hidden rounded-lg'>
                       <img
@@ -232,7 +232,7 @@ export const ExternalMediaGrid = ({
               </ScrollArea>
 
               {selected.permalink ? (
-                <div className='border-border flex justify-end border-t pt-3'>
+                <div className='border-border flex shrink-0 justify-end border-t px-5 py-3'>
                   <Button
                     size='sm'
                     nativeButton={false}

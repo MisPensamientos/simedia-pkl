@@ -7,11 +7,13 @@ use App\Models\InstagramAccountDailyInsight;
 use App\Models\InstagramAccountMedia;
 use App\Models\PublicationAttempt;
 use App\Models\User;
+use App\Services\Composio\AccountAvatarMirror;
 use App\Services\Composio\ComposioClient;
 use App\Services\Composio\ComposioUserIdResolver;
 use App\Support\AppTimezone;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Storage;
 use Throwable;
 
 /**
@@ -39,6 +41,7 @@ class AccountInstagramSyncService
     public function __construct(
         private readonly ComposioClient $composio,
         private readonly ComposioUserIdResolver $userIds,
+        private readonly ?AccountAvatarMirror $avatars = null,
     ) {}
 
     /**
@@ -103,10 +106,12 @@ class AccountInstagramSyncService
         $accountUpdates = [];
 
         // 1. Profile snapshot (`ig_user_id = 'me'` is required by Meta for followers_count/follows_count).
+        $previousLocalAvatar = null;
+
         try {
             $info = $this->composio->getUserInfo(
                 'me',
-                ['id', 'username', 'name', 'followers_count', 'follows_count', 'media_count'],
+                ['id', 'username', 'name', 'profile_picture_url', 'followers_count', 'follows_count', 'media_count'],
                 $connectedAccountId,
                 $composioUserId,
             );
@@ -127,6 +132,27 @@ class AccountInstagramSyncService
             if (trim((string) $account->ig_user_id) === '' && is_string($data['id'] ?? null) && $data['id'] !== '') {
                 $accountUpdates['ig_user_id'] = $data['id'];
                 $igUserId = $data['id'];
+            }
+
+            $incomingAvatar = is_string($data['profile_picture_url'] ?? null)
+                ? trim($data['profile_picture_url'])
+                : '';
+
+            if ($incomingAvatar !== '') {
+                $mirroredAvatar = ($this->avatars ?? new AccountAvatarMirror)->mirror($incomingAvatar);
+
+                if ($mirroredAvatar !== null) {
+                    $existingAvatar = (string) ($account->profile_picture_url ?? '');
+                    if (
+                        $existingAvatar !== ''
+                        && $existingAvatar !== $mirroredAvatar
+                        && str_starts_with($existingAvatar, '/storage/avatars/')
+                    ) {
+                        $previousLocalAvatar = ltrim(substr($existingAvatar, strlen('/storage/')), '/');
+                    }
+
+                    $accountUpdates['profile_picture_url'] = $mirroredAvatar;
+                }
             }
 
             $syncedAny = true;
@@ -322,6 +348,10 @@ class AccountInstagramSyncService
             $accountUpdates['insights_summary'] = $summary;
             $accountUpdates['insights_synced_at'] = now();
             $account->forceFill($accountUpdates)->save();
+
+            if ($previousLocalAvatar !== null) {
+                Storage::disk('public')->delete($previousLocalAvatar);
+            }
         }
 
         return [

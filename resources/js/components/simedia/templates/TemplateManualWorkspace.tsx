@@ -7,7 +7,9 @@ import {
   FrameCornersIcon,
   ImageIcon,
   MagicWandIcon,
-  SpinnerGapIcon
+  SpinnerGapIcon,
+  TrashIcon,
+  UploadSimpleIcon
 } from '@phosphor-icons/react'
 import { router } from '@inertiajs/react'
 import { toast } from 'sonner'
@@ -37,6 +39,7 @@ import { Switch } from '@/components/ui/switch'
 import { Textarea } from '@/components/ui/textarea'
 import { TEMPLATE_SAMPLE_PHOTO_URL } from '@/configs/templates'
 import { contentRequest } from '@/lib/content-generation'
+import { apiHeaders } from '@/lib/http'
 import { TEMPLATE_FONTS, getTemplateFont } from '@/lib/template-fonts'
 import {
   MANUAL_TEMPLATE_STARTERS,
@@ -58,6 +61,7 @@ import type { NarviaTemplate } from '@/types/narvia-types'
 import {
   DEFAULT_CUSTOM_TEMPLATE_CONFIG,
   type CustomTemplateConfig,
+  type CustomTemplateFrameKey,
   type RoleTemplateDesign,
   type StyleTargetKey,
   type TemplateLayer
@@ -79,6 +83,35 @@ const ROLES: { id: TemplateRole; label: string }[] = [
   { id: 'cta', label: 'Closing' }
 ]
 const HEX_COLOR = /^(?:#[0-9a-fA-F]{3}|#[0-9a-fA-F]{6}|#[0-9a-fA-F]{8}|transparent)$/
+
+const uploadTemplateReference = async (
+  url: string,
+  file: File,
+  fields: Record<string, string> = {}
+): Promise<Record<string, unknown>> => {
+  const body = new FormData()
+  body.append('file', file)
+
+  for (const [key, value] of Object.entries(fields)) {
+    body.append(key, value)
+  }
+
+  const response = await fetch(url, {
+    method: 'POST',
+    headers: apiHeaders(false),
+    body
+  })
+  const payload = (await response.json().catch(() => null)) as {
+    data?: Record<string, unknown>
+    message?: string
+  } | null
+
+  if (!response.ok) {
+    throw new Error(payload?.message ?? `Upload failed (HTTP ${response.status}).`)
+  }
+
+  return payload?.data ?? {}
+}
 
 const initialManualConfig = (): CustomTemplateConfig => {
   const starterLayers = MANUAL_TEMPLATE_STARTERS[0].layers()
@@ -139,12 +172,35 @@ export const TemplateManualWorkspace = ({
   const [availableTargets, setAvailableTargets] = useState<StyleTargetKey[]>([])
   const [fontSizeDraft, setFontSizeDraft] = useState<{ target: StyleTargetKey; value: string } | null>(null)
 
-  // Hybrid AI Refine
+  // AI Vision reference generator & refine
   const [instruction, setInstruction] = useState('')
   const [refining, setRefining] = useState(false)
+  const [analyzing, setAnalyzing] = useState(false)
+  const referenceInputRef = useRef<HTMLInputElement>(null)
+  const [references, setReferences] = useState<
+    Record<CustomTemplateFrameKey, { file: File | null; preview: string | null }>
+  >({
+    cover: { file: null, preview: null },
+    content: { file: null, preview: null },
+    cta: { file: null, preview: null }
+  })
+  const referencesRef = useRef(references)
+  referencesRef.current = references
+
+  useEffect(() => {
+    return () => {
+      for (const entry of Object.values(referencesRef.current)) {
+        if (entry.preview !== null) {
+          URL.revokeObjectURL(entry.preview)
+        }
+      }
+    }
+  }, [])
 
   const activeRoleKey = toRoleKey(role)
   const activeConfig = resolveRoleTemplateConfig(config, role)
+  const referenceRole: CustomTemplateFrameKey = config.designMode === 'per-role' ? activeRoleKey : 'cover'
+  const activeReference = references[referenceRole]
   const sample = ROLE_SAMPLE_COPY[activeRoleKey]
   const roleSlots = ROLE_SLOT_DEFINITIONS[activeRoleKey]
   const hasHtmlOverlay = Boolean(activeConfig.html.trim())
@@ -373,8 +429,124 @@ export const TemplateManualWorkspace = ({
     }))
   }
 
+  const pickReferenceFile = (file: File | null) => {
+    if (file === null) {
+      return
+    }
+
+    const preview = URL.createObjectURL(file)
+    setReferences((current) => {
+      const previous = current[referenceRole].preview
+      if (previous !== null) {
+        URL.revokeObjectURL(previous)
+      }
+
+      return { ...current, [referenceRole]: { file, preview } }
+    })
+    setError(null)
+    setMobilePane('elements')
+
+    if (referenceInputRef.current !== null) {
+      referenceInputRef.current.value = ''
+    }
+  }
+
+  const clearReferenceFile = () => {
+    setReferences((current) => {
+      const previous = current[referenceRole].preview
+      if (previous !== null) {
+        URL.revokeObjectURL(previous)
+      }
+
+      return { ...current, [referenceRole]: { file: null, preview: null } }
+    })
+  }
+
+  const generateFromReference = async () => {
+    if (activeReference.file === null) {
+      setError(t('Choose a reference image first.'))
+
+      return
+    }
+
+    setAnalyzing(true)
+    setError(null)
+
+    try {
+      const slotPayload = config.designMode === 'per-role'
+        ? {
+            category: false,
+            headline: false,
+            opening: false,
+            handle: false,
+            source: false,
+            ...Object.fromEntries(roleSlots.map(({ key }) => [key, activeConfig.slots[key] !== false]))
+          }
+        : config.slots
+      const fields: Record<string, string> = { slots: JSON.stringify(slotPayload) }
+      if (config.designMode === 'per-role') {
+        fields.role = activeRoleKey
+      }
+
+      const data = await uploadTemplateReference('/api/v1/templates/analyze', activeReference.file, fields)
+      const suggested = typeof data.suggested_name === 'string' && data.suggested_name.trim() !== ''
+        ? data.suggested_name.trim()
+        : name
+      const next = data.config as CustomTemplateConfig | undefined
+
+      if (next === undefined) {
+        throw new Error(t('The reference returned no layout.'))
+      }
+
+      if (name.trim() === '' || name === initialName) {
+        setName(suggested)
+      }
+
+      const detectedLogo = (next.layers ?? []).find((layer) => layer.type === 'logo') ?? null
+
+      if (config.designMode === 'per-role') {
+        patchActive(() => ({
+          html: next.html ?? '',
+          css: next.css ?? '',
+          layers: next.layers ?? [],
+          slots: next.slots,
+          slotOffsets: next.slotOffsets ?? {},
+          slotStyles: next.slotStyles ?? {}
+        }))
+      } else {
+        commitConfig((current) => ({
+          ...DEFAULT_CUSTOM_TEMPLATE_CONFIG,
+          ...next,
+          designMode: 'shared',
+          fontFamily: next.fontFamily ?? current.fontFamily ?? null,
+          layers: next.layers ?? []
+        }))
+      }
+
+      if (detectedLogo !== null) {
+        setSelectedTarget(null)
+        setSelectedTargets([])
+        setSelectedLayerId(detectedLogo.id)
+        setSelectedLayerIds([detectedLogo.id])
+      } else {
+        setSelectedLayerId(null)
+        setSelectedLayerIds([])
+      }
+
+      setMobilePane('canvas')
+      toast.success(t('Template generated from reference.'))
+    } catch (caught) {
+      const message = caught instanceof Error ? caught.message : t('The reference could not be analyzed.')
+      setError(message)
+      toast.error(message)
+    } finally {
+      setAnalyzing(false)
+    }
+  }
+
   const refine = async () => {
-    if (instruction.trim() === '' || !activeConfig.html || !activeConfig.css) {
+    const hasLayerMode = !activeConfig.html.trim() && activeConfig.layers.length > 0
+    if (instruction.trim() === '' || (!hasLayerMode && (!activeConfig.html || !activeConfig.css))) {
       setError(t('Enter an instruction first.'))
 
       return
@@ -384,18 +556,85 @@ export const TemplateManualWorkspace = ({
     setError(null)
 
     try {
-      const response = await contentRequest<{ data: { html: string; css: string; slots: CustomTemplateConfig['slots'] } }>(
-        'POST',
-        '/api/v1/templates/refine',
-        {
+      if (hasLayerMode) {
+        let nextLayers = activeConfig.layers
+        let nextSlots = activeConfig.slots
+
+        if (activeReference.file !== null) {
+          const fields: Record<string, string> = {
+            layers: JSON.stringify(activeConfig.layers),
+            instruction: instruction.trim(),
+            slots: JSON.stringify(activeConfig.slots)
+          }
+          if (config.designMode === 'per-role') {
+            fields.role = activeRoleKey
+          }
+          const data = await uploadTemplateReference('/api/v1/templates/refine', activeReference.file, fields)
+          if (Array.isArray(data.layers)) {
+            nextLayers = data.layers as TemplateLayer[]
+          }
+          if (typeof data.slots === 'object' && data.slots !== null) {
+            nextSlots = data.slots as CustomTemplateConfig['slots']
+          }
+        } else {
+          const response = await contentRequest<{ data: { layers: TemplateLayer[]; slots: CustomTemplateConfig['slots'] } }>(
+            'POST',
+            '/api/v1/templates/refine',
+            {
+              layers: activeConfig.layers,
+              instruction: instruction.trim(),
+              slots: activeConfig.slots,
+              ...(config.designMode === 'per-role' ? { role: activeRoleKey } : {})
+            }
+          )
+          nextLayers = response.data.layers
+          nextSlots = response.data.slots
+        }
+
+        patchActive((current) => ({ ...current, layers: nextLayers, slots: nextSlots }))
+        setInstruction('')
+
+        return
+      }
+
+      let html = activeConfig.html
+      let css = activeConfig.css
+      let slots = activeConfig.slots
+
+      if (activeReference.file !== null) {
+        const fields: Record<string, string> = {
           html: activeConfig.html,
           css: activeConfig.css,
           instruction: instruction.trim(),
-          slots: activeConfig.slots,
-          ...(config.designMode === 'per-role' ? { role: activeRoleKey } : {})
+          slots: JSON.stringify(activeConfig.slots)
         }
-      )
-      patchActive((current) => ({ ...current, html: response.data.html, css: response.data.css, slots: response.data.slots }))
+        if (config.designMode === 'per-role') {
+          fields.role = activeRoleKey
+        }
+        const data = await uploadTemplateReference('/api/v1/templates/refine', activeReference.file, fields)
+        html = typeof data.html === 'string' ? data.html : html
+        css = typeof data.css === 'string' ? data.css : css
+        if (typeof data.slots === 'object' && data.slots !== null) {
+          slots = data.slots as CustomTemplateConfig['slots']
+        }
+      } else {
+        const response = await contentRequest<{ data: { html: string; css: string; slots: CustomTemplateConfig['slots'] } }>(
+          'POST',
+          '/api/v1/templates/refine',
+          {
+            html: activeConfig.html,
+            css: activeConfig.css,
+            instruction: instruction.trim(),
+            slots: activeConfig.slots,
+            ...(config.designMode === 'per-role' ? { role: activeRoleKey } : {})
+          }
+        )
+        html = response.data.html
+        css = response.data.css
+        slots = response.data.slots
+      }
+
+      patchActive((current) => ({ ...current, html, css, slots }))
       setInstruction('')
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : t('The template could not be refined.'))
@@ -578,6 +817,24 @@ export const TemplateManualWorkspace = ({
 
         {/* Right Actions */}
         <div className='flex shrink-0 items-center gap-1.5'>
+          <input
+            ref={referenceInputRef}
+            type='file'
+            accept='image/png,image/jpeg,image/webp'
+            hidden
+            onChange={(event) => pickReferenceFile(event.target.files?.[0] ?? null)}
+          />
+          <Button
+            type='button'
+            size='sm'
+            variant='outline'
+            disabled={analyzing || busy}
+            onClick={() => referenceInputRef.current?.click()}
+            className='hidden gap-1.5 sm:inline-flex'
+          >
+            {analyzing ? <SpinnerGapIcon aria-hidden='true' className='size-3.5 animate-spin' /> : <MagicWandIcon aria-hidden='true' className='size-3.5' />}
+            <span>{t('AI from reference')}</span>
+          </Button>
           <Button
             type='button'
             size='icon-sm'
@@ -603,7 +860,7 @@ export const TemplateManualWorkspace = ({
           <Button
             type='button'
             size='sm'
-            disabled={busy || name.trim() === '' || !hasAnyDesign || hasPendingLogo}
+            disabled={busy || analyzing || name.trim() === '' || !hasAnyDesign || hasPendingLogo}
             onClick={() => void save()}
           >
             {busy ? <SpinnerGapIcon aria-hidden='true' className='animate-spin' /> : null}
@@ -618,6 +875,30 @@ export const TemplateManualWorkspace = ({
           <span>{error}</span>
           <Button type='button' size='xs' variant='ghost' onClick={() => setError(null)}>
             {t('Dismiss')}
+          </Button>
+        </div>
+      ) : null}
+
+      {/* Pending AI Logo Banner */}
+      {hasPendingLogo ? (
+        <div className='border-border bg-muted/60 text-foreground flex flex-wrap items-center justify-between gap-2 border-b px-4 py-2 text-xs'>
+          <span>{t('AI Vision detected a brand logo slot in this reference. Upload your logo to place it on the canvas before saving.')}</span>
+          <Button
+            type='button'
+            size='xs'
+            variant='outline'
+            onClick={() => {
+              const pending = activeConfig.layers.find((layer) => layer.type === 'logo' && layer.visible && (!layer.src || layer.src.trim() === ''))
+              if (pending !== undefined) {
+                setSelectedTarget(null)
+                setSelectedTargets([])
+                setSelectedLayerId(pending.id)
+                setSelectedLayerIds([pending.id])
+                setMobilePane('properties')
+              }
+            }}
+          >
+            {t('Select logo layer')}
           </Button>
         </div>
       ) : null}
@@ -641,6 +922,87 @@ export const TemplateManualWorkspace = ({
         <aside className={cn('border-border bg-card min-h-0 w-full min-w-0 max-w-full overflow-hidden md:block md:border-r', mobilePane !== 'elements' && 'hidden')}>
           <ScrollArea className='h-full w-full max-w-full'>
             <div className='flex w-full min-w-0 max-w-full flex-col gap-4 p-3.5'>
+              {/* AI Vision Generate from Reference (Upload Patokan) */}
+              <div className='border-border bg-muted/30 flex flex-col gap-2 rounded-lg border p-3'>
+                <div className='flex items-center justify-between gap-2'>
+                  <p className='text-muted-foreground flex items-center gap-1.5 text-xs font-semibold tracking-wide uppercase'>
+                    <MagicWandIcon aria-hidden='true' className='size-3.5 shrink-0' />
+                    {t('AI from reference')}
+                  </p>
+                  {config.designMode === 'per-role' ? (
+                    <Badge variant='secondary' className='text-[10px] font-normal'>
+                      {t('For {role} slide', { role: tText(ROLES[roleIndex]?.label ?? 'Cover') })}
+                    </Badge>
+                  ) : null}
+                </div>
+                <p className='text-muted-foreground text-[11px] leading-4'>
+                  {t('Upload a design reference image and let AI Vision build editable layers.')}
+                </p>
+
+                {activeReference.preview !== null ? (
+                  <div className='flex flex-col gap-2'>
+                    <div className='border-border bg-muted relative flex max-h-36 items-center justify-center overflow-hidden rounded-md border'>
+                      <img
+                        src={activeReference.preview}
+                        alt={t('Reference')}
+                        className='max-h-36 w-full object-contain'
+                      />
+                    </div>
+                    <div className='flex items-center justify-between gap-1.5'>
+                      <span className='text-muted-foreground min-w-0 flex-1 truncate text-[11px]'>
+                        {activeReference.file?.name}
+                      </span>
+                      <Button
+                        type='button'
+                        size='xs'
+                        variant='ghost'
+                        disabled={analyzing || busy}
+                        onClick={() => referenceInputRef.current?.click()}
+                      >
+                        {t('Change')}
+                      </Button>
+                      <Button
+                        type='button'
+                        size='icon-xs'
+                        variant='ghost'
+                        aria-label={t('Remove')}
+                        disabled={analyzing || busy}
+                        onClick={clearReferenceFile}
+                        className='text-muted-foreground hover:text-destructive'
+                      >
+                        <TrashIcon aria-hidden='true' className='size-3.5' />
+                      </Button>
+                    </div>
+                    <Button
+                      type='button'
+                      size='sm'
+                      variant='default'
+                      disabled={analyzing || busy}
+                      onClick={() => void generateFromReference()}
+                      className='w-full gap-1.5'
+                    >
+                      {analyzing ? (
+                        <SpinnerGapIcon aria-hidden='true' className='size-4 animate-spin' />
+                      ) : (
+                        <MagicWandIcon aria-hidden='true' className='size-4' />
+                      )}
+                      {analyzing ? t('Generating template…') : t('Generate template')}
+                    </Button>
+                  </div>
+                ) : (
+                  <button
+                    type='button'
+                    disabled={analyzing || busy}
+                    onClick={() => referenceInputRef.current?.click()}
+                    className='border-border hover:border-foreground/30 hover:bg-muted/60 focus-visible:ring-ring flex w-full cursor-pointer flex-col items-center justify-center gap-1 rounded-md border border-dashed px-3 py-3 text-center transition-colors focus-visible:ring-2 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50'
+                  >
+                    <UploadSimpleIcon aria-hidden='true' className='text-muted-foreground size-4' />
+                    <span className='text-foreground text-xs font-medium'>{t('Upload reference image')}</span>
+                    <span className='text-muted-foreground text-[10px]'>{t('PNG, JPG, or WebP (max 10 MB).')}</span>
+                  </button>
+                )}
+              </div>
+
               <TemplateLayerPalette
                 layers={activeConfig.layers}
                 hasHtmlOverlay={hasHtmlOverlay}
@@ -1088,6 +1450,24 @@ export const TemplateManualWorkspace = ({
                     </Button>
                   ) : null}
 
+                  {hasHtmlOverlay || activeConfig.layers.length > 0 ? (
+                    <div className='border-border flex flex-col gap-2 border-t pt-4'>
+                      <p className='text-xs font-semibold tracking-wide uppercase text-muted-foreground'>{t('Refine with AI')}</p>
+                      <Textarea
+                        value={instruction}
+                        onChange={(event) => setInstruction(event.target.value)}
+                        rows={2}
+                        placeholder={t('e.g. Make the blue card taller and move the badge up')}
+                        maxLength={500}
+                        className='text-xs'
+                      />
+                      <Button type='button' size='sm' variant='outline' disabled={refining || busy || analyzing} onClick={() => void refine()}>
+                        {refining ? <SpinnerGapIcon aria-hidden='true' className='animate-spin' /> : <MagicWandIcon aria-hidden='true' />}
+                        {t('Refine')}
+                      </Button>
+                    </div>
+                  ) : null}
+
                   {hasHtmlOverlay ? (
                     <>
                       <div className='border-border flex flex-col gap-2 border-t pt-4'>
@@ -1114,22 +1494,6 @@ export const TemplateManualWorkspace = ({
                             />
                           </label>
                         ))}
-                      </div>
-
-                      <div className='border-border flex flex-col gap-2 border-t pt-4'>
-                        <p className='text-xs font-semibold tracking-wide uppercase text-muted-foreground'>{t('Refine with AI')}</p>
-                        <Textarea
-                          value={instruction}
-                          onChange={(event) => setInstruction(event.target.value)}
-                          rows={2}
-                          placeholder={t('e.g. Make the blue card taller and move the badge up')}
-                          maxLength={500}
-                          className='text-xs'
-                        />
-                        <Button type='button' size='sm' variant='outline' disabled={refining || busy} onClick={() => void refine()}>
-                          {refining ? <SpinnerGapIcon aria-hidden='true' className='animate-spin' /> : <MagicWandIcon aria-hidden='true' />}
-                          {t('Refine')}
-                        </Button>
                       </div>
 
                       <details className='border-border border-t pt-4'>

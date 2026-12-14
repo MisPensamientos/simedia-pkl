@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 
 import { MagicWandIcon, PencilSimpleIcon, SwatchesIcon, TrashIcon } from '@phosphor-icons/react'
 import { router, usePage } from '@inertiajs/react'
@@ -98,6 +98,18 @@ const Templates = () => {
   const [deleting, setDeleting] = useState(false)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
+
+  useEffect(() => {
+    const mode = new URLSearchParams(window.location.search).get('create')
+
+    if (mode === 'manual') {
+      setCreatingManual(true)
+      window.history.replaceState({}, '', window.location.pathname)
+    } else if (mode === 'ai') {
+      setCreatingAi(true)
+      window.history.replaceState({}, '', window.location.pathname)
+    }
+  }, [])
 
   const confirmRemove = async () => {
     if (pendingDelete === null || deleting) {

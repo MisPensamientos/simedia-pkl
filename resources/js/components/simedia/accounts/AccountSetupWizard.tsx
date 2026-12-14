@@ -1,5 +1,7 @@
 import { useState } from 'react'
 
+import { router } from '@inertiajs/react'
+
 import { useLocale } from '@/components/LocaleProvider'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
 import AccountLocationStep from '@/components/simedia/accounts/AccountLocationStep'
@@ -81,6 +83,11 @@ export const AccountSetupWizard = ({
     }
   }
 
+  const openCustomTemplateCreator = () => {
+    onCancel?.()
+    router.visit('/simedia/templates?create=manual')
+  }
+
   return (
     <Dialog open disablePointerDismissal={onCancel === undefined} onOpenChange={(open) => { if (!open) onCancel?.() }}>
       <DialogContent
@@ -138,6 +145,7 @@ export const AccountSetupWizard = ({
             handle={account.handle}
             value={templateId}
             onChange={setTemplateId}
+            onCreateCustomTemplate={openCustomTemplateCreator}
           />
         )}
       </DialogContent>

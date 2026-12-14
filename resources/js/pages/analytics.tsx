@@ -20,7 +20,7 @@ import { SimediaEmptyState, SimediaPageHeader } from '@/components/simedia/Simed
 import { useDayRollover } from '@/hooks/use-day-rollover'
 import { usePublicationWatch } from '@/hooks/use-publication-watch'
 import { activityWindow, witaDate } from '@/lib/dashboard'
-import { analyticsSummary, seriesForDays } from '@/lib/analytics'
+import { allTimeSeries, analyticsSummary, seriesForDays, type DatedMetricEntry } from '@/lib/analytics'
 import { STATE_LABEL, buildPublicationGrid, findPublicationRow, publishedAt, slideUrls, type GridRow } from '@/lib/content-grid'
 import { relativeTime } from '@/lib/relative-time'
 import { cn } from '@/lib/utils'
@@ -185,7 +185,7 @@ const Analytics = () => {
   // The series is the whole account history, sliced to the window's length. A platform filter does
   // not change the line: the sample accounts only publish on Instagram, so the platform narrows the
   // lists and leaves the chart on the account it already had.
-  const points = seriesForDays(
+  const windowPoints = seriesForDays(
     series[
       selectedHandle === null
         ? 'all'
@@ -193,9 +193,26 @@ const Analytics = () => {
     ] ?? [],
     chartDays
   )
-  // The charts plot a fixed number of days, so "all time" would either draw a year or draw nothing;
-  // the card says "the last 90 days" rather than "all time" because that is what it is drawing.
-  const rangeLabel = `the last ${chartDays} days`
+  const datedPosts: DatedMetricEntry[] = [
+    ...rows.flatMap((row) => {
+      const at = publishedAt(row.publication)
+      const stat = metricsById.get(row.content.id)
+
+      return at !== null && stat
+        ? [{ date: witaDate(at), views: stat.views, likes: stat.likes, comments: stat.comments }]
+        : []
+    }),
+    ...filteredExternalMedia.flatMap((item) =>
+      item.published_at !== null
+        ? [{ date: witaDate(item.published_at), views: item.views, likes: item.likes, comments: item.comments }]
+        : []
+    )
+  ]
+  const resolvedChart = days === null ? allTimeSeries(windowPoints, datedPosts) : { points: windowPoints, isAllTime: false }
+  const points = resolvedChart.points
+  // Under All time, older synced or published posts switch the chart to full history; otherwise it
+  // names the exact fixed window it plots.
+  const rangeLabel = resolvedChart.isAllTime ? 'all time' : `the last ${chartDays} days`
 
   const accounts = serverAccounts
     .filter((account) => (account.platform ?? 'instagram') === 'instagram')

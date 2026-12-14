@@ -27,8 +27,9 @@ export const AccountAvatar = ({
         alt=''
         decoding='async'
         loading='lazy'
+        referrerPolicy='no-referrer'
         onError={() => setFailed(true)}
-        className={cn('shrink-0 rounded-full object-cover', className)}
+        className={cn('bg-muted ring-border/60 shrink-0 rounded-full object-cover ring-1', className)}
       />
     )
   }

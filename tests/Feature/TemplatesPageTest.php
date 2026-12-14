@@ -64,3 +64,14 @@ test('the templates UI carries the builder and navigation', function () {
         ->and($nav)->toContain("label: 'Templates'")
         ->and($nav)->toContain('/simedia/templates');
 });
+
+test('the manual template workspace supports AI Vision generation from an uploaded reference image', function () {
+    $workspace = file_get_contents(resource_path('js/components/simedia/templates/TemplateManualWorkspace.tsx'));
+
+    expect($workspace)->toContain('/api/v1/templates/analyze')
+        ->and($workspace)->toContain('/api/v1/templates/refine')
+        ->and($workspace)->toContain("t('AI from reference')")
+        ->and($workspace)->toContain("t('Upload reference image')")
+        ->and($workspace)->toContain("t('Generate template')")
+        ->and($workspace)->toContain('layers: JSON.stringify(activeConfig.layers)');
+});
