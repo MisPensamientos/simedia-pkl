@@ -10,7 +10,9 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 #[Fillable([
     'user_id', 'title', 'reference_type', 'reference_label', 'reference_source', 'reference_url',
-    'reference_image', 'reference_summary', 'custom_instructions', 'stance', 'format', 'slide_count', 'image_style', 'image_source', 'status', 'total', 'completed', 'failed', 'error',
+    'reference_image', 'uploaded_media', 'reference_summary', 'custom_instructions', 'stance',
+    'format', 'slide_count', 'image_style', 'image_source', 'apply_template', 'auto_publish_mode',
+    'stagger_minutes', 'status', 'total', 'completed', 'failed', 'error',
 ])]
 class ContentBatch extends Model
 {
@@ -19,6 +21,9 @@ class ContentBatch extends Model
     {
         return [
             'image_source' => ImageSource::class,
+            'uploaded_media' => 'array',
+            'apply_template' => 'boolean',
+            'stagger_minutes' => 'integer',
         ];
     }
 

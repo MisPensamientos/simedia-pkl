@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
 import { CheckCircleIcon, ClockIcon, SpinnerGapIcon, TrayIcon, XCircleIcon, XIcon } from '@phosphor-icons/react'
 import { toast } from 'sonner'
@@ -13,6 +13,7 @@ import {
   type DraftAssignment
 } from '@/components/simedia/create/CreatePickDialog'
 import CreateSetupDialog, { type CreateStance, type SetupResult, type SetupStep } from '@/components/simedia/create/CreateSetupDialog'
+import type { AutoPublishMode, UploadedBatchMedia } from '@/components/simedia/create/CreateUploadStep'
 import CreateWizard, { type MultiDraftEntry, type MultiDraftSaveItem } from '@/components/simedia/wizard/CreateWizard'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -36,6 +37,7 @@ import {
 } from '@/lib/wizard'
 import { aiProcessProgress } from '@/lib/ai-process'
 import { renderSlides, uploadMedia, uploadVideoCovers, uploadVideoOverlays } from '@/lib/draft-export'
+import { DEFAULT_TEXT_STYLE } from '@/lib/text-style'
 import { apiRequest } from '@/lib/http'
 import { useAiGeneration } from '@/lib/use-ai-generation'
 import { useBatchRun } from '@/hooks/use-batch-run'
@@ -179,6 +181,16 @@ export const CreateFlow = ({
   const [slideCount, setSlideCount] = useState(1)
   const [imageStyle, setImageStyle] = useState<string | null>(null)
   const [customInstructions, setCustomInstructions] = useState('')
+  const [uploadedMedia, setUploadedMedia] = useState<UploadedBatchMedia[]>([])
+  const [uploadTitle, setUploadTitle] = useState('')
+  const [uploadContext, setUploadContext] = useState('')
+  const [applyTemplate, setApplyTemplate] = useState(false)
+  const [autoPublishMode, setAutoPublishMode] = useState<AutoPublishMode>('review')
+  const [staggerMinutes, setStaggerMinutes] = useState<number>(10)
+  const [uploadingMedia, setUploadingMedia] = useState(false)
+  const [autoDelivering, setAutoDelivering] = useState(false)
+  const [autoDeliverProgress, setAutoDeliverProgress] = useState<{ done: number; total: number } | null>(null)
+  const autoDeliveredBatchIdRef = useRef<number | null>(null)
   const [scope, setScope] = useState<ArticleScopeFilter>('all')
   const [generated, setGenerated] = useState<Partial<WizardDraft> | null>(initialDraft)
   const [multiDrafts, setMultiDrafts] = useState<MultiDraftEntry[] | null>(null)
@@ -194,7 +206,7 @@ export const CreateFlow = ({
         selectedAccounts[0] ??
         null)
   const primaryReference: WizardReference = assignments[0]?.reference ?? presetReference
-  const isAiMode = mode === 'ai' || mode === 'google_image'
+  const isAiMode = mode === 'ai' || mode === 'google_image' || mode === 'upload'
 
   const leave = () => {
     onClose()
@@ -324,6 +336,145 @@ export const CreateFlow = ({
     setStage('wizard')
   }
 
+  const buildWizardEntriesFromBatch = (run: BatchRun): MultiDraftEntry[] =>
+    (run.items ?? []).flatMap<MultiDraftEntry>((item) => {
+      if (item.status !== 'completed' || !item.content) {
+        return []
+      }
+
+      const isContentBankItem = item.account.id === null
+      const matchedAccount = isContentBankItem
+        ? null
+        : (accounts.find((entry) => Number(entry.id) === item.account.id) ??
+            selectedAccounts.find((entry) => entry.handle === item.account.handle) ??
+            primaryAccount)
+
+      if (!isContentBankItem && !matchedAccount) {
+        return []
+      }
+
+      const seedDraft = draftFromContent(item.content, matchedAccount?.handle ?? '')
+
+      return [
+        {
+          contentId: item.content.id,
+          account: matchedAccount,
+          label: item.reference_label ?? item.content.title ?? matchedAccount?.handle ?? t('Content Bank'),
+          draft: {
+            ...seedDraft,
+            templateId: seedDraft.templateId ?? matchedAccount?.template_id ?? null,
+            imageStyle: imageStyle ?? seedDraft.imageStyle ?? 'photo'
+          }
+        }
+      ]
+    })
+
+  const handleBatchCompleted = (run: BatchRun) => {
+    const modeSetting = run.auto_publish_mode ?? 'review'
+
+    if (modeSetting !== 'publish' && modeSetting !== 'stagger') {
+      openBatchInWizard(run)
+
+      return
+    }
+
+    if (autoDeliveredBatchIdRef.current === run.id) {
+      return
+    }
+    autoDeliveredBatchIdRef.current = run.id
+
+    const entries = buildWizardEntriesFromBatch(run).filter((entry) => entry.account !== null)
+    if (entries.length === 0) {
+      openBatchInWizard(run)
+
+      return
+    }
+
+    void (async () => {
+      setAutoDelivering(true)
+      setAutoDeliverProgress({ done: 0, total: entries.length })
+
+      try {
+        const savedIds: number[] = []
+        const gapMinutes = Math.max(1, run.stagger_minutes ?? staggerMinutes ?? 10)
+        const baseTimeMs = Date.now() + 2 * 60_000
+
+        for (let idx = 0; idx < entries.length; idx++) {
+          const entry = entries[idx]
+          const seed = entry.draft
+          const fullDraft: WizardDraft = {
+            sourceMode: seed.sourceMode ?? 'manual',
+            newsId: seed.newsId ?? null,
+            newsSource: seed.newsSource ?? '',
+            newsUrl: seed.newsUrl ?? '',
+            renderedMediaUrls: seed.renderedMediaUrls ?? [],
+            renderedFingerprint: seed.renderedFingerprint ?? '',
+            accountName: entry.account?.handle ?? seed.accountName ?? '',
+            title: seed.title ?? entry.label,
+            category: seed.category ?? '',
+            showCategory: seed.showCategory ?? true,
+            format: seed.format ?? 'Single Image',
+            aspect: seed.aspect ?? (seed.format === 'Reels' ? '9/16' : '4/5'),
+            slideCount: seed.slideCount ?? Math.max(1, seed.media?.length ?? 1),
+            media: seed.media ?? [],
+            slides: (seed.slides ?? []).map((slide) => ({
+              ...slide,
+              templateEnabled: run.apply_template === false ? false : (slide.templateEnabled ?? true)
+            })),
+            templateId: seed.templateId ?? entry.account?.template_id ?? null,
+            textStyle: seed.textStyle ?? DEFAULT_TEXT_STYLE,
+            versions: seed.versions ?? [],
+            selectedVersionId: seed.selectedVersionId ?? null,
+            headline: seed.headline ?? entry.label,
+            opening: seed.opening ?? '',
+            caption: seed.caption ?? '',
+            hashtags: seed.hashtags ?? '',
+            photoCredit: seed.photoCredit ?? '',
+            showSource: seed.showSource ?? false,
+            creditInCaption: seed.creditInCaption ?? false,
+            imageStyle: seed.imageStyle ?? null,
+            schedule: seed.schedule ?? { enabled: false, date: '', time: '' }
+          }
+
+          const savedId = await persistDraft(fullDraft, entry.account, entry.contentId)
+          savedIds.push(savedId)
+
+          if (modeSetting === 'stagger') {
+            const scheduledAt = new Date(baseTimeMs + idx * gapMinutes * 60_000).toISOString()
+            await apiRequest('POST', `/api/v1/contents/${savedId}/schedule`, {
+              scheduled_at: scheduledAt
+            })
+          }
+
+          setAutoDeliverProgress({ done: idx + 1, total: entries.length })
+        }
+
+        if (modeSetting === 'publish' && savedIds.length > 0) {
+          await apiRequest('POST', '/api/v1/contents/publish', { ids: savedIds })
+          toast.success(t('{count} publications queued.', { count: savedIds.length }))
+        } else if (modeSetting === 'stagger' && savedIds.length > 0) {
+          toast.success(t('{count} posts scheduled (every {minutes} min).', { count: savedIds.length, minutes: gapMinutes }))
+        }
+
+        if (savedIds[0] !== undefined) {
+          onSaved(savedIds[0])
+        } else {
+          onClose()
+        }
+      } catch (caught) {
+        toast.error(
+          caught instanceof Error
+            ? caught.message
+            : t('Auto-posting failed. Opening drafts in the editor so you can retry.')
+        )
+        openBatchInWizard(run)
+      } finally {
+        setAutoDelivering(false)
+        setAutoDeliverProgress(null)
+      }
+    })()
+  }
+
   const {
     batchRun,
     batchError,
@@ -335,7 +486,7 @@ export const CreateFlow = ({
     active: stage === 'batch-process',
     news,
     instagramPosts,
-    onCompleted: openBatchInWizard,
+    onCompleted: handleBatchCompleted,
     messages: {
       pollError: t('Could not check batch progress.'),
       startError: t('The batch could not be started.'),
@@ -551,9 +702,23 @@ export const CreateFlow = ({
           slideCount={slideCount}
           imageStyle={imageStyle ?? 'photo'}
           customInstructions={customInstructions}
+          uploadedMedia={uploadedMedia}
+          uploadTitle={uploadTitle}
+          uploadContext={uploadContext}
+          applyTemplate={applyTemplate}
+          autoPublishMode={autoPublishMode}
+          staggerMinutes={staggerMinutes}
+          uploadingMedia={uploadingMedia}
           hasPresetReference={initialReference !== null}
           onImageStyleChange={setImageStyle}
           onCustomInstructionsChange={setCustomInstructions}
+          onUploadedMediaChange={setUploadedMedia}
+          onUploadTitleChange={setUploadTitle}
+          onUploadContextChange={setUploadContext}
+          onApplyTemplateChange={setApplyTemplate}
+          onAutoPublishModeChange={setAutoPublishMode}
+          onStaggerMinutesChange={setStaggerMinutes}
+          onUploadingMediaChange={setUploadingMedia}
           onStanceChange={setStance}
           initialStep={setupResume}
           onToggleContentBank={() => {
@@ -654,6 +819,12 @@ export const CreateFlow = ({
             generation.reset()
           }}
           onStart={(result: SetupResult) => {
+            if (result.mode === 'upload') {
+              void startBatch(result)
+
+              return
+            }
+
             if (result.mode === 'manual' || result.assignments.length === 0) {
               setGenerated(null)
               setMultiDrafts(null)
@@ -788,7 +959,16 @@ export const CreateFlow = ({
             <div className='flex min-h-0 flex-1 flex-col gap-4 p-5'>
               <div className='flex flex-col gap-1.5'>
                 <div className='text-muted-foreground flex items-center justify-between text-xs'>
-                  <span>{batchRunning ? t('Generating drafts…') : t('Finished')}</span>
+                  <span>
+                    {autoDelivering
+                      ? t('Rendering & posting {done}/{total}…', {
+                          done: autoDeliverProgress?.done ?? 0,
+                          total: autoDeliverProgress?.total ?? batchCompletedCount
+                        })
+                      : batchRunning
+                        ? t('Generating drafts…')
+                        : t('Finished')}
+                  </span>
                   <span className='font-mono tabular-nums'>{batchPercentage}%</span>
                 </div>
                 <div className='bg-muted h-2 overflow-hidden rounded-full'>
@@ -866,7 +1046,7 @@ export const CreateFlow = ({
                   </Button>
                 ) : null}
 
-                {batchRun && batchRun.completed > 0 && !batchRunning ? (
+                {batchRun && batchRun.completed > 0 && !batchRunning && !autoDelivering ? (
                   <Button type='button' size='sm' onClick={() => openBatchInWizard(batchRun)}>
                     {t('Open {count} drafts in editor', { count: batchRun.completed })}
                   </Button>

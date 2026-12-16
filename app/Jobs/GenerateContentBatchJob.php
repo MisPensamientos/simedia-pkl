@@ -23,6 +23,7 @@ use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Sleep;
+use Illuminate\Support\Str;
 use RuntimeException;
 use Throwable;
 
@@ -40,6 +41,23 @@ class GenerateContentBatchJob implements ShouldQueue
         'x' => 50,
         'y' => 50,
         'zoom' => 1,
+    ];
+
+    /**
+     * Distinct writing angles rotated across accounts in a multi-account batch so every account
+     * publishes genuinely varied wording while keeping the exact same factual context.
+     *
+     * @var list<string>
+     */
+    private const ACCOUNT_VARIATION_ANGLES = [
+        'Lead langsung ke fakta inti secara ringkas, lugas, dan to-the-point.',
+        'Buka dari sudut dampak praktis atau manfaat langsung bagi pembaca sehari-hari.',
+        'Gunakan gaya bercerita singkat yang hangat dan mudah dipahami audiens umum.',
+        'Soroti poin atau angka kunci di awal, lalu uraikan konteks besarnya.',
+        'Gunakan nada informatif-percakapan seperti reporter menjelaskan ke rekan kerja.',
+        'Tekankan mengapa topik ini penting diikuti sekarang dan apa implikasinya ke depan.',
+        'Awali dari gambaran suasana atau visual utama yang langsung terasa dekat dengan pembaca.',
+        'Susun kalimat singkat yang padat konteks dan tutup dengan pertanyaan diskusi yang segar.',
     ];
 
     public int $tries = 1;
@@ -63,8 +81,10 @@ class GenerateContentBatchJob implements ShouldQueue
         $quotaExhausted = false;
         $paceMs = max(0, (int) config('services.ninerouter.batch_pace_ms', 1500));
         $processed = 0;
+        /** @var list<array{headline: string, opening: string}> $priorVariations */
+        $priorVariations = [];
 
-        foreach ($batch->items as $item) {
+        foreach ($batch->items as $itemIndex => $item) {
             if ($item->status === 'completed') {
                 continue;
             }
@@ -73,7 +93,7 @@ class GenerateContentBatchJob implements ShouldQueue
                 Sleep::usleep($paceMs * 1000);
             }
 
-            $this->generateItem($batch, $item, $generator, $quotaExhausted);
+            $this->generateItem($batch, $item, $generator, $quotaExhausted, $itemIndex, $priorVariations);
             $processed++;
         }
 
@@ -93,7 +113,7 @@ class GenerateContentBatchJob implements ShouldQueue
                     Sleep::usleep($paceMs * 1000);
                 }
 
-                $this->generateItem($batch, $item, $generator, $quotaExhausted);
+                $this->generateItem($batch, $item, $generator, $quotaExhausted, $processed + $index, $priorVariations);
             }
         }
 
@@ -151,27 +171,55 @@ class GenerateContentBatchJob implements ShouldQueue
         return false;
     }
 
+    /**
+     * @param  list<array{headline: string, opening: string}>  $priorVariations
+     */
     private function generateItem(
         ContentBatch $batch,
         ContentBatchItem $item,
         GoogleAiTextGenerator $generator,
         bool &$quotaExhausted,
+        int $itemIndex = 0,
+        array &$priorVariations = [],
     ): void {
         $item->forceFill(['status' => 'running', 'error' => null])->save();
 
         try {
             $account = $item->account;
-            $format = $batch->format === ContentType::Carousel->value ? ContentType::Carousel : ContentType::SingleImage;
-            $slideCount = $format === ContentType::Carousel ? (int) ($batch->slide_count ?? 3) : 1;
+            $format = match ($batch->format) {
+                ContentType::Carousel->value => ContentType::Carousel,
+                ContentType::Reels->value => ContentType::Reels,
+                default => ContentType::SingleImage,
+            };
+            /** @var list<array{url: string, kind: string, cover_url?: ?string}> $uploadedMedia */
+            $uploadedMedia = is_array($batch->uploaded_media) ? array_values($batch->uploaded_media) : [];
+            $hasUploadedMedia = $uploadedMedia !== [];
+            $slideCount = $format === ContentType::Carousel
+                ? ($hasUploadedMedia && count($uploadedMedia) >= 2 ? count($uploadedMedia) : (int) ($batch->slide_count ?? 3))
+                : 1;
+            $aspect = $format === ContentType::Reels ? '9/16' : '4/5';
             $imageStyle = ImageStyle::tryFrom((string) ($batch->image_style ?? '')) ?? ImageStyle::Photo;
             $referenceLabel = $item->reference_label ?? $batch->reference_label;
             $referenceSource = $this->resolveReferenceSource($item->reference_source ?? $batch->reference_source, $item->reference_url ?? $batch->reference_url);
             $referenceSummary = $item->reference_summary ?? $batch->reference_summary;
             $referenceUrl = $item->reference_url ?? $batch->reference_url;
-            $referenceImage = $item->reference_image ?? $batch->reference_image;
+            $referenceImage = $hasUploadedMedia
+                ? (string) ($uploadedMedia[0]['url'] ?? '')
+                : ($item->reference_image ?? $batch->reference_image);
+
+            $instructions = $this->buildItemInstructions(
+                $batch->custom_instructions,
+                $batch->total,
+                $itemIndex,
+                $account?->displayHandle(),
+                $account?->location,
+                $priorVariations,
+                $hasUploadedMedia,
+            );
+
             $context = [
                 'scope' => 'all',
-                'instructions' => $batch->custom_instructions,
+                'instructions' => $instructions,
                 'reference' => [
                     'type' => $batch->reference_type,
                     'title' => $referenceLabel,
@@ -201,13 +249,39 @@ class GenerateContentBatchJob implements ShouldQueue
             $slideHeadlines = $validated['slide_headlines'];
             $slideBodies = $validated['slide_bodies'];
             $slideVisualBriefs = $validated['slide_visual_briefs'];
-            $slideMediaUrls = $validated['slide_media_urls'];
+            $slideMediaUrls = $hasUploadedMedia
+                ? array_values(array_map(static fn (array $entry): string => (string) $entry['url'], $uploadedMedia))
+                : $validated['slide_media_urls'];
+            $slideMediaTypes = $hasUploadedMedia
+                ? array_values(array_map(
+                    static fn (array $entry): string => ($entry['kind'] ?? 'image') === 'video' ? 'video' : 'image',
+                    $uploadedMedia,
+                ))
+                : null;
+            $slideCovers = $hasUploadedMedia
+                ? array_values(array_map(
+                    static fn (array $entry): ?string => is_string($entry['cover_url'] ?? null) && trim($entry['cover_url']) !== ''
+                        ? trim($entry['cover_url'])
+                        : null,
+                    $uploadedMedia,
+                ))
+                : null;
+            $slideCoverSelected = $hasUploadedMedia
+                ? array_values(array_map(
+                    static fn (?string $cover): bool => $cover !== null && $cover !== '',
+                    $slideCovers ?? [],
+                ))
+                : null;
+            $applyTemplate = $batch->apply_template !== false;
+            $slideTemplateEnabled = $hasUploadedMedia ? array_fill(0, $slideCount, $applyTemplate) : null;
+            $slideFramings = $hasUploadedMedia ? array_fill(0, $slideCount, self::DEFAULT_FRAMING) : null;
 
             /** @var array{content: Content, version: ContentVersion} $created */
             $created = DB::transaction(function () use (
                 $batch,
                 $account,
                 $format,
+                $aspect,
                 $imageStyle,
                 $headline,
                 $caption,
@@ -218,21 +292,27 @@ class GenerateContentBatchJob implements ShouldQueue
                 $slideBodies,
                 $slideVisualBriefs,
                 $slideMediaUrls,
+                $slideMediaTypes,
+                $slideCovers,
+                $slideCoverSelected,
+                $slideTemplateEnabled,
+                $slideFramings,
                 $slideCount,
                 $referenceLabel,
                 $referenceSource,
                 $referenceImage,
                 $referenceUrl,
+                $hasUploadedMedia,
             ): array {
                 $content = new Content([
                     'batch_id' => $batch->id,
                     'title' => $referenceLabel,
                     'content_type' => $format,
-                    'aspect' => '4/5',
-                    'media_url' => $referenceImage,
+                    'aspect' => $aspect,
+                    'media_url' => $referenceImage !== '' ? $referenceImage : null,
                     'news_source' => $referenceSource,
                     'news_url' => $referenceUrl,
-                    'image_style' => $imageStyle,
+                    'image_style' => $hasUploadedMedia ? null : $imageStyle,
                 ]);
                 $content->user_id = $batch->user_id;
                 $content->save();
@@ -256,6 +336,11 @@ class GenerateContentBatchJob implements ShouldQueue
                     'slide_bodies' => $slideBodies,
                     'slide_visual_briefs' => $slideVisualBriefs,
                     'slide_media_urls' => $slideMediaUrls,
+                    'slide_media_types' => $slideMediaTypes,
+                    'slide_covers' => $slideCovers,
+                    'slide_cover_selected' => $slideCoverSelected,
+                    'slide_template_enabled' => $slideTemplateEnabled,
+                    'slide_framings' => $slideFramings,
                     'user_edited' => false,
                 ]);
 
@@ -272,7 +357,7 @@ class GenerateContentBatchJob implements ShouldQueue
                 return ['content' => $content, 'version' => $version];
             });
 
-            if ($format === ContentType::Carousel) {
+            if ($format === ContentType::Carousel && ! $hasUploadedMedia) {
                 $imageSource = $batch->image_source instanceof ImageSource ? $batch->image_source : ImageSource::Ai;
 
                 $this->drawCarouselSlides(
@@ -285,6 +370,11 @@ class GenerateContentBatchJob implements ShouldQueue
                     $quotaExhausted,
                 );
             }
+
+            $priorVariations[] = [
+                'headline' => $headline,
+                'opening' => Str::limit(trim((string) strtok($caption, "\n")), 140),
+            ];
 
             $item->forceFill([
                 'content_id' => $created['content']->id,
@@ -545,6 +635,49 @@ class GenerateContentBatchJob implements ShouldQueue
         }
 
         return array_map(fn (mixed $entry): string => is_string($entry) ? $entry : '', $value);
+    }
+
+    /**
+     * Compose per-account variation directives for multi-account batches so each account receives
+     * distinct phrasing, opening hook, and angle while keeping the exact same factual context.
+     *
+     * @param  list<array{headline: string, opening: string}>  $priorVariations
+     */
+    private function buildItemInstructions(
+        ?string $baseInstructions,
+        int $totalItems,
+        int $itemIndex,
+        ?string $accountHandle,
+        ?string $accountLocation,
+        array $priorVariations,
+        bool $hasUploadedMedia,
+    ): ?string {
+        $parts = [];
+
+        if ($baseInstructions !== null && trim($baseInstructions) !== '') {
+            $parts[] = trim($baseInstructions);
+        }
+
+        if ($hasUploadedMedia || $totalItems > 1) {
+            $angle = self::ACCOUNT_VARIATION_ANGLES[$itemIndex % count(self::ACCOUNT_VARIATION_ANGLES)];
+            $variantLine = 'Variasi akun #'.($itemIndex + 1);
+            if ($accountHandle !== null && $accountHandle !== '') {
+                $variantLine .= " ({$accountHandle}".($accountLocation ? " · {$accountLocation}" : '').')';
+            }
+            $variantLine .= ": {$angle} Pertahankan konteks dan fakta inti yang persis sama, namun tulis judul, kalimat pembuka, struktur caption, dan pilihan hashtag yang segar dan berbeda dari akun lain.";
+            $parts[] = $variantLine;
+
+            if ($priorVariations !== []) {
+                $recent = array_slice($priorVariations, -6);
+                $avoid = array_map(
+                    static fn (array $entry): string => "- Headline: \"{$entry['headline']}\" | Pembuka: \"{$entry['opening']}\"",
+                    $recent,
+                );
+                $parts[] = "Jangan mengulang judul atau kalimat pembuka yang sudah dipakai akun sebelumnya pada batch ini:\n".implode("\n", $avoid);
+            }
+        }
+
+        return $parts === [] ? null : implode("\n\n", $parts);
     }
 
     private function resolveReferenceSource(?string $explicit, ?string $url): ?string

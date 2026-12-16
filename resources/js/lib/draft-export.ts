@@ -49,7 +49,11 @@ export const uploadMedia = async (
 ): Promise<Pick<WizardSavePayload, 'media_url' | 'slide_media_urls'>> => {
   const urls = await Promise.all(
     draft.media.map(async (item) => {
-      if (item.url.startsWith('https://')) {
+      if (
+        item.url.startsWith('https://') ||
+        item.url.startsWith('/storage/') ||
+        (item.url.startsWith('http://') && item.url.includes('/storage/'))
+      ) {
         return item.url
       }
 

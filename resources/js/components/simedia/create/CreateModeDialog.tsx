@@ -1,9 +1,9 @@
 import { useLocale } from '@/components/LocaleProvider'
-import { GlobeIcon, PencilSimpleLineIcon, SparkleIcon } from '@phosphor-icons/react'
+import { GlobeIcon, PencilSimpleLineIcon, SparkleIcon, UploadSimpleIcon } from '@phosphor-icons/react'
 
 import { cn } from '@/lib/utils'
 
-export type CreateMode = 'manual' | 'ai' | 'google_image'
+export type CreateMode = 'manual' | 'ai' | 'google_image' | 'upload'
 
 const MODES: { value: CreateMode; label: string; description: string; icon: typeof PencilSimpleLineIcon; available: boolean }[] = [
   {
@@ -11,6 +11,13 @@ const MODES: { value: CreateMode; label: string; description: string; icon: type
     label: 'Manual',
     description: 'Write your own post',
     icon: PencilSimpleLineIcon,
+    available: true
+  },
+  {
+    value: 'upload',
+    label: 'Upload media + AI copy',
+    description: 'Upload photo, carousel, or video and post to selected accounts with varied AI copy',
+    icon: UploadSimpleIcon,
     available: true
   },
   {
@@ -47,7 +54,9 @@ export const CreateModeDialog = ({
   onSelect: (mode: CreateMode) => void
 }) => {
   const { t, tText } = useLocale()
-  const visibleModes = hideManual ? MODES.filter((mode) => mode.value !== 'manual') : MODES
+  const visibleModes = hideManual
+    ? MODES.filter((mode) => mode.value !== 'manual' && mode.value !== 'upload')
+    : MODES
 
   return (
   <ul className='border-border my-auto flex flex-col'>

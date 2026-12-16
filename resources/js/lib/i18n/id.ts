@@ -1023,6 +1023,55 @@ export const idDictionary = {
   'For {role} slide': 'Untuk slide {role}',
   Change: 'Ganti',
   Reference: 'Referensi',
+  'Upload media + AI copy': 'Unggah media + copy AI',
+  'Upload photo, carousel, or video and post to selected accounts with varied AI copy':
+    'Unggah foto, carousel, atau video lalu posting ke akun terpilih dengan variasi kalimat AI',
+  'Upload media & context': 'Unggah media & konteks',
+  'Upload your photo, carousel, or video and describe the context. AI will write varied copy for every selected account.':
+    'Unggah foto, carousel, atau video Anda lalu jelaskan konteksnya. AI akan menulis variasi kalimat untuk setiap akun terpilih.',
+  'Photo, carousel, or video': 'Foto, carousel, atau video',
+  'Upload 1 photo (Single Image), 2–5 photos/videos (Carousel), or 1 video (Reels).':
+    'Unggah 1 foto (Single Image), 2–5 foto/video (Carousel), atau 1 video (Reels).',
+  'Carousel · {count} slides': 'Carousel · {count} slide',
+  'Maximum {max} media items per post.': 'Maksimal {max} media per pos.',
+  'The media could not be uploaded.': 'Media tidak dapat diunggah.',
+  'Uploading media…': 'Mengunggah media…',
+  'Uploading…': 'Mengunggah…',
+  'Drop photo, carousel, or video here — or click to browse':
+    'Tarik foto, carousel, atau video ke sini — atau klik untuk memilih',
+  'JPG, PNG, WebP (max 10 MB) or MP4, MOV (max 300 MB) · up to 5 items':
+    'JPG, PNG, WebP (maks 10 MB) atau MP4, MOV (maks 300 MB) · maksimal 5 media',
+  'Move left': 'Geser kiri',
+  'Move right': 'Geser kanan',
+  'Add slide': 'Tambah slide',
+  'Post context / key points': 'Konteks pos / poin utama',
+  'Describe the story, facts, event, or key message. AI will keep this exact context while writing varied captions and angles for every selected account…':
+    'Jelaskan cerita, fakta, acara, atau pesan utama. AI akan menjaga konteks yang sama sambil menulis variasi takarir dan sudut pandang untuk setiap akun terpilih…',
+  'Topic title (optional)': 'Judul topik (opsional)',
+  'e.g. Grand opening cabang baru di Banjarmasin': 'mis. Grand opening cabang baru di Banjarmasin',
+  'Optional tone, call-to-action, or wording notes for all accounts…':
+    'Catatan nada, CTA, atau gaya bahasa opsional untuk semua akun…',
+  'Apply account template overlay': 'Pasang overlay templat akun',
+  'Turn off to post your uploaded photo/video cleanly without text frames on top.':
+    'Matikan untuk memposting foto/video unggahan secara bersih tanpa bingkai teks di atasnya.',
+  'After AI generates varied copy': 'Setelah AI selesai menyusun variasi kalimat',
+  'Review before posting': 'Tinjau sebelum posting',
+  'Inspect each account’s varied copy in the editor first': 'Periksa variasi kalimat tiap akun di editor terlebih dahulu',
+  'Auto-publish to all': 'Posting otomatis ke semua',
+  'Queue publication immediately after AI finishes writing': 'Langsung antrekan publikasi begitu AI selesai menulis',
+  'Auto-schedule staggered': 'Jadwalkan otomatis berjarak',
+  'Spread posts automatically with a gap between accounts': 'Sebar jadwal otomatis dengan jeda waktu antar akun',
+  'Gap between accounts': 'Jeda antar akun',
+  '{minutes} min': '{minutes} menit',
+  'Content Bank (1 draft)': 'Bank Konten (1 draf)',
+  'Varied AI copy per account, same context': 'Variasi kalimat AI per akun, konteks tetap sama',
+  'Generate post': 'Buat konten',
+  'Generate & publish ({count})': 'Buat & posting ({count})',
+  'Generate & schedule ({count})': 'Buat & jadwalkan ({count})',
+  'Rendering & posting {done}/{total}…': 'Merender & memposting {done}/{total}…',
+  '{count} posts scheduled (every {minutes} min).': '{count} konten dijadwalkan (jeda {minutes} menit).',
+  'Auto-posting failed. Opening drafts in the editor so you can retry.':
+    'Posting otomatis gagal. Membuka draf di editor agar Anda bisa mencoba lagi.',
   'Sync directly from Instagram to pull organic posts & insights, or pick a longer time range.':
     'Sinkronkan langsung dari Instagram untuk menarik pos organik & insight, atau pilih rentang waktu lebih panjang.'
 } as const

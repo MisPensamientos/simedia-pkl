@@ -11,6 +11,10 @@ import CreatePickDialog, {
   type ArticleScopeFilter,
   type DraftAssignment
 } from '@/components/simedia/create/CreatePickDialog'
+import CreateUploadStep, {
+  type AutoPublishMode,
+  type UploadedBatchMedia
+} from '@/components/simedia/create/CreateUploadStep'
 import { ImageStylePopover } from '@/components/simedia/create/ImageStylePicker'
 import { useLocale } from '@/components/LocaleProvider'
 import { Button } from '@/components/ui/button'
@@ -37,6 +41,12 @@ export type SetupResult = {
   assignments: DraftAssignment[]
   imageStyle: string
   customInstructions: string
+  uploadedMedia?: UploadedBatchMedia[]
+  uploadTitle?: string
+  uploadContext?: string
+  applyTemplate?: boolean
+  autoPublishMode?: AutoPublishMode
+  staggerMinutes?: number
 }
 
 const STANCES: { value: CreateStance; label: string }[] = [
@@ -90,6 +100,13 @@ export const CreateSetupDialog = ({
   slideCount,
   imageStyle,
   customInstructions,
+  uploadedMedia = [],
+  uploadTitle = '',
+  uploadContext = '',
+  applyTemplate = false,
+  autoPublishMode = 'review',
+  staggerMinutes = 10,
+  uploadingMedia = false,
   hasPresetReference = false,
   initialStep,
   onToggleAccount,
@@ -102,6 +119,13 @@ export const CreateSetupDialog = ({
   onSlideCountChange,
   onImageStyleChange,
   onCustomInstructionsChange,
+  onUploadedMediaChange,
+  onUploadTitleChange,
+  onUploadContextChange,
+  onApplyTemplateChange,
+  onAutoPublishModeChange,
+  onStaggerMinutesChange,
+  onUploadingMediaChange,
   onToggleAssignment,
   onRemoveAssignment,
   onClearAssignments,
@@ -124,6 +148,13 @@ export const CreateSetupDialog = ({
   slideCount: number
   imageStyle: string
   customInstructions: string
+  uploadedMedia?: UploadedBatchMedia[]
+  uploadTitle?: string
+  uploadContext?: string
+  applyTemplate?: boolean
+  autoPublishMode?: AutoPublishMode
+  staggerMinutes?: number
+  uploadingMedia?: boolean
   /** True when opened from Search with a reference already chosen, skipping the reference step. */
   hasPresetReference?: boolean
   /** The setup question to reopen when the wizard steps back; defaults to the first. */
@@ -138,6 +169,13 @@ export const CreateSetupDialog = ({
   onSlideCountChange: (count: number) => void
   onImageStyleChange: (value: string) => void
   onCustomInstructionsChange: (value: string) => void
+  onUploadedMediaChange?: (next: UploadedBatchMedia[]) => void
+  onUploadTitleChange?: (value: string) => void
+  onUploadContextChange?: (value: string) => void
+  onApplyTemplateChange?: (value: boolean) => void
+  onAutoPublishModeChange?: (value: AutoPublishMode) => void
+  onStaggerMinutesChange?: (value: number) => void
+  onUploadingMediaChange?: (busy: boolean) => void
   onToggleAssignment: (accountIds: string[], reference: NonNullable<WizardReference>) => void
   onRemoveAssignment: (accountId: string, reference: NonNullable<WizardReference>) => void
   onClearAssignments: () => void
@@ -181,7 +219,9 @@ export const CreateSetupDialog = ({
         ? [{ accountId: CONTENT_BANK_ACCOUNT_ID, reference: presetReference }]
         : selectedAccounts.map((account) => ({ accountId: account.id, reference: presetReference }))
       : assignments
-  const totalPosts = effectiveAssignments.length
+  const isUploadMode = mode === 'upload'
+  const uploadTargetCount = contentBank ? 1 : selectedAccounts.length
+  const totalPosts = isUploadMode ? uploadTargetCount : effectiveAssignments.length
   const overLimit = totalPosts > MAX_BATCH_POSTS
 
   // The two labels the setup owns, followed by the wizard's three: one journey, not two steppers.
@@ -200,6 +240,10 @@ export const CreateSetupDialog = ({
 
     if (entry === 'how') {
       return mode !== null && !(selectedAccounts.length > 1 && mode === 'manual')
+    }
+
+    if (isUploadMode) {
+      return uploadedMedia.length >= 1 && uploadedMedia.length <= 5 && uploadContext.trim().length > 0 && !uploadingMedia && !overLimit
     }
 
     return effectiveAssignments.length > 0 && !overLimit
@@ -240,23 +284,47 @@ export const CreateSetupDialog = ({
       accounts: selectedAccounts,
       contentBank,
       mode,
-      stance: hasPresetReference ? stance : 'neutral',
+      stance: hasPresetReference || isUploadMode ? stance : 'neutral',
       kind,
-      slideCount,
+      slideCount: isUploadMode ? Math.max(1, uploadedMedia.length) : slideCount,
       scope,
       assignments: overrideAssignments ?? effectiveAssignments,
       imageStyle,
-      customInstructions: hasPresetReference ? customInstructions : ''
+      customInstructions: hasPresetReference || isUploadMode ? customInstructions : '',
+      ...(isUploadMode
+        ? {
+            uploadedMedia,
+            uploadTitle,
+            uploadContext,
+            applyTemplate,
+            autoPublishMode: contentBank ? 'review' : autoPublishMode,
+            staggerMinutes
+          }
+        : {})
     })
   }
 
   const startLabel = isLast
-    ? totalPosts > 1
-      ? t('Generate {count} posts', { count: totalPosts })
-      : t('Start')
+    ? isUploadMode
+      ? !contentBank && autoPublishMode === 'publish'
+        ? t('Generate & publish ({count})', { count: totalPosts })
+        : !contentBank && autoPublishMode === 'stagger'
+          ? t('Generate & schedule ({count})', { count: totalPosts })
+          : totalPosts > 1
+            ? t('Generate {count} posts', { count: totalPosts })
+            : t('Generate post')
+      : totalPosts > 1
+        ? t('Generate {count} posts', { count: totalPosts })
+        : t('Start')
     : t('Next')
 
-  const copy = STEP_COPY[current]
+  const copy =
+    current === 'reference' && isUploadMode
+      ? {
+          title: 'Upload media & context',
+          description: 'Upload your photo, carousel, or video and describe the context. AI will write varied copy for every selected account.'
+        }
+      : STEP_COPY[current]
 
   return (
     <Dialog open disablePointerDismissal onOpenChange={(open) => !open && onClose()}>
@@ -467,7 +535,30 @@ export const CreateSetupDialog = ({
 
           {/* The reference step is only reachable after a source was picked, so `kind` is set here
               even though the page holds it as nullable until then. */}
-          {current === 'reference' && (
+          {current === 'reference' && isUploadMode ? (
+            <CreateUploadStep
+              media={uploadedMedia}
+              title={uploadTitle}
+              context={uploadContext}
+              stance={stance}
+              customInstructions={customInstructions}
+              applyTemplate={applyTemplate}
+              autoPublishMode={autoPublishMode}
+              staggerMinutes={staggerMinutes}
+              accountCount={selectedAccounts.length}
+              contentBank={contentBank}
+              uploading={uploadingMedia}
+              onMediaChange={(next) => onUploadedMediaChange?.(next)}
+              onTitleChange={(value) => onUploadTitleChange?.(value)}
+              onContextChange={(value) => onUploadContextChange?.(value)}
+              onStanceChange={onStanceChange}
+              onCustomInstructionsChange={onCustomInstructionsChange}
+              onApplyTemplateChange={(value) => onApplyTemplateChange?.(value)}
+              onAutoPublishModeChange={(value) => onAutoPublishModeChange?.(value)}
+              onStaggerMinutesChange={(value) => onStaggerMinutesChange?.(value)}
+              onUploadingChange={(busy) => onUploadingMediaChange?.(busy)}
+            />
+          ) : current === 'reference' ? (
             <>
               <CreatePickDialog
                 kind={kind}
@@ -507,7 +598,7 @@ export const CreateSetupDialog = ({
                 </div>
               ) : null}
             </>
-          )}
+          ) : null}
         </div>
 
         <div className='border-border flex shrink-0 items-center justify-between border-t px-5 py-3 max-md:hidden'>
@@ -516,7 +607,7 @@ export const CreateSetupDialog = ({
           </Button>
 
           <div className='flex items-center gap-2'>
-            {current === 'reference' && (selectedAccounts.length === 1 || contentBank) && (
+            {current === 'reference' && !isUploadMode && (selectedAccounts.length === 1 || contentBank) && (
               <Button
                 type='button'
                 variant='ghost'

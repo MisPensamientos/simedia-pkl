@@ -24,7 +24,13 @@ export type BatchReference = {
   usable?: boolean | null
 }
 
-export type BatchReferenceType = 'national' | 'local' | 'instagram' | 'url'
+export type BatchReferenceType = 'national' | 'local' | 'instagram' | 'url' | 'multi' | 'upload'
+
+export type BatchUploadedMedia = {
+  url: string
+  kind: 'image' | 'video'
+  cover_url?: string | null
+}
 
 export type BatchItem = {
   id: number
@@ -38,12 +44,17 @@ export type BatchItem = {
 export type BatchRun = {
   id: number
   title: string
+  reference_type?: BatchReferenceType | null
   format?: string | null
   status: string
   total: number
   completed: number
   failed: number
   slide_count: number | null
+  uploaded_media?: BatchUploadedMedia[] | null
+  apply_template?: boolean
+  auto_publish_mode?: 'review' | 'publish' | 'stagger' | null
+  stagger_minutes?: number | null
   created_at: string | null
   items?: BatchItem[]
 }

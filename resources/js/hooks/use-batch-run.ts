@@ -5,6 +5,7 @@ import { toast } from 'sonner'
 import { apiRequest } from '@/lib/http'
 import type { BatchRun } from '@/components/simedia/batch/types'
 import { CONTENT_BANK_ACCOUNT_ID } from '@/components/simedia/create/CreatePickDialog'
+import { formatLabelForUploads } from '@/components/simedia/create/CreateUploadStep'
 import type { SetupResult } from '@/components/simedia/create/CreateSetupDialog'
 import type { InstagramPost, NewsItem } from '@/types/narvia-types'
 
@@ -154,6 +155,60 @@ export const useBatchRun = ({
   const startBatch = async (result: SetupResult): Promise<void> => {
     setBatchError(null)
     setBatchRun(null)
+
+    if (result.mode === 'upload') {
+      const uploaded = result.uploadedMedia ?? []
+      const format = formatLabelForUploads(uploaded)
+      const context = (result.uploadContext ?? '').trim()
+      const derivedTitle =
+        (result.uploadTitle ?? '').trim() ||
+        context.split(/\r?\n/)[0]?.trim().slice(0, 120) ||
+        'Uploaded post'
+      const firstImage = uploaded[0]?.coverUrl ?? uploaded[0]?.url ?? null
+      const targets: (number | null)[] = result.contentBank
+        ? [null]
+        : result.accounts.map((account) => Number(account.id))
+
+      const uploadAssignments: BatchAssignmentPayload[] = targets.map((accountId) => ({
+        account_id: accountId,
+        reference_label: derivedTitle,
+        reference_source: null,
+        reference_url: null,
+        reference_image: firstImage,
+        reference_summary: context
+      }))
+
+      try {
+        const payload = await apiRequest<{ data: BatchRun }>('POST', '/api/v1/batches', {
+          reference_type: 'upload',
+          format,
+          slide_count: format === 'Carousel' ? uploaded.length : null,
+          uploaded_media: uploaded.map((item) => ({
+            url: item.url,
+            kind: item.kind,
+            cover_url: item.coverUrl
+          })),
+          apply_template: result.applyTemplate ?? false,
+          auto_publish_mode: result.contentBank ? 'review' : (result.autoPublishMode ?? 'review'),
+          stagger_minutes: result.autoPublishMode === 'stagger' ? (result.staggerMinutes ?? 10) : null,
+          custom_instructions: result.customInstructions.trim() || null,
+          stance: result.stance === 'neutral' ? null : result.stance,
+          assignments: uploadAssignments
+        })
+
+        setBatchRun(payload.data)
+
+        if (payload.data.status === 'completed') {
+          onCompleted(payload.data)
+        }
+      } catch (caught) {
+        const message = caught instanceof Error ? caught.message : messages.startError
+        setBatchError(message)
+        toast.error(message)
+      }
+
+      return
+    }
 
     const apiAssignments = buildBatchAssignments(result, news, instagramPosts)
 
