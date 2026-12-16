@@ -73,6 +73,20 @@ return [
         'newer_than' => env('APIFY_POSTS_NEWER_THAN', '30 days'),
     ],
 
+    'search' => [
+        // Reference search provider: 'auto' (prefers Keenable when configured, else Serper), 'keenable', or 'serper'.
+        'provider' => env('SEARCH_PROVIDER', 'auto'),
+    ],
+
+    'keenable' => [
+        // Independent web search & live page/image extraction API. Key is never logged or exposed.
+        'api_key' => env('KEENABLE_API_KEY'),
+        'base_url' => env('KEENABLE_BASE_URL', 'https://api.keenable.ai'),
+        'timeout' => (int) env('KEENABLE_TIMEOUT', 20),
+        'search_mode' => env('KEENABLE_SEARCH_MODE', 'realtime'),
+        'cache_minutes' => (int) env('KEENABLE_CACHE_MINUTES', 60),
+    ],
+
     'serper' => [
         // Google Search & News API for the Search module. Key is never logged or exposed.
         'api_key' => env('SERPER_API_KEY'),

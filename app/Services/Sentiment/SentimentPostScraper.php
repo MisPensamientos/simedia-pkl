@@ -4,8 +4,10 @@ namespace App\Services\Sentiment;
 
 use App\Services\Instagram\ApifyInstagramClient;
 use App\Services\Media\MediaImporter;
+use App\Services\Media\NewsMediaResolver;
 use App\Services\Media\UrlSafetyGuard;
 use App\Services\Media\YtDlpMediaExtractor;
+use App\Services\Search\KeenableClient;
 use App\Support\HttpUserAgent;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Process;
@@ -32,6 +34,8 @@ final class SentimentPostScraper
         private readonly MediaImporter $importer,
         private readonly ?ApifyInstagramClient $apify = null,
         private readonly ?HtmlPostExtractor $htmlExtractor = null,
+        private readonly ?KeenableClient $keenable = null,
+        private readonly ?NewsMediaResolver $mediaResolver = null,
     ) {}
 
     public function normalizeUrl(string $url): string
@@ -427,13 +431,29 @@ final class SentimentPostScraper
 
     private function fromHtml(string $url, bool $deferMedia): ScrapedPostData
     {
-        $response = $this->guard->getFollowingSafeRedirects($url, 10, 5, [
-            'User-Agent' => HttpUserAgent::BROWSER,
-            'Accept' => 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
-            'Accept-Language' => 'id-ID,id;q=0.9,en-US;q=0.8,en;q=0.7',
-        ]);
+        try {
+            $response = $this->guard->getFollowingSafeRedirects($url, 10, 5, [
+                'User-Agent' => HttpUserAgent::BROWSER,
+                'Accept' => 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+                'Accept-Language' => 'id-ID,id;q=0.9,en-US;q=0.8,en;q=0.7',
+            ]);
+        } catch (Throwable $exception) {
+            $fallback = $this->tryFromKeenable($url, $deferMedia);
+
+            if ($fallback !== null) {
+                return $fallback;
+            }
+
+            throw $exception;
+        }
 
         if (! $response->successful()) {
+            $fallback = $this->tryFromKeenable($url, $deferMedia);
+
+            if ($fallback !== null) {
+                return $fallback;
+            }
+
             if (in_array($response->status(), [403, 429, 503], true)) {
                 throw ValidationException::withMessages([
                     'url' => 'This website blocks automated reading (HTTP '.$response->status().'). Use Manual entry to paste the article text and image.',
@@ -460,35 +480,83 @@ final class SentimentPostScraper
         $parsed = $extractor->parse($body, $finalUrl);
 
         if ($extractor->isAntiBotChallenge($parsed['title'], $parsed['caption'], $body)) {
+            $fallback = $this->tryFromKeenable($finalUrl, $deferMedia);
+
+            if ($fallback !== null) {
+                return $fallback;
+            }
+
             throw ValidationException::withMessages([
                 'url' => 'This website blocks automated reading (anti-bot protection). Use Manual entry to paste the article text and image.',
             ]);
         }
 
         if ($parsed['title'] === '' && $parsed['caption'] === '') {
+            $fallback = $this->tryFromKeenable($finalUrl, $deferMedia);
+
+            if ($fallback !== null) {
+                return $fallback;
+            }
+
             throw ValidationException::withMessages([
                 'url' => 'The link contains no readable caption or text to analyze.',
             ]);
         }
 
         $platform = $this->platform($finalUrl);
+        $resolver = $this->mediaResolver ?? app(NewsMediaResolver::class);
+        $candidateImages = $resolver->resolveForArticle($finalUrl, $body, allowKeenableFallback: false);
 
-        if ($deferMedia) {
-            $cover = ['urls' => $parsed['image'] !== null ? [$parsed['image']] : [], 'width' => null, 'height' => null];
-            $pendingCoverUrl = $parsed['image'];
-        } else {
-            $cover = $parsed['image'] === null ? ['urls' => [], 'width' => null, 'height' => null] : $this->cover($parsed['image'], $finalUrl);
-            $pendingCoverUrl = null;
+        if ($parsed['image'] !== null) {
+            $upscaledMeta = $resolver->upscaleUrl($parsed['image']);
+
+            if (! in_array($upscaledMeta, $candidateImages, true)) {
+                $candidateImages[] = $upscaledMeta;
+            }
         }
 
-        $imageUrls = $cover['urls'];
+        $candidateImages = array_slice($candidateImages, 0, 5);
+        $imageUrls = [];
+        $mediaItems = [];
+        $coverWidth = null;
+        $coverHeight = null;
+        $pendingCoverUrl = null;
+
+        if ($deferMedia) {
+            $imageUrls = $candidateImages;
+            $pendingCoverUrl = $candidateImages[0] ?? null;
+        } else {
+            foreach ($candidateImages as $index => $candidateUrl) {
+                $imported = $this->cover($candidateUrl, $finalUrl);
+
+                if ($imported['urls'] === []) {
+                    continue;
+                }
+
+                $storedUrl = $imported['urls'][0];
+                $imageUrls[] = $storedUrl;
+                $mediaItems[] = ['type' => 'image', 'url' => $storedUrl, 'cover_url' => null];
+
+                if ($index === 0) {
+                    $coverWidth = $imported['width'];
+                    $coverHeight = $imported['height'];
+                }
+            }
+        }
+
         $aspect = self::classifyAspect(
-            $cover['width'] ?? $parsed['image_width'],
-            $cover['height'] ?? $parsed['image_height'],
+            $coverWidth ?? $parsed['image_width'],
+            $coverHeight ?? $parsed['image_height'],
         );
         $caption = $parsed['caption'];
 
         if ($extractor->isShellOnly($caption, $finalUrl, $imageUrls)) {
+            $fallback = $this->tryFromKeenable($finalUrl, $deferMedia);
+
+            if ($fallback !== null) {
+                return $fallback;
+            }
+
             throw ValidationException::withMessages([
                 'url' => 'The post could not be read. It may be private or require a login.',
             ]);
@@ -505,11 +573,112 @@ final class SentimentPostScraper
             likes: 0,
             comments: 0,
             type: 'Article',
-            slideCount: 1,
+            slideCount: max(1, count($imageUrls)),
             imageUrls: $imageUrls,
             publishedAt: $this->timestamp($parsed['published_time']),
             aspect: $aspect,
             pendingCoverUrl: $pendingCoverUrl,
+            mediaItems: $mediaItems,
+        );
+    }
+
+    /**
+     * Fallback article/page reader using Keenable `POST /v1/fetch` when direct HTTP is blocked
+     * (403, 429, 503, Cloudflare anti-bot challenge, or JS-only shell).
+     */
+    private function tryFromKeenable(string $url, bool $deferMedia): ?ScrapedPostData
+    {
+        $client = $this->keenable ?? app(KeenableClient::class);
+
+        if (! $client->isConfigured()) {
+            return null;
+        }
+
+        try {
+            $results = $client->fetchBatch([$url], maxChars: 6000, images: 10, maxAgeHours: 0.0);
+        } catch (Throwable) {
+            return null;
+        }
+
+        $entry = $results[$url] ?? (count($results) > 0 ? array_values($results)[0] : null);
+
+        if (! is_array($entry)) {
+            return null;
+        }
+
+        $finalUrl = is_string($entry['url'] ?? null) && trim($entry['url']) !== '' ? trim($entry['url']) : $url;
+        $title = trim((string) ($entry['title'] ?? ''));
+        $rawContent = trim((string) ($entry['content'] ?? ''));
+        $cleanContent = trim((string) preg_replace('/!\[[^\]]*\]\([^)]*\)/', '', $rawContent));
+        $cleanContent = trim((string) preg_replace('/\[([^\]]+)\]\([^)]*\)/', '$1', $cleanContent));
+        $cleanContent = trim((string) preg_replace('/^#{1,6}\s*/m', '', $cleanContent));
+        $cleanContent = str_replace(['**', '__'], '', $cleanContent);
+
+        $captionParts = array_filter([
+            $title,
+            mb_substr($cleanContent, 0, 2500),
+        ], static fn (string $part): bool => $part !== '');
+
+        $caption = trim(implode("\n\n", $captionParts));
+
+        if ($caption === '') {
+            return null;
+        }
+
+        $resolver = $this->mediaResolver ?? app(NewsMediaResolver::class);
+        $candidateImages = $resolver->extractImagesFromKeenableEntry($entry, $finalUrl);
+        $imageUrls = [];
+        $mediaItems = [];
+        $coverWidth = null;
+        $coverHeight = null;
+        $pendingCoverUrl = null;
+
+        if ($deferMedia) {
+            $imageUrls = $candidateImages;
+            $pendingCoverUrl = $candidateImages[0] ?? null;
+        } else {
+            foreach ($candidateImages as $index => $candidateUrl) {
+                $imported = $this->cover($candidateUrl, $finalUrl);
+
+                if ($imported['urls'] === []) {
+                    continue;
+                }
+
+                $storedUrl = $imported['urls'][0];
+                $imageUrls[] = $storedUrl;
+                $mediaItems[] = ['type' => 'image', 'url' => $storedUrl, 'cover_url' => null];
+
+                if ($index === 0) {
+                    $coverWidth = $imported['width'];
+                    $coverHeight = $imported['height'];
+                }
+            }
+        }
+
+        $author = trim((string) ($entry['author'] ?? ''));
+
+        if ($author === '') {
+            $host = strtolower((string) parse_url($finalUrl, PHP_URL_HOST));
+            $author = ucfirst(preg_replace('/^www\./', '', $host) ?? $host);
+        }
+
+        return new ScrapedPostData(
+            platform: $this->platform($finalUrl),
+            url: $finalUrl,
+            urlHash: $this->urlHashFor($finalUrl),
+            shortCode: substr($this->urlHashFor($finalUrl), 0, 16),
+            author: $author,
+            caption: $caption,
+            hashtags: $this->hashtags($caption),
+            likes: 0,
+            comments: 0,
+            type: 'Article',
+            slideCount: max(1, count($imageUrls)),
+            imageUrls: $imageUrls,
+            publishedAt: $this->timestamp(is_string($entry['published_at'] ?? null) ? $entry['published_at'] : null),
+            aspect: self::classifyAspect($coverWidth, $coverHeight),
+            pendingCoverUrl: $pendingCoverUrl,
+            mediaItems: $mediaItems,
         );
     }
 

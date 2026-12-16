@@ -111,7 +111,7 @@ class ContentController extends Controller
 
         $validated = $request->validate([
             'rendered_media_urls' => ['required', 'array', 'min:1', 'max:10'],
-            'rendered_media_urls.*' => ['string', 'starts_with:https://', 'url', 'max:2048'],
+            'rendered_media_urls.*' => StoreContentRequest::mediaUrlRules(nullable: false),
         ]);
 
         $target = $content->targets()->first();

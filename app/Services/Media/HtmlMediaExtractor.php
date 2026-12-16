@@ -2,6 +2,7 @@
 
 namespace App\Services\Media;
 
+use App\Services\Search\KeenableClient;
 use App\Support\HttpUserAgent;
 use DOMDocument;
 use DOMElement;
@@ -26,7 +27,11 @@ final class HtmlMediaExtractor
 
     private ?string $lastSourceLabel = null;
 
-    public function __construct(private readonly UrlSafetyGuard $guard) {}
+    public function __construct(
+        private readonly UrlSafetyGuard $guard,
+        private readonly ?NewsMediaResolver $mediaResolver = null,
+        private readonly ?KeenableClient $keenable = null,
+    ) {}
 
     public function lastSourceLabel(): ?string
     {
@@ -46,6 +51,12 @@ final class HtmlMediaExtractor
         ]);
 
         if (! $response->successful()) {
+            $keenableItems = $this->extractViaKeenable($url);
+
+            if ($keenableItems !== []) {
+                return $keenableItems;
+            }
+
             throw ValidationException::withMessages([
                 'url' => 'The page could not be read.',
             ]);
@@ -158,20 +169,69 @@ final class HtmlMediaExtractor
                 continue;
             }
 
-            $largest = $this->largestSrcset($image->getAttribute('srcset'));
+            $largest = $this->largestSrcset($image->getAttribute('data-srcset') ?: $image->getAttribute('srcset'));
 
             if ($largest !== null) {
                 $add($largest, 'image', $width, $height);
             }
 
-            $src = trim($image->getAttribute('src'));
+            foreach (['data-src', 'data-lazy-src', 'data-original', 'data-full-url', 'src'] as $attr) {
+                $src = trim($image->getAttribute($attr));
 
-            if ($src !== '') {
-                $add($src, 'image', $width, $height);
+                if ($src !== '') {
+                    $add($src, 'image', $width, $height);
+                }
+            }
+        }
+
+        if ($candidates === []) {
+            $keenableItems = $this->extractViaKeenable($baseUrl);
+
+            if ($keenableItems !== []) {
+                return $keenableItems;
             }
         }
 
         return array_slice($candidates, 0, self::MAX_ITEMS);
+    }
+
+    /**
+     * @return list<ScrapedMediaItem>
+     */
+    private function extractViaKeenable(string $url): array
+    {
+        $client = $this->keenable ?? app(KeenableClient::class);
+
+        if (! $client->isConfigured()) {
+            return [];
+        }
+
+        try {
+            $fetched = $client->fetchBatch([$url], maxChars: 600, images: 15, maxAgeHours: 0.0);
+        } catch (\Throwable) {
+            return [];
+        }
+
+        $entry = $fetched[$url] ?? (count($fetched) > 0 ? array_values($fetched)[0] : null);
+
+        if (! is_array($entry)) {
+            return [];
+        }
+
+        $resolver = $this->mediaResolver ?? app(NewsMediaResolver::class);
+        $urls = $resolver->extractImagesFromKeenableEntry($entry, $url);
+
+        return array_map(
+            static fn (string $imageUrl): ScrapedMediaItem => new ScrapedMediaItem(
+                kind: 'image',
+                url: $imageUrl,
+                import_mode: 'http',
+                preview_url: $imageUrl,
+                width: null,
+                height: null,
+            ),
+            $urls,
+        );
     }
 
     private function absolute(string $base, string $raw): ?string
@@ -198,7 +258,7 @@ final class HtmlMediaExtractor
             return null;
         }
 
-        return (string) $uri;
+        return ($this->mediaResolver ?? app(NewsMediaResolver::class))->upscaleUrl((string) $uri);
     }
 
     /**

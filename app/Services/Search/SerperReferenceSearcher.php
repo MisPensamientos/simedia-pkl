@@ -2,6 +2,7 @@
 
 namespace App\Services\Search;
 
+use App\Services\Media\NewsMediaResolver;
 use App\Services\News\NewsFetcher;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Pool;
@@ -45,9 +46,31 @@ final class SerperReferenceSearcher
         'facebook',
     ];
 
-    public function __construct(private readonly ?NewsFetcher $fetcher = null) {}
+    public function __construct(
+        private readonly ?NewsFetcher $fetcher = null,
+        private readonly ?KeenableClient $keenable = null,
+        private readonly ?NewsMediaResolver $mediaResolver = null,
+    ) {}
 
     public function isConfigured(): bool
+    {
+        return $this->activeProvider() !== null;
+    }
+
+    public function activeProvider(): ?string
+    {
+        $configured = strtolower(trim((string) config('services.search.provider', 'auto')));
+        $keenableReady = ($this->keenable ?? app(KeenableClient::class))->isConfigured();
+        $serperReady = $this->isSerperConfigured();
+
+        return match ($configured) {
+            'keenable' => $keenableReady ? 'keenable' : null,
+            'serper' => $serperReady ? 'serper' : null,
+            default => $keenableReady ? 'keenable' : ($serperReady ? 'serper' : null),
+        };
+    }
+
+    private function isSerperConfigured(): bool
     {
         $key = config('services.serper.api_key');
 
@@ -59,14 +82,28 @@ final class SerperReferenceSearcher
      */
     public function search(string $keyword, string $platform = 'articles'): array
     {
-        if (! $this->isConfigured()) {
+        $provider = $this->activeProvider();
+
+        if ($provider === null) {
+            $configured = strtolower(trim((string) config('services.search.provider', 'auto')));
+
+            if ($configured === 'keenable') {
+                throw new RuntimeException('Search API (KEENABLE_API_KEY) is not configured on this server.');
+            }
+
             throw new RuntimeException('Search API (SERPER_API_KEY) is not configured on this server.');
         }
 
         $normalizedKeyword = trim((string) preg_replace('/\s+/u', ' ', $keyword));
         $normalizedPlatform = in_array($platform, self::PLATFORMS, true) ? $platform : 'all';
-        $cacheKey = 'serper-ref-search:v5:'.sha1($normalizedPlatform.'|'.mb_strtolower($normalizedKeyword));
-        $ttlMinutes = max(1, (int) config('services.serper.cache_minutes', 60));
+        $cacheKey = "ref-search:v6:{$provider}:".sha1($normalizedPlatform.'|'.mb_strtolower($normalizedKeyword));
+        $ttlMinutes = max(
+            1,
+            (int) config(
+                $provider === 'keenable' ? 'services.keenable.cache_minutes' : 'services.serper.cache_minutes',
+                60,
+            ),
+        );
 
         /** @var list<array<string, mixed>>|null $cached */
         $cached = Cache::get($cacheKey);
@@ -74,11 +111,19 @@ final class SerperReferenceSearcher
             return ['items' => $cached, 'cached' => true];
         }
 
-        $items = match ($normalizedPlatform) {
-            'articles' => $this->searchNews($normalizedKeyword, 20),
-            'all' => $this->searchAll($normalizedKeyword),
-            default => $this->searchSocial($normalizedKeyword, $normalizedPlatform, 10),
-        };
+        if ($provider === 'keenable') {
+            $items = match ($normalizedPlatform) {
+                'articles' => $this->searchKeenableArticles($normalizedKeyword, 15),
+                'all' => $this->searchKeenableAll($normalizedKeyword),
+                default => $this->searchKeenableSocial($normalizedKeyword, $normalizedPlatform, 10),
+            };
+        } else {
+            $items = match ($normalizedPlatform) {
+                'articles' => $this->searchNews($normalizedKeyword, 20),
+                'all' => $this->searchAll($normalizedKeyword),
+                default => $this->searchSocial($normalizedKeyword, $normalizedPlatform, 10),
+            };
+        }
 
         Cache::put($cacheKey, $items, now()->addMinutes($ttlMinutes));
 
@@ -174,8 +219,9 @@ final class SerperReferenceSearcher
     }
 
     /**
-     * Replace low-resolution Google News thumbnails with the publisher's own og:image / JSON-LD
-     * cover in one concurrent pass. Failures gracefully keep the Serper thumbnail.
+     * Replace low-resolution thumbnails with high-resolution publisher photos via the 4-layer
+     * NewsMediaResolver (WP-JSON raw featured media, HTML gallery + og:image, CDN upscaling,
+     * and Keenable live batch fallback when configured).
      *
      * @param  list<array<string, mixed>>  $items
      * @return list<array<string, mixed>>
@@ -186,30 +232,190 @@ final class SerperReferenceSearcher
             return [];
         }
 
-        $fetcher = $this->fetcher ?? app(NewsFetcher::class);
+        $resolver = $this->mediaResolver ?? new NewsMediaResolver(
+            $this->fetcher ?? app(NewsFetcher::class),
+            $this->keenable ?? app(KeenableClient::class),
+        );
         $urls = array_values(array_map(
             static fn (array $item): string => (string) ($item['url'] ?? ''),
             $items,
         ));
-        $bodies = $fetcher->fetchMany($urls, 6);
+        $resolvedByUrl = $resolver->resolveBatch($urls);
 
         foreach ($items as $index => $item) {
             $url = (string) ($item['url'] ?? '');
-            $html = $bodies[$url] ?? null;
+            $images = $resolvedByUrl[$url] ?? [];
 
-            if (! is_string($html) || $html === '') {
-                continue;
-            }
-
-            $meta = $fetcher->articleMeta($html);
-            $highRes = $this->cleanUrl($meta['imageUrl'] ?? null);
-
-            if ($highRes !== null) {
-                $items[$index]['image_url'] = $highRes;
+            if ($images !== []) {
+                $items[$index]['image_url'] = $images[0];
+                $items[$index]['image_urls'] = $images;
+            } elseif (is_string($item['image_url'] ?? null) && $item['image_url'] !== '') {
+                $items[$index]['image_url'] = $resolver->upscaleUrl($item['image_url']);
             }
         }
 
         return $items;
+    }
+
+    /**
+     * @return list<array<string, mixed>>
+     */
+    private function searchKeenableAll(string $keyword): array
+    {
+        $articles = $this->searchKeenableArticles($keyword, 10);
+        $social = [];
+
+        foreach (['instagram', 'tiktok'] as $socialPlatform) {
+            try {
+                $social = [...$social, ...$this->searchKeenableSocial($keyword, $socialPlatform, 4)];
+            } catch (RuntimeException) {
+                // Keep articles even if a social site query fails.
+            }
+        }
+
+        $merged = [];
+        $seen = [];
+
+        foreach ([...$articles, ...$social] as $item) {
+            $url = (string) ($item['url'] ?? '');
+            if ($url === '' || isset($seen[$url])) {
+                continue;
+            }
+
+            $seen[$url] = true;
+            $merged[] = $item;
+        }
+
+        return $merged;
+    }
+
+    /**
+     * @return list<array<string, mixed>>
+     */
+    private function searchKeenableArticles(string $keyword, int $maxResults): array
+    {
+        $client = $this->keenable ?? app(KeenableClient::class);
+        $payload = $client->search($keyword, [
+            'mode' => (string) config('services.keenable.search_mode', 'realtime'),
+            'max_results' => $maxResults,
+            'exclude_domains' => array_values(self::SOCIAL_DOMAINS),
+            'snippet_max_length' => 500,
+        ]);
+
+        $entries = is_array($payload['results'] ?? null) ? $payload['results'] : [];
+        $items = [];
+        $seen = [];
+
+        foreach ($entries as $entry) {
+            if (! is_array($entry)) {
+                continue;
+            }
+
+            $url = $this->cleanUrl($entry['url'] ?? null);
+            $title = trim((string) ($entry['title'] ?? ''));
+
+            if ($url === null || $title === '' || isset($seen[$url]) || $this->isGoogleRedirect($url)) {
+                continue;
+            }
+
+            $seen[$url] = true;
+            $rawSnippet = (string) ($entry['snippet'] ?? '');
+            $description = trim((string) ($entry['description'] ?? ''));
+            $snippet = $description !== '' ? $description : $this->cleanMarkdownSnippet($rawSnippet);
+            $markdownImage = $this->firstMarkdownImage($rawSnippet);
+
+            $items[] = [
+                'id' => substr(sha1($url), 0, 16),
+                'title' => $title,
+                'snippet' => $snippet,
+                'source' => $this->hostLabel($url),
+                'url' => $url,
+                'image_url' => $markdownImage,
+                'published_at' => trim((string) ($entry['published_at'] ?? '')) ?: null,
+                'platform' => 'article',
+            ];
+        }
+
+        return $this->enrichArticleImages($items);
+    }
+
+    /**
+     * @return list<array<string, mixed>>
+     */
+    private function searchKeenableSocial(string $keyword, string $platform, int $maxResults): array
+    {
+        $domain = self::SOCIAL_DOMAINS[$platform] ?? null;
+
+        if ($domain === null) {
+            return [];
+        }
+
+        $client = $this->keenable ?? app(KeenableClient::class);
+        $payload = $client->search($keyword, [
+            'mode' => 'pro',
+            'site' => $domain,
+            'max_results' => $maxResults,
+            'snippet_max_length' => 400,
+        ]);
+
+        $entries = is_array($payload['results'] ?? null) ? $payload['results'] : [];
+        $items = [];
+        $seen = [];
+
+        foreach ($entries as $entry) {
+            if (! is_array($entry)) {
+                continue;
+            }
+
+            $url = $this->cleanUrl($entry['url'] ?? null);
+            $title = trim((string) ($entry['title'] ?? ''));
+
+            if ($url === null || $title === '' || isset($seen[$url])) {
+                continue;
+            }
+
+            $seen[$url] = true;
+            $description = trim((string) ($entry['description'] ?? ''));
+            $rawSnippet = (string) ($entry['snippet'] ?? '');
+            $snippet = $description !== '' ? $description : $this->cleanMarkdownSnippet($rawSnippet);
+
+            $items[] = [
+                'id' => substr(sha1($url), 0, 16),
+                'title' => $title,
+                'snippet' => $snippet,
+                'source' => $this->sourceForUrl($url, $platform),
+                'url' => $url,
+                'image_url' => null,
+                'published_at' => trim((string) ($entry['published_at'] ?? '')) ?: null,
+                'platform' => $platform,
+            ];
+        }
+
+        return $this->enrichSocialImages($items);
+    }
+
+    private function cleanMarkdownSnippet(string $markdown): string
+    {
+        if (trim($markdown) === '') {
+            return '';
+        }
+
+        $cleaned = preg_replace('/!\[[^\]]*\]\([^)]*\)/', '', $markdown) ?? $markdown;
+        $cleaned = preg_replace('/\[([^\]]+)\]\([^)]*\)/', '$1', $cleaned) ?? $cleaned;
+        $cleaned = preg_replace('/^#{1,6}\s*/m', '', $cleaned) ?? $cleaned;
+        $cleaned = str_replace(['**', '__', '`'], '', $cleaned);
+        $cleaned = trim((string) preg_replace('/\s+/u', ' ', $cleaned));
+
+        return mb_substr($cleaned, 0, 280);
+    }
+
+    private function firstMarkdownImage(string $markdown): ?string
+    {
+        if (preg_match('/!\[[^\]]*\]\((https?:\/\/[^)\s]+)\)/i', $markdown, $match) !== 1) {
+            return null;
+        }
+
+        return $this->cleanUrl($match[1]);
     }
 
     /**

@@ -41,9 +41,9 @@ class StoreContentRequest extends FormRequest
             // `present` so an explicit empty list is valid; absent is a different statement.
             'hashtags' => ['present', 'array'],
             'hashtags.*' => ['string'],
-            'media_url' => ['sometimes', 'nullable', 'string', 'starts_with:https://', 'url', 'max:2048'],
+            'media_url' => ['sometimes', ...self::mediaUrlRules()],
             'news_source' => ['sometimes', 'nullable', 'string', 'max:100'],
-            'news_url' => ['sometimes', 'nullable', 'string', 'starts_with:https://', 'url', 'max:2048'],
+            'news_url' => ['sometimes', 'nullable', 'string', 'starts_with:https://,http://', 'url', 'max:2048'],
             'text_style' => ['sometimes', 'nullable', 'array:cover_title,cover_opening,slide_title,slide_body,cta_text'],
             'text_style.cover_title' => ['sometimes', 'integer', 'min:1', 'max:1000'],
             'text_style.cover_opening' => ['sometimes', 'integer', 'min:1', 'max:1000'],
@@ -70,7 +70,7 @@ class StoreContentRequest extends FormRequest
             'slide_bodies' => ['sometimes', 'nullable', 'array'],
             'slide_bodies.*' => ['present', 'nullable', 'string'],
             'slide_media_urls' => ['sometimes', 'nullable', 'array', 'max:10'],
-            'slide_media_urls.*' => ['nullable', 'string', 'starts_with:https://', 'url', 'max:2048'],
+            'slide_media_urls.*' => self::mediaUrlRules(),
             'slide_framings' => ['sometimes', 'nullable', 'array'],
             'slide_framings.*' => ['array:fit,x,y,zoom'],
             'slide_framings.*.fit' => ['required', 'string', Rule::in(['contain', 'cover'])],
@@ -93,11 +93,11 @@ class StoreContentRequest extends FormRequest
             'slide_audio' => ['sometimes', 'nullable', 'array', 'max:10'],
             'slide_audio.*' => ['nullable', 'boolean'],
             'slide_covers' => ['sometimes', 'nullable', 'array', 'max:10'],
-            'slide_covers.*' => ['nullable', 'string', 'starts_with:https://', 'url', 'max:2048'],
+            'slide_covers.*' => self::mediaUrlRules(),
             'slide_cover_selected' => ['sometimes', 'nullable', 'array', 'max:10'],
             'slide_cover_selected.*' => ['nullable', 'boolean'],
             'slide_template_overlays' => ['sometimes', 'nullable', 'array', 'max:10'],
-            'slide_template_overlays.*' => ['nullable', 'string', 'starts_with:https://', 'url', 'max:2048'],
+            'slide_template_overlays.*' => self::mediaUrlRules(),
             'slide_template_enabled' => ['sometimes', 'nullable', 'array', 'max:10'],
             'slide_template_enabled.*' => ['nullable', 'boolean'],
             'slide_hidden_slots' => ['sometimes', 'nullable', 'array', 'max:10'],
@@ -115,14 +115,14 @@ class StoreContentRequest extends FormRequest
                 Rule::in(app(TemplateRegistry::class)->allIdsForUser((int) $this->user()?->id)),
             ],
             'targets.*.media_urls' => ['sometimes', 'nullable', 'array', 'max:10'],
-            'targets.*.media_urls.*' => ['string', 'starts_with:https://', 'url', 'max:2048'],
+            'targets.*.media_urls.*' => self::mediaUrlRules(nullable: false),
             // The slides as the template drew them. Same rule as every other media URL: Instagram
-            // fetches it over the public internet, so a blob: or relative path is refused here.
+            // fetches it over the public internet, so a blob: or untrusted scheme is refused here.
             'targets.*.rendered_media_urls' => ['sometimes', 'nullable', 'array', 'max:10'],
-            'targets.*.rendered_media_urls.*' => ['string', 'starts_with:https://', 'url', 'max:2048'],
+            'targets.*.rendered_media_urls.*' => self::mediaUrlRules(nullable: false),
             'targets.*.rendered_fingerprint' => ['sometimes', 'nullable', 'string', 'max:64'],
             'targets.*.rendered_video_urls' => ['sometimes', 'nullable', 'array', 'max:10'],
-            'targets.*.rendered_video_urls.*' => ['nullable', 'string', 'starts_with:https://', 'url', 'max:2048'],
+            'targets.*.rendered_video_urls.*' => self::mediaUrlRules(),
             'targets.*.rendered_video_fingerprints' => ['sometimes', 'nullable', 'array', 'max:10'],
             'targets.*.rendered_video_fingerprints.*' => ['nullable', 'string', 'max:64'],
             'draft_ready' => ['sometimes', 'boolean'],
@@ -138,6 +138,53 @@ class StoreContentRequest extends FormRequest
             'created_at' => ['prohibited'],
             'updated_at' => ['prohibited'],
         ];
+    }
+
+    /**
+     * Accept public `https://` URLs plus local app `/storage/...` assets (including `http://`
+     * local development origins like Herd), while strictly rejecting `javascript:`, `blob:`,
+     * `file://`, and untrusted third-party `http://` URLs.
+     *
+     * @return list<mixed>
+     */
+    public static function mediaUrlRules(bool $nullable = true): array
+    {
+        $rules = $nullable ? ['nullable', 'string', 'max:2048'] : ['string', 'max:2048'];
+
+        $rules[] = static function (string $attribute, mixed $value, \Closure $fail): void {
+            if (! is_string($value) || trim($value) === '') {
+                return;
+            }
+
+            $trimmed = trim($value);
+
+            if (str_starts_with($trimmed, '/storage/') && ! str_contains($trimmed, '..')) {
+                return;
+            }
+
+            if (filter_var($trimmed, FILTER_VALIDATE_URL) === false) {
+                $fail('The '.$attribute.' field must be a valid https:// URL.');
+
+                return;
+            }
+
+            if (str_starts_with($trimmed, 'https://')) {
+                return;
+            }
+
+            $appBase = rtrim((string) config('app.url', ''), '/');
+            $requestBase = request() ? rtrim((string) request()->getSchemeAndHttpHost(), '/') : '';
+
+            foreach (array_filter([$appBase, $requestBase]) as $origin) {
+                if (str_starts_with($trimmed, $origin.'/storage/') && ! str_contains($trimmed, '..')) {
+                    return;
+                }
+            }
+
+            $fail('The '.$attribute.' field must start with https:// or point to a local /storage/ asset.');
+        };
+
+        return $rules;
     }
 
     /**

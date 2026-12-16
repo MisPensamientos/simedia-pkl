@@ -5,7 +5,9 @@ namespace App\Services\ImageGeneration;
 use App\Contracts\ImageGeneration\GeneratedImage;
 use App\Exceptions\ImageProviderRateLimitedException;
 use App\Exceptions\ImageProviderUnavailableException;
+use App\Services\Media\NewsMediaResolver;
 use App\Services\Media\UrlSafetyGuard;
+use App\Services\Search\KeenableClient;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
@@ -112,13 +114,27 @@ final class GoogleImageScraper
     public function __construct(
         private readonly ?UrlSafetyGuard $guard = null,
         private readonly ?GoogleImageVisionSelector $visionSelector = null,
+        private readonly ?KeenableClient $keenable = null,
+        private readonly ?NewsMediaResolver $mediaResolver = null,
     ) {}
 
     public function isConfigured(): bool
     {
-        $key = config('services.serper.api_key');
+        return $this->activeImageProvider() !== null;
+    }
 
-        return is_string($key) && trim($key) !== '';
+    private function activeImageProvider(): ?string
+    {
+        $configured = strtolower(trim((string) config('services.search.provider', 'auto')));
+        $serperKey = config('services.serper.api_key');
+        $serperReady = is_string($serperKey) && trim($serperKey) !== '';
+        $keenableReady = ($this->keenable ?? app(KeenableClient::class))->isConfigured();
+
+        return match ($configured) {
+            'keenable' => $keenableReady ? 'keenable' : ($serperReady ? 'serper' : null),
+            'serper' => $serperReady ? 'serper' : null,
+            default => $serperReady ? 'serper' : ($keenableReady ? 'keenable' : null),
+        };
     }
 
     /**
@@ -380,6 +396,10 @@ final class GoogleImageScraper
      */
     private function searchImages(string $query): array
     {
+        if ($this->activeImageProvider() === 'keenable') {
+            return $this->searchImagesViaKeenable($query);
+        }
+
         $searchQuery = trim($query.' '.self::NEGATIVE_QUERY_TERMS);
         $cacheKey = 'serper-google-images:v5:'.sha1(mb_strtolower($searchQuery));
         $ttlMinutes = max(1, (int) config('services.serper.cache_minutes', 60));
@@ -427,6 +447,110 @@ final class GoogleImageScraper
         $items = is_array($images)
             ? array_values(array_filter($images, static fn (mixed $item): bool => is_array($item)))
             : [];
+
+        if ($items !== []) {
+            Cache::put($cacheKey, $items, now()->addMinutes($ttlMinutes));
+        }
+
+        return $items;
+    }
+
+    /**
+     * Harvest real editorial photographs for a story query via Keenable search + 4-layer
+     * NewsMediaResolver (WP-JSON raw featured media, HTML gallery, CDN upscaler, and Keenable
+     * live fetch fallback).
+     *
+     * @return list<array<string, mixed>>
+     */
+    private function searchImagesViaKeenable(string $query): array
+    {
+        $normalized = trim($query);
+        $cacheKey = 'keenable-news-images:v1:'.sha1(mb_strtolower($normalized));
+        $ttlMinutes = max(1, (int) config('services.keenable.cache_minutes', 60));
+
+        /** @var list<array<string, mixed>>|null $cached */
+        $cached = Cache::get($cacheKey);
+        if (is_array($cached)) {
+            return $cached;
+        }
+
+        $client = $this->keenable ?? app(KeenableClient::class);
+        $resolver = $this->mediaResolver ?? app(NewsMediaResolver::class);
+
+        try {
+            $payload = $client->search($normalized, [
+                'mode' => 'pro',
+                'max_results' => 8,
+                'exclude_domains' => [
+                    'instagram.com',
+                    'tiktok.com',
+                    'x.com',
+                    'twitter.com',
+                    'facebook.com',
+                    'threads.net',
+                    'youtube.com',
+                    'youtu.be',
+                ],
+                'snippet_max_length' => 300,
+            ]);
+        } catch (RuntimeException $exception) {
+            if (str_contains($exception->getMessage(), 'rate limit')) {
+                throw new ImageProviderRateLimitedException($exception->getMessage(), previous: $exception);
+            }
+
+            throw new ImageProviderUnavailableException($exception->getMessage(), previous: $exception);
+        }
+
+        $entries = is_array($payload['results'] ?? null) ? $payload['results'] : [];
+        $urls = [];
+        $metaByUrl = [];
+
+        foreach ($entries as $entry) {
+            if (! is_array($entry)) {
+                continue;
+            }
+
+            $url = is_string($entry['url'] ?? null) ? trim($entry['url']) : '';
+
+            if ($url === '' || isset($metaByUrl[$url])) {
+                continue;
+            }
+
+            $urls[] = $url;
+            $metaByUrl[$url] = [
+                'title' => trim((string) ($entry['title'] ?? '')),
+                'domain' => strtolower((string) parse_url($url, PHP_URL_HOST)),
+            ];
+        }
+
+        if ($urls === []) {
+            return [];
+        }
+
+        $resolvedByUrl = $resolver->resolveBatch($urls);
+        $items = [];
+        $seenImage = [];
+
+        foreach ($urls as $articleUrl) {
+            $images = $resolvedByUrl[$articleUrl] ?? [];
+            $meta = $metaByUrl[$articleUrl];
+
+            foreach ($images as $imageUrl) {
+                if (isset($seenImage[$imageUrl])) {
+                    continue;
+                }
+
+                $seenImage[$imageUrl] = true;
+                $items[] = [
+                    'imageUrl' => $imageUrl,
+                    'title' => $meta['title'],
+                    'domain' => $meta['domain'],
+                    'link' => $articleUrl,
+                    'imageWidth' => 1200,
+                    'imageHeight' => 800,
+                ];
+            }
+        }
 
         if ($items !== []) {
             Cache::put($cacheKey, $items, now()->addMinutes($ttlMinutes));
