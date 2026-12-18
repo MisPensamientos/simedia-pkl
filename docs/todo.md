@@ -4,7 +4,7 @@ Dokumen ini adalah sumber kebenaran status. Setiap baris harus bisa dibuktikan: 
 
 Keterangan status: `[x]` selesai dengan bukti, `[ ]` belum, `[!]` terhambat menunggu keputusan atau sumber daya, `[-]` di luar cakupan.
 
-Terakhir diperbarui: 2026-11-24.
+Terakhir diperbarui: 2026-12-18.
 
 ## 1. Ringkasan
 
@@ -48,7 +48,7 @@ Berlaku untuk semua pekerjaan, termasuk agen.
 | Batch | [x] | Alur 3 langkah, pilih referensi nasional/lokal/Instagram, format & jumlah slide pada `Recent batches`, sticky summary bar mobile/tablet |
 | Sentiment | [x] | Tempel URL (`SentimentUrlBar`) untuk scrape post/artikel, kisi riwayat, dialog dua stance `Contra`/`Pro` dengan pipeline AI Create; test `SentimentPageTest`, `SentimentContentTest` |
 | Logs | [x] | Konsol log job realtime dengan filter status/level, tombol `Clear` |
-| Templates | [x] | Katalog template kustom & default dari database, full-workspace editor manual dinamis (`TemplateManualWorkspace`), upload logo per template (`POST /api/v1/templates/assets`) + mask logo, mode hibrida di atas template default/AI, AI Vision multi-layer + deteksi logo wajib unggah + handoff ke full workspace, bentuk `stripes`/`wave`/`line`, drag & snap guide (`TemplateLayerCanvas`); test `TemplateManualEditorTest`, `TemplateDesignAnalyzerTest` |
+| Templates | [x] | Katalog template kustom & default dari database, full-workspace editor manual dinamis (`TemplateManualWorkspace`), upload logo per template (`POST /api/v1/templates/assets`) + mask logo, mode hibrida di atas template default/AI, AI Vision multi-layer + deteksi logo wajib unggah + handoff ke full workspace, bentuk `stripes`/`wave`/`line`, drag & snap guide (`TemplateLayerCanvas`), 16 template regional bawaan; test `TemplateManualEditorTest`, `TemplateDesignAnalyzerTest`, `DefaultTemplateSeederTest` |
 | Adaptasi responsif mobile & tablet | [x] | `BottomNav` 5-slot (4 utama + sheet `More`), target sentuh minimal `44×44px` (`--touch-target-min`), adaptasi dialog & kisi di `390px`–`1024px` |
 | Terjemahan `ID / EN` | [x] | `LocaleProvider`, kamus `resources/js/lib/i18n/id.ts`, tombol header, shell, semua halaman, dialog, toast, tanggal dan angka; default `en`, persistensi `localStorage` |
 | Manajemen user CLI | [x] | Command `users:create`, `users:update`, `users:delete` + proteksi `DatabaseSeeder` nonaktif di `production`; test `CreateUserCommandTest`, `UserManagementCommandsTest` |
@@ -70,7 +70,7 @@ Berlaku untuk semua pekerjaan, termasuk agen.
 | Gambar picker dan verdict referensi | [x] | `preview_urls` same-origin membetulkan gambar saat `MEDIA_PUBLIC_URL` mati; `usable` menyimpan verdict classifier; status line `Good reference`/`Not recommended` tanpa pill; peringatan server netral; test `the picker gets a same-origin preview and the classifier verdict`, `classifier picks are usable and engagement fill-ups are not` |
 | Wizard tiga langkah terkunci | [x] | `CreateWizard`, `WizardStepNav`, `stepComplete` |
 | Kanvas template dengan aksen per template | [x] | `TemplateSlide` menulis `--template-accent`, `--template-tag-bg`, `--template-footer-bg` |
-| Template default dari database | [x] | `DefaultTemplateCatalog` + `DefaultTemplateSeeder`; sembilan template default `custom-overlay` per pengguna, marker `users.default_templates_seeded_at`, endpoint `POST /api/v1/templates/restore-defaults`; test `DefaultTemplateSeederTest`, `TemplatesPageTest` |
+| Template default dari database | [x] | `DefaultTemplateCatalog` + `DefaultTemplateSeeder`; sembilan template default `custom-overlay` dan 16 template regional per pengguna, marker `users.default_templates_seeded_at`, endpoint `POST /api/v1/templates/restore-defaults`; test `DefaultTemplateSeederTest`, `TemplatesPageTest` |
 | Satu kisi template yang dapat diedit | [x] | Halaman Templates hanya membaca `customTemplates` dari database; setiap kartu punya Edit dan Delete; tombol Restore defaults mengembalikan yang terhapus tanpa menimpa editan |
 | Template per peran slide | [x] | `config.designMode='per-role'` dan `config.roles.{cover,content,cta}`; resolver `template-role-config.ts`; AI Vision menerima `role`; builder punya mode referensi tunggal/per slide, referensi terpisah, dan Copy from Cover; slot wizard mengikuti peran |
 | Latar sintetis berlabel pada pratinjau | [x] | `syntheticBackdrop`, label `Synthetic backdrop` |

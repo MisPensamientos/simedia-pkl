@@ -12,7 +12,7 @@ use Illuminate\Support\Facades\Validator;
 
 uses(RefreshDatabase::class);
 
-test('the default catalogue has seventeen sanitized overlay and layer templates', function () {
+test('the default catalogue has twenty-five sanitized overlay and layer templates', function () {
     $templates = app(DefaultTemplateCatalog::class)->all();
     $hasHeadline = static function (array $template): bool {
         $html = (string) ($template['config']['html'] ?? '');
@@ -39,17 +39,17 @@ test('the default catalogue has seventeen sanitized overlay and layer templates'
         return is_array($layers) && $layers !== [];
     };
 
-    expect($templates)->toHaveCount(17)
-        ->and(array_unique(array_column($templates, 'slug')))->toHaveCount(17)
+    expect($templates)->toHaveCount(25)
+        ->and(array_unique(array_column($templates, 'slug')))->toHaveCount(25)
         ->and(collect($templates)->every($hasHeadline))->toBeTrue()
         ->and(collect($templates)->every($hasValidStyle))->toBeTrue();
 });
 
-test('all eight regional base templates pass template validation rules and can be edited immediately', function () {
+test('all sixteen regional base templates pass template validation rules and can be edited immediately', function () {
     $regional = app(RegionalTemplateCatalog::class)->all();
     $rules = (new StoreTemplateRequest)->rules();
 
-    expect($regional)->toHaveCount(8);
+    expect($regional)->toHaveCount(16);
 
     foreach ($regional as $entry) {
         $validator = Validator::make([
@@ -78,13 +78,13 @@ test('first use seeds all defaults once and marks the user', function () {
 
     $seeder->ensureSeededFor($user);
 
-    expect(Template::query()->where('user_id', $user->id)->count())->toBe(17)
+    expect(Template::query()->where('user_id', $user->id)->count())->toBe(25)
         ->and($user->refresh()->default_templates_seeded_at)->not->toBeNull();
 
     Template::query()->where('user_id', $user->id)->where('slug', 'simedia-portal-pine')->delete();
     $seeder->ensureSeededFor($user->refresh());
 
-    expect(Template::query()->where('user_id', $user->id)->count())->toBe(16);
+    expect(Template::query()->where('user_id', $user->id)->count())->toBe(24);
 });
 
 test('base template seeder adds missing regional templates for already-seeded users without overwriting edits', function () {
@@ -104,7 +104,7 @@ test('base template seeder adds missing regional templates for already-seeded us
 
     (new BaseTemplateSeeder)->run();
 
-    expect(Template::query()->where('user_id', $user->id)->count())->toBe(17)
+    expect(Template::query()->where('user_id', $user->id)->count())->toBe(25)
         ->and(Template::query()->where('user_id', $user->id)->where('slug', 'simedia-regional-kabar-editorial')->exists())->toBeTrue()
         ->and(Template::query()->where('user_id', $user->id)->where('slug', 'simedia-portal-pine')->value('name'))->toBe('Custom Pine');
 });
