@@ -8,7 +8,7 @@ import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle }
 import { Input } from '@/components/ui/input'
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from '@/components/ui/input-group'
 import { Label } from '@/components/ui/label'
-import { useForm } from '@inertiajs/react'
+import { Head, useForm } from '@inertiajs/react'
 import { Eye, EyeSlash, Warning } from '@phosphor-icons/react'
 import { useState, type FormEvent } from 'react'
 
@@ -65,6 +65,7 @@ const Login = ({ status }: { status?: string | null }) => {
 
   return (
     <main className='min-h-svh bg-background text-foreground'>
+      <Head title='Sign in · simedia' />
       <div className='fixed top-3 right-4 z-20 flex items-center gap-1.5 sm:right-6'>
         <LanguageToggle />
         <ModeToggle />

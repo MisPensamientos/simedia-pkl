@@ -2,7 +2,7 @@
 
 import { useState, type CSSProperties, type ReactNode } from 'react'
 
-import { usePage } from '@inertiajs/react'
+import { Head, usePage } from '@inertiajs/react'
 
 import BottomNav from '@/components/layout/BottomNav'
 import Footer from '@/components/layout/Footer'
@@ -19,12 +19,34 @@ const ThemedToaster = () => {
   return <Toaster theme={resolvedTheme} closeButton />
 }
 
+const PAGE_TITLES: Record<string, string> = {
+  '/simedia/home': 'Dashboard',
+  '/simedia/content': 'Content',
+  '/simedia/content/create': 'Create',
+  '/simedia/schedule': 'Schedule',
+  '/simedia/search': 'Search',
+  '/simedia/accounts': 'Accounts',
+  '/simedia/analytics': 'Analytics',
+  '/simedia/logs': 'Logs',
+  '/simedia/templates': 'Templates'
+}
+
+const pageTitle = (pathname: string): string => {
+  if (/^\/simedia\/accounts\/[^/]+$/.test(pathname)) {
+    return 'Account'
+  }
+
+  return PAGE_TITLES[pathname] ?? 'simedia'
+}
+
 const Shell = ({ children, sidebarPinned, onToggleSidebar }: { children: ReactNode; sidebarPinned: boolean; onToggleSidebar: () => void }) => {
   const { url } = usePage()
   const pathname = url.split('?')[0]
+  const title = pageTitle(pathname)
 
   return (
     <div className='flex min-h-svh w-full min-w-0 flex-col'>
+      <Head title={title === 'simedia' ? 'simedia — Instagram newsroom' : `${title} · simedia`} />
       <a
         href='#main-content'
         className='bg-background text-foreground focus-visible:ring-ring fixed -top-24 left-2 z-[100] rounded-md border px-3 py-2 text-sm font-medium shadow-md transition-[top] focus:top-2 focus:outline-none focus-visible:ring-2'
