@@ -27,6 +27,7 @@ const PAGE_TITLES: Record<string, string> = {
   '/simedia/search': 'Search',
   '/simedia/accounts': 'Accounts',
   '/simedia/analytics': 'Analytics',
+  '/simedia/reports': 'Reports',
   '/simedia/logs': 'Logs',
   '/simedia/templates': 'Templates'
 }

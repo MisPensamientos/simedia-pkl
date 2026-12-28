@@ -6,6 +6,7 @@ use App\Http\Controllers\Simedia\AnalyticsController;
 use App\Http\Controllers\Simedia\ContentController;
 use App\Http\Controllers\Simedia\DashboardController;
 use App\Http\Controllers\Simedia\LogController;
+use App\Http\Controllers\Simedia\ReportController;
 use App\Http\Controllers\Simedia\ScheduleController;
 use App\Http\Controllers\Simedia\SearchController;
 use App\Http\Controllers\Simedia\TemplateController;
@@ -32,4 +33,8 @@ Route::middleware('auth')->prefix('simedia')->name('simedia.')->group(function (
     Route::redirect('/sentiment', '/simedia/search')->name('sentiment');
     Route::get('/logs', [LogController::class, 'index'])->name('logs');
     Route::get('/templates', [TemplateController::class, 'index'])->name('templates');
+    Route::get('/reports', [ReportController::class, 'index'])->name('reports');
+    Route::get('/reports/{type}/pdf', [ReportController::class, 'pdf'])
+        ->whereIn('type', ['accounts', 'templates', 'contents', 'schedules', 'analytics'])
+        ->name('reports.pdf');
 });
