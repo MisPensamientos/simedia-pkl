@@ -1,11 +1,10 @@
 import { useEffect, useState } from 'react'
 
-import { MagicWandIcon, PencilSimpleIcon, SwatchesIcon, TrashIcon } from '@phosphor-icons/react'
+import { PencilSimpleIcon, SwatchesIcon, TrashIcon } from '@phosphor-icons/react'
 import { router, usePage } from '@inertiajs/react'
 import { toast } from 'sonner'
 
 import { useLocale } from '@/components/LocaleProvider'
-import { TemplateBuilderDialog } from '@/components/simedia/templates/TemplateBuilderDialog'
 import { TemplateManualWorkspace } from '@/components/simedia/templates/TemplateManualWorkspace'
 import TemplateSlide from '@/components/simedia/wizard/TemplateSlide'
 import { SimediaEmptyState, SimediaPageHeader } from '@/components/simedia/SimediaUi'
@@ -25,7 +24,6 @@ import { DEFAULT_TEXT_STYLE } from '@/lib/text-style'
 import { DEFAULT_FRAMING } from '@/lib/wizard'
 import AppLayout from '@/layouts/AppLayout'
 import type { NarviaTemplate } from '@/types/narvia-types'
-import type { CustomTemplateConfig } from '@/types/template-config'
 
 type TemplatesPageProps = {
   customTemplates: NarviaTemplate[]
@@ -91,9 +89,7 @@ const Templates = () => {
   const { t } = useLocale()
   const { customTemplates } = usePage<TemplatesPageProps>().props
   const [editing, setEditing] = useState<NarviaTemplate | null>(null)
-  const [creatingManual, setCreatingManual] = useState(false)
-  const [manualDraft, setManualDraft] = useState<{ name: string; description: string; config: CustomTemplateConfig } | null>(null)
-  const [creatingAi, setCreatingAi] = useState(false)
+  const [creating, setCreating] = useState(false)
   const [pendingDelete, setPendingDelete] = useState<NarviaTemplate | null>(null)
   const [deleting, setDeleting] = useState(false)
   const [loading, setLoading] = useState(false)
@@ -102,11 +98,8 @@ const Templates = () => {
   useEffect(() => {
     const mode = new URLSearchParams(window.location.search).get('create')
 
-    if (mode === 'manual') {
-      setCreatingManual(true)
-      window.history.replaceState({}, '', window.location.pathname)
-    } else if (mode === 'ai') {
-      setCreatingAi(true)
+    if (mode !== null && mode !== '') {
+      setCreating(true)
       window.history.replaceState({}, '', window.location.pathname)
     }
   }, [])
@@ -143,9 +136,7 @@ const Templates = () => {
 
   const reload = () => {
     setEditing(null)
-    setCreatingManual(false)
-    setManualDraft(null)
-    setCreatingAi(false)
+    setCreating(false)
     router.reload({ only: ['customTemplates'] })
   }
 
@@ -158,11 +149,7 @@ const Templates = () => {
             description={t('Preview available templates or create a new one from a reference image with AI Vision.')}
           />
           <div className='flex flex-wrap items-center gap-2'>
-            <Button type='button' variant='outline' onClick={() => setCreatingAi(true)}>
-              <MagicWandIcon aria-hidden='true' />
-              {t('Create from reference (AI)')}
-            </Button>
-            <Button type='button' onClick={() => setCreatingManual(true)}>
+            <Button type='button' onClick={() => setCreating(true)}>
               {t('Create template')}
             </Button>
           </div>
@@ -186,7 +173,7 @@ const Templates = () => {
               title={t('No templates yet')}
               description={t('Preview available templates or create a new one from a reference image with AI Vision.')}
               action={
-                <Button type='button' onClick={() => setCreatingManual(true)}>
+                <Button type='button' onClick={() => setCreating(true)}>
                   {t('Create template')}
                 </Button>
               }
@@ -205,30 +192,14 @@ const Templates = () => {
           )}
         </section>
 
-        {creatingManual ? (
+        {creating ? (
           <TemplateManualWorkspace
             template={null}
-            initialDraft={manualDraft}
-            onClose={() => {
-              setCreatingManual(false)
-              setManualDraft(null)
-            }}
+            onClose={() => setCreating(false)}
             onSaved={reload}
           />
         ) : null}
         {editing !== null ? <TemplateManualWorkspace template={editing} onClose={() => setEditing(null)} onSaved={reload} /> : null}
-        {creatingAi ? (
-          <TemplateBuilderDialog
-            template={null}
-            onClose={() => setCreatingAi(false)}
-            onSaved={reload}
-            onOpenInWorkspace={(draft) => {
-              setCreatingAi(false)
-              setManualDraft(draft)
-              setCreatingManual(true)
-            }}
-          />
-        ) : null}
         <Dialog
           open={pendingDelete !== null}
           onOpenChange={(open) => {

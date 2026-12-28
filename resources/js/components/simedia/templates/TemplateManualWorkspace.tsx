@@ -136,7 +136,7 @@ export const TemplateManualWorkspace = ({
   onSaved: () => void
 }) => {
   const { t, tText } = useLocale()
-  const initialName = template?.name ?? initialDraft?.name ?? t('Manual template')
+  const initialName = template?.name ?? initialDraft?.name ?? t('New template')
   const initialDescription = template?.description ?? initialDraft?.description ?? ''
   const [name, setName] = useState(initialName)
   const [description, setDescription] = useState(initialDescription)
@@ -759,9 +759,6 @@ export const TemplateManualWorkspace = ({
             placeholder={t('Template name')}
             className='h-8 w-36 text-sm font-medium sm:w-52 md:w-64'
           />
-          <Badge variant='outline' className='hidden shrink-0 text-[10px] uppercase lg:inline-flex'>
-            {isHybrid ? t('Hybrid') : hasHtmlOverlay ? t('AI / HTML') : t('Manual')}
-          </Badge>
         </div>
 
         {/* Center Design Mode & Slide Role Switcher (desktop) */}
@@ -824,17 +821,6 @@ export const TemplateManualWorkspace = ({
             hidden
             onChange={(event) => pickReferenceFile(event.target.files?.[0] ?? null)}
           />
-          <Button
-            type='button'
-            size='sm'
-            variant='outline'
-            disabled={analyzing || busy}
-            onClick={() => referenceInputRef.current?.click()}
-            className='hidden gap-1.5 sm:inline-flex'
-          >
-            {analyzing ? <SpinnerGapIcon aria-hidden='true' className='size-3.5 animate-spin' /> : <MagicWandIcon aria-hidden='true' className='size-3.5' />}
-            <span>{t('AI from reference')}</span>
-          </Button>
           <Button
             type='button'
             size='icon-sm'
