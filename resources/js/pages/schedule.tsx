@@ -395,7 +395,6 @@ const Schedule = () => {
   }
 
   const nothingYet = contents.length === 0 && publications.length === 0
-  const hasWaitingDrafts = waiting.length > 0
 
   return (
     <AppLayout>
@@ -407,8 +406,6 @@ const Schedule = () => {
             <Button
               type='button'
               size='sm'
-              disabled={!hasWaitingDrafts}
-              title={!hasWaitingDrafts ? t('Save a draft first before scheduling.') : undefined}
               className='h-11 lg:h-8'
               onClick={() => setAddingDate(shownSelected)}
             >
@@ -523,6 +520,10 @@ const Schedule = () => {
           }}
           onSubmit={(targetDate, contentIds, moments) => {
             void placeMany(targetDate, contentIds, moments)
+          }}
+          onCreateDraft={() => {
+            setAddingDate(null)
+            openCreate()
           }}
         />
       </div>

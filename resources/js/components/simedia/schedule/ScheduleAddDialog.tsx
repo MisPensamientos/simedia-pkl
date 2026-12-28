@@ -45,7 +45,8 @@ const ScheduleAddDialog = ({
   taken,
   defaultStart,
   onOpenChange,
-  onSubmit
+  onSubmit,
+  onCreateDraft
 }: {
   open: boolean
   date: string
@@ -62,6 +63,7 @@ const ScheduleAddDialog = ({
     contentIds: number[],
     moments: { date: string; time: string }[]
   ) => void
+  onCreateDraft?: () => void
 }) => {
   const { t, tText } = useLocale()
   const safeInitialDate = date < today ? today : date
@@ -256,9 +258,16 @@ const ScheduleAddDialog = ({
         <ScrollArea className='min-h-0 flex-1 overflow-hidden'>
           <div className='p-4'>
             {contents.length === 0 ? (
-              <p className='text-muted-foreground rounded-md border border-dashed p-4 text-sm'>
-                {t('No drafts waiting. Everything is either placed or published.')}
-              </p>
+              <div className='border-border flex flex-col items-start gap-3 rounded-md border border-dashed p-4'>
+                <p className='text-muted-foreground text-sm'>
+                  {t('No drafts waiting. Everything is either placed or published.')}
+                </p>
+                {onCreateDraft ? (
+                  <Button type='button' size='sm' onClick={onCreateDraft}>
+                    {t('Create draft')}
+                  </Button>
+                ) : null}
+              </div>
             ) : filteredContents.length === 0 ? (
               <p className='text-muted-foreground rounded-md border border-dashed p-4 text-sm'>
                 {t('No drafts match your filter.')}
