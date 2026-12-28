@@ -50,16 +50,14 @@ export const ContentGrid = ({
   emptyDescription?: string
 }) => {
   const { tText } = useLocale()
-  // Few items in four columns read as holes; use only the columns the first page can fill.
+  // When only a few items exist, keep them at normal 1-column card width using a fixed-column grid
+  // instead of stretching them across the whole page; once more items arrive, switch to the
+  // aspect-preserving masonry columns layout.
   const visible = rows.slice(0, visibleCount)
-  const columns =
-    visible.length <= 2
-      ? 'columns-1'
-      : visible.length <= 4
-        ? 'columns-2'
-        : visible.length <= 8
-          ? 'columns-2 md:columns-3'
-          : 'columns-2 md:columns-3 xl:columns-4'
+  const useFixedGrid = visible.length <= 4
+  const listLayout = useFixedGrid
+    ? 'grid grid-cols-2 md:grid-cols-3 xl:grid-cols-4 items-start'
+    : 'columns-2 md:columns-3 xl:columns-4'
 
   // Derived from the heading so a second grid on the same page cannot duplicate the id.
   const headingId = `content-grid-${heading.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`
@@ -81,13 +79,13 @@ export const ContentGrid = ({
           description={tText(emptyDescription)}
         />
       ) : (
-        <ul className={cn(selectable ? 'gap-3' : 'gap-0', columns)}>
+        <ul className={cn(selectable ? 'gap-3' : 'gap-0', listLayout)}>
           {visible.map((row) => {
             const aspect = row.content?.aspect ?? '4/5'
             const isSelected = selectedIds.includes(row.id)
 
             return (
-            <li key={row.id} className={cn('min-w-0 break-inside-avoid', selectable ? 'mb-3' : 'mb-0')}>
+            <li key={row.id} className={cn('min-w-0 break-inside-avoid', !useFixedGrid && (selectable ? 'mb-3' : 'mb-0'))}>
               <MediaTile
                 title={row.title}
                 imageUrl={row.imageUrl}
