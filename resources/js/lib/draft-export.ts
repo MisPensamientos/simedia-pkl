@@ -49,12 +49,18 @@ export const uploadMedia = async (
 ): Promise<Pick<WizardSavePayload, 'media_url' | 'slide_media_urls'>> => {
   const urls = await Promise.all(
     draft.media.map(async (item) => {
-      if (
-        item.url.startsWith('https://') ||
-        item.url.startsWith('/storage/') ||
-        (item.url.startsWith('http://') && item.url.includes('/storage/'))
-      ) {
+      if (item.url.startsWith('https://')) {
         return item.url
+      }
+
+      if (item.url.startsWith('/storage/')) {
+        return `${window.location.origin}${item.url}`
+      }
+
+      if (item.url.startsWith('http://') && item.url.includes('/storage/')) {
+        const idx = item.url.indexOf('/storage/')
+
+        return `${window.location.origin}${item.url.slice(idx)}`
       }
 
       const body = new FormData()

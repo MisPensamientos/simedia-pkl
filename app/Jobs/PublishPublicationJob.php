@@ -34,7 +34,7 @@ class PublishPublicationJob implements ShouldQueue
     public int $tries = 1;
 
     /** Must stay below the queue's `retry_after`, or a slow publish could be reserved twice. */
-    public int $timeout = 80;
+    public int $timeout = 420;
 
     public function __construct(public readonly int $scheduleId)
     {
@@ -43,7 +43,7 @@ class PublishPublicationJob implements ShouldQueue
 
     public function handle(InstagramPublisher $publisher): void
     {
-        $lock = Cache::lock("simedia:publish:{$this->scheduleId}", 120);
+        $lock = Cache::lock("simedia:publish:{$this->scheduleId}", 480);
 
         if (! $lock->get()) {
             Log::info('PublishPublicationJob: publish lock already held, skipped.', [

@@ -60,13 +60,14 @@ class InstagramPublisher
             $this->assertMediaReachable($mediaUrls);
         }
 
+        $hasVideo = $isReel || ($content->content_type === ContentType::Carousel && $this->hasVideoSlide($schedule));
         $containerId = $schedule->latestAttempt?->external_container_id;
 
         if (! is_string($containerId) || $containerId === '') {
             if ($isReel) {
                 $containerId = $this->createReelContainer($connectedAccountId, $userId, $reelUrls[0], $reelUrls[1], $caption);
             } elseif ($content->content_type === ContentType::Carousel) {
-                $containerId = $this->hasVideoSlide($schedule)
+                $containerId = $hasVideo
                     ? $this->createMixedCarouselContainer($connectedAccountId, $userId, $schedule, $caption)
                     : $this->createCarouselContainer($connectedAccountId, $userId, $mediaUrls, $caption);
             } else {
@@ -81,7 +82,7 @@ class InstagramPublisher
             $containerId,
             $connectedAccountId,
             $userId,
-            maxWaitSeconds: $isReel ? self::REEL_PUBLISH_WAIT_SECONDS : self::IMAGE_PUBLISH_WAIT_SECONDS,
+            maxWaitSeconds: $hasVideo ? self::REEL_PUBLISH_WAIT_SECONDS : self::IMAGE_PUBLISH_WAIT_SECONDS,
         );
         $postId = (string) ($published['data']['id'] ?? '');
 

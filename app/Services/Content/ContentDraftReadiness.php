@@ -163,8 +163,9 @@ class ContentDraftReadiness
     }
 
     /**
-     * Only an absolute https URL is acceptable. Anything else — `javascript:`, `file://`, a relative
-     * path — would end up in an `img src` and must never reach the client as media.
+     * Accept an absolute https URL or a safe local `/storage/` asset path (matching
+     * `StoreContentRequest::mediaUrlRules`). Anything else — `javascript:`, `file://`, path
+     * traversal — is refused.
      */
     private function isHttpsUrl(mixed $value): bool
     {
@@ -173,6 +174,10 @@ class ContentDraftReadiness
         }
 
         $url = trim($value);
+
+        if (str_starts_with($url, '/storage/') && ! str_contains($url, '..')) {
+            return true;
+        }
 
         return str_starts_with($url, 'https://') && filter_var($url, FILTER_VALIDATE_URL) !== false;
     }

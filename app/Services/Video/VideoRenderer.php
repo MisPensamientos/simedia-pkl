@@ -94,7 +94,7 @@ class VideoRenderer
             array_push(
                 $command,
                 '-c:v', 'libx264',
-                '-preset', 'medium',
+                '-preset', 'veryfast',
                 '-crf', '20',
                 '-pix_fmt', 'yuv420p',
                 '-movflags', '+faststart',
