@@ -2,6 +2,7 @@ import BackgroundPaths from '@/components/kokonutui/background-paths'
 import LanguageToggle from '@/components/layout/LanguageToggle'
 import ModeToggle from '@/components/layout/ModeToggle'
 import { useLocale } from '@/components/LocaleProvider'
+import { SimediaLogo } from '@/components/shared/SimediaLogo'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card'
@@ -72,11 +73,9 @@ const Login = ({ status }: { status?: string | null }) => {
       </div>
       <BackgroundPaths className='min-h-svh bg-background px-4 py-10' count={40} spread={0.55} angle={-12} speed={0.35} interactive>
       <div className='relative z-10 flex w-full max-w-[25rem] flex-col gap-8'>
-        {/* The wordmark carries the product name. It is a wordmark, not a picture, so it is set
-            in the heading face at bold weight and needs no per-theme image variant. */}
-        <p className='font-heading text-center text-4xl leading-none font-bold tracking-tight'>
-          SIMEDIA
-        </p>
+        <div className='flex justify-center'>
+          <SimediaLogo markClassName='size-10' textClassName='text-4xl' />
+        </div>
 
         <Card className='gap-0'>
           <CardHeader className='gap-1.5 pb-4'>

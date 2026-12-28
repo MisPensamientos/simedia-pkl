@@ -9,9 +9,9 @@
         <title inertia>simedia — Instagram newsroom</title>
         <meta name="description" content="simedia is an Instagram newsroom for regional publishers: plan the post, generate the copy and slides, then publish from one workspace.">
         <link rel="canonical" href="{{ url()->current() }}">
-        <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-        <link rel="icon" href="/favicon.ico" sizes="48x48 32x32 16x16">
-        <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+        <link rel="icon" href="/favicon.svg?v=2" type="image/svg+xml">
+        <link rel="icon" href="/favicon.ico?v=2" sizes="48x48 32x32 16x16">
+        <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=2">
         <meta property="og:type" content="website">
         <meta property="og:site_name" content="simedia">
         <meta property="og:title" content="simedia — Instagram newsroom">

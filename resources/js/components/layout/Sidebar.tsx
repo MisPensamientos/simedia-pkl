@@ -1,6 +1,7 @@
 'use client'
 
 import { useLocale } from '@/components/LocaleProvider'
+import { SimediaMark } from '@/components/shared/SimediaLogo'
 import { useCreate } from '@/components/simedia/create/CreateProvider'
 
 import { Link } from '@inertiajs/react'
@@ -102,15 +103,17 @@ const SidebarNav = ({ pathname, pinned }: { pathname: string; pinned: boolean })
             {/* `w-full!` is scoped to the collapsed state because the primitive pins that state to
                 `size-8!`, which would otherwise keep the brand label at zero width on hover. */}
             <SidebarMenuButton
-              className='h-11! group-data-[collapsible=icon]:w-full! group-data-[collapsible=icon]:gap-0! gap-2! overflow-visible! bg-transparent! p-2!'
+              className={cn(
+                'h-11! group-data-[collapsible=icon]:w-full! gap-2! overflow-visible! bg-transparent! p-2!',
+                pinned && 'group-data-[collapsible=icon]:p-2!'
+              )}
               render={<Link href={themeConfig.homePageUrl} aria-label={`${themeConfig.appName} home`} />}
             >
-              {/* The wordmark replaces the old image lockup. It uses the same label reveal as the nav
-                  items, so the collapsed rail clips it to nothing and the hover-widened rail slides
-                  it back in on the same 200ms curve. There is no glyph: the Product Owner asked for
-                  the label alone. */}
-              <span className={cn(labelClass, 'font-heading text-xl font-bold tracking-tight')}>
-                SIMEDIA
+              <span className={iconColumnClass} aria-hidden='true'>
+                <SimediaMark className='size-7!' />
+              </span>
+              <span className={cn(labelClass, 'font-heading text-xl leading-none font-bold tracking-tight lowercase')}>
+                simedia
               </span>
             </SidebarMenuButton>
           </SidebarMenuItem>
