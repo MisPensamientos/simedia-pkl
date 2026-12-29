@@ -1,9 +1,9 @@
-import BackgroundPaths from '@/components/kokonutui/background-paths'
 import LanguageToggle from '@/components/layout/LanguageToggle'
 import ModeToggle from '@/components/layout/ModeToggle'
 import { useLocale } from '@/components/LocaleProvider'
 import { SimediaLogo } from '@/components/shared/SimediaLogo'
 import { Alert, AlertDescription } from '@/components/ui/alert'
+import { Aurora } from '@/components/ui/aurora'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
@@ -65,19 +65,19 @@ const Login = ({ status }: { status?: string | null }) => {
   }
 
   return (
-    <main className='min-h-svh bg-background text-foreground'>
+    <main className='relative flex min-h-svh items-center justify-center overflow-hidden bg-background px-4 py-10 text-foreground'>
       <Head title='Sign in · simedia' />
+      <Aurora className='pointer-events-none fixed inset-0 z-0' />
       <div className='fixed top-3 right-4 z-20 flex items-center gap-1.5 sm:right-6'>
         <LanguageToggle />
         <ModeToggle />
       </div>
-      <BackgroundPaths className='min-h-svh bg-background px-4 py-10' count={40} spread={0.55} angle={-12} speed={0.35} interactive>
       <div className='relative z-10 flex w-full max-w-[25rem] flex-col gap-8'>
         <div className='flex justify-center'>
           <SimediaLogo markClassName='size-10' textClassName='text-4xl' />
         </div>
 
-        <Card className='gap-0'>
+        <Card className='border-border/60 bg-card gap-0 shadow-2xl shadow-black/10 dark:shadow-black/50'>
           <CardHeader className='gap-1.5 pb-4'>
             <CardTitle>
               <h1 className='font-heading m-0 text-2xl leading-8 font-semibold tracking-tight'>{t('Sign in')}</h1>
@@ -176,7 +176,6 @@ const Login = ({ status }: { status?: string | null }) => {
           </CardFooter>
         </Card>
       </div>
-      </BackgroundPaths>
     </main>
   )
 }
