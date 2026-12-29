@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, type CSSProperties, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 
 import { Head, usePage } from '@inertiajs/react'
 
@@ -9,6 +9,7 @@ import Footer from '@/components/layout/Footer'
 import Header from '@/components/layout/Header'
 import SidebarNav from '@/components/layout/Sidebar'
 import { useTheme } from '@/components/ThemeProvider'
+import { ScrollArea } from '@/components/ui/scroll-area'
 import { SidebarInset, SidebarProvider } from '@/components/ui/sidebar'
 import { Toaster } from '@/components/ui/sonner'
 import { TooltipProvider } from '@/components/ui/tooltip'
@@ -44,9 +45,15 @@ const Shell = ({ children, sidebarPinned, onToggleSidebar }: { children: ReactNo
   const { url } = usePage()
   const pathname = url.split('?')[0]
   const title = pageTitle(pathname)
+  const viewportRef = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    viewportRef.current?.scrollTo({ top: 0 })
+  }, [pathname])
 
   return (
-    <div className='flex min-h-svh w-full min-w-0 flex-col'>
+    <div className='relative h-svh w-full min-w-0 overflow-hidden'>
+      <div aria-hidden='true' className='simedia-aurora-bg pointer-events-none fixed inset-0 z-0' />
       <Head title={title === 'simedia' ? 'simedia — Instagram newsroom' : `${title} · simedia`} />
       <a
         href='#main-content'
@@ -55,19 +62,23 @@ const Shell = ({ children, sidebarPinned, onToggleSidebar }: { children: ReactNo
         Skip to main content
       </a>
 
-      <Header sidebarPinned={sidebarPinned} onToggleSidebar={onToggleSidebar} />
+      <ScrollArea className='relative z-10 h-svh w-full' viewportRef={viewportRef} scrollbarClassName='z-[60]'>
+        <div className='flex min-h-svh w-full min-w-0 flex-col'>
+          <Header sidebarPinned={sidebarPinned} onToggleSidebar={onToggleSidebar} />
 
-      <div className='flex flex-1 flex-col md:flex-row'>
-        <SidebarNav pathname={pathname} pinned={sidebarPinned} />
+          <div className='flex flex-1 flex-col md:flex-row'>
+            <SidebarNav pathname={pathname} pinned={sidebarPinned} />
 
-        <SidebarInset className='flex min-w-0 flex-1 flex-col'>
-          <div id='main-content' tabIndex={-1} className='size-full flex-1 px-4 pt-6 pb-24 sm:px-6 md:pb-6'>
-            <div className='mx-auto w-full max-w-6xl'>{children}</div>
+            <SidebarInset className='flex min-w-0 flex-1 flex-col bg-transparent'>
+              <div id='main-content' tabIndex={-1} className='size-full flex-1 px-4 pt-6 pb-24 sm:px-6 md:pb-6'>
+                <div className='mx-auto w-full max-w-6xl'>{children}</div>
+              </div>
+              <Footer />
+              <ThemedToaster />
+            </SidebarInset>
           </div>
-          <Footer />
-          <ThemedToaster />
-        </SidebarInset>
-      </div>
+        </div>
+      </ScrollArea>
 
       <BottomNav />
     </div>

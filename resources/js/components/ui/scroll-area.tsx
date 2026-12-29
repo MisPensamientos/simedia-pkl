@@ -6,8 +6,14 @@ function ScrollArea({
   className,
   children,
   orientation = "vertical",
+  viewportRef,
+  scrollbarClassName,
   ...props
-}: ScrollAreaPrimitive.Root.Props & { orientation?: "vertical" | "horizontal" }) {
+}: ScrollAreaPrimitive.Root.Props & {
+  orientation?: "vertical" | "horizontal"
+  viewportRef?: React.Ref<HTMLDivElement>
+  scrollbarClassName?: string
+}) {
   return (
     <ScrollAreaPrimitive.Root
       data-slot="scroll-area"
@@ -15,6 +21,7 @@ function ScrollArea({
       {...props}
     >
       <ScrollAreaPrimitive.Viewport
+        ref={viewportRef}
         data-slot="scroll-area-viewport"
         className={cn(
           "size-full min-w-0 rounded-[inherit] transition-[color,box-shadow] outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-1",
@@ -25,7 +32,7 @@ function ScrollArea({
       >
         {children}
       </ScrollAreaPrimitive.Viewport>
-      <ScrollBar orientation={orientation} />
+      <ScrollBar orientation={orientation} className={scrollbarClassName} />
       <ScrollAreaPrimitive.Corner />
     </ScrollAreaPrimitive.Root>
   )
@@ -49,7 +56,7 @@ function ScrollBar({
     >
       <ScrollAreaPrimitive.Thumb
         data-slot="scroll-area-thumb"
-        className="relative flex-1 rounded-full bg-border"
+        className="relative flex-1 rounded-full bg-border transition-colors hover:bg-muted-foreground/50"
       />
     </ScrollAreaPrimitive.Scrollbar>
   )
