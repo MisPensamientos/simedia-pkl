@@ -28,7 +28,7 @@ const BottomNav = () => {
     <>
       <nav
         aria-label={t('Primary navigation')}
-        className='bg-background fixed inset-x-0 bottom-0 z-40 border-t md:hidden'
+        className='bg-card/80 border-border/60 fixed inset-x-0 bottom-0 z-40 border-t shadow-lg backdrop-blur-xl md:hidden dark:shadow-black/40'
         style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
       >
         <ul className='flex items-stretch'>

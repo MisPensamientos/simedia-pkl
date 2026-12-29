@@ -90,11 +90,12 @@ const SidebarNav = ({ pathname, pinned }: { pathname: string; pinned: boolean })
         'group-data-[side=left]:border-r-0',
         'group-data-[collapsible=icon]:hover:w-(--sidebar-width)!',
         'group-data-[collapsible=icon]:hover:shadow-xl',
-        '[&_[data-slot=sidebar-inner]]:group-data-[collapsible=icon]:group-hover/sidenav:bg-card',
+        '[&_[data-slot=sidebar-inner]]:border-border/60 [&_[data-slot=sidebar-inner]]:bg-card/75 [&_[data-slot=sidebar-inner]]:border-r [&_[data-slot=sidebar-inner]]:shadow-lg [&_[data-slot=sidebar-inner]]:backdrop-blur-xl [&_[data-slot=sidebar-inner]]:dark:shadow-black/40',
+        '[&_[data-slot=sidebar-inner]]:group-data-[collapsible=icon]:group-hover/sidenav:bg-card/85',
         '[&_[data-slot=sidebar-inner]]:transition-colors',
         pinned && 'group-data-[collapsible=icon]:w-(--sidebar-width)!',
         pinned && 'shadow-xl',
-        pinned && '[&_[data-slot=sidebar-inner]]:bg-card'
+        pinned && '[&_[data-slot=sidebar-inner]]:bg-card/85'
       )}
     >
       <SidebarHeader className='px-2 pt-4 pb-3'>

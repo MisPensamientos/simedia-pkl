@@ -28,7 +28,7 @@ const Header = ({ sidebarPinned, onToggleSidebar }: { sidebarPinned: boolean; on
   const active = createItem ? isItemActive(createItem, url.split('?')[0]) : false
 
   return (
-    <header className='bg-card border-border sticky top-0 z-50 border-b'>
+    <header className='bg-card/75 supports-[backdrop-filter]:bg-card/70 border-border/60 sticky top-0 z-50 border-b shadow-sm backdrop-blur-xl dark:shadow-black/30'>
       <div className='flex items-center justify-end gap-1.5 px-4 py-2 sm:px-6'>
         <Button
           type='button'
